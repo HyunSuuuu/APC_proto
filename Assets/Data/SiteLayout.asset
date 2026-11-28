@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 29cb43ccdcdfbbe4cb1bdf19293c63e5, type: 3}
   m_Name: SiteLayout
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.SiteLayout
-  cellSize: 10
+  cellSize: 12
   modules:
   - id: Office
     module: {fileID: 6676918541067930893, guid: 4f7eac6a3c902d94e8fde7a217ab200f, type: 3}
