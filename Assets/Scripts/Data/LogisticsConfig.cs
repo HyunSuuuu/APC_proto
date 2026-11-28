@@ -7,7 +7,8 @@ namespace APC.Data
     public sealed class LogisticsConfig : ScriptableObject
     {
         [Header("보관")]
-        [SerializeField, Min(1), Tooltip("하차 칸 상자 두는 공간 용량 (하차 칸마다 따로, GDD 7.2 임시)")] int sharedStorageCapacity = 10;
+        [SerializeField, Min(1), Tooltip("하차 칸 상자 두는 공간(하차 팔레트) 용량 (하차 칸마다 따로, 엑셀 10)")] int sharedStorageCapacity = 10;
+        [SerializeField, Min(0.02f), Tooltip("정차한 하차 트럭이 하차 팔레트에 상자를 쏟는 간격 (초, M24-1 임시). 팔레트가 차면 기다렸다 마저 쏟는다")] float truckDumpInterval = 0.15f;
         [SerializeField, Min(1), Tooltip("보관 구역 하나 용량 (선반 4개 통합, GDD 7.3 M20-2, 1단계 24). 팔레트 랙은 ShelfSlot.capacity")] int shelfCapacity = 24;
         [SerializeField, Min(0), Tooltip("선반 단계마다 모델 1개당 늘어나는 칸 (GDD 7.3) → 구역 24 · 32 · 40, 랙 16 · 24 · 32")] int shelfStageStepPerModel = 2;
 
@@ -43,23 +44,16 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("더미 · 선반에 착지한 뒤 이만큼(초) 지나야 벨트가 가져감 — 쌓이는 모습이 보이게 (GDD 7.10 임시 0.3)")] float beltPickupDelay = 0.3f;
         [SerializeField, Tooltip("설치 상태 격자 · 미리보기 재질 (정점 색 · 반투명, Sprites/Default)")] Material beltOverlayMaterial;
 
-        [Header("반품 (GDD 7.7, 반품 구역)")]
-        [SerializeField, Range(0f, 1f), Tooltip("반품 구역을 지은 뒤 하차 상자 1개가 찌그러진 상자일 확률 (0.01 = 1%, GDD 7.7 임시)")] float returnChance = 0.01f;
-        [SerializeField, Min(1), Tooltip("반품 팔레트 용량 (GDD 7.7 임시)")] int returnBinCapacity = 12;
-        [SerializeField, Range(0f, 1f), Tooltip("재포장 성공 확률 (0.7 = 70%) — 성공하면 같은 색 일반 상자, 쓰레기 1개는 항상 (GDD 7.7 임시)")] float repackSuccessChance = 0.7f;
-        [SerializeField, Min(1), Tooltip("재포장 테이블 쓰레기 출력 용량. 가득 차면 재포장 불가 (GDD 7.9 임시)")] int trashOutputCapacity = 6;
-        [SerializeField, Min(1), Tooltip("쓰레기를 한 번에 드는 최대 수 — 플레이어 · 알바, 적재 수 · 도구와 상관없음 (GDD 7.9 임시)")] int trashCarryMax = 12;
-        [SerializeField, Min(1), Tooltip("재포장 테이블 입력(반품 팔레트에서 옮겨 온 찌그러진 상자) 용량")] int repackInputCapacity = 6;
-        [SerializeField, Min(1), Tooltip("재포장 상자 팔레트(테이블 맞은편) 용량. 가득 차면 재포장 불가")] int repackOutputCapacity = 6;
-        [SerializeField, Min(0.05f), Tooltip("찌그러진 상자 1개 재포장 게이지 (초, GDD 7.7 임시)")] float repackDuration = 2f;
-
         [Header("하차 스캔 (GDD 6.3 · 7.2a, M17-4)")]
-        [SerializeField, Min(1), Tooltip("스캔 모듈 팔레트 용량 (2026-11-24 — 스캔은 스캔 모듈에서만, 임시)")] int scanPalletCapacity = 10;
+        [SerializeField, Min(1), Tooltip("스캔 작업대(스캔 모듈 가운데) 용량 — 스캔 전 미분류 상자 (2026-11-24, 임시)")] int scanPalletCapacity = 10;
+        [SerializeField, Min(1), Tooltip("스캔 구역 모서리 색별 분류대 하나 용량 (M24-2 임시)")] int sortPalletCapacity = 8;
+        [SerializeField, Min(1), Tooltip("상차 구역 '상자를 갖고 가는 공간' 용량 (M24-3, 엑셀 10)")] int loadingSpaceCapacity = 10;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
         [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
         [SerializeField, Min(0.05f), Tooltip("미분류 상자 1개당 스캔 시간 (초). 게이지 = 미분류 수 × 이 값, 스캔 중 들어오면 1개당 더함. 플레이어 · 알바 같음 (GDD 7.2a, M20-1 임시)")] float scanSecondsPerBox = 1f;
+        [SerializeField, Min(0.05f), Tooltip("선반 상자 1개 검수 시간 (초). 검수하는 사람마다 따로 (M25-2 임시)")] float inspectSecondsPerBox = 1f;
         [SerializeField, Min(0f), Tooltip("스캔 완료 때 상자마다 색 테이프가 붙는 연출 간격 (초, GDD 7.2a 임시)")] float scanRevealInterval = 0.05f;
         [SerializeField, Tooltip("미분류 상자 모델 (무지 골판지, Prop/Box 임시)")] GameObject unsortedBoxModel;
         [SerializeField, Min(0.1f), Tooltip("미분류 상자 모델 크기 배율")] float unsortedBoxScale = 1.667f;
@@ -74,6 +68,7 @@ namespace APC.Data
         public float LargeTruckChance => largeTruckChance;
         public float ScanStartDelay => scanStartDelay;
         public float ScanSecondsPerBox => scanSecondsPerBox;
+        public float InspectSecondsPerBox => inspectSecondsPerBox;
         public float ScanRevealInterval => scanRevealInterval;
         public GameObject UnsortedBoxModel => unsortedBoxModel;
 
@@ -86,6 +81,8 @@ namespace APC.Data
         public string ScanBubbleText => scanBubbleText;
         public float ScanIndicatorHeight => scanIndicatorHeight;
         public int ScanPalletCapacity => scanPalletCapacity;
+        public int SortPalletCapacity => sortPalletCapacity;
+        public int LoadingSpaceCapacity => loadingSpaceCapacity;
 
         public float BeltCellSize => beltCellSize;
         public float BeltCellsPerSecond => beltCellsPerSecond;
@@ -100,16 +97,9 @@ namespace APC.Data
         public float BeltRefundRate => beltRefundRate;
         public float BeltPickupDelay => beltPickupDelay;
         public Material BeltOverlayMaterial => beltOverlayMaterial;
-        public float ReturnChance => returnChance;
-        public int ReturnBinCapacity => returnBinCapacity;
-        public float RepackSuccessChance => repackSuccessChance;
-        public int TrashOutputCapacity => trashOutputCapacity;
-        public int TrashCarryMax => trashCarryMax;
-        public int RepackInputCapacity => repackInputCapacity;
-        public int RepackOutputCapacity => repackOutputCapacity;
-        public float RepackDuration => repackDuration;
 
         public int SharedStorageCapacity => sharedStorageCapacity;
+        public float TruckDumpInterval => truckDumpInterval;
         public int ShelfCapacity => shelfCapacity;
         public int ShelfStageStepPerModel => shelfStageStepPerModel;
         public float TruckReverseDuration => truckReverseDuration;

@@ -20,7 +20,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 튜토리얼 (GDD 13 단계 표, M13-17 · M16-6). 시작 발판(건물 → 하차 → A보관 → 상차) → 하차(튜토리얼 1파트) → 선반(→ 2파트 교대) → 상차 → 돈 줍기 → 튜토리얼 정산(→ 진짜 1파트)
-    /// → 사무실 발판 → 무료 하차 알바 → 한 명 더 고용(팝업 닫으면 넘어감) → B보관 → Lv.2 반품 구역.
+    /// → 사무실 발판 → 무료 하차 알바 → 한 명 더 고용(팝업 닫으면 넘어감) → B보관 (반품 구역 단계는 M23-1에서 삭제).
     /// 시작 건너뛰기(StartSequence.Skip)면 앞 단계들은 이미 끝난 것으로 바로 넘어간다.
     /// 단계가 시작할 때 게임을 멈추고 카메라가 대상으로 날아가 확대 → `holdTime`초(또는 탭) 뒤 돌아와 재개, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
     /// 안내 글은 화면 위 한 줄 배너 (단계가 끝날 때까지). 첫 고용은 무료 · 픽업 3 · 이동속도 1 고정 하차 알바 (기본 옷).
@@ -209,8 +209,8 @@ namespace APC.UI
                 StartPadStep("상차 구역을 지으세요", "Out1"),
                 new()
                 {
-                    Message = "트럭 뒷문에서 상자를 꺼내세요",
-                    Target = () => Find<TruckPickupZone>(_ => true),
+                    Message = "트럭이 팔레트에 쏟은 상자를 집으세요", // M24-1: 트럭이 하차 팔레트에 쏟고 떠남 (엑셀)
+                    Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Pallet),
                     Done = () =>
                     {
                         PartService.Instance?.BeginTutorialPart(); // 튜토리얼 1파트(하차) — 시계 없음
@@ -220,21 +220,21 @@ namespace APC.UI
                 new()
                 {
                     // 단계 5-1 (GDD 13 · 7.2a): 하차 칸 공간에 내려놓기 → 미분류 상자를 스캔 모듈 팔레트로 (2026-11-24)
-                    Message = "팔레트에 내려놓고, 다시 집어 스캔 팔레트로 옮기세요",
+                    Message = "팔레트의 상자를 스캔 작업대로 옮기세요", // M24: 트럭이 팔레트에 쏟음 → 작업대
                     // 바로 앞 하차 칸 공간을 비춘다 (2026-11-27 피드백: 스캔 팔레트로 날아가면 내려놓을 곳을 못 봄). 스캔 팔레트는 다음 단계에서 비춤
                     Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Pallet),
                     Done = () => ScanPalletHasBoxes() || StorageZone.ScanCount > 0,
                 },
                 new()
                 {
-                    // 단계 5-2: 스캔 팔레트 앞에 서서 스캔
-                    Message = "스캔 팔레트 앞에 서서 스캔하세요",
+                    // 단계 5-2: 스캔 작업대 앞에 서서 스캔 → 색별 분류대로 (M24-2)
+                    Message = "스캔 작업대 앞에 서서 스캔하세요",
                     Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Scan),
                     Done = () => StorageZone.ScanCount > 0,
                 },
                 new()
                 {
-                    Message = $"스캔된 상자 {PartService.TutorialBoxes}개를 모두 같은 색 선반에 올리세요", // 트럭 → 하차 칸 공간 → 스캔 → 선반 (GDD 7.2 · 7.2a)
+                    Message = $"분류대의 상자 {PartService.TutorialBoxes}개를 모두 같은 색 선반에 올리세요", // 트럭 → 하차 팔레트 → 작업대 · 스캔 → 분류대 → 선반 (M24)
                     Target = () => Find<Shelf>(s => s.Item != null),
                     Done = () =>
                     {
@@ -299,12 +299,6 @@ namespace APC.UI
                     Message = "B보관 건설 타일에 돈을 채워 지으세요",
                     Target = () => Find<ExpansionPad>(p => p.PlacementId == "StoreB"),
                     Done = () => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked("StoreB"),
-                },
-                new()
-                {
-                    Message = "Lv.2가 되면 반품 구역을 지으세요",
-                    Target = () => Find<ExpansionPad>(p => p.PlacementId == "Ret1"),
-                    Done = () => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked("Ret1"),
                 },
             };
         }

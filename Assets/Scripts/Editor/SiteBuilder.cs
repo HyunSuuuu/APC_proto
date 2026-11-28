@@ -786,12 +786,12 @@ namespace APC.EditorTools
             var header = UIText("Header", page, new Vector2(0f, 1f), new Vector2(380f, -150f), new Vector2(700f, 60f), "알바 0/1", 36f, BodyFont, dark);
             header.alignment = TMPro.TextAlignmentOptions.Left;
 
-            var roles = new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Returns, StaffRole.Forklift };
-            var names = new[] { "하차", "보관", "상차", "반품", "지게차" }; // GDD 11.3 직무 5열 (지게차 2026-11-18)
+            var roles = new[] { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
+            var names = new[] { "하차", "스캔", "운반", "검수", "상차", "지게차" }; // 직무 6열 (M24-4: 반품 삭제 · 스캔 추가 · 보관 → 운반, M25-2: 검수)
             var columns = new List<Object>();
             for (var i = 0; i < roles.Length; i++)
             {
-                var bg = UIImage($"Column_{roles[i]}", page, center, center, new Vector2(-630f + 240f * i, -60f), new Vector2(225f, 640f), new Color(0.9f, 0.88f, 0.85f), sprite);
+                var bg = UIImage($"Column_{roles[i]}", page, center, center, new Vector2(-630f + 192f * i, -60f), new Vector2(185f, 640f), new Color(0.9f, 0.88f, 0.85f), sprite);
                 bg.type = Image.Type.Sliced;
                 bg.raycastTarget = true; // 카드를 놓을 곳
                 var title = UIText("Title", bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(215f, 60f), $"{names[i]} (0)", 34f, TitleFont, dark);

@@ -12,9 +12,6 @@ namespace APC.Site
         /// <summary>해금할 배치 (묶음의 대표 id). null이면 해금하지 않는다.</summary>
         public string PlacementId { get; private set; }
 
-        /// <summary>false면 다 내도 XP 없음 (시작 순서 발판).</summary>
-        public bool RewardXp { get; set; } = true;
-
         /// <summary>다 냈을 때 (해금 뒤).</summary>
         public event Action Purchased;
 
@@ -23,8 +20,6 @@ namespace APC.Site
             PlacementId = placementId;
             SetupPad(title, cost);
         }
-
-        protected override bool GivesXp => RewardXp;
 
         protected override void OnPurchased(Interactor who)
         {

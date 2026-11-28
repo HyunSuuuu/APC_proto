@@ -89,6 +89,91 @@ namespace APC.Logistics
             return cargo;
         }
 
+        /// <summary>검수 안 된 상자 수 (M25-2).</summary>
+        public int CountUninspected
+        {
+            get
+            {
+                var n = 0;
+                foreach (var cargo in pile.Items)
+                {
+                    if (!cargo.Inspected) n++;
+                }
+                return n;
+            }
+        }
+
+        /// <summary>검수가 끝난 이 색 상자 수 = 상차로 내보낼 수 있는 수 (M25-2).</summary>
+        public int CountReady
+        {
+            get
+            {
+                var n = 0;
+                foreach (var cargo in pile.Items)
+                {
+                    if (cargo.Inspected && cargo.Item == Item) n++;
+                }
+                return n;
+            }
+        }
+
+        /// <summary>먼저 넣은 상자부터 하나 검수한다 (M25-2). 검수할 것이 없으면 false.</summary>
+        public bool InspectNext()
+        {
+            foreach (var cargo in pile.Items)
+            {
+                if (cargo.Inspected) continue;
+                cargo.Inspect();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>검수 끝난 이 색 상자를 뒤에서부터 꺼낸다 (상차용, M25-2).</summary>
+        public Cargo TakeReady() => TakeLast(c => c.Inspected && c.Item == Item);
+
+        /// <summary>검수에서 색이 틀렸다고 나온 상자 하나의 진짜 색 (M25-3). 없으면 null.</summary>
+        public ItemDefinition MisplacedItem
+        {
+            get
+            {
+                foreach (var cargo in pile.Items)
+                {
+                    if (cargo.Inspected && cargo.Item != Item) return cargo.Item;
+                }
+                return null;
+            }
+        }
+
+        /// <summary>검수에서 색이 틀렸다고 나온 상자 수 (M25-3).</summary>
+        public int CountMisplaced
+        {
+            get
+            {
+                var n = 0;
+                foreach (var cargo in pile.Items)
+                {
+                    if (cargo.Inspected && cargo.Item != Item) n++;
+                }
+                return n;
+            }
+        }
+
+        /// <summary>색이 틀린 상자 중 그 색을 꺼낸다 (운반이 맞는 선반으로, M25-3).</summary>
+        public Cargo TakeMisplaced(ItemDefinition item) => TakeLast(c => c.Inspected && c.Item != Item && c.Item == item);
+
+        Cargo TakeLast(System.Predicate<Cargo> match)
+        {
+            for (var i = pile.Count - 1; i >= 0; i--)
+            {
+                if (!match(pile.Items[i])) continue;
+                var cargo = pile.RemoveAt(i);
+                count.Value = pile.Count;
+                return cargo;
+            }
+            return null;
+        }
+
         // 모델을 돌아가며 한 칸씩 (빈 선반에 하나씩). boxRoot는 Shelf 로컬 원점이라 모델 로컬 TRS로 바로 계산한다
         Vector3 SlotPosition(int index)
         {

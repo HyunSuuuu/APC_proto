@@ -39,7 +39,7 @@ namespace APC.UI
             if (avatarLabel != null) avatarLabel.text = HireCard.RoleName(worker.Role).Substring(0, 1);
             nameLabel.text = worker.Owed > 0 ? $"{worker.DisplayName}  <size=75%><color=#D9262B>₩{worker.Owed:N0} 밀림</color></size>" : worker.DisplayName;
             var stats = worker.Stats;
-            var fixedCarry = worker.Role is StaffRole.Returns or StaffRole.Forklift; // 반품 · 지게차는 스탯 무관
+            var fixedCarry = worker.Role == StaffRole.Forklift; // 지게차는 스탯 무관
             if (valuesOnly)
             {
                 speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";
@@ -48,7 +48,7 @@ namespace APC.UI
             else
             {
                 speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
-                carryLabel.text = fixedCarry ? $"적재  {rules.GetCarry(worker.Role, stats.carry)}개 고정" : $"적재량  {stats.carry}/{rules.StatMax}";
+                carryLabel.text = fixedCarry ? $"적재  {rules.GetCarry(worker.Role, stats.carry)}개 고정" : $"힘  {stats.carry}/{rules.StatMax}";
             }
             if (speedBar != null) speedBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.moveSpeed / rules.StatMax), 1f);
             if (carryBar != null) carryBar.rectTransform.anchorMax = new Vector2(fixedCarry ? 1f : Mathf.Clamp01((float)stats.carry / rules.StatMax), 1f);

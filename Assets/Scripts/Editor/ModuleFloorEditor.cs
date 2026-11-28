@@ -18,7 +18,7 @@ namespace APC.EditorTools
     {
         const string PropFolder = "Assets/Art/Model/Prop";
         const string PropMaterialPath = "Assets/Art/Materials/M_Prop.mat";
-        const float TileScaleFactor = 2f;
+        const float TileScaleFactor = 1f; // 1m 타일 12×12 (2026-11-28 모듈 12m)
         const float CellPixels = 44f;
         const float TileThickness = 0.6f; // 보통 타일 두께 (0.3m × Scale Factor 2). 바닥면을 맞춰 연석 타일(0.72)은 0.12 솟는다
 
@@ -198,7 +198,7 @@ namespace APC.EditorTools
 
         static Texture Preview(GameObject tile) => AssetPreview.GetAssetPreview(tile) ?? AssetPreview.GetMiniThumbnail(tile);
 
-        /// <summary>Prop 폴더의 바닥 타일 fbx (floor · road · crosswalk). import Scale Factor가 2가 아니면 맞춘다.</summary>
+        /// <summary>Prop 폴더의 바닥 타일 fbx (floor · road · crosswalk). import Scale Factor가 1이 아니면 맞춘다.</summary>
         static void LoadPalette()
         {
             Palette.Clear();

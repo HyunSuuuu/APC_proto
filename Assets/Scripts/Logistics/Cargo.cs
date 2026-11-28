@@ -9,14 +9,10 @@ namespace APC.Logistics
     {
         Normal,
 
-        /// <summary>찌그러진 상자 (반품 구역을 지은 뒤). 보관 선반에 넣을 수 없고 반품 팔레트 → 재포장 테이블 입력으로만 간다 (GDD 7.7).</summary>
-        Return,
-
-        /// <summary>포장 쓰레기 (재포장 1번 = 1개). 재포장 테이블 쓰레기 출력 → 쓰레기장 (GDD 7.9).</summary>
-        Trash,
+        // 1 · 2 = 옛 찌그러진 상자 · 포장 쓰레기 (M23-1 반품 · 쓰레기장 삭제, 2026-11-28) — 번호는 비워 둠
 
         /// <summary>금덩이 (황금 트럭, GDD 6.4). 하차 칸 공간 칸을 차지하고, 근처를 지나는 사람이 흡수 → 저금통. 옮기지 않는다. 숫자 고정 — 끝에만 더한다.</summary>
-        Gold,
+        Gold = 3,
     }
 
     /// <summary>화물을 마지막으로 꺼낸 곳. 존이 받을 수 있는지 판단할 때 쓴다 (예: 트럭 → 선반 직행 금지, GDD 7.2).</summary>
@@ -33,14 +29,13 @@ namespace APC.Logistics
         /// <summary>분류 선반에 있거나 거기서 꺼냄 → 출고 트럭 상차 존만 받는다.</summary>
         Shelf,
 
-        /// <summary>반품 팔레트에서 꺼낸 찌그러진 상자 → 재포장 테이블 입력만 받는다 (GDD 7.7).</summary>
-        ReturnPallet,
-
-        /// <summary>쓰레기 출력에서 꺼낸 쓰레기 → 쓰레기장만 받는다. 작업 고정으로 상자와 섞이지 않는다 (GDD 5.3 · 7.9).</summary>
-        Trash,
+        // 4 · 5 = 옛 반품 팔레트 · 쓰레기 출처 (M23-1 삭제) — 번호는 비워 둠
 
         /// <summary>하차 칸 공간에서 꺼낸 미분류 상자 → 스캔 모듈 팔레트만 받는다 (2026-11-24, 스캔은 스캔 모듈에서만).</summary>
-        Unscanned,
+        Unscanned = 6,
+
+        /// <summary>상차 구역 중간 공간에서 꺼냄 → 상차 트럭만 받는다 (M24-3).</summary>
+        Loading = 7,
     }
 
     /// <summary>
@@ -53,11 +48,8 @@ namespace APC.Logistics
 
         [SerializeField, Tooltip("상자 + 테이프. 흔들림·펀치는 여기에만 적용")] Transform visual;
         [SerializeField] Renderer tapeRenderer;
-        [SerializeField, Tooltip("상자 몸통 (찌그러진 상자 = 회색)")] Renderer boxRenderer;
-        [SerializeField] Color returnBoxColor = new(0.55f, 0.55f, 0.58f);
-        [SerializeField, Tooltip("포장 쓰레기 (납작한 회갈색 판)")] Color trashColor = new(0.55f, 0.47f, 0.38f);
+        [SerializeField, Tooltip("상자 몸통 (모델이 없을 때)")] Renderer boxRenderer;
         [SerializeField, Tooltip("금덩이 모델 (Prop/Gold, 꺼진 채). 금이면 상자 · 테이프 대신 켠다 (GDD 6.4)")] GameObject goldModel;
-        [SerializeField, Tooltip("쓰레기 모델 프리팹 (Prop/Trash, M15-2). 비우면 옛 납작한 상자")] GameObject trashModel;
         [SerializeField, Tooltip("갈아 끼운 모델에 입힐 재질 (M_Prop)")] Material modelMaterial;
 
         MaterialPropertyBlock block;
@@ -70,12 +62,27 @@ namespace APC.Logistics
         public ItemDefinition Item { get; private set; }
         public CargoState State { get; private set; }
 
-        /// <summary>찌그러진 상자를 재포장한 상자 (같은 색 일반 화물, 겉모습도 일반). 선반에 들어가면 프로토타입 목표 (GDD 1.3).</summary>
-        public bool Repacked { get; private set; }
         public CargoOrigin Origin { get; set; }
 
         /// <summary>미분류 상자 (일반 트럭, GDD 7.2a). 색(Item) 없음 — 하차 칸 공간에서 스캔하면 Reveal로 색이 정해진다.</summary>
         public bool Unsorted { get; private set; }
+
+        /// <summary>선반에서 검수를 마쳤다 (M25-2). 검수 안 된 상자는 상차로 못 나간다. 윗면에 체크.</summary>
+        public bool Inspected { get; private set; }
+
+        /// <summary>오분류 상자의 진짜 색 (M25-1). 맞게 분류됐으면 null. 검수하면 이 색으로 돌아간다.</summary>
+        public ItemDefinition TrueItem { get; private set; }
+
+        /// <summary>검수 (M25-2): 오분류였으면 진짜 색으로 돌리고, 체크를 띄운다.</summary>
+        public void Inspect()
+        {
+            Inspected = true;
+            if (TrueItem != null) Item = TrueItem;
+            TrueItem = null;
+            ApplyLook();
+            visual.DOKill(true);
+            visual.DOPunchScale(Vector3.one * 0.25f, 0.2f, 6, 0.5f);
+        }
 
         /// <summary>트럭에서 꺼낸 화물이 가야 할 하차 칸 공간 (하차 칸마다 따로, GDD 7.2). 그 밖에는 null.</summary>
         public SharedStorage Home { get; set; }
@@ -86,14 +93,14 @@ namespace APC.Logistics
 
         /// <summary>
         /// 상자 한 칸 높이(CarryConfig.BoxHeight) 대비 이 화물 높이 — 운반 스택에 쌓을 때 간격.
-        /// 모델이 있으면 모델 높이(기본 크기, D 큰 상자는 약 2.9칸), 없으면 옛 모양(쓰레기 0.25).
+        /// 모델이 있으면 모델 높이(기본 크기, D 큰 상자는 약 2.9칸), 없으면 1.
         /// </summary>
         public float HeightScale
         {
             get
             {
                 if (activeModel != null) return activeHeight / Mathf.Max(0.01f, Core.GameManager.Instance.Database.Carry.BoxHeight);
-                return State == CargoState.Trash ? 0.25f : 1f;
+                return 1f;
             }
         }
 
@@ -120,9 +127,11 @@ namespace APC.Logistics
         }
 
         /// <summary>스캔 결과 (GDD 7.2a): 색 · 상태는 바로 정하고, 겉모습은 delay초 뒤 팝 연출과 함께 바꾼다.</summary>
-        public void Reveal(ItemDefinition item, CargoState state, float delay)
+        /// <param name="trueItem">오분류면 진짜 색 (M25-1), 아니면 null.</param>
+        public void Reveal(ItemDefinition item, CargoState state, float delay, ItemDefinition trueItem = null)
         {
             Item = item;
+            TrueItem = trueItem;
             State = state;
             Unsorted = false;
             revealTween?.Kill();
@@ -133,14 +142,6 @@ namespace APC.Logistics
                 visual.DOKill(true);
                 visual.DOPunchScale(Vector3.one * 0.35f, 0.25f, 6, 0.5f);
             }).SetLink(gameObject);
-        }
-
-        /// <summary>재포장 (GDD 7.7): 같은 색(품목 그대로) 일반 상자가 된다.</summary>
-        public void Repack()
-        {
-            State = CargoState.Normal;
-            Repacked = true;
-            ApplyLook();
         }
 
         /// <summary>풀로 돌려준다. 진행 중인 트윈은 모두 멈춘다 (TechStack 5.2).</summary>
@@ -163,16 +164,17 @@ namespace APC.Logistics
             Origin = CargoOrigin.None;
             Home = null;
             LandedAt = 0f;
-            Repacked = false;
             Unsorted = false;
+            Inspected = false;
+            TrueItem = null;
             revealTween?.Kill();
             revealTween = null;
             ApplyLook();
         }
 
         /// <summary>
-        /// 모델(M15-2): 일반 = 품목 `BoxModel`, 찌그러진 = `ReturnModel`, 쓰레기 = `trashModel`, 금 = `goldModel`. 모델 기본 크기 그대로.
-        /// 모델이 없으면 옛 모양: 테이프 = 품목 색, 상자 = 기본 재질 · 찌그러진 = 회색, 쓰레기 = 회갈색 · 높이 0.25배.
+        /// 모델(M15-2): 일반 = 품목 `BoxModel`, 미분류 = `UnsortedBoxModel`, 금 = `goldModel`. 모델 기본 크기 그대로.
+        /// 모델이 없으면 옛 모양: 테이프 = 품목 색, 상자 = 기본 재질.
         /// </summary>
         void ApplyLook()
         {
@@ -184,12 +186,11 @@ namespace APC.Logistics
             var unsorted = Unsorted && !isGold;
             var prefab = isGold ? null
                 : unsorted ? logistics.UnsortedBoxModel
-                : State == CargoState.Trash ? trashModel
                 : Item == null ? null
-                : State == CargoState.Return ? Item.ReturnModel : Item.BoxModel;
-            var scale = unsorted ? logistics.UnsortedBoxScale : State == CargoState.Trash ? Core.GameManager.Instance.Database.Carry.TrashModelScale : Item != null ? Item.ModelScale : 1f;
+                : Item.BoxModel;
+            var scale = unsorted ? logistics.UnsortedBoxScale : Item != null ? Item.ModelScale : 1f;
             ShowModel(prefab, scale);
-            ShowUnsortedMark(unsorted, logistics);
+            ShowUnsortedMark(unsorted || (Inspected && !isGold), unsorted, logistics);
             if (activeModel != null || isGold)
             {
                 if (boxRenderer != null) boxRenderer.enabled = false;
@@ -199,26 +200,17 @@ namespace APC.Logistics
             }
 
             if (boxRenderer != null) boxRenderer.enabled = true;
-            tapeRenderer.enabled = State != CargoState.Trash;
+            tapeRenderer.enabled = true;
             tapeRenderer.GetPropertyBlock(block);
             block.SetColor(BaseColorId, Item != null ? Item.TapeColor : Color.white);
             if (unsorted) tapeRenderer.enabled = false; // 모델이 없을 때: 테이프 없는 상자
             tapeRenderer.SetPropertyBlock(block);
             visual.localScale = new Vector3(1f, HeightScale, 1f);
-
-            if (boxRenderer == null) return;
-            if (State == CargoState.Normal)
-            {
-                boxRenderer.SetPropertyBlock(null);
-                return;
-            }
-            block.Clear();
-            block.SetColor(BaseColorId, State == CargoState.Trash ? trashColor : returnBoxColor);
-            boxRenderer.SetPropertyBlock(block);
+            if (boxRenderer != null) boxRenderer.SetPropertyBlock(null);
         }
 
-        /// <summary>미분류 상자 윗면 '?' 글자 (처음 쓸 때 만든다). 모델 높이 위에 눕혀 둔다.</summary>
-        void ShowUnsortedMark(bool show, LogisticsConfig logistics)
+        /// <summary>윗면 글자: 미분류 '?' · 검수 끝 초록 체크 (M25-2). 처음 쓸 때 만든다. 모델 높이 위에 눕혀 둔다.</summary>
+        void ShowUnsortedMark(bool show, bool unsorted, LogisticsConfig logistics)
         {
             if (!show)
             {
@@ -238,6 +230,9 @@ namespace APC.Logistics
                 unsortedMark.rectTransform.sizeDelta = new Vector2(0.5f, 0.5f);
                 unsortedMark.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             }
+            var check = unsortedMark.font != null && unsortedMark.font.HasCharacter('✓', true) ? "✓" : "V";
+            unsortedMark.text = unsorted ? "?" : check;
+            unsortedMark.color = unsorted ? new Color(0.25f, 0.17f, 0.1f) : new Color(0.1f, 0.65f, 0.2f);
             var height = activeModel != null ? activeHeight : 0.5f * HeightScale;
             unsortedMark.transform.localPosition = new Vector3(0f, height + 0.005f, 0f);
             unsortedMark.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);

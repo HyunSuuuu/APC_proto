@@ -41,11 +41,10 @@ namespace APC.UI
         [SerializeField, Tooltip("배출구 위로 나온 만큼 보이는 마스크 안, 위 끝 기준(pivot y 1) · 아래 가운데 고정")] RectTransform paper;
         [SerializeField] CanvasGroup paperGroup;
         [SerializeField, Tooltip("머리의 `DAY N`")] TMP_Text titleLabel;
-        [SerializeField, Tooltip("출력 순서대로 (머리 · 수익 · 시급 · 출고 · 반품 · 순수익(도장) · 알바 안내 · 뜯기 안내). 줄마다 CanvasGroup")] CanvasGroup[] rows;
+        [SerializeField, Tooltip("출력 순서대로 (머리 · 수익 · 시급 · 출고 · 순수익(도장) · 알바 안내 · 뜯기 안내). 줄마다 CanvasGroup")] CanvasGroup[] rows;
         [SerializeField, Tooltip("상차 수익 (= 저금통)")] TMP_Text outboundValue;
         [SerializeField, Tooltip("알바 시급")] TMP_Text wageValue;
         [SerializeField, Tooltip("출고 트럭 · 상자")] TMP_Text shippedValue;
-        [SerializeField, Tooltip("반품 처리")] TMP_Text returnsValue;
         [SerializeField, Tooltip("남은 시간 보너스 (M17-3, 반품 처리 다음 줄)")] TMP_Text bonusValue;
         [SerializeField, Tooltip("순수익")] TMP_Text totalValue;
         [SerializeField, Tooltip("미지급 · 퇴사 알바 명단 + 경고 (GDD 11.7)")] TMP_Text staffLabel;
@@ -235,7 +234,6 @@ namespace APC.UI
 
             titleLabel.text = result.Tutorial ? "튜토리얼" : $"DAY {PartService.Instance.Day}";
             shippedValue.text = $"{result.Trucks}대 · {result.Boxes}개";
-            returnsValue.text = $"{result.Returns}개";
             outboundValue.text = $"+{result.OutboundIncome:N0}";
             outboundValue.color = incomeColor;
             wageValue.text = $"−{result.Wages:N0}";
@@ -304,7 +302,7 @@ namespace APC.UI
         /// <summary>그 줄의 값 글자 (번 돈 · 시급 · 합계), 없으면 null.</summary>
         RectTransform ValueIn(CanvasGroup row)
         {
-            foreach (var value in new[] { outboundValue, wageValue, shippedValue, returnsValue, bonusValue, totalValue })
+            foreach (var value in new[] { outboundValue, wageValue, shippedValue, bonusValue, totalValue })
             {
                 if (value != null && value.transform.IsChildOf(row.transform)) return value.rectTransform;
             }

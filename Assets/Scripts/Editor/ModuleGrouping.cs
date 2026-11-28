@@ -18,11 +18,6 @@ namespace APC.EditorTools
             ["Module_LotInbound_M"] = Lot(true),
             ["Module_LotOutbound"] = Lot(false),
             ["Module_LotOutbound_M"] = Lot(false),
-            ["Module_Returns"] = new[]
-            {
-                ("ReturnShelf", new[] { "ReturnRack", "ReturnBin", "ReturnBinZone" }),
-                ("RepackOutputArea", new[] { "OutputPallet", "RepackOutput", "RepackOutputZone" }),
-            },
         };
 
         /// <summary>하차 = 상자 공간(UnloadSpace) + 트럭 자리(TruckDock), 상차 = 트럭 자리만 (돈 존 CashZone은 이미 한 덩어리).</summary>
