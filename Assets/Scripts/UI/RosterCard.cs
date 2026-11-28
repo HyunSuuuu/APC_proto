@@ -39,7 +39,7 @@ namespace APC.UI
             if (avatarLabel != null) avatarLabel.text = HireCard.RoleName(worker.Role).Substring(0, 1);
             nameLabel.text = worker.Owed > 0 ? $"{worker.DisplayName}  <size=75%><color=#D9262B>₩{worker.Owed:N0} 밀림</color></size>" : worker.DisplayName;
             var stats = worker.Stats;
-            var fixedCarry = worker.Role is StaffRole.Returns or StaffRole.Forklift; // 반품 · 지게차는 스탯 무관
+            var fixedCarry = worker.Role == StaffRole.Forklift; // 지게차는 스탯 무관
             if (valuesOnly)
             {
                 speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";

@@ -18,7 +18,7 @@ namespace APC.Staff
     /// - 내려놓는 곳은 **들고 있는 화물**로 정한다 (그 화물을 받는 존). 그래서 역할을 바꿔도 들고 있던 화물은 원래 목적지로 간다.
     /// - 2026-11-19 알바 상호작용 개편: 작업 자리(WorkSlot)는 **예약하지 않는다**. 존 사각형 안에 들어가 멈추면 일한다 (플레이어와 같음).
     ///   서는 위치 = 후보(WorkSlot) 중 사람 적은 곳 → 다 차면 존 안에서 비켜 서기. 존 고르기 = 거리 + 같은 직무 몰림 벌점.
-    ///   재포장 테이블만 1명 (RepackTable.TryClaim). 화물 예약(트럭 · 선반 빈자리 · 주문 수요)은 그대로.
+    ///   화물 예약(트럭 · 선반 빈자리 · 주문 수요)은 그대로.
     /// - 할 일이 없으면 마지막 일한 존 밖으로 비켜 선 곳(일한 적 없으면 생성 지점 근처)에서 기다린다 (Parked, 아무 존도 막지 않음).
     /// - 작업 고정 · 전환 쿨타임 · 가이드 화살표는 플레이어 전용이라 쓰지 않는다 (GDD 5.3).
     /// </summary>
@@ -42,8 +42,6 @@ namespace APC.Staff
         public enum Phase { Idle, Moving, Working, Parked, Waiting }
 
         /// <summary>반품 알바가 지금 찾는 일 (GDD 11.3 '막히는 곳부터').</summary>
-        enum ReturnsFocus { Any, TrashFull, Pallet, Trash }
-
         [SerializeField, Tooltip("역할 색을 칠할 것 (모델이 있으면 발밑 원판)")] Renderer body;
         [SerializeField, Tooltip("외형 후보. [0] = 물류 유니폼, [1..] = 코스튬 (Setup에서 하나만 켠다, GDD 11.1). 비우면 그대로")] GameObject[] models;
         [SerializeField, Tooltip("미지급 표시 (머리 위 빨간 ₩, 꺼진 채)")] GameObject unpaidIcon;
@@ -61,9 +59,7 @@ namespace APC.Staff
         MaterialPropertyBlock block;
 
         CargoZone zone;
-        RepackTable gauge; // 반품 알바가 서서 재포장하는 테이블 (zone 대신, 1명 예약)
         InteractionZone scanStation; // 하차 알바가 서서 스캔하는 자리 (IScanStation — 스캔 팔레트 · 벨트 스캔 구역, zone 대신)
-        ReturnsFocus focus;
         bool hasStand;
         Vector3 standLocal; // 서는 위치 (대상 존 로컬 — 모듈이 옮겨져도 같이 따라간다)
         InteractionZone lastZone; // 마지막으로 일한 존 (대기 위치 기준)
@@ -99,7 +95,7 @@ namespace APC.Staff
         public CarryStack Stack => stack;
 
         /// <summary>지금 가고 있거나 일하는 존 (재포장 테이블 포함). 없으면 null.</summary>
-        public InteractionZone TargetZone => gauge != null ? gauge : scanStation != null ? scanStation : zone;
+        public InteractionZone TargetZone => scanStation != null ? scanStation : zone;
 
         /// <summary>고용 순서 번호 (배치 탭 이름 `알바 N`).</summary>
         public int Number { get; internal set; }
@@ -451,7 +447,6 @@ namespace APC.Staff
                 return;
             }
 
-            if (Role == StaffRole.Returns && ReturnsWork()) return;
             if (Role == StaffRole.Unload && TryScan()) return;
 
             if (Find(drop: false, out var pickZone))
@@ -510,9 +505,9 @@ namespace APC.Staff
         }
 
         // 직무별로 볼 존을 미리 나눠 둔다 (2026-11-27). 판단마다 존 전체(TycoonTest 약 190개)를 돌며 직무와 상관없는 존까지 확인하던 것.
-        // 종류(타입 · 보관 종류)만으로 나누고, 지금 상태에 따른 조건(반품 focus · 랙 품목)은 IsRoleZone이 그대로 본다
+        // 종류(타입 · 보관 종류)만으로 나누고, 지금 상태에 따른 조건(랙 품목)은 IsRoleZone이 그대로 본다
         static readonly List<CargoZone> DropZones = new();
-        static readonly List<CargoZone>[] RoleZones = { new(), new(), new(), new(), new() }; // StaffRole 순서
+        static readonly List<CargoZone>[] RoleZones = { new(), new(), new(), new(), new() }; // StaffRole 값 순서 (3 = 옛 반품, 비어 있음)
         static int zoneListVersion = -1;
 
         static void RefreshZoneLists()
@@ -535,10 +530,9 @@ namespace APC.Staff
         static bool CouldBeRoleZone(StaffRole role, CargoZone zone) => role switch
         {
             StaffRole.Unload => zone is TruckPickupZone || (zone is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
-            StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind is StorageKind.Scan or StorageKind.Repacked,
+            StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind == StorageKind.Scan,
             StaffRole.Pick => zone is ShelfZone,
             StaffRole.Forklift => zone is TruckPickupZone || zone is ShelfZone,
-            StaffRole.Returns => zone is StorageZone returns && returns.Storage.Kind is StorageKind.Returns or StorageKind.Trash,
             _ => false,
         };
 
@@ -568,43 +562,11 @@ namespace APC.Staff
         {
             // 하차 알바 = 트럭 → 하차 칸 공간 + 공간의 미분류 → 스캔 팔레트 (+ 스캔), 보관 알바 = 스캔 팔레트 → 선반 (2026-11-24)
             StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
-            StaffRole.Sort => candidate is StorageZone storage && storage.Storage.Kind is StorageKind.Scan or StorageKind.Repacked, // 반품 팔레트 · 재포장 입력 · 쓰레기는 반품 알바 (GDD 7.7)
+            StaffRole.Sort => candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Scan,
             StaffRole.Pick => candidate is ShelfZone,
             StaffRole.Forklift => candidate is TruckPickupZone || (candidate is ShelfZone rack && Warehouse.IsLarge(rack.Shelf.Item)), // D 트럭 → 랙 → 상차 (M11-8)
-            StaffRole.Returns => candidate is StorageZone returns && focus switch
-            {
-                ReturnsFocus.TrashFull => returns.Storage.Kind == StorageKind.Trash && !returns.Storage.HasSpace,
-                ReturnsFocus.Pallet => returns.Storage.Kind == StorageKind.Returns,
-                ReturnsFocus.Trash => returns.Storage.Kind == StorageKind.Trash,
-                _ => returns.Storage.Kind is StorageKind.Returns or StorageKind.Trash,
-            },
             _ => false,
         };
-
-        /// <summary>
-        /// 반품 알바 (GDD 11.3): 막히는 곳부터 — 쓰레기 출력이 가득 차 재포장이 막혔으면 쓰레기, 아니면 재포장 → 반품 팔레트에서 테이블 입력 채우기 → 쓰레기.
-        /// 무언가를 시작했으면 true.
-        /// </summary>
-        bool ReturnsWork()
-        {
-            if (TryPickFocus(ReturnsFocus.TrashFull))
-            {
-                focus = ReturnsFocus.Trash; // 줍는 동안 가득이 풀려도 계속 줍는다
-                return true;
-            }
-            if (TryGauge()) return true;
-            if (TryPickFocus(ReturnsFocus.Pallet) || TryPickFocus(ReturnsFocus.Trash)) return true;
-            focus = ReturnsFocus.Any; // 할 일 없음 → 대기
-            return false;
-        }
-
-        bool TryPickFocus(ReturnsFocus next)
-        {
-            focus = next;
-            if (!Find(drop: false, out var pickZone)) return false;
-            Go(pickZone, drop: false);
-            return true;
-        }
 
         /// <summary>
         /// 하차 알바 스캔 (GDD 7.2a): 미분류가 1개 이상(M20-1, 최소 개수 규칙 삭제)이고 아무도 스캔하지 않는
@@ -651,32 +613,6 @@ namespace APC.Staff
             return false;
         }
 
-        /// <summary>재포장할 수 있고 아무도 맡지 않은 가장 가까운 테이블로 간다 (테이블만 1명 예약, 2026-11-19).</summary>
-        bool TryGauge()
-        {
-            RepackTable best = null;
-            var bestDistance = float.MaxValue;
-            var from = transform.position;
-            foreach (var candidate in InteractionZone.Active)
-            {
-                if (candidate is not RepackTable table || !table.HasWork || !table.IsFreeFor(this) || !IsSettled(table)) continue;
-                var distance = NearestSlotDistance(table, from);
-                if (distance >= bestDistance) continue;
-                best = table;
-                bestDistance = distance;
-            }
-            if (best == null) return false;
-
-            ReleaseAll();
-            gauge = best;
-            gauge.TryClaim(this);
-            SetStand(best, ChooseStand(best));
-            dropping = false;
-            SetPath(OccupiedPosition);
-            State = Phase.Moving;
-            return true;
-        }
-
         // 하차 칸 공간 빈자리 · 선반 빈자리 · 수요는 존 규칙(HasCargoFor)에 이미 들어 있다.
         bool HasWork(CargoZone candidate) => candidate.HasCargoFor(interactor);
 
@@ -694,15 +630,11 @@ namespace APC.Staff
             State = Phase.Moving;
         }
 
-        /// <summary>보관 알바가 이번에 집을 최대 수: 지금 선반에 갈 스캔된 상자 + 찌그러진 상자 (적재 수까지).</summary>
+        /// <summary>보관 알바가 이번에 집을 최대 수: 지금 선반에 갈 스캔된 상자 (적재 수까지).</summary>
         int PickBudget(SharedStorage storage)
         {
             var room = stack.Capacity.CurrentValue - stack.Count.CurrentValue;
             var total = storage.PlanForShelves(room, ScratchPlan);
-            foreach (var cargo in storage.Items)
-            {
-                if (cargo.State == CargoState.Return && !cargo.Unsorted) total++;
-            }
             return stack.Count.CurrentValue + Mathf.Min(room, total);
         }
 
@@ -942,7 +874,6 @@ namespace APC.Staff
         /// <summary>가는 중인 목표가 아직 유효한가. 존은 자기 예약을 더해서 보므로(OwnReserved) 풀지 않고 그대로 확인한다.</summary>
         bool StillValid()
         {
-            if (gauge != null) return gauge.isActiveAndEnabled && gauge.HasWork;
             if (scanning) return scanStation != null && scanStation.isActiveAndEnabled && scanStation is IScanStation scanZone && scanZone.StaffScanWanted && (scanZone.Scanner == null || scanZone.Scanner == interactor);
             if (zone == null || !zone.isActiveAndEnabled) return false;
             if (dropping) return zone.CanReceiveAny(interactor);
@@ -967,12 +898,6 @@ namespace APC.Staff
         void TickWork(float deltaTime)
         {
             workTime += deltaTime;
-            if (gauge != null) // 재포장: 할 수 있는 동안 서 있는다 (게이지는 테이블이 채운다)
-            {
-                var stuckAtTable = workTime >= rules.InteractionDelay + StuckTimeout && interactor.CurrentZone != gauge && !repathPending;
-                if (!gauge.HasWork || stuckAtTable) FinishWork();
-                return;
-            }
             if (scanning) // 스캔: 게이지는 스캔 자리(팔레트 · 벨트 스캔 구역)가 채운다. 끝났거나(벨트가 비면 떠남) 다른 사람이 스캔하면 다음 일
             {
                 var scanZone = scanStation as IScanStation;
@@ -1038,13 +963,11 @@ namespace APC.Staff
             ScatterNextThink();
         }
 
-        /// <summary>화물 예약 · 테이블 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>
+        /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>
         void ReleaseAll()
         {
             ReleaseReservation();
-            if (gauge != null) gauge.Release(this);
             zone = null;
-            gauge = null;
             scanStation = null;
             hasStand = false;
             hasWait = false;

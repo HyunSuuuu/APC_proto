@@ -9,14 +9,13 @@ namespace APC.Economy
     /// <summary>파트 정산 내역 (정산 팝업에 표시, GDD 9.5).</summary>
     public readonly struct SettlementResult
     {
-        public SettlementResult(int part, int outboundIncome, WagePlan wagePlan, int trucks = 0, int boxes = 0, int returns = 0, bool tutorial = false, int timeBonus = 0)
+        public SettlementResult(int part, int outboundIncome, WagePlan wagePlan, int trucks = 0, int boxes = 0, bool tutorial = false, int timeBonus = 0)
         {
             Part = part;
             TimeBonus = timeBonus;
             Tutorial = tutorial;
             Trucks = trucks;
             Boxes = boxes;
-            Returns = returns;
             OutboundIncome = outboundIncome;
             WagePlan = wagePlan ?? WagePlan.Empty;
             Wages = WagePlan.Paid;
@@ -38,13 +37,12 @@ namespace APC.Economy
 
         public int Total => OutboundIncome + TimeBonus - Wages;
 
-        /// <summary>오늘(하루 = 1 · 2파트) 떠난 상차 트럭 수 · 실린 상자 수 · 처리한 반품 수 (영수증 표시용).</summary>
+        /// <summary>오늘(하루 = 1 · 2파트) 떠난 상차 트럭 수 · 실린 상자 수 (영수증 표시용).</summary>
         public int Trucks { get; }
 
         /// <summary>튜토리얼 2파트 끝 정산 (일차에 안 셈, 영수증 `튜토리얼`).</summary>
         public bool Tutorial { get; }
         public int Boxes { get; }
-        public int Returns { get; }
     }
 
     /// <summary>
@@ -76,7 +74,7 @@ namespace APC.Economy
 
         /// <summary>사무실 전 튜토리얼 구간 (파트 0 또는 튜토리얼 파트): 하차 트럭은 첫 대만 받는다.</summary>
         public static bool TutorialPhase => Instance != null && !Site.StartSequence.OfficeBuilt && (Instance.Tutorial || Instance.part.Value == 0);
-        int dayTrucks, dayBoxes, dayReturns, dayIncome, dayBonus; // 하루 집계, 정산 [확인] 때 0
+        int dayTrucks, dayBoxes, dayIncome, dayBonus; // 하루 집계, 정산 [확인] 때 0
 
         // 남은 시간 보너스 (M17-3): 할 일이 없으면 남은 시간을 drainSeconds 동안 0까지 줄이며 저금통에 보너스
         bool draining;
@@ -134,9 +132,6 @@ namespace APC.Economy
             dayBoxes += boxes;
             dayIncome += reward;
         }
-
-        /// <summary>반품 하나를 재포장대에서 처리했다 (성공 · 실패 모두, RepackTable).</summary>
-        public void CountReturn() => dayReturns++;
 
         /// <summary>하차 파트 번호 (1 · 2 반복 중 1).</summary>
         public const int InboundPart = 1;
@@ -289,7 +284,7 @@ namespace APC.Economy
             var available = wallet.Piggy.CurrentValue + wallet.Cash.CurrentValue;
             var wages = StaffService.Instance != null ? StaffService.Instance.PlanWages(available) : WagePlan.Empty;
             var income = Site.StartSequence.OfficeBuilt ? Mathf.Max(0, wallet.Piggy.CurrentValue - dayBonus) : dayIncome; // 사무실 전엔 저금통 없음 (이미 지갑에). 보너스는 따로 한 줄
-            var result = new SettlementResult(part.Value, income, wages, dayTrucks, dayBoxes, dayReturns, Tutorial, dayBonus);
+            var result = new SettlementResult(part.Value, income, wages, dayTrucks, dayBoxes, Tutorial, dayBonus);
             pending = result;
             settlementReady.OnNext(result);
         }
@@ -305,7 +300,7 @@ namespace APC.Economy
             GameManager.Instance.Wallet.SettlePiggy(-result.Wages);
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
-            dayTrucks = dayBoxes = dayReturns = dayIncome = dayBonus = 0;
+            dayTrucks = dayBoxes = dayIncome = dayBonus = 0;
             BeginPart(result.Part == InboundPart ? OutboundPart : InboundPart); // 1 · 2 반복 (2026-11-19)
         }
 

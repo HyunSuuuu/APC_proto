@@ -34,18 +34,15 @@ namespace APC.EditorTools
             var map = new Dictionary<string, (string, int)>
             {
                 ["Office"] = ("Module_Office", 0),
-                ["Trash"] = ("Module_Trash", 0),
                 ["In1"] = ("Module_LotInbound_M", 0),       // (4,2) 트럭 왼쪽에서, 주차 칸은 아래쪽
                 ["StoreA1"] = ("Module_ShelfArea_A", 0),
                 ["Out1"] = ("Module_LotOutbound_M", 180),   // (2,4) 트럭 오른쪽에서, 주차 칸은 위쪽
                 ["StoreB"] = ("Module_ShelfArea_B", 0),
-                ["Ret1"] = ("Module_Returns", 0),
                 ["StoreC"] = ("Module_ShelfArea_C", 0),
                 ["In2"] = ("Module_LotInbound", 270),       // (3,1) 트럭 아래에서, 주차 칸은 왼쪽
                 ["StoreD"] = ("Module_ShelfArea_D", 0),
                 ["StoreA2"] = ("Module_ShelfArea_A", 0),
                 ["Out2"] = ("Module_LotOutbound", 90),      // (3,5) 트럭 위에서, 주차 칸은 오른쪽
-                ["Ret2"] = ("Module_Returns", 0),
                 ["Out3"] = ("Module_LotOutbound", 90),      // (3,6) 트럭 위에서
             };
             foreach (var placement in APC.Data.SiteLayout.EmptyCells) map[placement] = ("Module_Empty", 0);
@@ -63,8 +60,6 @@ namespace APC.EditorTools
             ("Module_ShelfArea_C", SiteModule.ModuleKind.Movable, root => BuildShelfArea(root, "C")),
             ("Module_ShelfArea_D", SiteModule.ModuleKind.Movable, root => BuildShelfArea(root, "D", PalletRackPrefab())),
             ("Module_Office", SiteModule.ModuleKind.Fixed, BuildOffice),
-            ("Module_Returns", SiteModule.ModuleKind.Movable, BuildReturns),
-            ("Module_Trash", SiteModule.ModuleKind.Fixed, root => Label(root, "쓰레기장")), // 기능 미정 (GDD 18장 29번)
             // 빈 공간 (바닥만): 걸어 다닐 수 있고, 해금 모듈이 이 칸에 붙으면 꺼진다 (GDD 4.2)
             ("Module_Empty", SiteModule.ModuleKind.Empty, _ => { }),
         };
@@ -190,54 +185,6 @@ namespace APC.EditorTools
             BuildKit.SetRef(zone, "storage", storage);
             // 팔레트 네 변 (존 둘레 0.7m 띠 안)
             WorkSlots(zone, new Vector3(-1.8f, 0f, 0f), new Vector3(1.8f, 0f, 0f), new Vector3(0f, 0f, -1.6f), new Vector3(0f, 0f, 1.6f));
-        }
-
-        /// <summary>
-        /// 반품 구역 (GDD 7.7, 2026-11-17 저녁 — 검수 삭제): 오른쪽 위 반품 팔레트(12, 보관 알바가 배달 · 반품 알바가 꺼냄)
-        /// + 가운데 길쭉한 재포장 테이블(왼쪽 입력 6 · 가운데 재포장 자리 · 오른쪽 쓰레기 출력 6) + 테이블 맞은편 재포장 상자 팔레트(6, 보관 알바가 선반으로).
-        /// 실제 프리팹은 MCP로 고쳤다(반품 팔레트 = `Return_Storage_Rack` 모델) — 이 코드로 다시 만들면 모델이 빠진다.
-        /// </summary>
-        static void BuildReturns(GameObject root)
-        {
-            var content = ModuleFactory.Content(root);
-            var tableMat = BuildKit.Mat("M_InspectTable", new Color(0.8f, 0.8f, 0.82f));
-
-            // 반품 팔레트 (오른쪽 위): 3 × 2 × 2단 = 12
-            var bin = new Vector3(2.8f, 0f, 1.8f);
-            var returnBin = Storage(content, "ReturnBin", StorageKind.Returns, bin + new Vector3(0f, 0.35f, 0f), new CargoGridLayout(3, 2, 0.55f, 0.84f), "0/12");
-            var binZone = BuildKit.Zone<StorageZone>(content, "ReturnBinZone", new Vector3(2.8f, 0f, 0f), new Vector2(2.6f, 1.6f), Color.white, Color.white, null);
-            BuildKit.SetRef(binZone, "storage", returnBin);
-            WorkSlots(binZone, new Vector3(-0.6f, 0f, 0f), new Vector3(0.6f, 0f, 0f));
-
-            // 재포장 테이블: 왼쪽 입력 · 가운데 재포장 자리 · 오른쪽 쓰레기 출력
-            BuildKit.Cube("RepackDesk", content, new Vector3(-1.5f, 0.4f, 0f), new Vector3(3.6f, 0.8f, 0.9f), tableMat);
-            var input = Storage(content, "RepackInput", StorageKind.RepackInput, new Vector3(-2.8f, 0.8f, 0f), new CargoGridLayout(2, 2, 0.55f, 0.5f), "0/6");
-            var trash = Storage(content, "TrashOutput", StorageKind.Trash, new Vector3(-0.2f, 0.8f, 0f), new CargoGridLayout(2, 2, 0.55f, 0.15f), "0/6");
-            var inputZone = BuildKit.Zone<StorageZone>(content, "RepackInputZone", new Vector3(-2.8f, 0f, -1.15f), new Vector2(1.4f, 1.3f), Color.white, Color.white, null);
-            BuildKit.SetRef(inputZone, "storage", input);
-            WorkSlots(inputZone, new Vector3(0f, 0f, -0.3f));
-            var table = BuildKit.Zone<RepackTable>(content, "RepackTable", new Vector3(-1.5f, 0f, -1.15f), new Vector2(1f, 1.3f), Color.white, Color.white, null);
-            WorkSlots(table, new Vector3(0f, 0f, -0.2f));
-            var workPoint = new GameObject("WorkPoint").transform;
-            workPoint.SetParent(table.transform, false);
-            workPoint.localPosition = new Vector3(0f, 0.9f, 1.15f); // 게이지는 머리 위 HeadGaugeBar
-            var trashZone = BuildKit.Zone<StorageZone>(content, "TrashOutputZone", new Vector3(-0.2f, 0f, -1.15f), new Vector2(1.4f, 1.3f), Color.white, Color.white, null);
-            BuildKit.SetRef(trashZone, "storage", trash);
-            WorkSlots(trashZone, new Vector3(0f, 0f, -0.3f));
-
-            // 재포장 상자 팔레트 (테이블 맞은편): 3 × 2 = 6
-            var outPos = new Vector3(-1.5f, 0f, 1.25f);
-            BuildKit.Cube("OutputPallet", content, outPos + new Vector3(0f, 0.05f, 0f), new Vector3(1.9f, 0.1f, 1.4f), BuildKit.Mat("M_Pallet", new Color(0.6f, 0.45f, 0.28f)));
-            var output = Storage(content, "RepackOutput", StorageKind.Repacked, outPos + new Vector3(0f, 0.1f, 0f), new CargoGridLayout(3, 2, 0.55f, 0.5f), "0/6");
-            var outZone = BuildKit.Zone<StorageZone>(content, "RepackOutputZone", new Vector3(-1.5f, 0f, 2.45f), new Vector2(2.6f, 1f), Color.white, Color.white, null);
-            BuildKit.SetRef(outZone, "storage", output);
-            WorkSlots(outZone, new Vector3(-0.6f, 0f, 0f), new Vector3(0.6f, 0f, 0f));
-
-            BuildKit.SetRef(table, "input", input);
-            BuildKit.SetRef(table, "output", output);
-            BuildKit.SetRef(table, "trash", trash);
-            BuildKit.SetRef(table, "workPoint", workPoint);
-            Label(root, "반품 구역");
         }
 
         /// <summary>보관 더미 하나 (팔레트와 같은 SharedStorage, 쓰임은 kind). 자기 오브젝트에 붙인다.</summary>
@@ -659,7 +606,7 @@ namespace APC.EditorTools
                 if (AssetDatabase.LoadMainAssetAtPath(obsolete) != null) AssetDatabase.DeleteAsset(obsolete);
             }
             EnsureAll(overwrite: false);
-            foreach (var asset in new[] { "Module_ShelfArea_A", "Module_ShelfArea_B", "Module_ShelfArea_C", "Module_ShelfArea_D", "Module_Returns", "Module_Trash", "Module_Empty" })
+            foreach (var asset in new[] { "Module_ShelfArea_A", "Module_ShelfArea_B", "Module_ShelfArea_C", "Module_ShelfArea_D", "Module_Empty" })
                 Rebuild(asset);
             ConstructionFencePrefab(overwrite: true);
             AssetDatabase.SaveAssets();

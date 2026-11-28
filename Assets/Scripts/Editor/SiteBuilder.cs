@@ -786,8 +786,8 @@ namespace APC.EditorTools
             var header = UIText("Header", page, new Vector2(0f, 1f), new Vector2(380f, -150f), new Vector2(700f, 60f), "알바 0/1", 36f, BodyFont, dark);
             header.alignment = TMPro.TextAlignmentOptions.Left;
 
-            var roles = new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Returns, StaffRole.Forklift };
-            var names = new[] { "하차", "보관", "상차", "반품", "지게차" }; // GDD 11.3 직무 5열 (지게차 2026-11-18)
+            var roles = new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+            var names = new[] { "하차", "보관", "상차", "지게차" }; // GDD 11.3 직무 4열 (반품 2026-11-28 삭제)
             var columns = new List<Object>();
             for (var i = 0; i < roles.Length; i++)
             {

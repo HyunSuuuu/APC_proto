@@ -20,7 +20,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 튜토리얼 (GDD 13 단계 표, M13-17 · M16-6). 시작 발판(건물 → 하차 → A보관 → 상차) → 하차(튜토리얼 1파트) → 선반(→ 2파트 교대) → 상차 → 돈 줍기 → 튜토리얼 정산(→ 진짜 1파트)
-    /// → 사무실 발판 → 무료 하차 알바 → 한 명 더 고용(팝업 닫으면 넘어감) → B보관 → Lv.2 반품 구역.
+    /// → 사무실 발판 → 무료 하차 알바 → 한 명 더 고용(팝업 닫으면 넘어감) → B보관 (반품 구역 단계는 M23-1에서 삭제).
     /// 시작 건너뛰기(StartSequence.Skip)면 앞 단계들은 이미 끝난 것으로 바로 넘어간다.
     /// 단계가 시작할 때 게임을 멈추고 카메라가 대상으로 날아가 확대 → `holdTime`초(또는 탭) 뒤 돌아와 재개, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
     /// 안내 글은 화면 위 한 줄 배너 (단계가 끝날 때까지). 첫 고용은 무료 · 픽업 3 · 이동속도 1 고정 하차 알바 (기본 옷).
@@ -299,12 +299,6 @@ namespace APC.UI
                     Message = "B보관 건설 타일에 돈을 채워 지으세요",
                     Target = () => Find<ExpansionPad>(p => p.PlacementId == "StoreB"),
                     Done = () => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked("StoreB"),
-                },
-                new()
-                {
-                    Message = "Lv.2가 되면 반품 구역을 지으세요",
-                    Target = () => Find<ExpansionPad>(p => p.PlacementId == "Ret1"),
-                    Done = () => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked("Ret1"),
                 },
             };
         }

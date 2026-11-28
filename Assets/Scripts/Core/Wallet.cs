@@ -13,6 +13,7 @@ namespace APC.Core
     {
         readonly ReactiveProperty<int> cash;
         readonly ReactiveProperty<int> piggy = new(0);
+        readonly Subject<int> earned = new();
 
         public Wallet(int startingCash)
         {
@@ -24,6 +25,9 @@ namespace APC.Core
 
         /// <summary>저금통 (이번 파트에 주운 돈, 쓸 수 없음).</summary>
         public ReadOnlyReactiveProperty<int> Piggy => piggy;
+
+        /// <summary>번 돈 (주운 현금 = 상차 보상 · 금 · 보너스). 누적이 레벨 진행이 된다 (M23-4, XP 대신). 환불 · 디버그 · 정산 이동은 아님.</summary>
+        public Observable<int> Earned => earned;
 
         /// <summary>보유 재화에 바로 더한다 (정산 · 디버그).</summary>
         public void Add(int amount)
@@ -41,6 +45,7 @@ namespace APC.Core
             if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
             if (DirectToCash) cash.Value += amount;
             else piggy.Value += amount;
+            if (amount > 0) earned.OnNext(amount);
         }
 
         /// <summary>
@@ -77,6 +82,7 @@ namespace APC.Core
         {
             cash.Dispose();
             piggy.Dispose();
+            earned.Dispose();
         }
     }
 }

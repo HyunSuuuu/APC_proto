@@ -110,7 +110,7 @@ namespace APC.Debugging
         {
             var level = gm.Level;
             GUILayout.Label($"State  {gm.State.CurrentValue}   timeScale {Time.timeScale:0.##}", labelStyle);
-            GUILayout.Label($"Lv.{level.Level.CurrentValue}   XP {level.Xp.CurrentValue}/{level.XpToNext}   MaxStaff {level.MaxStaff}", labelStyle);
+            GUILayout.Label($"Lv.{level.Level.CurrentValue}   번 돈 {level.TotalXp:N0}/{level.NextLevelXp:N0}   MaxStaff {level.MaxStaff}", labelStyle);
             GUILayout.Label($"Cash  {gm.Wallet.Cash.CurrentValue:N0}   Piggy  {gm.Wallet.Piggy.CurrentValue:N0}", labelStyle);
 
             Header("Cash");
@@ -125,7 +125,7 @@ namespace APC.Debugging
             Header("Level");
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Level Up", buttonStyle)) level.LevelUpNow();
-            if (GUILayout.Button("XP +10", buttonStyle)) level.AddXp(10);
+            if (GUILayout.Button("Earned +100", buttonStyle)) level.AddXp(100); // 누적 번 돈만 (지갑은 그대로)
             if (GUILayout.Button("Lv.5", buttonStyle)) // 목표 레벨 · 모든 보관 구역 건설 타일 (GDD 10.3)
             {
                 while (level.Level.CurrentValue < 5) level.LevelUpNow();
@@ -223,7 +223,6 @@ namespace APC.Debugging
             if (GUILayout.Button("Unload", buttonStyle)) staff.Spawn(StaffRole.Unload);
             if (GUILayout.Button("Sort", buttonStyle)) staff.Spawn(StaffRole.Sort);
             if (GUILayout.Button("Pick", buttonStyle)) staff.Spawn(StaffRole.Pick);
-            if (GUILayout.Button("Returns", buttonStyle)) staff.Spawn(StaffRole.Returns);
             if (GUILayout.Button("Forklift", buttonStyle)) staff.Spawn(StaffRole.Forklift);
             GUILayout.EndHorizontal();
             // 스트레스 테스트: 고른 직무(여러 개)를 돌아가며 섞어 100명 한 번에 (고용금 · 최대 인원 무시, 2026-11-25)
@@ -262,8 +261,8 @@ namespace APC.Debugging
             if (staff.Workers.Count > ListMax) GUILayout.Label($"... +{staff.Workers.Count - ListMax}", labelStyle);
         }
 
-        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Returns, StaffRole.Forklift };
-        readonly bool[] stressPick = { true, true, true, false, false }; // 기본 = 하차 · 분류 · 피킹 (반품 · 지게차는 구역을 지어야 일함)
+        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+        readonly bool[] stressPick = { true, true, true, false }; // 기본 = 하차 · 분류 · 피킹 (지게차는 D보관을 지어야 일함)
 
         /// <summary>파트 테스트: 남은 시간 · 출발 대수, 파트 즉시 종료 (정산 팝업).</summary>
         void DrawPart()

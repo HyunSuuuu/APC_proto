@@ -24,8 +24,8 @@ MonoBehaviour:
     cost: 0
     unlockWith: 
     content: "\uC0AC\uBB34\uC2E4 (\uACC4\uC57D PC \xB7 \uC800\uAE08\uD1B5)"
-  - id: Trash
-    module: {fileID: 2504881746386014823, guid: 746745a9abd3d4b4ba4c3e811b83359b, type: 3}
+  - id: Empty_R1C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 1
     column: 3
     rotation: 0
@@ -33,7 +33,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uC4F0\uB808\uAE30\uC7A5 (\uAE30\uB2A5 \uBBF8\uC815)"
+    content: "\uBE48 \uACF5\uAC04"
   - id: In1
     module: {fileID: 5740824032745028593, guid: 8e547ddb107c7634991b1d8e5a618413, type: 3}
     row: 4
@@ -74,16 +74,6 @@ MonoBehaviour:
     cost: 100
     unlockWith: 
     content: "B\uBCF4\uAD00 (B\uC0AC \uC120\uBC18)"
-  - id: Ret1
-    module: {fileID: 3080453124129573179, guid: aa607e879dcaf664eb00ce8ef069554c, type: 3}
-    row: 2
-    column: 3
-    rotation: 0
-    isStartArea: 0
-    unlockLevel: 2
-    cost: 150
-    unlockWith: 
-    content: "\uBC18\uD488 1 (\uAC80\uC218)"
   - id: StoreC
     module: {fileID: 6132962087463957709, guid: e989b06427aa505448f3822662a2ca4c, type: 3}
     row: 4
@@ -134,16 +124,6 @@ MonoBehaviour:
     cost: 400
     unlockWith: 
     content: "\uC0C1\uCC28\uC7A5 2 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
-  - id: Ret2
-    module: {fileID: 3080453124129573179, guid: aa607e879dcaf664eb00ce8ef069554c, type: 3}
-    row: 3
-    column: 2
-    rotation: 0
-    isStartArea: 0
-    unlockLevel: 6
-    cost: 450
-    unlockWith: 
-    content: "\uBC18\uD488 2 (\uAC80\uC218)"
   - id: Out3
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
     row: 3

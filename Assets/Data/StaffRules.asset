@@ -34,17 +34,26 @@ MonoBehaviour:
   baseMoveSpeed: 2.5
   moveSpeedPerPoint: 0.2
   pickInterval: 0.25
+  forkliftCarry: 4
   interactionDelay: 0.5
   workIdleTimeout: 0.5
   thinkInterval: 0.25
+  maxThinksPerFrame: 15
+  idleThinkMultiplier: 4
   crowdPenalty: 4
   standSpacing: 0.5
   zoneEdgeMargin: 0.3
   waitOffset: 0.6
   waitSpacing: 0.6
   candidateCount: 3
+  candidateRefreshSeconds: 1800
+  manualRefreshCost: 20
+  manualRefreshCostStep: 10
   hireCostPerStat: 15
   wagePerStat: 4
+  forkliftHireBonus: 300
+  costumeChance: 0.1
   unloadColor: {r: 0.95, g: 0.55, b: 0.15, a: 1}
   sortColor: {r: 0.15, g: 0.75, b: 0.75, a: 1}
   pickColor: {r: 0.55, g: 0.35, b: 0.8, a: 1}
+  forkliftColor: {r: 0.95, g: 0.8, b: 0.15, a: 1}

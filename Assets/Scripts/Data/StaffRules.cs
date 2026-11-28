@@ -4,7 +4,7 @@ using UnityEngine;
 namespace APC.Data
 {
     /// <summary>알바 직무 5개 (GDD 11.3). 하차 = 트럭 → 하차 칸 공간, 보관(Sort) = 공간 → 선반, 상차(Pick) = 선반 → 상차 트럭, 반품 = 반품 구역 (M13-12), 지게차 = D 가구만 (M11-8). 숫자 고정 — 끝에만 더한다.</summary>
-    public enum StaffRole { Unload, Sort, Pick, Returns, Forklift }
+    public enum StaffRole { Unload, Sort, Pick, Forklift = 4 } // 3 = 옛 반품 (M23-1 삭제, 2026-11-28) — 저장된 숫자를 지키려고 비워 둠
 
     /// <summary>알바 스탯 2종 (GDD 11.2). 각각 최소 1, 최대 5. 고용할 때 정해지고 바뀌지 않는다.</summary>
     [System.Serializable]
@@ -42,7 +42,6 @@ namespace APC.Data
         [SerializeField, Min(0.1f)] float baseMoveSpeed = 2.5f;
         [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율")] float moveSpeedPerPoint = 0.2f;
         [SerializeField, Min(0.01f), Tooltip("집기/내려놓기 간격 (초)")] float pickInterval = 0.25f;
-        [SerializeField, Min(1), Tooltip("반품 알바 적재 수 (스탯 무관, GDD 11.3 임시)")] int returnsCarry = 12;
         [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 (스탯 무관 고정, GDD 11.3 임시)")] int forkliftCarry = 4;
 
         [Header("작업")]
@@ -61,7 +60,9 @@ namespace APC.Data
 
         [Header("고용 (계약 PC 고용 탭)")]
         [SerializeField, Min(1), Tooltip("고용 탭 후보 수. 자동 교체 · [새로고침]으로 다시 뽑는다")] int candidateCount = 3;
-        [SerializeField, Min(1f), Tooltip("후보 자동 교체 간격 (초, 임시). 파트와 따로 흐르고 팝업이 열려 있어도 멈추지 않는다 (일시정지에서만 멈춤)")] float candidateRefreshSeconds = 180f;
+        [SerializeField, Min(1f), Tooltip("후보 자동 교체 간격 (초). 엑셀 = 실제 30분 (M23-3). 파트와 따로 흐르고 팝업이 열려 있어도 멈추지 않는다 (일시정지에서만 멈춤)")] float candidateRefreshSeconds = 1800f;
+        [SerializeField, Min(0), Tooltip("수동 [새로고침] 첫 가격 (M23-3, 엑셀 예시 ₩20 임시)")] int manualRefreshCost = 20;
+        [SerializeField, Min(0), Tooltip("수동 [새로고침]을 누를 때마다 오르는 가격 (엑셀 예시 +₩10 임시). 자동 교체 때 처음 가격으로")] int manualRefreshCostStep = 10;
 
         [Header("비용")]
         [SerializeField, Min(0)] int hireCostPerStat = 15;
@@ -75,11 +76,13 @@ namespace APC.Data
         [SerializeField] Color unloadColor = new(0.95f, 0.55f, 0.15f);
         [SerializeField] Color sortColor = new(0.15f, 0.75f, 0.75f);
         [SerializeField] Color pickColor = new(0.55f, 0.35f, 0.8f);
-        [SerializeField] Color returnsColor = new(0.85f, 0.3f, 0.45f);
         [SerializeField] Color forkliftColor = new(0.95f, 0.8f, 0.15f);
 
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;
+
+        /// <summary>이번 자동 교체 주기에 수동 새로고침을 count번 했을 때 다음 가격.</summary>
+        public int GetManualRefreshCost(int count) => manualRefreshCost + manualRefreshCostStep * count;
         public int StatMin => statMin;
         public int StatMax => statMax;
         public float PickInterval => pickInterval;
@@ -105,13 +108,8 @@ namespace APC.Data
         /// <summary>이동 속도 = 기본 × (1 + 증가율 × (이동 속도 − 1))</summary>
         public float GetMoveSpeed(int moveSpeed) => baseMoveSpeed * (1f + moveSpeedPerPoint * (moveSpeed - statMin));
 
-        /// <summary>그 직무의 최대 적재 수: 반품 · 지게차는 고정, 나머지는 적재량 스탯 (GDD 11.2 · 11.3).</summary>
-        public int GetCarry(StaffRole role, int carry) => role switch
-        {
-            StaffRole.Returns => returnsCarry,
-            StaffRole.Forklift => forkliftCarry,
-            _ => GetCarryCapacity(carry),
-        };
+        /// <summary>그 직무의 최대 적재 수: 지게차는 고정, 나머지는 적재량 스탯 (GDD 11.2 · 11.3).</summary>
+        public int GetCarry(StaffRole role, int carry) => role == StaffRole.Forklift ? forkliftCarry : GetCarryCapacity(carry);
 
         /// <summary>고용금 = 스탯 총합 × 계수 (+ 지게차 추가금, GDD 9.4).</summary>
         public int GetHireCost(StaffRole role, int statTotal) => statTotal * hireCostPerStat + (role == StaffRole.Forklift ? forkliftHireBonus : 0);
@@ -122,8 +120,7 @@ namespace APC.Data
             StaffRole.Unload => unloadColor,
             StaffRole.Sort => sortColor,
             StaffRole.Pick => pickColor,
-            StaffRole.Forklift => forkliftColor,
-            _ => returnsColor,
+            _ => forkliftColor,
         };
 
         /// <summary>스탯 생성 (GDD 11.2): 총합을 가중치로 뽑고, 두 스탯을 최소값에서 시작해 남은 포인트를 무작위로 나눈다 (스탯당 최대값까지).</summary>
