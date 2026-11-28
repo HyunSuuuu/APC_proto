@@ -17,24 +17,22 @@ namespace APC.Core
 
     /// <summary>
     /// 플레이어 업그레이드 단계 (사무실 업그레이드 책상, GDD 5.1 · 9.4). 단계 0 = 기본값(PlayerConfig).
-    /// 다음 단계는 레벨이 되고 **보유 재화**가 충분할 때만 산다 (저금통 돈은 못 씀). 사면 XP (`XpPurchase`).
+    /// 다음 단계는 레벨(= 누적 번 돈 단계, M23-4)이 되고 **보유 재화**가 충분할 때만 산다 (저금통 돈은 못 씀).
     /// </summary>
     public sealed class PlayerUpgrades : IDisposable
     {
         readonly PlayerConfig config;
         readonly Wallet wallet;
         readonly LevelProgress level;
-        readonly int xpPurchase;
         readonly ReactiveProperty<int> carryStep = new(0);
         readonly ReactiveProperty<int> speedStep = new(0);
         readonly ReactiveProperty<int> truckStep = new(0);
 
-        public PlayerUpgrades(PlayerConfig config, Wallet wallet, LevelProgress level, int xpPurchase)
+        public PlayerUpgrades(PlayerConfig config, Wallet wallet, LevelProgress level)
         {
             this.config = config;
             this.wallet = wallet;
             this.level = level;
-            this.xpPurchase = xpPurchase;
         }
 
         public ReadOnlyReactiveProperty<int> CarryStep => carryStep;
@@ -76,7 +74,6 @@ namespace APC.Core
             TryGetNext(kind, out var next);
             if (!wallet.TrySpend(next.cost)) return false;
             Step(kind).Value++;
-            level.AddXp(xpPurchase);
             return true;
         }
 

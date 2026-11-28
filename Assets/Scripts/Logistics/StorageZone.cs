@@ -17,55 +17,24 @@ namespace APC.Logistics
 
         protected override void Receive(Cargo cargo, Interactor who) => storage.Store(cargo);
 
-        /// <summary>반품 선반에서 하나도 못 넣었을 때 (플레이어만, GDD 5.3): 반품 상자인데 꽉 찼으면 '가득', 그 밖의 상자면 '넣을 수 없음'. 선반에서 꺼낸 상자는 세지 않는다.</summary>
-        protected override void OnNothingDropped(Interactor who)
-        {
-            if (storage.Kind != StorageKind.Returns && storage.Kind != StorageKind.RepackInput) return;
-            var returns = false;
-            var other = false;
-            foreach (var cargo in who.Stack.Items)
-            {
-                if (cargo.Origin == CargoOrigin.Shelf) continue;
-                if (cargo.State == CargoState.Return) returns = true;
-                else other = true;
-            }
-            if (returns) Notice(who, storage.CountLabel, LabelPosition, "가득");
-            else if (other) NoticeCannotDrop(who, LabelPosition);
-        }
-
         protected override CargoOrigin GiveOrigin => storage.Kind switch
         {
-            StorageKind.Trash => CargoOrigin.Trash,
-            StorageKind.Returns => CargoOrigin.ReturnPallet,
             StorageKind.Pallet => CargoOrigin.Unscanned, // 하차 칸 공간 = 미분류만 줌 (SharedStorage.OriginOnTake와 같게 — 다르면 작업 고정에 걸려 1개만 집힘)
+            StorageKind.Loading => CargoOrigin.Loading, // 중간 공간 → 트럭 (M24-3)
             _ => CargoOrigin.Storage,
         };
 
-        protected override bool IgnoresCarryCapacity => storage.Kind == StorageKind.Trash;
-
-        public override bool HasCargoFor(Interactor who) => CanCarryMoreTrash(who) && storage.HasCargoForShelves(who, this);
-
-        /// <summary>쓰레기는 도구와 상관없이 최대 `trashCarryMax`(12)개까지 든다 (GDD 7.9). 쓰레기 출력이 아니면 항상 true.</summary>
-        bool CanCarryMoreTrash(Interactor who)
-        {
-            if (storage.Kind != StorageKind.Trash || who.Stack == null) return true;
-            var carried = 0;
-            foreach (var cargo in who.Stack.Items)
-            {
-                if (cargo.State == CargoState.Trash) carried++;
-            }
-            return carried < Core.GameManager.Instance.Database.Logistics.TrashCarryMax;
-        }
+        public override bool HasCargoFor(Interactor who) => storage.HasCargoForShelves(who, this);
 
         protected override bool TryGive(Interactor who, out Cargo cargo)
         {
             cargo = null;
             if (HoldsPick(who)) return false; // 내려놓기 → 스캔 → 집기 (GDD 7.2a)
-            cargo = CanCarryMoreTrash(who) ? storage.TakeForShelves(who, this) : null;
+            cargo = storage.TakeForShelves(who, this);
             // 상자는 있는데 하나도 못 집음 (플레이어만): 스캔 팔레트 = 그 색 선반이 다 참(GDD 7.3), 하차 칸 공간 = 스캔 팔레트가 다 참
             if (cargo == null && storage.Count.CurrentValue > 0)
             {
-                if (storage.Kind == StorageKind.Scan) Notice(who, storage.CountLabel, LabelPosition, "선반 가득");
+                if (storage.Kind == StorageKind.Sorted) Notice(who, storage.CountLabel, LabelPosition, "선반 가득"); // 분류대 (M24-2)
                 else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "스캔 팔레트 가득");
             }
             return cargo != null;
@@ -158,7 +127,7 @@ namespace APC.Logistics
                 scanProgress = Mathf.Min(1f, scanElapsed / Mathf.Max(0.05f, scanBoxes * config.ScanSecondsPerBox));
                 if (scanProgress >= 1f)
                 {
-                    storage.RevealUnsorted();
+                    storage.RevealUnsorted(scanner.Accuracy);
                     ScanCount++;
                     scanner = null;
                     scanProgress = 0f;

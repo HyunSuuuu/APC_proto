@@ -46,8 +46,6 @@ namespace APC.Data
         [SerializeField, Min(0), Tooltip("알바 스탯 1포인트가 하루(1 · 2파트)에 버는 돈 — 오프라인 계산용 `임시`. 월급은 StaffRules.wagePerStat")] int offlineIncomePerStat = 10;
         [SerializeField, Tooltip("2번 모드(서버 시간)가 시각을 받아올 주소. 응답의 Date 헤더를 쓴다 (임시 — 뒤끝 · Firebase로 교체)")] string offlineTimeUrl = "https://www.google.com";
 
-        [Header("경험치 — 해금 · 업그레이드로만 얻는다 (GDD 10.1, 2026-11-14)")]
-        [SerializeField, Min(0), Tooltip("모듈 해금 발판 · 업그레이드 1번")] int xpPurchase = 3;
 
         public int StartingCash => startingCash;
 
@@ -71,7 +69,6 @@ namespace APC.Data
         public int IdleBonusPerUnit => idleBonusPerUnit;
         public float IdleCheckInterval => idleCheckInterval;
         public float IdleConfirmSeconds => idleConfirmSeconds;
-        public int XpPurchase => xpPurchase;
         public float OfflineMaxHours => offlineMaxHours;
         public float OfflineMinSeconds => offlineMinSeconds;
         public int OfflineIncomePerStat => offlineIncomePerStat;

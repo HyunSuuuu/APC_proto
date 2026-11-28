@@ -4,7 +4,10 @@ using R3;
 
 namespace APC.Core
 {
-    /// <summary>레벨 · 경험치 (GDD 10.1, 10.2).</summary>
+    /// <summary>
+    /// 레벨 (GDD 10.1, 10.2). **M23-4 (2026-11-28)**: XP 대신 **누적으로 번 돈**(`Wallet.Earned`, GameManager가 연결)이 쌓여 단계가 오른다 —
+    /// 이름(Xp · XpToNext)은 그대로 두고 단위만 ₩. 해금(발판 · 회사 · B책상 · 업그레이드 · 최대 알바)은 이 단계를 그대로 본다 (M28에서 다시 정리).
+    /// </summary>
     public sealed class LevelProgress : IDisposable
     {
         readonly LevelTable table;

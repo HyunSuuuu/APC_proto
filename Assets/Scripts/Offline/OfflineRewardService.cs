@@ -53,10 +53,16 @@ namespace APC.Offline
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
 
+        /// <summary>
+        /// 꺼 둠 (M23-2, 2026-11-28): 콘텐츠 기획 엑셀에 없고 새 시간 체계(하루 3파트 · 영수증, M26)와 맞지 않는다. 코드는 남긴다.
+        /// 다시 쓰려면 true로 — 하루 진행 · 지출까지 계산하도록 고쳐야 한다.
+        /// </summary>
+        public static bool Enabled = false;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
-            if (Instance != null || GameManager.Instance == null) return;
+            if (!Enabled || Instance != null || GameManager.Instance == null) return;
             new GameObject(nameof(OfflineRewardService)).AddComponent<OfflineRewardService>();
         }
 

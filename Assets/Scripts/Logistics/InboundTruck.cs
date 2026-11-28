@@ -246,10 +246,8 @@ namespace APC.Logistics
             countLabel.transform.DOKill(true);
             countLabel.transform.DOPunchScale(Vector3.one * 0.25f, 0.2f, 6, 0.5f);
 
-            // 반품 구역이 열린 뒤엔 일정 확률로 찌그러진 상자 (GDD 7.7). 품목(색)은 그대로 — 재포장하면 같은 색 일반 상자
-            // 일반 트럭 = 미분류 상자 — 찌그러짐은 스캔할 때 정한다 (GDD 7.2a)
-            var isReturn = !Golden && Company != null && SharedStorage.ReturnsOpen && Random.value < Core.GameManager.Instance.Database.Logistics.ReturnChance;
-            var cargo = CargoPool.Instance.Spawn(item, Golden ? CargoState.Gold : isReturn ? CargoState.Return : CargoState.Normal, null, cargoExit.position);
+            // 일반 트럭 = 미분류 상자 — 색은 스캔할 때 정한다 (GDD 7.2a)
+            var cargo = CargoPool.Instance.Spawn(item, Golden ? CargoState.Gold : CargoState.Normal, null, cargoExit.position);
             cargo.Origin = CargoOrigin.Truck;
             if (Company == null && !Golden) cargo.MarkUnsorted();
             return cargo;

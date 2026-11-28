@@ -53,14 +53,14 @@ namespace APC.Staff
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
-    /// 후보는 자동 교체 타이머(StaffRules.CandidateRefreshSeconds)가 0이 될 때마다, 그리고 고용 탭 [새로고침]으로 다시 뽑는다. 고용금은 보유 재화에서만 낸다.
+    /// 후보는 자동 교체 타이머(StaffRules.CandidateRefreshSeconds, 30분)가 0이 될 때마다, 그리고 고용 탭 [새로고침](유료, 누를수록 비싸짐 · 자동 교체 때 초기화, M23-3)으로 다시 뽑는다. 고용금은 보유 재화에서만 낸다.
     /// 자동 교체 타이머는 1파트가 시작된 뒤부터 파트와 따로 흐르고, 팝업이 열려 있어도 실제 시간으로 줄어든다 (일시정지에서만 멈춤, 2026-11-26).
     /// </summary>
     public sealed class StaffService : MonoBehaviour
     {
         public static StaffService Instance { get; private set; }
 
-        static readonly StaffRole[] Roles = { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Returns, StaffRole.Forklift };
+        static readonly StaffRole[] Roles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
 
         [SerializeField] StaffWorker workerPrefab;
 
@@ -70,6 +70,7 @@ namespace APC.Staff
         readonly Subject<Unit> workersChanged = new();
         int hireCount; // 알바 번호 (해고해도 다시 쓰지 않음)
         float refreshRemaining = -1f; // 후보 자동 교체까지 (초). 음수 = 아직 시작 안 함 (1파트 전)
+        int manualRefreshes; // 이번 자동 교체 주기에 수동 새로고침한 횟수 (가격 계산)
 
         /// <summary>고용 순서대로 (시급 지급 순서, GDD 11.7).</summary>
         public IReadOnlyList<StaffWorker> Workers => workers;
@@ -86,6 +87,18 @@ namespace APC.Staff
 
         /// <summary>후보 자동 교체까지 남은 초. 음수 = 아직 시작 안 함 (1파트 전).</summary>
         public float CandidateRefreshRemaining => refreshRemaining;
+
+        /// <summary>지금 수동 [새로고침] 가격.</summary>
+        public int ManualRefreshCost => GameManager.Instance.Database.Staff.GetManualRefreshCost(manualRefreshes);
+
+        /// <summary>고용 탭 [새로고침]: 가격을 내고 후보를 새로 뽑는다. 돈이 모자라면 false (M23-3).</summary>
+        public bool TryManualRefresh()
+        {
+            if (!GameManager.Instance.Wallet.TrySpend(ManualRefreshCost)) return false;
+            manualRefreshes++;
+            RefreshCandidates();
+            return true;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
@@ -117,6 +130,7 @@ namespace APC.Staff
             refreshRemaining -= state == GameState.Popup ? Time.unscaledDeltaTime : Time.deltaTime;
             if (refreshRemaining > 0f) return;
             refreshRemaining += interval;
+            manualRefreshes = 0; // 자동 교체 때 수동 가격 초기화 (엑셀: 30분마다)
             RefreshCandidates();
         }
 
@@ -127,7 +141,7 @@ namespace APC.Staff
             workersChanged.Dispose();
         }
 
-        /// <summary>후보를 모두 새로 뽑는다 (파트 교체 · 고용 탭 [새로고침], 무료).</summary>
+        /// <summary>후보를 모두 새로 뽑는다 (자동 교체 · 수동 새로고침 · 디버그, 돈은 부르는 쪽이 낸다).</summary>
         public void RefreshCandidates()
         {
             var rules = GameManager.Instance.Database.Staff;
@@ -182,14 +196,9 @@ namespace APC.Staff
             return true;
         }
 
-        /// <summary>반품 직무는 반품 구역(Ret1), 지게차 직무는 D보관(StoreD)을 지은 뒤에 열린다 (GDD 11.3).</summary>
-        // shortcut: 첫 반품 구역 `Ret1` · `StoreD` id로만 본다 — 구역이 여러 종류가 되면 SiteGrid에서 Kind로 찾기
-        public bool IsRoleOpen(StaffRole role) => role switch
-        {
-            StaffRole.Returns => SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("Ret1"),
-            StaffRole.Forklift => SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD"),
-            _ => true,
-        };
+        /// <summary>지게차 직무는 D보관(StoreD)을 지은 뒤에 열린다 (GDD 11.3).</summary>
+        // shortcut: `StoreD` id로만 본다 — 구역이 여러 종류가 되면 SiteGrid에서 Kind로 찾기
+        public bool IsRoleOpen(StaffRole role) => role != StaffRole.Forklift || (SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD"));
 
         public int CountRole(StaffRole role)
         {

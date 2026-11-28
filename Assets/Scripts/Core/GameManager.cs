@@ -63,7 +63,8 @@ namespace APC.Core
             Instance = this;
             Wallet = new Wallet(database.Economy.StartingCash);
             Level = new LevelProgress(database.Levels);
-            Upgrades = new PlayerUpgrades(database.Player, Wallet, Level, database.Economy.XpPurchase);
+            Wallet.Earned.Subscribe(Level.AddXp).AddTo(this); // 레벨 = 누적으로 번 돈 (M23-4, 콘텐츠 기획 엑셀 — XP 삭제)
+            Upgrades = new PlayerUpgrades(database.Player, Wallet, Level);
             ApplyState();
         }
 

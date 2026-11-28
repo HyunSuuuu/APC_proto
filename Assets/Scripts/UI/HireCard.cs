@@ -44,11 +44,11 @@ namespace APC.UI
             avatar.color = rules.GetRoleColor(candidate.Role);
             avatarLabel.text = RoleName(candidate.Role).Substring(0, 1);
             avatarLabel.gameObject.SetActive(candidate.Role != StaffRole.Forklift);
-            var fixedCarry = candidate.Role is StaffRole.Returns or StaffRole.Forklift; // 반품 · 지게차는 스탯 무관
-            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}  <size=75%>({rules.GetMoveSpeed(stats.moveSpeed):0.0} m/s)</size>";
+            var fixedCarry = candidate.Role == StaffRole.Forklift; // 지게차는 스탯 무관
+            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}  <size=75%>({rules.GetMoveSpeed(stats.moveSpeed):0.0} m/s · 정확도 {stats.accuracy}%)</size>";
             carryLabel.text = fixedCarry
                 ? $"적재  <size=75%>({rules.GetCarry(candidate.Role, stats.carry)}개 고정)</size>"
-                : $"적재량  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개)</size>";
+                : $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개 · 스트레스 {stats.stressMax})</size>";
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
             SetBar(carryBar, fixedCarry ? 1f : (float)stats.carry / rules.StatMax);
             statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
@@ -67,9 +67,10 @@ namespace APC.UI
         public static string RoleName(StaffRole role) => role switch
         {
             StaffRole.Unload => "하차",
-            StaffRole.Sort => "보관",
+            StaffRole.Sort => "운반",
             StaffRole.Pick => "상차",
-            StaffRole.Returns => "반품",
+            StaffRole.Scan => "스캔",
+            StaffRole.Inspect => "검수",
             _ => "지게차",
         };
 

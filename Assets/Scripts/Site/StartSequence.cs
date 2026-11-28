@@ -138,7 +138,6 @@ namespace APC.Site
             var position = id == null ? grid.CellCenter(doorCell) + firstPadOffset : CellOf(id);
             pad = Instantiate(prefab, position, Quaternion.identity, transform);
             pad.name = $"StartPad_{step}";
-            pad.RewardXp = false;
             pad.Setup(id, StepTitles[step], GameManager.Instance.Database.Economy.StartBuildCost(step));
             pad.Purchased += OnPadPurchased;
             FacilityPop.Play(pad.transform);

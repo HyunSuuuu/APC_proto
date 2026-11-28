@@ -53,7 +53,7 @@ namespace APC.Controls
         {
             foreach (var pointer in PointerInput.Active)
             {
-                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position)) continue;
+                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position) || StaffDragger.ClaimsPointer(pointer.Id)) continue; // 알바 끌기가 먼저 (M24-5)
 
                 pointerId = pointer.Id;
                 origin = pointer.Position;
