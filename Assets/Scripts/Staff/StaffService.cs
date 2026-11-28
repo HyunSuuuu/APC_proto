@@ -60,7 +60,7 @@ namespace APC.Staff
     {
         public static StaffService Instance { get; private set; }
 
-        static readonly StaffRole[] Roles = { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+        static readonly StaffRole[] Roles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
 
         [SerializeField] StaffWorker workerPrefab;
 

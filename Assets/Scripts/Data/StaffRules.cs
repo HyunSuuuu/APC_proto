@@ -4,21 +4,30 @@ using UnityEngine;
 namespace APC.Data
 {
     /// <summary>알바 직무 5개 (GDD 11.3). 하차 = 트럭 → 하차 칸 공간, 보관(Sort) = 공간 → 선반, 상차(Pick) = 선반 → 상차 트럭, 반품 = 반품 구역 (M13-12), 지게차 = D 가구만 (M11-8). 숫자 고정 — 끝에만 더한다.</summary>
-    public enum StaffRole { Unload, Sort, Pick, Forklift = 4 } // 3 = 옛 반품 (M23-1 삭제, 2026-11-28) — 저장된 숫자를 지키려고 비워 둠
+    // Sort = 운반 · Pick = 상차 (이름은 옛 그대로, M24-4). 3 = 옛 반품 (M23-1 삭제) — 저장된 숫자를 지키려고 비워 둠
+    public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5 }
 
-    /// <summary>알바 스탯 2종 (GDD 11.2). 각각 최소 1, 최대 5. 고용할 때 정해지고 바뀌지 않는다.</summary>
+    /// <summary>
+    /// 알바 스탯 4종 (M24-6, 콘텐츠 기획 엑셀): 이동속도 · 힘(필드 이름은 옛 `carry`, 1~10 = 한 번에 드는 상자 수) · 정확도(80~100%, 스캔 오분류 M25) · 스트레스 최대치(M27).
+    /// 고용할 때 정해지고 바뀌지 않는다 (스탯 성장은 다음 버전). 음수 불가.
+    /// </summary>
     [System.Serializable]
     public struct StaffStats
     {
         public int moveSpeed;
         public int carry;
+        public int accuracy;
+        public int stressMax;
 
-        public StaffStats(int moveSpeed, int carry)
+        public StaffStats(int moveSpeed, int carry, int accuracy = 100, int stressMax = 100)
         {
             this.moveSpeed = moveSpeed;
             this.carry = carry;
+            this.accuracy = accuracy;
+            this.stressMax = stressMax;
         }
 
+        /// <summary>고용금 · 시급 계산용 = 이동속도 + 힘 (정확도 · 스트레스는 넣지 않음 `임시`).</summary>
         public int Total => moveSpeed + carry;
     }
 
@@ -26,21 +35,16 @@ namespace APC.Data
     [CreateAssetMenu(menuName = "APC/Data/Staff Rules", fileName = "StaffRules")]
     public sealed class StaffRules : ScriptableObject
     {
-        [Header("스탯 생성 (GDD 11.2)")]
-        [SerializeField, Tooltip("스탯 총합과 확률 가중치 (가운데 값일수록 높게)")]
-        List<WeightedInt> statTotalWeights = new()
-        {
-            new WeightedInt(2, 5), new WeightedInt(3, 10), new WeightedInt(4, 20), new WeightedInt(5, 25),
-            new WeightedInt(6, 20), new WeightedInt(7, 12), new WeightedInt(8, 8),
-        };
+        [Header("스탯 생성 (M24-6: 힘 · 이동 1~10, 낮은 값이 더 자주)")]
         [SerializeField, Min(1)] int statMin = 1;
-        [SerializeField, Min(1)] int statMax = 5;
+        [SerializeField, Min(1)] int statMax = 10;
+        [SerializeField, Range(0, 100), Tooltip("정확도 최소 (%) — 엑셀 80~100")] int accuracyMin = 80;
+        [SerializeField, Range(1, 200), Tooltip("스트레스 최대치 범위 (M27 임시)")] int stressMaxMin = 50;
+        [SerializeField, Range(1, 200)] int stressMaxMax = 100;
 
         [Header("스탯 효과")]
-        [SerializeField, Min(1)] int baseCarry = 2;
-        [SerializeField, Min(0), Tooltip("적재량 1포인트당 최대 적재 수 증가")] int carryPerPoint = 1;
         [SerializeField, Min(0.1f)] float baseMoveSpeed = 2.5f;
-        [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율")] float moveSpeedPerPoint = 0.2f;
+        [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율 (0.111 = 10에서 약 2배)")] float moveSpeedPerPoint = 0.111f;
         [SerializeField, Min(0.01f), Tooltip("집기/내려놓기 간격 (초)")] float pickInterval = 0.25f;
         [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 (스탯 무관 고정, GDD 11.3 임시)")] int forkliftCarry = 4;
 
@@ -77,6 +81,7 @@ namespace APC.Data
         [SerializeField] Color sortColor = new(0.15f, 0.75f, 0.75f);
         [SerializeField] Color pickColor = new(0.55f, 0.35f, 0.8f);
         [SerializeField] Color forkliftColor = new(0.95f, 0.8f, 0.15f);
+        [SerializeField] Color scanColor = new(0.3f, 0.6f, 0.95f);
 
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;
@@ -102,8 +107,8 @@ namespace APC.Data
 
         public bool RollCostume() => ForceCostume || Random.value < costumeChance;
 
-        /// <summary>최대 적재 수 = 기본 + 증가 × (적재량 − 1)</summary>
-        public int GetCarryCapacity(int carry) => baseCarry + carryPerPoint * (carry - statMin);
+        /// <summary>최대 적재 수 = 힘 그대로 (M24-6, 엑셀 '한 번에 드는 상자 수').</summary>
+        public int GetCarryCapacity(int carry) => Mathf.Max(1, carry);
 
         /// <summary>이동 속도 = 기본 × (1 + 증가율 × (이동 속도 − 1))</summary>
         public float GetMoveSpeed(int moveSpeed) => baseMoveSpeed * (1f + moveSpeedPerPoint * (moveSpeed - statMin));
@@ -120,37 +125,24 @@ namespace APC.Data
             StaffRole.Unload => unloadColor,
             StaffRole.Sort => sortColor,
             StaffRole.Pick => pickColor,
+            StaffRole.Scan => scanColor,
             _ => forkliftColor,
         };
 
-        /// <summary>스탯 생성 (GDD 11.2): 총합을 가중치로 뽑고, 두 스탯을 최소값에서 시작해 남은 포인트를 무작위로 나눈다 (스탯당 최대값까지).</summary>
-        public StaffStats RollStats()
-        {
-            var total = Mathf.Clamp(RollTotal(), statMin * 2, statMax * 2);
-            var stats = new StaffStats(statMin, statMin);
-            for (var left = total - statMin * 2; left > 0; left--)
-            {
-                var toSpeed = stats.carry >= statMax || (stats.moveSpeed < statMax && Random.value < 0.5f);
-                if (toSpeed) stats.moveSpeed++;
-                else stats.carry++;
-            }
-            Debug.Assert(stats.Total == total && stats.moveSpeed <= statMax && stats.carry <= statMax, "[StaffRules] 스탯 생성 오류");
-            return stats;
-        }
+        /// <summary>스탯 생성 (M24-6): 힘 · 이동은 1~10 중 낮은 값일수록 자주(가중치 = 11 − 값), 정확도 80~100, 스트레스 최대치 범위 안 무작위.</summary>
+        public StaffStats RollStats() => new(RollLow(), RollLow(), Random.Range(accuracyMin, 101), Random.Range(stressMaxMin, stressMaxMax + 1));
 
-        int RollTotal()
+        int RollLow()
         {
-            var sum = 0;
-            foreach (var w in statTotalWeights) sum += Mathf.Max(0, w.weight);
-            if (sum <= 0) return statMin * 2;
-
+            var span = statMax - statMin + 1;
+            var sum = span * (span + 1) / 2; // 가중치 span, span−1, …, 1
             var roll = Random.Range(0, sum);
-            foreach (var w in statTotalWeights)
+            for (var v = 0; v < span; v++)
             {
-                roll -= Mathf.Max(0, w.weight);
-                if (roll < 0) return w.value;
+                roll -= span - v;
+                if (roll < 0) return statMin + v;
             }
-            return statTotalWeights[^1].value;
+            return statMin;
         }
     }
 }

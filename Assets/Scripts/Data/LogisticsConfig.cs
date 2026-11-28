@@ -7,7 +7,8 @@ namespace APC.Data
     public sealed class LogisticsConfig : ScriptableObject
     {
         [Header("보관")]
-        [SerializeField, Min(1), Tooltip("하차 칸 상자 두는 공간 용량 (하차 칸마다 따로, GDD 7.2 임시)")] int sharedStorageCapacity = 10;
+        [SerializeField, Min(1), Tooltip("하차 칸 상자 두는 공간(하차 팔레트) 용량 (하차 칸마다 따로, 엑셀 10)")] int sharedStorageCapacity = 10;
+        [SerializeField, Min(0.02f), Tooltip("정차한 하차 트럭이 하차 팔레트에 상자를 쏟는 간격 (초, M24-1 임시). 팔레트가 차면 기다렸다 마저 쏟는다")] float truckDumpInterval = 0.15f;
         [SerializeField, Min(1), Tooltip("보관 구역 하나 용량 (선반 4개 통합, GDD 7.3 M20-2, 1단계 24). 팔레트 랙은 ShelfSlot.capacity")] int shelfCapacity = 24;
         [SerializeField, Min(0), Tooltip("선반 단계마다 모델 1개당 늘어나는 칸 (GDD 7.3) → 구역 24 · 32 · 40, 랙 16 · 24 · 32")] int shelfStageStepPerModel = 2;
 
@@ -44,7 +45,9 @@ namespace APC.Data
         [SerializeField, Tooltip("설치 상태 격자 · 미리보기 재질 (정점 색 · 반투명, Sprites/Default)")] Material beltOverlayMaterial;
 
         [Header("하차 스캔 (GDD 6.3 · 7.2a, M17-4)")]
-        [SerializeField, Min(1), Tooltip("스캔 모듈 팔레트 용량 (2026-11-24 — 스캔은 스캔 모듈에서만, 임시)")] int scanPalletCapacity = 10;
+        [SerializeField, Min(1), Tooltip("스캔 작업대(스캔 모듈 가운데) 용량 — 스캔 전 미분류 상자 (2026-11-24, 임시)")] int scanPalletCapacity = 10;
+        [SerializeField, Min(1), Tooltip("스캔 구역 모서리 색별 분류대 하나 용량 (M24-2 임시)")] int sortPalletCapacity = 8;
+        [SerializeField, Min(1), Tooltip("상차 구역 '상자를 갖고 가는 공간' 용량 (M24-3, 엑셀 10)")] int loadingSpaceCapacity = 10;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
         [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
@@ -76,6 +79,8 @@ namespace APC.Data
         public string ScanBubbleText => scanBubbleText;
         public float ScanIndicatorHeight => scanIndicatorHeight;
         public int ScanPalletCapacity => scanPalletCapacity;
+        public int SortPalletCapacity => sortPalletCapacity;
+        public int LoadingSpaceCapacity => loadingSpaceCapacity;
 
         public float BeltCellSize => beltCellSize;
         public float BeltCellsPerSecond => beltCellsPerSecond;
@@ -92,6 +97,7 @@ namespace APC.Data
         public Material BeltOverlayMaterial => beltOverlayMaterial;
 
         public int SharedStorageCapacity => sharedStorageCapacity;
+        public float TruckDumpInterval => truckDumpInterval;
         public int ShelfCapacity => shelfCapacity;
         public int ShelfStageStepPerModel => shelfStageStepPerModel;
         public float TruckReverseDuration => truckReverseDuration;

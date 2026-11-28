@@ -223,6 +223,7 @@ namespace APC.Debugging
             if (GUILayout.Button("Unload", buttonStyle)) staff.Spawn(StaffRole.Unload);
             if (GUILayout.Button("Sort", buttonStyle)) staff.Spawn(StaffRole.Sort);
             if (GUILayout.Button("Pick", buttonStyle)) staff.Spawn(StaffRole.Pick);
+            if (GUILayout.Button("Scan", buttonStyle)) staff.Spawn(StaffRole.Scan);
             if (GUILayout.Button("Forklift", buttonStyle)) staff.Spawn(StaffRole.Forklift);
             GUILayout.EndHorizontal();
             // 스트레스 테스트: 고른 직무(여러 개)를 돌아가며 섞어 100명 한 번에 (고용금 · 최대 인원 무시, 2026-11-25)
@@ -261,8 +262,8 @@ namespace APC.Debugging
             if (staff.Workers.Count > ListMax) GUILayout.Label($"... +{staff.Workers.Count - ListMax}", labelStyle);
         }
 
-        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
-        readonly bool[] stressPick = { true, true, true, false }; // 기본 = 하차 · 분류 · 피킹 (지게차는 D보관을 지어야 일함)
+        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+        readonly bool[] stressPick = { true, true, true, true, false }; // 기본 = 하차 · 스캔 · 운반 · 상차 (지게차는 D보관을 지어야 일함)
 
         /// <summary>파트 테스트: 남은 시간 · 출발 대수, 파트 즉시 종료 (정산 팝업).</summary>
         void DrawPart()

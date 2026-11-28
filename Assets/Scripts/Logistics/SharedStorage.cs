@@ -15,8 +15,14 @@ namespace APC.Logistics
 
         // 1~5 = 옛 반품 팔레트 · 재포장 상자 팔레트 · (검수 출력) · 재포장 입력 · 쓰레기 출력 (M23-1 반품 · 쓰레기장 삭제, 2026-11-28) — 프리팹에 저장된 숫자를 지키려고 비워 둠
 
-        /// <summary>스캔 모듈 팔레트 (2026-11-24): 하차 칸 공간에서 온 미분류 상자를 받고, 여기서 스캔해 색이 정해진 상자를 선반으로 준다.</summary>
+        /// <summary>스캔 작업대 (스캔 모듈 가운데, 2026-11-24 · M24-2): 하차 칸 공간에서 온 미분류 상자를 받는다. 스캔해 색이 정해지면 그 색 분류대(Sorted)로 옮겨 간다.</summary>
         Scan = 6,
+
+        /// <summary>임시 분류대 (스캔 모듈 모서리, M24-2): `item` 색 상자만 스캔 작업대에서 자동으로 받고, 선반 빈자리만큼 준다 (운반 알바 · 플레이어).</summary>
+        Sorted = 7,
+
+        /// <summary>상차 구역 중간 공간 (M24-3, 엑셀 '상자를 갖고 가는 공간'): 선반에서 꺼낸 상자를 받고, 정차 트럭이 남은 만큼 상차 알바 · 플레이어에게 준다.</summary>
+        Loading = 8,
     }
 
     /// <summary>
@@ -26,6 +32,7 @@ namespace APC.Logistics
     public sealed class SharedStorage : MonoBehaviour, IBeltStart, IBeltEnd
     {
         [SerializeField] StorageKind kind = StorageKind.Pallet;
+        [SerializeField, Tooltip("분류대(Sorted)가 받는 색 품목 (M24-2). 다른 종류는 비워 둔다")] ItemDefinition item;
         [SerializeField] Transform pileRoot;
         [SerializeField, Tooltip("하차 칸 = 2 × 2 한 층(4개)씩 위로 쌓기 (2026-11-17)")] CargoGridLayout layout = new(2, 2, 0.6f, 0.5f);
         [SerializeField] TMP_Text countLabel;
@@ -82,7 +89,13 @@ namespace APC.Logistics
         void Start()
         {
             var config = GameManager.Instance.Database.Logistics;
-            capacity = kind == StorageKind.Scan ? config.ScanPalletCapacity : config.SharedStorageCapacity;
+            capacity = kind switch
+            {
+                StorageKind.Scan => config.ScanPalletCapacity,
+                StorageKind.Sorted => config.SortPalletCapacity,
+                StorageKind.Loading => config.LoadingSpaceCapacity,
+                _ => config.SharedStorageCapacity,
+            };
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
         }
 
@@ -99,6 +112,7 @@ namespace APC.Logistics
             {
                 StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && cargo.Home == this,
                 StorageKind.Scan => cargo.Origin == CargoOrigin.Unscanned, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
+                StorageKind.Loading => cargo.Origin == CargoOrigin.Shelf && cargo.State == CargoState.Normal, // 선반에서 꺼낸 상자 (M24-3)
                 _ => false,
             };
         }
@@ -146,6 +160,13 @@ namespace APC.Logistics
 
         public void Store(Cargo cargo)
         {
+            // 스캔 작업대에 색이 정해진 상자가 오면(스캔 완료 · 벨트 스캔 구역) 그 색 분류대로 (M24-2). 분류대가 없으면 작업대에 남김
+            if (kind == StorageKind.Scan && !cargo.Unsorted && cargo.State == CargoState.Normal && SortedFor(cargo.Item) is { } sorted)
+            {
+                sorted.pile.Add(cargo);
+                sorted.count.Value = sorted.pile.Count;
+                return;
+            }
             pile.Add(cargo);
             count.Value = pile.Count;
         }
@@ -166,7 +187,7 @@ namespace APC.Logistics
             return cargo;
         }
 
-        static CargoOrigin OriginOnTake(Cargo cargo) => cargo.Unsorted ? CargoOrigin.Unscanned : CargoOrigin.Storage;
+        CargoOrigin OriginOnTake(Cargo cargo) => cargo.Unsorted ? CargoOrigin.Unscanned : kind == StorageKind.Loading ? CargoOrigin.Loading : CargoOrigin.Storage;
 
         /// <summary>TakeForShelves로 꺼낼 화물이 있는가 (꺼내지 않음, 분류 알바용).</summary>
         public bool HasCargoForShelves(APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => FindForShelves(who, at) >= 0;
@@ -294,11 +315,12 @@ namespace APC.Logistics
             var room = warehouse.GetShelfFreeSpace(item) - Warehouse.CountCarried(item, CargoOrigin.Storage) - Warehouse.CountCarried(item, CargoOrigin.Shelf);
             foreach (var storage in Registered)
             {
-                if (storage.kind == StorageKind.Scan) room -= storage.CountOf(item); // 스캔 팔레트에 그 색으로 스캔돼 기다리는 상자
+                if (storage.kind is StorageKind.Scan or StorageKind.Sorted) room -= storage.CountOf(item); // 작업대 · 분류대에 그 색으로 스캔돼 기다리는 상자
             }
             // 벨트 스캔 구역에서 색이 정해져 스캔 팔레트로 가는 중인 상자 (M20-5)
-            room -= ConveyorBelt.CountOnBelts(b => b.End is SharedStorage { kind: StorageKind.Scan }, c => !c.Unsorted && c.Item == item && c.State == CargoState.Normal);
-            return room;
+            var onBelt = ConveyorBelt.CountOnBelts(b => b.End is SharedStorage { kind: StorageKind.Scan }, c => !c.Unsorted && c.Item == item && c.State == CargoState.Normal);
+            room -= onBelt;
+            return Mathf.Min(room, SortedFree(item) - onBelt); // 분류대 빈자리까지만 (M24-2)
         }
 
         /// <summary>
@@ -348,7 +370,50 @@ namespace APC.Logistics
                 cargo.Reveal(picked.Items[0], CargoState.Normal, delay);
                 revealed++;
             }
+            MoveRevealedToSorted();
             return revealed;
+        }
+
+        /// <summary>작업대에서 색이 정해진 상자를 그 색 분류대로 옮긴다 (M24-2). 분류대가 없는 색은 남긴다.</summary>
+        void MoveRevealedToSorted()
+        {
+            if (kind != StorageKind.Scan) return;
+            for (var i = pile.Count - 1; i >= 0; i--)
+            {
+                var cargo = pile.Items[i];
+                if (cargo.Unsorted || cargo.State != CargoState.Normal || SortedFor(cargo.Item) is not { } sorted) continue;
+                pile.RemoveAt(i);
+                sorted.pile.Add(cargo);
+                sorted.count.Value = sorted.pile.Count;
+            }
+            count.Value = pile.Count;
+        }
+
+        /// <summary>그 색 분류대 (자리 있는 것 먼저). 없으면 null.</summary>
+        static SharedStorage SortedFor(ItemDefinition item)
+        {
+            SharedStorage fallback = null;
+            foreach (var storage in Registered)
+            {
+                if (storage.kind != StorageKind.Sorted || storage.item != item) continue;
+                if (storage.pile.Count < storage.capacity) return storage;
+                fallback ??= storage;
+            }
+            return fallback;
+        }
+
+        /// <summary>그 색 분류대 빈자리 합. 분류대가 하나도 없으면 int.MaxValue (작업대에 남는다).</summary>
+        static int SortedFree(ItemDefinition item)
+        {
+            var free = 0;
+            var any = false;
+            foreach (var storage in Registered)
+            {
+                if (storage.kind != StorageKind.Sorted || storage.item != item) continue;
+                any = true;
+                free += storage.capacity - storage.pile.Count;
+            }
+            return any ? free : int.MaxValue;
         }
 
         /// <summary>색 가중치 비율로 무작위, 남은 빈자리 ≥ 1인 색만.</summary>
@@ -375,10 +440,42 @@ namespace APC.Logistics
         /// 이 화물을 지금 내줘도 되는가. 하차 칸 공간 = 미분류 상자만, 스캔 팔레트에 자리가 있을 때 (스캔은 스캔 모듈에서만, 2026-11-24).
         /// 그 밖 = 스캔된 일반 상자만, 선반 여유가 있을 때.
         /// </summary>
-        bool CanGive(Cargo candidate, APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => kind == StorageKind.Pallet
-            ? candidate.Unsorted && ScanAllowance() > 0
-            : !candidate.Unsorted && candidate.State == CargoState.Normal
-              && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0) > 0;
+        bool CanGive(Cargo candidate, APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => kind switch
+        {
+            StorageKind.Pallet => candidate.Unsorted && ScanAllowance() > 0,
+            StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) > 0, // 정차 트럭이 남은 만큼 (M24-3)
+            _ => !candidate.Unsorted && candidate.State == CargoState.Normal
+                 && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0) > 0,
+        };
+
+        /// <summary>중간 공간에서 더 꺼내 트럭에 실을 수 있는 수 = 정차 트럭 남은 수 − 이미 꺼내 들고 가는(Loading) 수.</summary>
+        static int LoadingAllowance(ItemDefinition item)
+        {
+            var orders = Orders.OrderService.Instance;
+            return orders == null ? 0 : orders.GetDockedRemaining(item) - Warehouse.CountCarried(item, CargoOrigin.Loading);
+        }
+
+        /// <summary>중간 공간(Loading)에 있는 그 품목 수 (주문 수요에서 뺀다, M24-3).</summary>
+        public static int CountInLoading(ItemDefinition item)
+        {
+            var n = 0;
+            foreach (var storage in Registered)
+            {
+                if (storage.kind == StorageKind.Loading) n += storage.CountOf(item);
+            }
+            return n;
+        }
+
+        /// <summary>중간 공간 빈자리 합 (보관 알바가 선반에서 옮겨 올지, M24-3).</summary>
+        public static int LoadingRoom()
+        {
+            var free = 0;
+            foreach (var storage in Registered)
+            {
+                if (storage.kind == StorageKind.Loading) free += storage.capacity - storage.pile.Count;
+            }
+            return free;
+        }
 
         /// <summary>스캔 팔레트에 더 보낼 수 있는 미분류 상자 수 = 스캔 팔레트 빈자리 합 − 들고 가는 · 벨트 위 미분류.</summary>
         public static int ScanAllowance()

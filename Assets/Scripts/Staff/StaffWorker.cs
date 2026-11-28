@@ -281,7 +281,7 @@ namespace APC.Staff
             SetRole(role);
         }
 
-        /// <summary>직무를 정한다 (고용 때 한 번 — 직무 변경은 삭제, GDD 11.3 · 2026-11-18).</summary>
+        /// <summary>직무를 정한다 (고용 때 · 끌어다 놓기로 다시 배치 — M24-5, 엑셀 '배치').</summary>
         void SetRole(StaffRole role)
         {
             Role = role;
@@ -362,10 +362,33 @@ namespace APC.Staff
             if (StaffService.Instance != null) StaffService.Instance.Remove(this);
         }
 
+        /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
+        public bool Dragged { get; private set; }
+
+        /// <summary>끌기 시작: 하던 일을 멈춘다 (예약 풀기). 손에 든 화물은 그대로.</summary>
+        public void BeginDrag()
+        {
+            if (leaving) return;
+            Abort();
+            interactor.AllowDrop = interactor.AllowPick = false;
+            Dragged = true;
+        }
+
+        /// <summary>끄는 동안 바닥 위치로 옮긴다.</summary>
+        public void DragTo(Vector3 ground) => Warp(ground);
+
+        /// <summary>놓기 (M24-5): role이 있으면 그 직무로 바꾸고 바로 다시 판단한다.</summary>
+        public void EndDrag(StaffRole? role)
+        {
+            Dragged = false;
+            if (role.HasValue && role.Value != Role) SetRole(role.Value);
+            thinkTimer = 0f;
+        }
+
         void Update()
         {
             var deltaTime = Time.deltaTime;
-            if (rules == null || deltaTime <= 0f) return;
+            if (rules == null || deltaTime <= 0f || Dragged) return;
 
             thinkTimer -= deltaTime;
             var think = thinkTimer <= 0f;
@@ -447,7 +470,7 @@ namespace APC.Staff
                 return;
             }
 
-            if (Role == StaffRole.Unload && TryScan()) return;
+            if (Role == StaffRole.Scan && TryScan()) return; // 스캔은 스캔 알바 (M24-4, 엑셀 — 옛: 하차 알바)
 
             if (Find(drop: false, out var pickZone))
             {
@@ -493,7 +516,8 @@ namespace APC.Staff
             {
                 var cargoZone = candidates[i];
                 if (!IsSettled(cargoZone)) continue;
-                var ok = drop ? cargoZone.CanReceiveAny(interactor) : IsRoleZone(cargoZone) && HasWork(cargoZone);
+                var ok = drop ? cargoZone.CanReceiveAny(interactor) && !(Role == StaffRole.Sort && cargoZone is TruckLoadZone) // 보관(운반) 알바는 트럭에 싣지 않고 중간 공간까지 (M24-3)
+                    : IsRoleZone(cargoZone) && HasWork(cargoZone);
                 if (!ok) continue;
 
                 var score = NearestSlotDistance(cargoZone, from) + CountSameRoleAt(cargoZone) * rules.CrowdPenalty;
@@ -507,7 +531,7 @@ namespace APC.Staff
         // 직무별로 볼 존을 미리 나눠 둔다 (2026-11-27). 판단마다 존 전체(TycoonTest 약 190개)를 돌며 직무와 상관없는 존까지 확인하던 것.
         // 종류(타입 · 보관 종류)만으로 나누고, 지금 상태에 따른 조건(랙 품목)은 IsRoleZone이 그대로 본다
         static readonly List<CargoZone> DropZones = new();
-        static readonly List<CargoZone>[] RoleZones = { new(), new(), new(), new(), new() }; // StaffRole 값 순서 (3 = 옛 반품, 비어 있음)
+        static readonly List<CargoZone>[] RoleZones = { new(), new(), new(), new(), new(), new() }; // StaffRole 값 순서 (3 = 옛 반품 · 5 = 스캔, 비어 있음 — 스캔은 TryScan)
         static int zoneListVersion = -1;
 
         static void RefreshZoneLists()
@@ -530,8 +554,8 @@ namespace APC.Staff
         static bool CouldBeRoleZone(StaffRole role, CargoZone zone) => role switch
         {
             StaffRole.Unload => zone is TruckPickupZone || (zone is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
-            StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind == StorageKind.Scan,
-            StaffRole.Pick => zone is ShelfZone,
+            StaffRole.Sort => (zone is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 분류대 → 선반 (M24-2) · 선반 → 중간 공간 (M24-3)
+            StaffRole.Pick => zone is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3)
             StaffRole.Forklift => zone is TruckPickupZone || zone is ShelfZone,
             _ => false,
         };
@@ -562,8 +586,9 @@ namespace APC.Staff
         {
             // 하차 알바 = 트럭 → 하차 칸 공간 + 공간의 미분류 → 스캔 팔레트 (+ 스캔), 보관 알바 = 스캔 팔레트 → 선반 (2026-11-24)
             StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
-            StaffRole.Sort => candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Scan,
-            StaffRole.Pick => candidate is ShelfZone,
+            StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
+                              || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && SharedStorage.LoadingRoom() > 0), // 선반 → 중간 공간 (M24-3)
+            StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
             StaffRole.Forklift => candidate is TruckPickupZone || (candidate is ShelfZone rack && Warehouse.IsLarge(rack.Shelf.Item)), // D 트럭 → 랙 → 상차 (M11-8)
             _ => false,
         };
@@ -622,8 +647,10 @@ namespace APC.Staff
             zone = target;
             SetStand(target, ChooseStand(target));
             dropping = drop;
-            if (!drop && Role == StaffRole.Sort && target is StorageZone sortZone && sortZone.Storage.Kind == StorageKind.Scan)
+            if (!drop && Role == StaffRole.Sort && target is StorageZone sortZone && sortZone.Storage.Kind == StorageKind.Sorted)
                 pickBudget = PickBudget(sortZone.Storage); // 출발할 때 스캔된 상자만 (GDD 7.2a)
+            else if (!drop && Role == StaffRole.Sort && target is ShelfZone)
+                pickBudget = stack.Count.CurrentValue + Mathf.Min(stack.Capacity.CurrentValue - stack.Count.CurrentValue, SharedStorage.LoadingRoom()); // 중간 공간 빈자리까지만 (M24-3)
             if (!drop) Reserve();
 
             SetPath(OccupiedPosition);
@@ -1004,6 +1031,8 @@ namespace APC.Staff
                     reservedCount = count;
                     break;
                 }
+                case StorageZone { Storage: { Kind: StorageKind.Loading } }:
+                    return; // 중간 공간 → 트럭: 예약 없음 (정차 트럭 남은 수로만 판단, M24-3)
                 case StorageZone storageZone when Warehouse.Instance != null:
                 {
                     var warehouse = Warehouse.Instance;

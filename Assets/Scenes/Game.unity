@@ -14530,6 +14530,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 811996138}
     m_Modifications:
+    - target: {fileID: 79832572736100885, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4281556108
+      objectReference: {fileID: 0}
     - target: {fileID: 1460589362101086118, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
       propertyPath: m_Name
       value: Module_Scan
@@ -14574,11 +14578,28 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5915724831106009189, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4282884163
+      objectReference: {fileID: 0}
+    - target: {fileID: 7935950785794762760, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4293232670
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 5959606778649727446, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7015329363157026390, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 571062391738390179, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6215509290210489580, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
@@ -20915,7 +20936,7 @@ GameObject:
   - component: {fileID: 758879630}
   - component: {fileID: 758879633}
   m_Layer: 0
-  m_Name: Column_Returns
+  m_Name: Column_Scan
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -20955,9 +20976,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3720471aa5477d5458323a706c9f7b20, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.RosterColumn
-  role: 3
+  role: 5
   titleLabel: {fileID: 1533007319}
-  displayName: "\uBC18\uD488"
+  displayName: "\uC2A4\uCE94"
   content: {fileID: 1148640799}
 --- !u!114 &758879631
 MonoBehaviour:
@@ -22967,6 +22988,9 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 4521730953089050176, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6509669238180949115, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
@@ -31632,7 +31656,7 @@ GameObject:
   - component: {fileID: 1130649518}
   - component: {fileID: 1130649517}
   m_Layer: 0
-  m_Name: Column_Returns
+  m_Name: Column_Scan
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -31698,9 +31722,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3720471aa5477d5458323a706c9f7b20, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.RosterColumn
-  role: 3
+  role: 5
   titleLabel: {fileID: 1368871952}
-  displayName: "\uBC18\uD488"
+  displayName: "\uC2A4\uCE94"
   content: {fileID: 616151382}
 --- !u!114 &1130649519
 MonoBehaviour:
@@ -35645,7 +35669,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.RosterColumn
   role: 1
   titleLabel: {fileID: 1826788860}
-  displayName: "\uBCF4\uAD00"
+  displayName: "\uC6B4\uBC18"
   content: {fileID: 1742389919}
 --- !u!114 &1262697729
 MonoBehaviour:
@@ -51078,7 +51102,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.RosterColumn
   role: 1
   titleLabel: {fileID: 1998888494}
-  displayName: "\uBCF4\uAD00"
+  displayName: "\uC6B4\uBC18"
   content: {fileID: 1989174305}
 --- !u!114 &1863046776
 MonoBehaviour:

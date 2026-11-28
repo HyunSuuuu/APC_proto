@@ -12,27 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c29aa0169f3c2e458022d0e4095df3f, type: 3}
   m_Name: StaffRules
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.StaffRules
-  statTotalWeights:
-  - value: 2
-    weight: 5
-  - value: 3
-    weight: 10
-  - value: 4
-    weight: 20
-  - value: 5
-    weight: 25
-  - value: 6
-    weight: 20
-  - value: 7
-    weight: 12
-  - value: 8
-    weight: 8
   statMin: 1
-  statMax: 5
-  baseCarry: 2
-  carryPerPoint: 1
+  statMax: 10
+  accuracyMin: 80
+  stressMaxMin: 50
+  stressMaxMax: 100
   baseMoveSpeed: 2.5
-  moveSpeedPerPoint: 0.2
+  moveSpeedPerPoint: 0.111
   pickInterval: 0.25
   forkliftCarry: 4
   interactionDelay: 0.5
@@ -49,11 +35,12 @@ MonoBehaviour:
   candidateRefreshSeconds: 1800
   manualRefreshCost: 20
   manualRefreshCostStep: 10
-  hireCostPerStat: 15
-  wagePerStat: 4
+  hireCostPerStat: 8
+  wagePerStat: 2
   forkliftHireBonus: 300
   costumeChance: 0.1
   unloadColor: {r: 0.95, g: 0.55, b: 0.15, a: 1}
   sortColor: {r: 0.15, g: 0.75, b: 0.75, a: 1}
   pickColor: {r: 0.55, g: 0.35, b: 0.8, a: 1}
   forkliftColor: {r: 0.95, g: 0.8, b: 0.15, a: 1}
+  scanColor: {r: 0.3, g: 0.6, b: 0.95, a: 1}

@@ -17,9 +17,12 @@ namespace APC.Logistics
 
         protected override void Receive(Cargo cargo, Interactor who) => storage.Store(cargo);
 
-        protected override CargoOrigin GiveOrigin => storage.Kind == StorageKind.Pallet
-            ? CargoOrigin.Unscanned // 하차 칸 공간 = 미분류만 줌 (SharedStorage.OriginOnTake와 같게 — 다르면 작업 고정에 걸려 1개만 집힘)
-            : CargoOrigin.Storage;
+        protected override CargoOrigin GiveOrigin => storage.Kind switch
+        {
+            StorageKind.Pallet => CargoOrigin.Unscanned, // 하차 칸 공간 = 미분류만 줌 (SharedStorage.OriginOnTake와 같게 — 다르면 작업 고정에 걸려 1개만 집힘)
+            StorageKind.Loading => CargoOrigin.Loading, // 중간 공간 → 트럭 (M24-3)
+            _ => CargoOrigin.Storage,
+        };
 
         public override bool HasCargoFor(Interactor who) => storage.HasCargoForShelves(who, this);
 
@@ -31,7 +34,7 @@ namespace APC.Logistics
             // 상자는 있는데 하나도 못 집음 (플레이어만): 스캔 팔레트 = 그 색 선반이 다 참(GDD 7.3), 하차 칸 공간 = 스캔 팔레트가 다 참
             if (cargo == null && storage.Count.CurrentValue > 0)
             {
-                if (storage.Kind == StorageKind.Scan) Notice(who, storage.CountLabel, LabelPosition, "선반 가득");
+                if (storage.Kind == StorageKind.Sorted) Notice(who, storage.CountLabel, LabelPosition, "선반 가득"); // 분류대 (M24-2)
                 else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "스캔 팔레트 가득");
             }
             return cargo != null;

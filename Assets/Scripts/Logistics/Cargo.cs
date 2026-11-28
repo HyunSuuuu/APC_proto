@@ -33,6 +33,9 @@ namespace APC.Logistics
 
         /// <summary>하차 칸 공간에서 꺼낸 미분류 상자 → 스캔 모듈 팔레트만 받는다 (2026-11-24, 스캔은 스캔 모듈에서만).</summary>
         Unscanned = 6,
+
+        /// <summary>상차 구역 중간 공간에서 꺼냄 → 상차 트럭만 받는다 (M24-3).</summary>
+        Loading = 7,
     }
 
     /// <summary>

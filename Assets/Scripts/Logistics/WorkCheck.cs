@@ -97,7 +97,7 @@ namespace APC.Logistics
             var count = 0;
             foreach (var storage in SharedStorage.All)
             {
-                if (storage.Kind is StorageKind.Pallet or StorageKind.Scan) count += storage.CountOf(item); // CountOf는 미분류를 빼고 셈
+                if (storage.Kind is StorageKind.Pallet or StorageKind.Scan or StorageKind.Sorted) count += storage.CountOf(item); // CountOf는 미분류를 빼고 셈
             }
             return count;
         }

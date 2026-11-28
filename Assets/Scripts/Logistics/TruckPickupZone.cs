@@ -8,8 +8,9 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 입고 트럭 옆 픽업 존 (GDD 7.1). 정차한 트럭에서 화물을 하나씩 꺼낸다. 받는 화물은 없다.
-    /// 이 하차 칸 공간이 차면 (공간 수 + 이 칸 트럭에서 꺼내 든 수 + 알바 예약 = 용량) 플레이어도 알바도 못 꺼낸다 (GDD 7.2).
+    /// 입고 트럭 옆 존 (GDD 7.1). **M24-1 (2026-11-28, 엑셀)**: 일반 트럭은 정차하면 상자를 **하차 팔레트(이 칸 공간)에 스스로 쏟는다** —
+    /// 팔레트가 차면 기다렸다가 자리가 나면 마저 쏟고, 다 쏟으면 InboundBay가 트럭을 보낸다. 사람은 트럭에서 꺼내지 않는다.
+    /// D(가구) 트럭만 예전처럼 지게차 알바가 여기서 꺼낸다 (D 흐름은 논의 중 — 그대로).
     /// 황금 트럭(GDD 6.4)이면 금을 이 존 바닥에 쏟아 쌓고(하차 칸 공간 칸 안 차지), 누구든 들어오면 하나씩 흡수해 저금통에 더한다.
     /// </summary>
     public sealed class TruckPickupZone : CargoZone
@@ -42,34 +43,23 @@ namespace APC.Logistics
         {
             var truck = bay.DockedTruck;
             var own = who.Reserved(this, null); // 자기 예약은 남의 것이 아니다
-            if (truck == null || truck.Golden || truck.Available + own <= 0) return false;
-            var item = truck.Company != null ? truck.Company.Items[0] : null; // 일반 트럭 = 미분류 (GDD 7.2a)
-            if (!Warehouse.CanHandle(who, item)) return false; // D 트럭 = 지게차 알바만 (M11-8)
-            return who.Forklift ? Warehouse.Instance.LargeRoom(item) > 0 : Room + own > 0;
+            if (truck == null || Dumps(truck) || truck.Available + own <= 0) return false; // 금 · 일반 트럭은 스스로 쏟음
+            var item = truck.Company.Items[0];
+            return who.Forklift && Warehouse.CanHandle(who, item) && Warehouse.Instance.LargeRoom(item) > 0; // D 트럭 = 지게차 알바만 (M11-8)
         }
+
+        /// <summary>그 트럭이 스스로 하차 팔레트에 쏟는가 = 일반 · 색 트럭 (금 · D 가구 제외).</summary>
+        static bool Dumps(InboundTruck truck) => !truck.Golden && (truck.Company == null || !truck.Company.IsLarge);
 
         protected override bool TryGive(Interactor who, out Cargo cargo)
         {
             cargo = null;
             var truck = bay.DockedTruck;
-            if (truck == null || truck.Golden || !truck.HasCargo) return false; // 금은 이 존이 쏟음
-            var item = truck.Company != null ? truck.Company.Items[0] : null;
-            if (!Warehouse.CanHandle(who, item)) return false;
-            if (who.Forklift)
-            {
-                // 지게차: 하차 칸 공간을 거치지 않고 팔레트 랙(또는 바로 상차)로 (GDD 11.3)
-                if (Warehouse.Instance.LargeRoom(item) <= 0) return false;
-                cargo = truck.TakeCargo();
-                return cargo != null;
-            }
-            if (Room + who.Reserved(this, null) <= 0)
-            {
-                Notice(who, bay.Storage.CountLabel, truck.transform.position + Vector3.up * 4.5f, "공간 가득"); // 트럭 남은 수 글자(3.5m) 한 줄 위
-                return false;
-            }
-
+            if (truck == null || Dumps(truck) || !truck.HasCargo || !who.Forklift) return false; // 금 · 일반 트럭은 이 존이 쏟음
+            var item = truck.Company.Items[0];
+            // 지게차: 하차 칸 공간을 거치지 않고 팔레트 랙(또는 바로 상차)로 (GDD 11.3)
+            if (!Warehouse.CanHandle(who, item) || Warehouse.Instance.LargeRoom(item) <= 0) return false;
             cargo = truck.TakeCargo();
-            if (cargo != null) cargo.Home = bay.Storage;
             return cargo != null;
         }
 
@@ -99,6 +89,7 @@ namespace APC.Logistics
                 }
             }
             else dumpingFrom = null; // 트럭은 풀에서 다시 오므로 같은 객체가 다음 황금 트럭일 수 있다 → 매번 DumpDelay부터
+            DumpBoxes(truck);
             // 다 쌓인 뒤에만 회수 (2026-11-19 — 알바가 앞에 서 있으면 금이 보이기도 전에 바로 돈이 됐다)
             if (absorbing || gold.Count == 0 || dumping || Time.time < absorbReadyTime) return;
             foreach (var who in Interactor.All)
@@ -107,6 +98,22 @@ namespace APC.Logistics
                 StartCoroutine(AbsorbGold(who));
                 return;
             }
+        }
+
+        float nextBoxDump;
+
+        /// <summary>일반 트럭 상자를 하차 팔레트에 하나씩 쏟는다 (M24-1). 팔레트가 차면 멈췄다가 자리가 나면 이어서.</summary>
+        void DumpBoxes(InboundTruck truck)
+        {
+            var storage = bay.Storage;
+            if (truck == null || storage == null || !Dumps(truck) || !truck.HasCargo || truck.Available <= 0 || !storage.HasSpace) return;
+            if (Time.time < nextBoxDump) return;
+            nextBoxDump = Time.time + GameManager.Instance.Database.Logistics.TruckDumpInterval;
+            var cargo = truck.TakeCargo();
+            if (cargo == null) return;
+            cargo.Origin = CargoOrigin.Truck;
+            cargo.Home = storage;
+            storage.Store(cargo);
         }
 
         bool IsNear(Interactor who)
