@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using APC.Interaction;
 using APC.Orders;
 using UnityEngine;
@@ -8,17 +9,39 @@ namespace APC.Logistics
     /// 정사각형 선반 둘레 존 (GDD 7.3, 7.4). 근처에서 멈추면 내려놓기를 먼저 하고(그 품목 · 공용 보관소에서 집은 화물),
     /// 내려놓을 것이 없으면 **주문 수요만큼만** 집는다 (정차 트럭 남은 수 − 이미 들고 있는 수, GDD 8.4).
     /// 상차 시간이 아니면(2파트가 끝나 회차한 뒤) 선반에서 꺼내 들고 있던 상자도 되돌려 받는다 (M17-1, GDD 7.6). 그 자리는 들고 있는 동안 잡혀 있다(`SharedStorage.ShelfAllowance`).
+    /// 검수 (M25-2): 플레이어 · 검수 알바가 존 안에 멈춰 있으면 사람마다 1개씩 `inspectSecondsPerBox`마다 검수한다. 검수된 이 색 상자만 상차로 나간다.
+    /// 검수에서 색이 틀렸다고 나온 상자는 맞는 색 선반에 자리가 나면 운반 알바가 옮긴다 (M25-3). D 랙은 검수 없음 (들어오면 바로 검수됨).
     /// </summary>
-    public sealed class ShelfZone : CargoZone
+    public sealed class ShelfZone : CargoZone, IScanStation
     {
         [SerializeField] Shelf shelf;
 
+        readonly Dictionary<Interactor, float> inspectProgress = new();
+        readonly List<Interactor> inspectGone = new();
+
         public Shelf Shelf => shelf;
+
+        bool Large => Warehouse.IsLarge(shelf.Item);
+
+        /// <summary>검수 알바가 와서 검수할 만한가 (IScanStation — 스캔 알바와 같은 흐름, M25-2).</summary>
+        public bool StaffScanWanted => shelf.Item != null && !Large && shelf.CountUninspected > 0;
+
+        /// <summary>한 선반에 여러 명이 같이 검수한다 → 독점하는 사람 없음.</summary>
+        public Interactor Scanner => null;
 
         public override bool HasCargoFor(Interactor who)
         {
+            if (shelf.Item == null || !Warehouse.CanHandle(who, shelf.Item)) return false;
             var orders = OrderService.Instance;
-            return orders != null && shelf.Item != null && Warehouse.CanHandle(who, shelf.Item) && shelf.Count.CurrentValue > 0 && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item) > 0;
+            return (orders != null && shelf.CountReady > 0 && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item) > 0) || MovableMisplaced(who) != null;
+        }
+
+        /// <summary>맞는 색 선반에 자리가 있어 옮길 수 있는 오분류 상자의 색 (M25-3). 운반 알바 · 플레이어(빈손일 때만 — 상차 상자와 섞이지 않게).</summary>
+        Data.ItemDefinition MovableMisplaced(Interactor who)
+        {
+            if (who.Forklift || (!who.RestrictToTarget && who.Stack != null && who.Stack.Count.CurrentValue > 0)) return null;
+            var item = shelf.MisplacedItem;
+            return item != null && SharedStorage.ShelfAllowance(item) > 0 ? item : null;
         }
 
         protected override bool CanReceive(Cargo cargo, Interactor who)
@@ -31,6 +54,7 @@ namespace APC.Logistics
         protected override void Receive(Cargo cargo, Interactor who)
         {
             cargo.Origin = CargoOrigin.Shelf;
+            if (Large && !cargo.Inspected) cargo.Inspect(); // D 랙은 검수 없음 `임시`
             shelf.Store(cargo);
         }
 
@@ -59,11 +83,61 @@ namespace APC.Logistics
         protected override bool TryGive(Interactor who, out Cargo cargo)
         {
             cargo = null;
+            if (shelf.Item == null || !Warehouse.CanHandle(who, shelf.Item)) return false;
             var orders = OrderService.Instance;
-            if (orders == null || shelf.Item == null || !Warehouse.CanHandle(who, shelf.Item) || orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item) <= 0) return false;
-
-            cargo = shelf.TakeOne(); // 출처는 Shelf 그대로 → 상차 존만 받는다
+            var demand = orders != null && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item) > 0;
+            if (who.RestrictToTarget || !demand || shelf.CountReady == 0) // 운반 알바는 틀린 색부터, 플레이어는 상차할 것이 없을 때만 (M25-3)
+            {
+                if (MovableMisplaced(who) is { } item)
+                {
+                    cargo = shelf.TakeMisplaced(item);
+                    if (cargo != null) cargo.Origin = CargoOrigin.Storage; // 맞는 색 선반이 받는다
+                }
+            }
+            if (cargo == null && demand) cargo = shelf.TakeReady(); // 출처는 Shelf 그대로 → 상차 존만 받는다
             return cargo != null;
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (shelf.Item == null || Large) return;
+            var config = Core.GameManager.Instance.Database.Logistics;
+
+            // 멈춰 있는 사람마다 따로 게이지 (M25-2). 움직이거나 나가면 0부터
+            inspectGone.Clear();
+            foreach (var pair in inspectProgress)
+            {
+                if (!CanInspectBy(pair.Key, config)) inspectGone.Add(pair.Key);
+            }
+            foreach (var who in inspectGone) inspectProgress.Remove(who);
+
+            var occupants = Occupants;
+            for (var i = 0; i < occupants.Count; i++)
+            {
+                var who = occupants[i];
+                if (!CanInspectBy(who, config) || shelf.CountUninspected == 0) continue;
+                inspectProgress.TryGetValue(who, out var progress);
+                progress += Time.deltaTime / config.InspectSecondsPerBox;
+                if (progress >= 1f)
+                {
+                    shelf.InspectNext();
+                    progress = 0f;
+                }
+                inspectProgress[who] = progress;
+            }
+        }
+
+        bool CanInspectBy(Interactor who, Data.LogisticsConfig config)
+        {
+            if (who == null || !who.isActiveAndEnabled || !who.AllowScan || who.CurrentZone != this || !who.IsStill || who.StillTime < config.ScanStartDelay) return false;
+            return !who.RestrictToTarget || who.Target == this; // 알바 = 검수하러 온 검수 알바만 (AllowScan)
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            inspectProgress.Clear();
         }
     }
 }

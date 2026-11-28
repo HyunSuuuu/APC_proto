@@ -10,7 +10,7 @@ namespace APC.Controls
 {
     /// <summary>
     /// 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 누르면 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
-    /// 하차 팔레트 · 트럭 옆 = 하차, 스캔 작업대 · 벨트 스캔 구역 = 스캔, 분류대 · 선반 = 운반, 중간 공간 · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
+    /// 하차 팔레트 · 트럭 옆 = 하차, 스캔 작업대 · 벨트 스캔 구역 = 스캔, 분류대 = 운반, 선반 = 검수 (M25-2), 중간 공간 · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
     /// 작업 존이 아닌 곳에 놓으면 원래 자리로 돌아가고 직무는 그대로. 알바를 잡은 손가락은 조이스틱이 쓰지 않는다 (`ClaimsPointer`).
     /// GameManager가 있는 씬이 열리면 스스로 생긴다.
     /// </summary>
@@ -151,7 +151,7 @@ namespace APC.Controls
                         _ => null,
                     };
                 case ShelfZone shelf:
-                    if (!Warehouse.IsLarge(shelf.Shelf.Item)) return StaffRole.Sort;
+                    if (!Warehouse.IsLarge(shelf.Shelf.Item)) return StaffRole.Inspect; // 선반 = 검수 (M25-2). 운반은 분류대에 놓는다
                     return StaffService.Instance != null && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) ? StaffRole.Forklift : null;
                 case TruckLoadZone:
                     return StaffRole.Pick;

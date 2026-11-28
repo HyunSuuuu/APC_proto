@@ -67,6 +67,23 @@ namespace APC.Logistics
         /// <summary>미분류 상자 (일반 트럭, GDD 7.2a). 색(Item) 없음 — 하차 칸 공간에서 스캔하면 Reveal로 색이 정해진다.</summary>
         public bool Unsorted { get; private set; }
 
+        /// <summary>선반에서 검수를 마쳤다 (M25-2). 검수 안 된 상자는 상차로 못 나간다. 윗면에 체크.</summary>
+        public bool Inspected { get; private set; }
+
+        /// <summary>오분류 상자의 진짜 색 (M25-1). 맞게 분류됐으면 null. 검수하면 이 색으로 돌아간다.</summary>
+        public ItemDefinition TrueItem { get; private set; }
+
+        /// <summary>검수 (M25-2): 오분류였으면 진짜 색으로 돌리고, 체크를 띄운다.</summary>
+        public void Inspect()
+        {
+            Inspected = true;
+            if (TrueItem != null) Item = TrueItem;
+            TrueItem = null;
+            ApplyLook();
+            visual.DOKill(true);
+            visual.DOPunchScale(Vector3.one * 0.25f, 0.2f, 6, 0.5f);
+        }
+
         /// <summary>트럭에서 꺼낸 화물이 가야 할 하차 칸 공간 (하차 칸마다 따로, GDD 7.2). 그 밖에는 null.</summary>
         public SharedStorage Home { get; set; }
 
@@ -110,9 +127,11 @@ namespace APC.Logistics
         }
 
         /// <summary>스캔 결과 (GDD 7.2a): 색 · 상태는 바로 정하고, 겉모습은 delay초 뒤 팝 연출과 함께 바꾼다.</summary>
-        public void Reveal(ItemDefinition item, CargoState state, float delay)
+        /// <param name="trueItem">오분류면 진짜 색 (M25-1), 아니면 null.</param>
+        public void Reveal(ItemDefinition item, CargoState state, float delay, ItemDefinition trueItem = null)
         {
             Item = item;
+            TrueItem = trueItem;
             State = state;
             Unsorted = false;
             revealTween?.Kill();
@@ -146,6 +165,8 @@ namespace APC.Logistics
             Home = null;
             LandedAt = 0f;
             Unsorted = false;
+            Inspected = false;
+            TrueItem = null;
             revealTween?.Kill();
             revealTween = null;
             ApplyLook();
@@ -169,7 +190,7 @@ namespace APC.Logistics
                 : Item.BoxModel;
             var scale = unsorted ? logistics.UnsortedBoxScale : Item != null ? Item.ModelScale : 1f;
             ShowModel(prefab, scale);
-            ShowUnsortedMark(unsorted, logistics);
+            ShowUnsortedMark(unsorted || (Inspected && !isGold), unsorted, logistics);
             if (activeModel != null || isGold)
             {
                 if (boxRenderer != null) boxRenderer.enabled = false;
@@ -188,8 +209,8 @@ namespace APC.Logistics
             if (boxRenderer != null) boxRenderer.SetPropertyBlock(null);
         }
 
-        /// <summary>미분류 상자 윗면 '?' 글자 (처음 쓸 때 만든다). 모델 높이 위에 눕혀 둔다.</summary>
-        void ShowUnsortedMark(bool show, LogisticsConfig logistics)
+        /// <summary>윗면 글자: 미분류 '?' · 검수 끝 초록 체크 (M25-2). 처음 쓸 때 만든다. 모델 높이 위에 눕혀 둔다.</summary>
+        void ShowUnsortedMark(bool show, bool unsorted, LogisticsConfig logistics)
         {
             if (!show)
             {
@@ -209,6 +230,9 @@ namespace APC.Logistics
                 unsortedMark.rectTransform.sizeDelta = new Vector2(0.5f, 0.5f);
                 unsortedMark.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             }
+            var check = unsortedMark.font != null && unsortedMark.font.HasCharacter('✓', true) ? "✓" : "V";
+            unsortedMark.text = unsorted ? "?" : check;
+            unsortedMark.color = unsorted ? new Color(0.25f, 0.17f, 0.1f) : new Color(0.1f, 0.65f, 0.2f);
             var height = activeModel != null ? activeHeight : 0.5f * HeightScale;
             unsortedMark.transform.localPosition = new Vector3(0f, height + 0.005f, 0f);
             unsortedMark.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);

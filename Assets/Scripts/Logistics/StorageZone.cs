@@ -127,7 +127,7 @@ namespace APC.Logistics
                 scanProgress = Mathf.Min(1f, scanElapsed / Mathf.Max(0.05f, scanBoxes * config.ScanSecondsPerBox));
                 if (scanProgress >= 1f)
                 {
-                    storage.RevealUnsorted();
+                    storage.RevealUnsorted(scanner.Accuracy);
                     ScanCount++;
                     scanner = null;
                     scanProgress = 0f;

@@ -38,6 +38,9 @@ namespace APC.Interaction
         /// <summary>하차 칸 공간에서 스캔할 수 있는가 (GDD 7.2a). 플레이어 = true, 알바는 하차 알바가 스캔하러 갔을 때만 켠다.</summary>
         public bool AllowScan { get; set; } = true;
 
+        /// <summary>스캔 정확도 % (M25-1). 플레이어 100 (틀리지 않음), 알바는 스탯 정확도.</summary>
+        public int Accuracy { get; set; } = 100;
+
         /// <summary>운반 존 상호작용 가능 상태 (존 안에서 readyDelay 이상 멈춰 있음).</summary>
         public bool IsReady => stillTime >= readyDelay;
 

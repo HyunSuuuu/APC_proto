@@ -327,7 +327,7 @@ namespace APC.Logistics
         /// 벨트 스캔 구역 (GDD 7.2a M20-5): 상자 1개의 색을 정한다 — `RevealUnsorted`와 같은 규칙(남은 빈자리 ≥ 1인 색 가중치).
         /// 정할 색이 없으면 false (상자는 미분류로 남아 기다린다).
         /// </summary>
-        public static bool RevealOne(Cargo cargo)
+        public static bool RevealOne(Cargo cargo, int accuracy = 100)
         {
             if (!cargo.Unsorted) return false;
             CollectScanColors(ScanColors);
@@ -339,7 +339,8 @@ namespace APC.Logistics
                 if (room[company] > 0) total += company.Weight;
             }
             if (total <= 0f) return false;
-            cargo.Reveal(PickColor(ScanColors, room).Items[0], CargoState.Normal, 0f);
+            var truth = PickColor(ScanColors, room);
+            RevealAs(cargo, truth, MisscanColor(truth, accuracy, room), 0f);
             return true;
         }
 
@@ -348,7 +349,8 @@ namespace APC.Logistics
         /// 남은 빈자리 ≥ 1인 지어진 보관 색 중에서 색 가중치(6.2)로. 남은 빈자리가 모두 0이면 나머지는 미분류로 남는다.
         /// 겉모습은 상자마다 `scanRevealInterval` 간격으로 바뀐다. 정한 수를 돌려준다.
         /// </summary>
-        public int RevealUnsorted()
+        /// <param name="accuracy">스캔한 사람 정확도 % (M25-1). 100 − 정확도 확률로 다른 색으로 잘못 정한다.</param>
+        public int RevealUnsorted(int accuracy = 100)
         {
             var config = GameManager.Instance.Database.Logistics;
             CollectScanColors(ScanColors);
@@ -366,13 +368,32 @@ namespace APC.Logistics
                 if (total <= 0f) break; // 넣을 선반이 없음 → 남은 상자는 미분류
                 var delay = revealed * config.ScanRevealInterval;
                 var picked = PickColor(ScanColors, room);
-                room[picked]--;
-                cargo.Reveal(picked.Items[0], CargoState.Normal, delay);
+                var shown = MisscanColor(picked, accuracy, room);
+                room[shown]--;
+                RevealAs(cargo, picked, shown, delay);
                 revealed++;
             }
             MoveRevealedToSorted();
             return revealed;
         }
+
+        /// <summary>
+        /// 오분류 (M25-1): (100 − 정확도)% 확률로 진짜 색 대신 보여 줄 다른 색 (남은 빈자리 ≥ 1인 다른 보관 색 중 가중치). 맞으면 진짜 색 그대로.
+        /// 다른 색이 없으면 틀릴 수 없다.
+        /// </summary>
+        static CompanyDefinition MisscanColor(CompanyDefinition truth, int accuracy, Dictionary<CompanyDefinition, int> room)
+        {
+            if (accuracy >= 100 || Random.Range(0, 100) < accuracy) return truth;
+            var others = new Dictionary<CompanyDefinition, int>(room) { [truth] = 0 };
+            foreach (var company in ScanColors)
+            {
+                if (others[company] > 0) return PickColor(ScanColors, others);
+            }
+            return truth;
+        }
+
+        static void RevealAs(Cargo cargo, CompanyDefinition truth, CompanyDefinition shown, float delay)
+            => cargo.Reveal(shown.Items[0], CargoState.Normal, delay, shown == truth ? null : truth.Items[0]);
 
         /// <summary>작업대에서 색이 정해진 상자를 그 색 분류대로 옮긴다 (M24-2). 분류대가 없는 색은 남긴다.</summary>
         void MoveRevealedToSorted()

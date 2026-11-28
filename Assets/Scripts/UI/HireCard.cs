@@ -70,6 +70,7 @@ namespace APC.UI
             StaffRole.Sort => "운반",
             StaffRole.Pick => "상차",
             StaffRole.Scan => "스캔",
+            StaffRole.Inspect => "검수",
             _ => "지게차",
         };
 

@@ -7,8 +7,10 @@ using UnityEngine.InputSystem;
 namespace APC.Debugging
 {
     /// <summary>
-    /// 테스트용 치트 메뉴 (GDD 14.5). 에디터 · Development 빌드, 그리고 `releaseBuild`가 켜져 있으면 일반 빌드에서도 동작한다 (2026-11-20).
-    /// 화면 왼쪽 아래 [DEBUG] 버튼 또는 F1로 연다. 마일스톤마다 항목을 추가한다.
+    /// 테스트용 메뉴 (GDD 14.5). 에디터 · Development 빌드, 그리고 `releaseBuild`가 켜져 있으면 일반 빌드에서도 동작한다 (2026-11-20).
+    /// 왼쪽 아래 버튼 두 개로 나눠 연다 (2026-11-29): [CHEAT] = 게임 진행을 바꾸는 것(돈 · 레벨 · 무료 알바 · 해금 · 파트 종료 · 오프라인 지급),
+    /// [DEBUG](F1) = 진행은 그대로인 확인 · 측정 도구(배속 · 일시정지 · 튜토리얼 · 시작 건너뛰기 · 제자리 복귀 · 성능 토글 · 알바 목록). 한 번에 하나만 열린다.
+    /// 마일스톤마다 항목을 추가한다.
     /// </summary>
     public sealed class DebugMenu : MonoBehaviour
     {
@@ -23,9 +25,12 @@ namespace APC.Debugging
 
         static DebugMenu active;
         static Rect toggleScreenRect;
+        static Rect cheatToggleScreenRect;
         static Rect panelScreenRect;
 
-        bool open;
+        enum Tab { None, Cheat, Debug }
+
+        Tab tab;
         Vector2 scroll;
         GUIStyle labelStyle;
         GUIStyle buttonStyle;
@@ -38,7 +43,7 @@ namespace APC.Debugging
         public static bool ContainsScreenPoint(Vector2 screenPosition)
         {
             if (active == null) return false;
-            return toggleScreenRect.Contains(screenPosition) || (active.open && panelScreenRect.Contains(screenPosition));
+            return toggleScreenRect.Contains(screenPosition) || cheatToggleScreenRect.Contains(screenPosition) || (active.tab != Tab.None && panelScreenRect.Contains(screenPosition));
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -56,7 +61,7 @@ namespace APC.Debugging
                 return;
             }
             active = this;
-            open = openOnStart;
+            tab = openOnStart ? Tab.Debug : Tab.None;
         }
 
         void OnDestroy()
@@ -67,7 +72,7 @@ namespace APC.Debugging
         void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame) open = !open;
+            if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame) Toggle(Tab.Debug);
         }
 
         void OnGUI()
@@ -76,13 +81,19 @@ namespace APC.Debugging
             var scale = Screen.height / ReferenceHeight;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
 
-            // 왼쪽 아래 (오른쪽 위는 주문서 큐, 왼쪽 위는 현금, 오른쪽 아래는 카메라 버튼)
+            // 왼쪽 아래 (오른쪽 위는 주문서 큐, 왼쪽 위는 현금, 오른쪽 아래는 카메라 버튼). [CHEAT]는 [DEBUG] 바로 위 (오른쪽 옆은 PERF)
             var toggleRect = new Rect(12f, ReferenceHeight - 68f, 128f, 56f);
-            if (Event.current.type == EventType.Repaint) toggleScreenRect = ToScreenRect(toggleRect, scale);
-            if (GUI.Button(toggleRect, open ? "CLOSE" : "DEBUG", buttonStyle)) open = !open;
-            if (!open) return;
+            var cheatRect = new Rect(12f, ReferenceHeight - 132f, 128f, 56f);
+            if (Event.current.type == EventType.Repaint)
+            {
+                toggleScreenRect = ToScreenRect(toggleRect, scale);
+                cheatToggleScreenRect = ToScreenRect(cheatRect, scale);
+            }
+            if (GUI.Button(toggleRect, tab == Tab.Debug ? "CLOSE" : "DEBUG", buttonStyle)) Toggle(Tab.Debug);
+            if (GUI.Button(cheatRect, tab == Tab.Cheat ? "CLOSE" : "CHEAT", buttonStyle)) Toggle(Tab.Cheat);
+            if (tab == Tab.None) return;
 
-            var area = new Rect(12f, 130f, PanelWidth, ReferenceHeight - 210f);
+            var area = new Rect(12f, 130f, PanelWidth, ReferenceHeight - 274f); // [CHEAT] 버튼 위에서 끝남
             // 아래가 잘리므로 드래그(마우스 · 터치) · 휠로 스크롤. 버튼 위에서 끌어도 스크롤된다
             var e = Event.current;
             if (e.type == EventType.MouseDrag && area.Contains(e.mousePosition))
@@ -95,7 +106,12 @@ namespace APC.Debugging
             GUILayout.BeginVertical(GUI.skin.box);
             var gm = GameManager.Instance;
             if (gm == null) GUILayout.Label("GameManager not found", labelStyle);
-            else DrawContent(gm);
+            else
+            {
+                DrawStatus(gm);
+                if (tab == Tab.Cheat) DrawCheats(gm);
+                else DrawDebug(gm);
+            }
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -106,13 +122,25 @@ namespace APC.Debugging
         static Rect ToScreenRect(Rect guiRect, float scale)
             => new(guiRect.x * scale, Screen.height - guiRect.yMax * scale, guiRect.width * scale, guiRect.height * scale);
 
-        void DrawContent(GameManager gm)
+        void Toggle(Tab target)
+        {
+            tab = tab == target ? Tab.None : target;
+            scroll = Vector2.zero;
+        }
+
+        void DrawStatus(GameManager gm)
         {
             var level = gm.Level;
+            GUILayout.Label(tab == Tab.Cheat ? "CHEAT" : "DEBUG", headerStyle);
             GUILayout.Label($"State  {gm.State.CurrentValue}   timeScale {Time.timeScale:0.##}", labelStyle);
             GUILayout.Label($"Lv.{level.Level.CurrentValue}   번 돈 {level.TotalXp:N0}/{level.NextLevelXp:N0}   MaxStaff {level.MaxStaff}", labelStyle);
             GUILayout.Label($"Cash  {gm.Wallet.Cash.CurrentValue:N0}   Piggy  {gm.Wallet.Piggy.CurrentValue:N0}", labelStyle);
+        }
 
+        /// <summary>치트: 게임 진행(돈 · 레벨 · 알바 · 해금 · 파트 · 오프라인 지급)을 바꾼다.</summary>
+        void DrawCheats(GameManager gm)
+        {
+            var level = gm.Level;
             Header("Cash");
             GUILayout.BeginHorizontal();
             foreach (var amount in CashAmounts)
@@ -131,7 +159,17 @@ namespace APC.Debugging
                 while (level.Level.CurrentValue < 5) level.LevelUpNow();
             }
             GUILayout.EndHorizontal();
+            if (GUILayout.Button(APC.Logistics.InboundQueue.ForceGoldenNext ? "[Golden next]" : "Golden truck", buttonStyle)) APC.Logistics.InboundQueue.ForceGoldenNext = true; // 다음 도착 = 황금 트럭 (GDD 6.4)
 
+            DrawPart();
+            DrawOfflineCheats();
+            DrawStaffCheats();
+            DrawUnlock(gm);
+        }
+
+        /// <summary>디버그: 진행은 그대로 두는 확인 · 측정 도구.</summary>
+        void DrawDebug(GameManager gm)
+        {
             Header("Speed");
             GUILayout.BeginHorizontal();
             foreach (var speed in Speeds)
@@ -141,7 +179,6 @@ namespace APC.Debugging
             }
             GUILayout.EndHorizontal();
             if (GUILayout.Button(gm.IsPaused ? "Resume" : "Pause", buttonStyle)) gm.SetPaused(!gm.IsPaused);
-            if (GUILayout.Button(APC.Logistics.InboundQueue.ForceGoldenNext ? "[Golden next]" : "Golden truck", buttonStyle)) APC.Logistics.InboundQueue.ForceGoldenNext = true; // 다음 도착 = 황금 트럭 (GDD 6.4)
             var tutorial = APC.UI.TutorialGuide.Instance; // 튜토리얼 (GDD 13)
             if (tutorial != null && tutorial.Running)
             {
@@ -151,15 +188,14 @@ namespace APC.Debugging
                 GUILayout.EndHorizontal();
             }
 
-            DrawPart();
             DrawOffline();
             DrawStaff();
-            DrawSite(gm);
+            DrawSite();
         }
 
         static readonly int[] OfflineMinutes = { 10, 60, 360 };
 
-        /// <summary>오프라인 수익 (GDD 9.7): 다음 종료에 쓸 모드 · N분 경과 시뮬(지급) · 1 · 2번 비교(로그만).</summary>
+        /// <summary>오프라인 수익 (GDD 9.7, 디버그): 다음 종료에 쓸 모드 · 1 · 2번 비교(로그만) · 서버 시간 · 종료 저장.</summary>
         void DrawOffline()
         {
             var offline = APC.Offline.OfflineRewardService.Instance;
@@ -176,17 +212,23 @@ namespace APC.Debugging
             }
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Compare 1h", buttonStyle)) _ = offline.DebugCompareAsync(60);
+            if (GUILayout.Button("Fetch server time", buttonStyle)) _ = offline.RefreshServerTimeAsync();
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Save exit", buttonStyle)) offline.SaveSnapshot();
+        }
+
+        /// <summary>오프라인 수익 지급 (치트): N분 경과 시뮬 · 받기.</summary>
+        void DrawOfflineCheats()
+        {
+            var offline = APC.Offline.OfflineRewardService.Instance;
+            if (offline == null) return;
+            Header("Offline");
+            GUILayout.BeginHorizontal();
             foreach (var minutes in OfflineMinutes)
             {
                 if (GUILayout.Button($"+{FormatMinutes(minutes)}", buttonStyle)) offline.DebugSimulate(minutes);
             }
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Compare 1h", buttonStyle)) _ = offline.DebugCompareAsync(60);
-            if (GUILayout.Button("Fetch server time", buttonStyle)) _ = offline.RefreshServerTimeAsync();
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Save exit", buttonStyle)) offline.SaveSnapshot();
             if (GUILayout.Button("Claim", buttonStyle)) _ = offline.ClaimAsync();
             GUILayout.EndHorizontal();
         }
@@ -212,29 +254,30 @@ namespace APC.Debugging
             GUILayout.EndHorizontal();
         }
 
-        /// <summary>알바 테스트 (M6-5 고용 데스크 전까지): 역할 지정 / 빈 역할 자동 배정 생성. 고용금 · 최대 인원 없음.</summary>
-        void DrawStaff()
+        /// <summary>무료 알바 (치트): 직무 지정 생성 · 100명 섞어 생성. 고용금 · 최대 인원 없음.</summary>
+        void DrawStaffCheats()
         {
             var staff = APC.Staff.StaffService.Instance;
             if (staff == null) return;
 
             Header($"Staff ({staff.Workers.Count})");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Unload", buttonStyle)) staff.Spawn(StaffRole.Unload);
-            if (GUILayout.Button("Sort", buttonStyle)) staff.Spawn(StaffRole.Sort);
-            if (GUILayout.Button("Pick", buttonStyle)) staff.Spawn(StaffRole.Pick);
-            if (GUILayout.Button("Scan", buttonStyle)) staff.Spawn(StaffRole.Scan);
-            if (GUILayout.Button("Forklift", buttonStyle)) staff.Spawn(StaffRole.Forklift);
-            GUILayout.EndHorizontal();
+            // 1명씩 생성 (패널 폭에 맞춰 한 줄 3개)
+            for (var r = 0; r < StressRoles.Length; r++)
+            {
+                if (r % RowSize == 0) GUILayout.BeginHorizontal();
+                if (GUILayout.Button($"+{StressRoles[r]}", buttonStyle)) staff.Spawn(StressRoles[r]);
+                if (r % RowSize == RowSize - 1 || r == StressRoles.Length - 1) GUILayout.EndHorizontal();
+            }
             // 스트레스 테스트: 고른 직무(여러 개)를 돌아가며 섞어 100명 한 번에 (고용금 · 최대 인원 무시, 2026-11-25)
-            GUILayout.BeginHorizontal();
+            GUILayout.Label("Hire 100 mixed — roles:", labelStyle);
             var picked = 0;
             for (var r = 0; r < StressRoles.Length; r++)
             {
+                if (r % RowSize == 0) GUILayout.BeginHorizontal();
                 if (GUILayout.Button(stressPick[r] ? $"[{StressRoles[r]}]" : StressRoles[r].ToString(), buttonStyle)) stressPick[r] = !stressPick[r];
                 if (stressPick[r]) picked++;
+                if (r % RowSize == RowSize - 1 || r == StressRoles.Length - 1) GUILayout.EndHorizontal();
             }
-            GUILayout.EndHorizontal();
             GUI.enabled = picked > 0;
             if (GUILayout.Button($"Hire 100 mixed ({picked} roles)", buttonStyle))
             {
@@ -246,6 +289,15 @@ namespace APC.Debugging
                 }
             }
             GUI.enabled = true;
+        }
+
+        /// <summary>알바 확인 (디버그): 코스튬 강제 · 판단 간격 A/B · 앞 12명 상태.</summary>
+        void DrawStaff()
+        {
+            var staff = APC.Staff.StaffService.Instance;
+            if (staff == null) return;
+
+            Header($"Staff ({staff.Workers.Count})");
             // 켜면 위 생성 · 고용 탭 새 후보가 모두 코스튬 (이미 뽑힌 후보는 [새로고침] 후)
             if (GUILayout.Button(StaffRules.ForceCostume ? "[Costume 100%]" : "Costume 100%", buttonStyle)) StaffRules.ForceCostume = !StaffRules.ForceCostume;
             // 성능 A/B (2026-11-26): 판단 간격 4배 — 실기기에서 알바 비용의 대부분이 일감 찾기임을 확인한 토글 (애니 · 그림자 · 해상도 토글은 효과 없어 지움)
@@ -262,8 +314,9 @@ namespace APC.Debugging
             if (staff.Workers.Count > ListMax) GUILayout.Label($"... +{staff.Workers.Count - ListMax}", labelStyle);
         }
 
-        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
-        readonly bool[] stressPick = { true, true, true, true, false }; // 기본 = 하차 · 스캔 · 운반 · 상차 (지게차는 D보관을 지어야 일함)
+        const int RowSize = 3;
+        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
+        readonly bool[] stressPick = { true, true, true, true, true, false }; // StressRoles와 같은 길이. 기본 = 하차 · 스캔 · 운반 · 검수 · 상차 (지게차는 D보관을 지어야 일함)
 
         /// <summary>파트 테스트: 남은 시간 · 출발 대수, 파트 즉시 종료 (정산 팝업).</summary>
         void DrawPart()
@@ -279,8 +332,20 @@ namespace APC.Debugging
             GUI.enabled = true;
         }
 
-        /// <summary>모듈 해금 테스트 (구매 패드 M5 전까지). 해금 레벨이 낮은 잠긴 모듈부터 연다.</summary>
-        void DrawSite(GameManager gm)
+        /// <summary>부지 (디버그): 시작 순서 건너뛰기 · 제자리 복귀.</summary>
+        void DrawSite()
+        {
+            var grid = SiteGrid.Instance;
+            if (grid == null) return;
+            Header("Site");
+            var start = StartSequence.Instance; // 시작 순서 (GDD 9.6)
+            if (start != null && start.Running && GUILayout.Button("Skip start", buttonStyle)) start.Skip();
+            // 임시: 고저차 모듈 사이 벽에 비비면 칸 밖으로 빠지는 문제(2026-11-19) — 가장 가까운 열린 칸 가운데로
+            if (GUILayout.Button("Return to site", buttonStyle)) ReturnToSite(grid);
+        }
+
+        /// <summary>모듈 해금 (치트). 해금 레벨이 낮은 잠긴 모듈부터 연다.</summary>
+        void DrawUnlock(GameManager gm)
         {
             var grid = SiteGrid.Instance;
             if (grid == null) return;
@@ -295,11 +360,7 @@ namespace APC.Debugging
                 nextLevel = placement.unlockLevel;
             }
 
-            Header("Site");
-            var start = StartSequence.Instance; // 시작 순서 (GDD 9.6)
-            if (start != null && start.Running && GUILayout.Button("Skip start", buttonStyle)) start.Skip();
-            // 임시: 고저차 모듈 사이 벽에 비비면 칸 밖으로 빠지는 문제(2026-11-19) — 가장 가까운 열린 칸 가운데로
-            if (GUILayout.Button("Return to site", buttonStyle)) ReturnToSite(grid);
+            Header("Unlock");
             GUI.enabled = next != null;
             if (GUILayout.Button(next != null ? $"Unlock {next} (Lv.{nextLevel})" : "All unlocked", buttonStyle)) grid.Unlock(next);
             GUI.enabled = true;
