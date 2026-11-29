@@ -117,6 +117,16 @@ namespace APC.Interaction
         {
             lastKind = drop ? TransferKind.Drop : TransferKind.Pick;
             lastTransferTime = Time.time;
+            Worked?.Invoke(1);
+        }
+
+        /// <summary>일을 했다 (상자 1개 집기 · 내려놓기 · 스캔 · 검수 = 1, M27-2). 알바가 스트레스로 받는다.</summary>
+        public event System.Action<int> Worked;
+
+        /// <summary>스캔 · 검수 자리가 부른다 (상자 n개).</summary>
+        public void NotifyWork(int boxes)
+        {
+            if (boxes > 0) Worked?.Invoke(boxes);
         }
 
         /// <summary>작업 고정: 이 출처의 화물을 더 집어도 되는가.</summary>

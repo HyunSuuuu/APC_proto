@@ -434,6 +434,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 멈춤은 **위치 변화**로 판단하므로 조이스틱이든 네비메시든 같은 규칙이 적용된다. `IsStill`(이번 프레임 멈춤), `IsReady`(대기 시간 이상 멈춤), `ReadyProgress`(0~1, 바닥 색 표시용). 상호작용 조건이 깨지면 `TransferTimer`를 간격만큼 채워 둬서, 다시 시작할 때 첫 1개는 바로 옮긴다.
 - **연결**: `CarryStack` 참조 필요. `Interactor.All`로 모든 interactor를 셀 수 있다.
 - **플레이어 규칙** (`ConfigureRules(taskLock, switchCooldown)`, PlayerSetup이 켬, 알바는 끔):
+  - `Worked`(event, M27-2) · `NotifyWork(n)`: 일 1번(`NotifyTransfer` 집기 · 내려놓기 = 1, 스캔 자리 · 선반 검수가 상자 수만큼 부름) — 알바 스트레스.
   - `Accuracy` (M25-1): 스캔 정확도 % — 플레이어 100, 알바는 `StaffWorker.Setup`이 스탯 정확도로. 스캔 자리가 `RevealUnsorted` · `RevealOne`에 넘긴다.
   - `CanTransfer(drop)` / `NotifyTransfer(drop)`: 내려놓기 ↔ 집기를 바꿀 때 `switchCooldown`(0.5초) 동안 막는다.
   - `CanPickOrigin(origin)`: **작업 고정** — 들고 있는 화물이 모두 그 출처일 때만 더 집는다 (손이 비면 무엇이든).
@@ -707,9 +708,24 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 ### 4.5b Staff — 알바
 
+#### RestArea
+[Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
+- **역할**: 휴게실 (M27-1, 2026-11-29). `Module_Rest` 안 `Content/RestArea`. 자리 `seats`(지점 + 초당 회복: 소파 자리 2개 3 · 자판기 1개 6, 2026-11-29 3배) · 줄 자리 `queuePoint` · 쓰레기통 `bin`.
+- **동작**: 정적 `AnyOpen`(켜진 휴게실이 있어야 스트레스가 오름) · `Nearest(위치)`(쓸 수 있는 = 쓰레기통이 가득이 아닌 것 중 가장 가까운). `TakeSeat(알바)` = 빈 자리 중 회복이 빠른 곳(자판기 먼저), 없으면 −1. `ReleaseSeat`. `QueuePosition(번호)` = 줄 자리에서 0.7m씩 비켜 섬.
+- **연결**: `StaffWorker.GoRest`, `TrashBinZone`. 늘리기 구매는 M28.
+
+#### TrashBinZone
+[Staff/TrashBinZone.cs](../Scripts/Staff/TrashBinZone.cs)
+- **역할**: 휴게실 쓰레기통 둘레 존 (M27-3). 쉬고 나온 알바가 `TryAdd`로 1개씩, `capacity` 6 `임시`가 차면 `Full` → 그 휴게실 못 씀. 플레이어가 존에 멈추면(`Tick`, 알바는 무시) 한 번에 비우고 모델 펀치. 수량 `countLabel`(`3/6`, 가득이면 빨강).
+
+#### StressGauge
+[Staff/StressGauge.cs](../Scripts/Staff/StressGauge.cs)
+- **역할**: 알바 머리 위(2.3m) 스트레스 게이지 (M27-2). `StaffWorker.Awake`가 `Attach` — 스프라이트 2장(검은 바탕 · 채움, 흰 텍스처로 만듦), 카메라 방향을 본다. 휴게실이 있고 스트레스 > 0일 때만 보임, 색 초록 → 노랑 → 빨강, 도망 시계 중이면 흰색으로 깜빡임.
+
 #### StaffWorker
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 - **역할**: 알바 1명. 플레이어와 같은 `Interactor` · `CarryStack`을 쓰고, 이동은 부지 A* 격자(`StaffNav` · `NavCrowd`)로 한다 — 2026-11-26 NavMeshAgent 삭제 ([GDD 11](GDD.md#11-알바생)).
+- **M27 (2026-11-29) 스트레스 · 휴게**: `Stress` · `StressMax`(스탯, 0이면 100) · `NeedsRest`. `interactor.Worked` → `AddStress`(휴게실 있을 때 · 퇴근 · 해고 아닐 때, × `stressPerBox`). `Think`: 배달을 끝낸 뒤 가득이면 `GoRest` — 자리 잡으면 `goingToRest` → 도착 `Phase.Resting`(`TickRest`, 자리 회복 속도로 줄고 0이면 쓰레기통 +1 → `Abort`), 자리 없으면 `queueing`(줄 자리 → `Waiting`, 판단마다 다시 자리 잡기), 쓸 휴게실 없으면 그 자리에서 기다림. `TickRunaway`: 가득 찬 채 쉬지 않는 시간이 `runawaySeconds`(60)면 `PartService.ReportRunaway` + `Quit`. `ReleaseAll`이 자리를 푼다. 퇴근하면 0.
 - **M25 (2026-11-29)**: 검수(`Inspect` 6) = `TryScan` 흐름으로 검수할 상자가 있는 `ShelfZone`(=`IScanStation`)에 가서 멈춰 섬 — 스캔 알바는 선반을 안 고르고 검수 알바는 선반만, 한 선반에 여럿 가능(`CountSameRoleAt` × 몰림 벌점). 운반은 오분류 상자가 있는 선반도 일감(`CountMisplaced`, 집는 수 ≤ 중간 공간 빈자리 + 오분류 수). `RoleZones` 7칸.
 - **M24 (2026-11-28)**: 직무 = 하차(팔레트 → 작업대) · 스캔(`Scan` 5, `TryScan`) · 운반(`Sort`: 분류대 → 선반, 선반 → 중간 공간 — 트럭엔 안 실음, 집는 수 ≤ `LoadingRoom`) · 상차(`Pick`: 중간 공간 → 트럭, 예약 없음) · 지게차(D 그대로).
 - **M23-1 (2026-11-28)**: 반품 알바 직무(`ReturnsFocus` · 재포장 테이블 예약 `gauge`) 삭제. 직무 = 하차 · 보관 · 상차 · 지게차 (`StaffRole` 값 3은 비워 둠). 아래 설명 중 반품 부분은 옛 내용.
@@ -805,6 +821,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 시간 흐름(하루 3파트) · 하루 끝 영수증 · 공과금 · 파산 (M26, GDD 19b). 씬에 하나 (`Site/Logistics`).
 - **파트** (M26-1): 하루 = 오전(1) → 오후(2) → 새벽(3), 파트마다 `partLengthSeconds`(180초), `Time.deltaTime`이라 팝업 · 일시정지 중엔 멈춤. **모든 파트에 하차 · 상차** — 정적 `InboundOpen` · `OutboundOpen` = 파트 0 · 진행 중(`IsRunning`), 튜토리얼만 하차 1 · 상차 2 파트로 나눔. 정차 트럭은 파트 · 하루가 바뀌어도 남음(옛 교대 회차 · 하루 끝 회차 삭제). 파트가 바뀌면 `OnShift`(교대 배너), `Part`를 `StaffService`가 구독해 근무 교대. `PartName(n)`, `PartsPerDay` 3, `Day` = 끝낸 하루 + 1.
 - **하루 끝** (M26-3 · 4 · 5): 새벽이 끝나면(`EndPart`) `BuildReceipt` → `OnSettlementReady`(영수증 팝업, 게임 멈춤) → [확인] `Confirm()`. 계산: 쓸 돈 = 지갑 + 저금통 → 알바비(`StaffService.GetDayWage`, 고용 순서, 못 받으면 `Runaways` 탈주 + 1명당 `runawayFine`) → 청구 = 밀린 금액 + 이자(`arrearsInterest` 1.5%) + 오늘 공과금(`utilityIntervalDays` 3일마다: 토지 = 열린 칸 × 30 · 전기 = 벨트 칸(길이 ÷ 2m 올림) × 5 · 수도 = 남는 알바 × 20) + 벌금, **부분 납부 없음** — 못 내면 전액 `Arrears`, 공과금 날이면 `Misses` +1. `Confirm` = 탈주 알바 `Quit` · `StaffService.ResetDay` · `Wallet.SettleDay(남은 돈)` · 다음 날 오전. 딱지 `Tickets`는 연출만.
+- **스트레스 도망** (M27-3): `ReportRunaway()`(StaffWorker) → 그날 `dayStressRunaways` → 영수증 `StressRunaways`, 벌금 · 딱지는 탈주와 같음.
 - **파산** (M26-6): `Misses`가 `bankruptMisses`(3)이면 밀린 금액만큼 재화 음수 · 알바 모두 `Quit` · 방향광 · 주변광 × `bankruptLight`(0.3). 파산 중엔 공과금 청구 없음. `Wallet.Cash` ≥ 0이 되면(구독) 불 복구. `Bankrupt` · `Arrears`.
 - **튜토리얼 파트** (2026-11-20): `BeginTutorialPart()`(파트 0 → 1, `Tutorial`, 시계 안 흐름) · `ShiftTutorial()`(1 → 2 + `OnShift`). 1파트 `EndPart()` = 교대만, 2파트 `EndPart()` = 튜토리얼 영수증(`Day` · 공과금에 안 셈) → [확인] → 1일 오전. `TutorialBoxes` 5(`임시`), 정적 `TutorialPhase`.
 - **연결**: `Part` · `Remaining`(HUD 시계), `OnShift`, `CountShipment`(OutboundBay, 영수증 출고 줄), `LastSettlement` · `PiggyFullAmount`, `CurrentPartLength`(고용한 파트 시급 비율). 수치는 `EconomyConfig` '하루 · 고정지출 · 파산'.

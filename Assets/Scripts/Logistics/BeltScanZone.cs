@@ -130,7 +130,7 @@ namespace APC.Logistics
                 progress = Mathf.Min(1f, progress + Time.deltaTime / Mathf.Max(0.05f, config.ScanSecondsPerBox));
                 if (progress >= 1f)
                 {
-                    SharedStorage.RevealOne(target, scanner.Accuracy); // 색이 정해지면 벨트가 다시 움직인다
+                    if (SharedStorage.RevealOne(target, scanner.Accuracy)) scanner.NotifyWork(1); // 색이 정해지면 벨트가 다시 움직인다
                     progress = 0f;
                 }
             }

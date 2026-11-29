@@ -214,6 +214,16 @@ MonoBehaviour:
     cost: 0
     unlockWith: 
     content: "\uBE48 \uACF5\uAC04"
+  - id: Rest
+    module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
+    row: 2
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 3
+    cost: 200
+    unlockWith: 
+    content: "\uD734\uAC8C\uC2E4 (\uC18C\uD30C \xB7 \uC790\uD310\uAE30 \xB7 \uC4F0\uB808\uAE30\uD1B5)"
   background:
   - prefab: {fileID: 3098004022579536603, guid: acb1080ffa5433544950063f96fe91aa, type: 3}
     row: 4

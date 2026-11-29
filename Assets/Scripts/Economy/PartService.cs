@@ -28,6 +28,9 @@ namespace APC.Economy
         /// <summary>알바비를 못 받아 탈주하는 알바 (고용 순서로 낼 수 있는 만큼 내고 남은 사람, M26-5).</summary>
         public List<StaffWorker> Runaways { get; } = new();
 
+        /// <summary>오늘 스트레스로 도망간 알바 수 (M27-3, 이미 떠남 — 벌금 · 딱지는 탈주와 같음).</summary>
+        public int StressRunaways { get; internal set; }
+
         /// <summary>탈주 벌금 합 (공과금 청구에 합쳐 낸다).</summary>
         public int Fines { get; internal set; }
 
@@ -99,6 +102,7 @@ namespace APC.Economy
         SettlementResult pending;
         int settled; // 끝낸 하루 수 (튜토리얼 제외)
         int dayTrucks, dayBoxes; // 하루 집계, [확인] 때 0
+        int dayStressRunaways; // 스트레스 도망 (M27-3)
 
         // 고정지출 · 파산 (M26-4 · 5 · 6)
         int arrears;
@@ -160,6 +164,9 @@ namespace APC.Economy
             part.Value = OutboundPart;
             shift.OnNext(Unit.Default);
         }
+
+        /// <summary>알바가 스트레스로 도망갔다 (M27-3): 영수증에 탈주처럼 벌금 · 딱지.</summary>
+        public void ReportRunaway() => dayStressRunaways++;
 
         /// <summary>상차 트럭이 떠났다 (OutboundBay).</summary>
         public void CountShipment(int boxes, int reward)
@@ -309,7 +316,8 @@ namespace APC.Economy
                     else result.Runaways.Add(worker);
                 }
             }
-            result.Fines = result.Runaways.Count * economy.RunawayFine;
+            result.StressRunaways = dayStressRunaways;
+            result.Fines = (result.Runaways.Count + dayStressRunaways) * economy.RunawayFine;
 
             var utilityDay = !Tutorial && !Bankrupt && Day % economy.UtilityIntervalDays == 0;
             if (utilityDay)
@@ -343,7 +351,7 @@ namespace APC.Economy
             result.Bankrupt = Bankrupt || result.GoBankrupt;
             result.CashAfter = pool;
             result.Total = pool - wallet.Cash.CurrentValue;
-            result.Tickets = Tickets + result.Runaways.Count;
+            result.Tickets = Tickets + result.Runaways.Count + dayStressRunaways;
 
             var interval = economy.UtilityIntervalDays;
             result.NextUtilityDays = interval - Day % interval;
@@ -396,7 +404,7 @@ namespace APC.Economy
             else if (Bankrupt && result.CashAfter >= 0) SetBankrupt(false);
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
-            dayTrucks = dayBoxes = 0;
+            dayTrucks = dayBoxes = dayStressRunaways = 0;
             BeginPart(1);
         }
 

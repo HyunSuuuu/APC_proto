@@ -39,7 +39,7 @@ namespace APC.Staff
         // 대기 위치는 어떤 존 사각형에서도 이만큼(m) 떨어진다 (몸이 존에 걸쳐 바닥 색이 켜지지 않게, 알바 반경 0.3 근처)
         const float WaitZoneClearance = 0.2f;
 
-        public enum Phase { Idle, Moving, Working, Parked, Waiting }
+        public enum Phase { Idle, Moving, Working, Parked, Waiting, Resting }
 
         /// <summary>반품 알바가 지금 찾는 일 (GDD 11.3 '막히는 곳부터').</summary>
         [SerializeField, Tooltip("역할 색을 칠할 것 (모델이 있으면 발밑 원판)")] Renderer body;
@@ -107,6 +107,32 @@ namespace APC.Staff
         /// <summary>오늘 근무한 파트 수 (고용한 파트는 비율). 알바비 = 파트 시급 × 이 값 (M26-4), 영수증 뒤 0.</summary>
         public float DayShare { get; internal set; }
 
+        // 스트레스 · 휴게 (M27)
+        float stress;
+        float fullTime; // 가득 찬 채 못 쉰 시간
+        RestArea restArea;
+        int restSeat = -1;
+        bool goingToRest; // 자리로 가는 중
+        bool queueing;    // 자리가 없어 줄 서는 중
+
+        /// <summary>스트레스 (M27-2). 상자 1개 옮길 때마다 오르고(휴게실이 있을 때만), 휴게실에서 쉬면 줄고, 퇴근하면 0.</summary>
+        public float Stress => stress;
+
+        /// <summary>스트레스 최대치 = 스탯 (옛 저장 0이면 100).</summary>
+        public float StressMax => Stats.stressMax > 0 ? Stats.stressMax : 100f;
+
+        /// <summary>가득 차서 쉬어야 한다.</summary>
+        public bool NeedsRest => stress >= StressMax;
+
+        /// <summary>가득 찬 채 못 쉰 시간 비율 0~1 (1이면 도망, 머리 위 경고).</summary>
+        public float RunawayProgress => rules != null ? Mathf.Clamp01(fullTime / rules.RunawaySeconds) : 0f;
+
+        void AddStress(int boxes)
+        {
+            if (Fired || OffDuty || !RestArea.AnyOpen || rules == null) return;
+            stress = Mathf.Min(StressMax, stress + boxes * rules.StressPerBox);
+        }
+
         /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 카드에서 켜고 끈다.</summary>
         public int Shifts { get; internal set; } = 0b111;
 
@@ -123,6 +149,8 @@ namespace APC.Staff
             OffDuty = off;
             if (off)
             {
+                stress = 0f; // 퇴근하면 스트레스 0 (M27)
+                fullTime = 0f;
                 if (!gameObject.activeSelf) return;
                 if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort(); // 배달 중이면 끝내고 퇴근
                 return;
@@ -239,6 +267,8 @@ namespace APC.Staff
             interactor.RestrictToTarget = true; // 목표 존에서만 상호작용
             interactor.OwnReservation = OwnReserved;
             interactor.AllowScan = false; // 하차 알바가 스캔하러 갔을 때만 켠다 (GDD 7.2a)
+            interactor.Worked += AddStress; // M27-2
+            StressGauge.Attach(this);
         }
 
         void OnEnable()
@@ -404,6 +434,8 @@ namespace APC.Staff
             var deltaTime = Time.deltaTime;
             if (rules == null || deltaTime <= 0f || Dragged) return;
 
+            TickRunaway(deltaTime);
+
             thinkTimer -= deltaTime;
             var think = thinkTimer <= 0f;
             // 위상 유지: 긴 프레임(0.25초+) 한 번에 전원이 0 아래로 → '= 간격'이면 모두 같은 프레임에 판단하게 굳는다 (100명 = 80ms 끊김, 2026-11-25)
@@ -418,6 +450,16 @@ namespace APC.Staff
 
             switch (State)
             {
+                case Phase.Moving when goingToRest:
+                    if (Arrived()) StartResting();
+                    break;
+                case Phase.Moving when queueing:
+                    if (think) Think(); // 자리가 났나
+                    if (State == Phase.Moving && queueing && Arrived()) State = Phase.Waiting;
+                    break;
+                case Phase.Resting:
+                    TickRest(deltaTime);
+                    break;
                 case Phase.Moving when leaving:
                     if (!Arrived()) break;
                     if (Fired) Destroy(gameObject);
@@ -477,6 +519,11 @@ namespace APC.Staff
             if ((Fired || OffDuty) && stack.Count.CurrentValue == 0)
             {
                 Leave();
+                return;
+            }
+            if (NeedsRest && stack.Count.CurrentValue == 0) // 배달을 끝낸 뒤 휴게실로 (M27-2)
+            {
+                GoRest();
                 return;
             }
             if (stack.Count.CurrentValue > 0)
@@ -1013,9 +1060,83 @@ namespace APC.Staff
             ScatterNextThink();
         }
 
+        /// <summary>휴게실로: 빈 자리(자판기 먼저)로 가고, 없으면 줄. 쓸 휴게실이 없으면 그 자리에서 기다린다 (도망 시계는 TickRunaway).</summary>
+        void GoRest()
+        {
+            if (State == Phase.Resting || goingToRest) return;
+            var area = restArea != null && restArea.Usable ? restArea : RestArea.Nearest(transform.position);
+            if (area == null)
+            {
+                if (State != Phase.Waiting) Hold();
+                IdleBackoff();
+                return;
+            }
+            if (!(queueing && restArea == area)) // 줄 서던 중이면 그대로 (풀면 줄 자리를 잃음)
+            {
+                ReleaseAll();
+                restArea = area;
+            }
+            var seat = area.TakeSeat(this);
+            if (seat < 0)
+            {
+                if (queueing) return; // 이미 줄 서는 중
+                queueing = true;
+                SetPath(area.QueuePosition(Number));
+                State = Phase.Moving;
+                return;
+            }
+            queueing = false;
+            restSeat = seat;
+            goingToRest = true;
+            SetPath(area.SeatPoint(seat).position);
+            State = Phase.Moving;
+        }
+
+        void StartResting()
+        {
+            goingToRest = false;
+            StopPath();
+            var point = restArea != null && restSeat >= 0 ? restArea.SeatPoint(restSeat) : null;
+            if (point != null) transform.rotation = point.rotation;
+            State = Phase.Resting;
+        }
+
+        /// <summary>쉬는 중: 자리 회복 속도로 줄고, 0이면 쓰레기 1개를 넣고 일하러 (M27-2 · 3).</summary>
+        void TickRest(float deltaTime)
+        {
+            if (restArea == null || restSeat < 0)
+            {
+                Abort();
+                return;
+            }
+            stress = Mathf.Max(0f, stress - restArea.RecoverRate(restSeat) * deltaTime);
+            if (stress > 0f) return;
+            if (restArea.Bin != null) restArea.Bin.TryAdd();
+            Abort();
+        }
+
+        /// <summary>가득 찬 채 쉬지 못하면(가는 중 · 줄 · 쓸 휴게실 없음) 시간이 흐르고, `runawaySeconds`면 도망 = 탈주와 같음 (M27-3).</summary>
+        void TickRunaway(float deltaTime)
+        {
+            if (!NeedsRest || State == Phase.Resting || Fired)
+            {
+                fullTime = 0f;
+                return;
+            }
+            fullTime += deltaTime;
+            if (fullTime < rules.RunawaySeconds) return;
+            Economy.PartService.Instance?.ReportRunaway();
+            Quit();
+        }
+
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>
         void ReleaseAll()
         {
+            if (restArea != null) restArea.ReleaseSeat(this);
+            restArea = null;
+            restSeat = -1;
+            goingToRest = false;
+            queueing = false;
             ReleaseReservation();
             zone = null;
             scanStation = null;

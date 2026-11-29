@@ -427,6 +427,7 @@ namespace APC.UI
                 foreach (var worker in result.Runaways) names.Add(worker.DisplayName);
                 lines.Add($"<color=#D9262B>탈주: {string.Join(", ", names)}</color> — 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
             }
+            if (result.StressRunaways > 0) lines.Add($"<color=#D9262B>스트레스로 도망: {result.StressRunaways}명</color> — 휴게실 자리 · 쓰레기통을 확인하세요");
             if (result.UtilityToday > 0) lines.Add($"공과금: 토지 ₩{result.Land:N0} · 전기 ₩{result.Electricity:N0} · 수도 ₩{result.Water:N0}");
             if (result.GoBankrupt) lines.Add($"<color=#D9262B>파산! 재화 ₩{result.CashAfter:N0} · 알바가 모두 떠났어요</color>\n빚을 다 갚으면 불이 다시 켜져요");
             else if (result.Bankrupt) lines.Add("<color=#D9262B>파산 중</color> — 재화가 0 이상이 되면 불이 켜져요");
