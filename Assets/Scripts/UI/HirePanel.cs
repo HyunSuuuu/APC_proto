@@ -24,18 +24,32 @@ namespace APC.UI
 
         void Awake()
         {
-            refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>(true);
-            refreshButton.onClick.AddListener(() =>
+            if (headerLabel != null)
             {
-                var staff = StaffService.Instance;
-                if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
-            });
+                headerLabel.enableAutoSizing = true;
+                headerLabel.fontSizeMax = headerLabel.fontSize > 0f ? headerLabel.fontSize : 36f;
+                headerLabel.fontSizeMin = 20f;
+            }
+            if (refreshButton != null)
+            {
+                refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>(true);
+                refreshButton.onClick.AddListener(() =>
+                {
+                    var staff = StaffService.Instance;
+                    if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
+                });
+            }
         }
 
         void Start()
         {
-            if (StaffService.Instance != null) StaffService.Instance.OnCandidatesChanged.Subscribe(_ => Refresh()).AddTo(this);
-            GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
+            if (StaffService.Instance != null)
+            {
+                StaffService.Instance.OnCandidatesChanged.Subscribe(_ => Refresh()).AddTo(this);
+                StaffService.Instance.OnWorkersChanged.Subscribe(_ => Refresh()).AddTo(this);
+            }
+            if (PartService.Instance != null) PartService.Instance.IsBankrupt.Subscribe(_ => Refresh()).AddTo(this);
+            if (GameManager.Instance?.Wallet != null) GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
         }
 
         void OnEnable() => Refresh();
@@ -44,6 +58,7 @@ namespace APC.UI
 
         void Update()
         {
+            if (timerLabel == null) return;
             var staff = StaffService.Instance;
             var seconds = staff == null || staff.CandidateRefreshRemaining < 0f ? -1 : Mathf.CeilToInt(staff.CandidateRefreshRemaining);
             if (seconds == shownSeconds) return;
@@ -71,18 +86,27 @@ namespace APC.UI
             var gm = GameManager.Instance;
             if (staff == null || gm == null) return;
 
-            headerLabel.text = $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {gm.Wallet.Cash.CurrentValue:N0}";
+            var parts = PartService.Instance;
+            var bankrupt = parts != null && parts.IsBankrupt.CurrentValue;
+            if (headerLabel != null)
+            {
+                headerLabel.text = bankrupt
+                    ? $"<color=#D92626>파산: 미납 ₩{parts.OverdueUtility:N0} 완납 후 고용 가능</color>"
+                    : $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {gm.Wallet.Cash.CurrentValue:N0}";
+            }
             var cash = gm.Wallet.Cash.CurrentValue;
             var refreshCost = staff.ManualRefreshCost;
-            refreshButton.interactable = cash >= refreshCost;
+            if (refreshButton != null) refreshButton.interactable = !bankrupt && cash >= refreshCost;
             if (refreshLabel != null) refreshLabel.text = $"새로고침 ₩{refreshCost:N0}";
+            if (cards == null) return;
             for (var i = 0; i < cards.Length; i++)
             {
+                if (cards[i] == null) continue;
                 var visible = i < staff.Candidates.Count;
                 cards[i].gameObject.SetActive(visible);
                 if (!visible) continue;
                 var candidate = staff.Candidates[i];
-                cards[i].Bind(i + 1, candidate, gm.Database.Staff, cash >= staff.GetHireCost(candidate));
+                cards[i].Bind(i + 1, candidate, gm.Database.Staff, cash >= staff.GetHireCost(candidate), bankrupt);
             }
         }
     }
