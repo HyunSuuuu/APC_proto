@@ -494,6 +494,10 @@ namespace APC.UI
             var dim = NewImage("ModuleDiscardConfirm", (RectTransform)canvas.transform, new Color(0f, 0f, 0f, 0.45f), true);
             dim.sprite = null;
             Stretch(dim.rectTransform, 0f, 0f);
+            var confirmCanvas = dim.gameObject.AddComponent<Canvas>();
+            confirmCanvas.overrideSorting = true;
+            confirmCanvas.sortingOrder = 20;
+            dim.gameObject.AddComponent<GraphicRaycaster>();
             confirm = dim.gameObject;
 
             var box = NewImage("Box", dim.rectTransform, PaperColor, true).rectTransform;
