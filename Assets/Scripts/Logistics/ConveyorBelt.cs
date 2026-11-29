@@ -53,33 +53,59 @@ namespace APC.Logistics
         public IBeltEnd End => end;
         public float Length => length;
 
-        /// <summary>벨트 스캔 구역 (벨트당 1개, 없으면 null, M20-5). 미분류 상자는 그 지점에서 스캔될 때까지 멈춘다.</summary>
-        public BeltScanZone ScanZone { get; set; }
+        readonly List<BeltScanZone> scanZones = new();
+        readonly List<BeltGate> gates = new();
 
-        /// <summary>스캔 지점에 와 있는(또는 그 앞에서 오는) 미분류 상자 수 — 하차 알바가 올지 정한다.</summary>
-        public int UnsortedBeforeScan
+        /// <summary>컨베이어 테이블 (M28-4, 벨트 칸 옆에 하나씩 — 옛 M20-5 벨트 스캔 구역은 벨트당 1개).</summary>
+        public IReadOnlyList<BeltScanZone> ScanZones => scanZones;
+
+        /// <summary>게이트 (M28-4): 플레이어가 지나가는 동안 벨트가 멈춘다.</summary>
+        public IReadOnlyList<BeltGate> Gates => gates;
+
+        internal void AddScanZone(BeltScanZone zone) { if (!scanZones.Contains(zone)) scanZones.Add(zone); }
+        internal void RemoveScanZone(BeltScanZone zone) => scanZones.Remove(zone);
+        internal void AddGate(BeltGate gate) { if (!gates.Contains(gate)) gates.Add(gate); }
+        internal void RemoveGate(BeltGate gate) => gates.Remove(gate);
+
+        /// <summary>그 지점까지 오는(아직 안 지난) 미분류 상자 수 — 스캔 알바가 테이블에 올지 정한다.</summary>
+        public int UnsortedBefore(float distance)
+        {
+            var n = 0;
+            for (var i = 0; i < cargos.Count; i++)
+            {
+                if (cargos[i].Unsorted && distances[i] <= distance + 0.01f) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// 테이블로 집어 올린다 (M28-4): 그 지점 ± window 안에 있는 미분류 상자 하나를 벨트에서 뺀다. 없으면 null.
+        /// 뺀 상자는 부르는 쪽(테이블)이 옮긴다.
+        /// </summary>
+        public Cargo TakeUnsortedNear(float distance, float window)
+        {
+            for (var i = 0; i < cargos.Count; i++)
+            {
+                if (!cargos[i].Unsorted || Mathf.Abs(distances[i] - distance) > window || DOTween.IsTweening(cargos[i].transform)) continue;
+                var cargo = cargos[i];
+                cargos.RemoveAt(i);
+                distances.RemoveAt(i);
+                return cargo;
+            }
+            return null;
+        }
+
+        /// <summary>게이트에 플레이어가 있어 멈춤.</summary>
+        bool Halted
         {
             get
             {
-                if (ScanZone == null) return 0;
-                var n = 0;
-                for (var i = 0; i < cargos.Count; i++)
+                foreach (var gate in gates)
                 {
-                    if (cargos[i].Unsorted && distances[i] <= ScanZone.Distance + 0.01f) n++;
+                    if (gate != null && gate.Occupied) return true;
                 }
-                return n;
+                return false;
             }
-        }
-
-        /// <summary>스캔 지점에 도착해 멈춘 미분류 상자 (맨 앞 하나). 없으면 null.</summary>
-        public Cargo CargoAtScan()
-        {
-            if (ScanZone == null) return null;
-            for (var i = 0; i < cargos.Count; i++)
-            {
-                if (cargos[i].Unsorted && distances[i] >= ScanZone.Distance - 0.01f && !DOTween.IsTweening(cargos[i].transform)) return cargos[i];
-            }
-            return null;
         }
         float lastFeed; // 같은 Start의 벨트끼리 번갈아 올리기 (오래 못 받은 벨트 먼저)
         static int fedFrame = -1;
@@ -248,7 +274,7 @@ namespace APC.Logistics
         void Update()
         {
             var dt = Time.deltaTime;
-            if (dt <= 0f || (start as Object) == null || (end as Object) == null) return;
+            if (dt <= 0f || (start as Object) == null || (end as Object) == null || Halted) return; // 게이트를 지나는 동안 멈춤 (M28-4)
             var config = GameManager.Instance.Database.Logistics;
             var spacing = config.BeltCellSize;
             var speed = spacing * config.BeltCellsPerSecond;
@@ -269,8 +295,7 @@ namespace APC.Logistics
                     limit = distances[i] - spacing;
                     continue;
                 }
-                var stop = limit;
-                if (ScanZone != null && cargos[i].Unsorted && distances[i] <= ScanZone.Distance + 0.01f) stop = Mathf.Min(stop, ScanZone.Distance); // 스캔될 때까지 지점에서 멈춤 (M20-5)
+                var stop = limit; // 테이블은 지나가는 상자를 집어 올린다 (M28-4 — 옛 M20-5: 스캔 지점에서 멈춤)
                 var d = Mathf.Max(distances[i], Mathf.Min(distances[i] + speed * dt, stop));
                 distances[i] = d;
                 Place(cargos[i], d);

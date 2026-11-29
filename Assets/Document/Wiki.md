@@ -561,6 +561,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **스캔 팔레트 · 벨트** (2026-11-24, `conveyor-scan`): 종류 `Scan = 6`(스캔 모듈 팔레트) — 하차 칸 공간(`Pallet`)은 미분류만 내주고(`ScanAllowance()` = 스캔 팔레트 빈자리 − 손 · 벨트 위 미분류, 출처 `CargoOrigin.Unscanned`), `Scan`은 미분류를 받아 스캔 뒤 색 상자를 선반 · 반품 팔레트로 준다. `ScanRoom`은 스캔 팔레트에 스캔돼 기다리는 수를 뺀다. 벨트 Start / End(`IBeltStart` · `IBeltEnd`): 연결은 `Pallet → Scan`뿐 (`ConveyorBelt.CanConnect`).
 
 #### ConveyorBelt · BeltPlacer
+- **M28-4 (2026-11-29)**: 설치 화면 모드 = [벨트] · [테이블](옛 [스캔 구역], `scanMode`) · [게이트](새, 버튼은 실행 때 [테이블] 복제, `gateMode`). 칸마다 테이블 · 게이트 하나(`TileTaken`), 벨트당 테이블 여러 개. `ConveyorBelt`: `ScanZones` · `Gates` · `UnsortedBefore(d)` · `TakeUnsortedNear` · `Halted`(게이트에 플레이어 → 멈춤).
 - **M28-3 (2026-11-29)**: 1m 바닥 칸 맞춤 — 시작점 `TileCenter`(n + 0.5), 늘이기 `beltSnap`(1) 칸 가운데마다, 끝 존에 들어가는 축도 칸 가운데(변까지 거리는 실제 중심). 칸당 ₩20. `CanConnect` = 하차 팔레트 → 스캔 작업대 + `HasBeltInto(end)`가 없을 때만(작업대마다 1줄). `벨트` 탭은 Lv.7부터(`LogisticsConfig.beltUnlockLevel`, `ContractPopup`이 탭을 숨김).
 [Logistics/ConveyorBelt.cs](../Scripts/Logistics/ConveyorBelt.cs) · [UI/BeltPlacer.cs](../Scripts/UI/BeltPlacer.cs)
 - **역할**: 컨베이어 벨트 (GDD 7.10, 2026-11-24 축소). 2m 격자 경로로 화물을 초당 1칸 옮김, End가 차면 줄지어 멈춤, 착지 0.3초 뒤 가져감, '찼다' 계산에 벨트 위 수 포함(`CountOnBelts`). `BeltPlacer` = B책상 `벨트` 탭 [설치] 화면(위에서 보기 · 격자 · 비용 · 저장/취소 · 철거 확인). 재배치 때 걸친 벨트 철거는 `ModulePanel`.
@@ -573,7 +574,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   - `ConveyorBelt`: `ScanZone`(벨트당 1개), 미분류 상자는 `ScanZone.Distance`에서 멈춤(뒤 상자 줄지어), `CargoAtScan`(지점에 멈춘 미분류) · `UnsortedBeforeScan`(오는 중 + 기다림) · `Length` · `PoseAt` · `DistanceAlong`. 스캔 구역 값은 저장 때 `Cost`에 더해 철거 · 재배치 환불에 같이 들어감.
   - `BeltPlacer`: 오른쪽 모드 버튼 `BeltMode` · `ScanMode`(지금 모드는 꺼진 모양), [저장]해도 화면 유지(벨트 모드 = 벨트 생성 후 `CollectArea` 다시), [나가기](옛 `Cancel`) = `RevertScans` 후 끝. 스캔 모드 `ScanClick` = 구역 누르기 → 선택(노란 아웃라인), 선택된 것 다시 → `Flip`(반대편), 누른 채 끌기 → `MoveScan`(벨트 따라 0.5m, 양 끝 1m 피함), 빈 벨트 → 새 구역(`WorkFree`: 작업 존 1.6m가 열린 칸 · 시설 · 벨트 · 존과 안 겹치는 쪽, 누른 쪽 먼저). 저장 안 한 것 = `createdScans`(새 구역) · `savedScans`(옮기기 전 자리). 선택 중 `ScanRemove` → 철거 확인 창 재사용 → 저장된 것만 `beltRefundRate` 환불. 스캔 모드 그리기는 벨트 윗면 위(`ScanDrawHeight`), 포인터 자리 미리보기 `AddScanGhost`(진한 초록 + 흰 테두리 / 빨강). 벨트 폭 = `LogisticsConfig.beltWidth`(1.0m, `ConveyorBelt.Width`).
 
+#### BeltGate
+[Logistics/BeltGate.cs](../Scripts/Logistics/BeltGate.cs)
+- **역할**: 컨베이어 게이트 (M28-4) — 벨트 한 칸을 플레이어만 지나가게. 플레이어가 게이트 칸(벨트 방향 ±0.5 · 옆 여유 0.6)에 들어오면 그 벨트 `BeltBlock` 충돌체와 `Physics.IgnoreCollision` → 나가면 되돌림. `Occupied`면 벨트 `Halted`(멈춤). 알바 A* 격자는 그대로 막힘.
+- **연결**: 벨트 설치 화면 [게이트] 모드(`BeltPlacer.GateClick`, ₩30 `beltGateCost` 바로 냄, 다시 누르면 철거 · 환불), `ConveyorBelt.Gates`. 모양 = 노란 판 + 기둥 2 + 가로대 `임시`.
+
 #### BeltScanZone
+- **M28-4 (2026-11-29) = 컨베이어 테이블**: 벨트 칸 옆 테이블(초록 상자, 깊이 0.45) + 작업 존(벨트 방향 0.95 × 가로 1.2, `WorkSizeFor`). 벨트 하나에 칸마다 여러 개(`ConveyorBelt.ScanZones` · `AddScanZone`). 사람이 서 있으면 지나가는 미분류 상자를 `TakeUnsortedNear(Distance, 0.5)`로 테이블에 올려 1초 스캔 → `RevealOne` → 끝 작업대 `ReceiveFromBelt`(Store가 그 색 분류대로). 사람이 없으면 그냥 지나감(옛: 지점에서 멈춤). `StaffScanWanted` = 테이블에 상자 있음 또는 그 칸 앞 미분류. 철거 때 테이블 상자는 작업대로.
 [Logistics/BeltScanZone.cs](../Scripts/Logistics/BeltScanZone.cs)
 - **역할**: 벨트 스캔 구역 (GDD 7.2a · 7.10, M20-5). 벨트 자식 존 1.6m(작업 지점 `WorkSlot` 1, 벨트를 봄) + 벨트 위 초록 상자(`ScanMarker`, 벨트 재질에 초록 색만). 같은 파일에 `IScanStation`(`StaffScanWanted` · `Scanner`) — `StorageZone`(스캔 팔레트)과 함께 하차 알바 스캔 자리.
 - **동작**: 존에 멈춘(`scanStartDelay`) 플레이어 · 하차 알바(`Target` = 이 존) 한 명이 `Scanner`, 지점의 미분류 상자 1개를 `scanSecondsPerBox`(1초) 게이지(`ScanIndicator`) → `SharedStorage.RevealOne`(팔레트 스캔과 같은 색 규칙) → 그 상자만 다시 움직임. 사람 없음 · 정할 색 없음 = 대기. `StaffScanWanted` = 벨트에 오는 중 · 기다리는 미분류가 있고 빈자리 색이 있음. `Create(belt, distance, side)` · `Place(distance, side)`.

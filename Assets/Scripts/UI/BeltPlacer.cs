@@ -106,6 +106,8 @@ namespace APC.UI
 
         // 스캔 구역 모드 (M20-5): 놓기 · 옮기기 · 뒤집기는 [저장] 전까지 미리보기, [나가기]면 되돌림
         bool scanMode;
+        bool gateMode; // [게이트] 모드 (M28-4) — scanMode와 같이 켜짐
+        Button gateModeButton;
         BeltScanZone selectedScan;  // 아웃라인 강조
         BeltScanZone removingScan;  // 철거 확인 중
         BeltScanZone draggingScan;  // 누른 채 끄는 중
@@ -127,6 +129,15 @@ namespace APC.UI
             removeCancelButton.onClick.AddListener(CloseRemove);
             beltModeButton.onClick.AddListener(() => SetMode(false));
             scanModeButton.onClick.AddListener(() => SetMode(true));
+            // [게이트] = [스캔 구역] 버튼 복제, 바로 옆 (M28-4)
+            gateModeButton = Instantiate(scanModeButton, scanModeButton.transform.parent);
+            gateModeButton.name = "GateModeButton";
+            gateModeButton.onClick = new Button.ButtonClickedEvent();
+            var scanRect = (RectTransform)scanModeButton.transform;
+            ((RectTransform)gateModeButton.transform).anchoredPosition = scanRect.anchoredPosition + new Vector2(scanRect.rect.width + 12f, 0f);
+            foreach (var label in gateModeButton.GetComponentsInChildren<TMPro.TMP_Text>(true)) label.text = "게이트";
+            gateModeButton.onClick.AddListener(() => SetMode(true, true));
+            foreach (var label in scanModeButton.GetComponentsInChildren<TMPro.TMP_Text>(true)) label.text = "테이블";
             scanRemoveButton.onClick.AddListener(AskRemoveScan);
             scanRemoveButton.gameObject.SetActive(false);
             removePanel.SetActive(false);
@@ -172,13 +183,16 @@ namespace APC.UI
         }
 
         /// <summary>[벨트 설치] · [스캔 구역] 모드 (M20-5). 바꾸면 그리던 벨트 · 선택은 지운다 (저장 안 한 스캔 구역 변경은 남음).</summary>
-        void SetMode(bool scan)
+        void SetMode(bool scan, bool gate = false)
         {
             scanMode = scan;
+            gateMode = scan && gate;
             ResetDrawing();
             selectedScan = draggingScan = null;
             CloseRemove();
-            Hint(scan ? "벨트를 누르면 스캔 구역 · 구역을 누르면 선택(끌면 이동, 한 번 더 = 반대편)" : "하차 칸 공간(팔레트)을 누르세요 · 깔린 벨트를 누르면 철거");
+            Hint(gateMode ? $"벨트 칸을 누르면 게이트 ₩{Config.BeltGateCost:N0} (플레이어만 지나감) · 게이트를 누르면 철거"
+                : scan ? $"벨트 칸 옆을 누르면 컨베이어 테이블 ₩{Config.BeltScanZoneCost:N0} · 테이블을 누르면 선택(끌면 이동, 한 번 더 = 반대편)"
+                : "하차 팔레트를 누르세요 · 깔린 벨트를 누르면 철거");
         }
 
         /// <summary>[나가기]: 저장 안 한 것(그리던 벨트 · 스캔 구역 변경)은 버리고 게임으로 (M20-5).</summary>
@@ -250,7 +264,8 @@ namespace APC.UI
             }
             if (click.HasValue && rig.ScreenToGround(click.Value, out var target))
             {
-                if (scanMode) ScanClick(target);
+                if (gateMode) GateClick(target);
+                else if (scanMode) ScanClick(target);
                 else
                 {
                     UpdatePreview(target);
@@ -408,10 +423,10 @@ namespace APC.UI
                 return;
             }
             if (selected == null) return;
-            if (selected.ScanZone != null) // 저장 안 한 스캔 구역 변경은 벨트와 같이 사라짐
+            foreach (var zone in selected.ScanZones) // 저장 안 한 테이블 변경은 벨트와 같이 사라짐
             {
-                createdScans.Remove(selected.ScanZone);
-                savedScans.Remove(selected.ScanZone);
+                createdScans.Remove(zone);
+                savedScans.Remove(zone);
             }
             GameManager.Instance.Wallet.Add(Refund(selected)); // 벨트 Cost에 저장된 스캔 구역 값도 들어 있음 (같은 비율)
             selected.Dismantle(); // 위 물건은 Start로 (바로 꺼져 아래 수집에서 빠짐)
@@ -461,13 +476,12 @@ namespace APC.UI
                 selectedScan = null;
                 return;
             }
-            if (belt.ScanZone != null)
+            var distance = ClampAlong(belt, belt.DistanceAlong(ground));
+            if (TileTaken(belt, distance, null))
             {
-                selectedScan = belt.ScanZone;
-                Hint("벨트마다 스캔 구역은 하나예요");
+                Hint("그 칸에는 이미 테이블이나 게이트가 있어요");
                 return;
             }
-            var distance = ClampAlong(belt, belt.DistanceAlong(ground));
             belt.PoseAt(distance, out var point, out var dir);
             var clicked = Vector3.Dot(ground - point, Vector3.Cross(Vector3.up, dir)) >= 0f ? 1 : -1; // 누른 쪽 먼저
             var side = WorkFree(belt, distance, clicked, null) ? clicked : WorkFree(belt, distance, -clicked, null) ? -clicked : 0;
@@ -487,10 +501,11 @@ namespace APC.UI
         {
             foreach (var belt in ConveyorBelt.All)
             {
-                var zone = belt.ScanZone;
-                if (zone == null) continue;
-                belt.PoseAt(zone.Distance, out var point, out _);
-                if (zone.Contains(ground) || Vector2.Distance(new Vector2(ground.x, ground.z), new Vector2(point.x, point.z)) < ConveyorBelt.Width * 0.6f) return zone;
+                foreach (var zone in belt.ScanZones)
+                {
+                    if (zone == null) continue;
+                    if (zone.Contains(ground)) return zone;
+                }
             }
             return null;
         }
@@ -509,10 +524,61 @@ namespace APC.UI
             return Mathf.Clamp(snapped, Mathf.Min(1f, belt.Length * 0.5f), Mathf.Max(belt.Length - 1f, belt.Length * 0.5f)); // 양 끝(올리고 내리는 자리)은 피함
         }
 
+        /// <summary>그 벨트 칸(반 칸 안)에 다른 테이블 · 게이트가 있는가 (M28-4 — 칸마다 하나).</summary>
+        static bool TileTaken(ConveyorBelt belt, float distance, BeltScanZone ignore)
+        {
+            foreach (var zone in belt.ScanZones)
+            {
+                if (zone != null && zone != ignore && Mathf.Abs(zone.Distance - distance) < 0.5f) return true;
+            }
+            foreach (var gate in belt.Gates)
+            {
+                if (gate != null && Mathf.Abs(gate.Distance - distance) < 0.5f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// [게이트] 모드 누르기 (M28-4): 게이트 = 철거(벨트와 같은 비율 환불), 벨트 칸 = 그 칸에 게이트 (바로 냄 — 저장 없음).
+        /// </summary>
+        void GateClick(Vector3 ground)
+        {
+            lastGround = ground;
+            foreach (var b in ConveyorBelt.All)
+            {
+                foreach (var gate in b.Gates)
+                {
+                    if (gate == null || Vector3.Distance(new Vector3(ground.x, 0f, ground.z), new Vector3(gate.transform.position.x, 0f, gate.transform.position.z)) > 0.6f) continue;
+                    var refund = Mathf.FloorToInt(Config.BeltGateCost * Config.BeltRefundRate);
+                    GameManager.Instance.Wallet.Add(refund);
+                    b.Cost = Mathf.Max(0, b.Cost - Config.BeltGateCost);
+                    Destroy(gate.gameObject);
+                    Hint($"게이트를 철거했어요 (₩{refund:N0} 돌려받음)");
+                    return;
+                }
+            }
+            var belt = BeltAt(ground);
+            if (belt == null) return;
+            var distance = ClampAlong(belt, belt.DistanceAlong(ground));
+            if (TileTaken(belt, distance, null))
+            {
+                Hint("그 칸에는 이미 테이블이나 게이트가 있어요");
+                return;
+            }
+            if (!GameManager.Instance.Wallet.TrySpend(Config.BeltGateCost))
+            {
+                Hint("돈이 모자라요");
+                return;
+            }
+            BeltGate.Create(belt, distance);
+            belt.Cost += Config.BeltGateCost; // 벨트 철거 · 재배치 환불에 같이 들어감
+            Hint("게이트를 설치했어요 — 플레이어만 지나갈 수 있어요");
+        }
+
         void MoveScan(BeltScanZone zone, Vector3 ground)
         {
             var distance = ClampAlong(zone.Belt, zone.Belt.DistanceAlong(ground));
-            if (Mathf.Abs(distance - zone.Distance) < 0.01f || !WorkFree(zone.Belt, distance, zone.Side, zone)) return;
+            if (Mathf.Abs(distance - zone.Distance) < 0.01f || TileTaken(zone.Belt, distance, zone) || !WorkFree(zone.Belt, distance, zone.Side, zone)) return;
             Stage(zone);
             zone.Place(distance, zone.Side);
         }
@@ -539,7 +605,7 @@ namespace APC.UI
         {
             belt.PoseAt(distance, out var point, out var dir);
             var center = point + Vector3.Cross(Vector3.up, dir) * (side * BeltScanZone.WorkOffset);
-            var half = BeltScanZone.WorkSize * 0.5f - Vector2.one * 0.03f; // 벨트에 맞닿는 변은 겹침 아님
+            var half = BeltScanZone.WorkSizeFor(dir) * 0.5f - Vector2.one * 0.03f; // 벨트에 맞닿는 변은 겹침 아님 · 벨트 방향에 맞춰 돌림 (M28-4)
             var rect = new Rect(center.x - half.x, center.z - half.y, half.x * 2f, half.y * 2f);
             if (!IsOpen(rect.min) || !IsOpen(rect.max) || !IsOpen(new Vector2(rect.xMin, rect.yMax)) || !IsOpen(new Vector2(rect.xMax, rect.yMin))) return false;
             foreach (var facility in facilityRects)
@@ -604,7 +670,6 @@ namespace APC.UI
 
         static void DestroyScan(BeltScanZone zone)
         {
-            if (zone.Belt != null && zone.Belt.ScanZone == zone) zone.Belt.ScanZone = null; // 멈춰 있던 미분류 상자가 바로 다시 간다
             zone.gameObject.SetActive(false);
             Destroy(zone.gameObject);
         }
@@ -1093,13 +1158,15 @@ namespace APC.UI
                 var y = ScanDrawHeight;
                 foreach (var belt in ConveyorBelt.All)
                 {
-                    var scan = belt.ScanZone;
-                    if (scan == null) continue;
-                    var rect = scan.WorldRect;
-                    AddRect(Center(scan), rect.size, y, scan == removingScan ? noMoneyColor : scanZoneColor);
-                    if (scan == selectedScan) AddOutline(rect, 0.12f, y + 0.01f, selectedColor);
+                    foreach (var scan in belt.ScanZones)
+                    {
+                        if (scan == null) continue;
+                        var rect = scan.WorldRect;
+                        AddRect(Center(scan), rect.size, y, scan == removingScan ? noMoneyColor : scanZoneColor);
+                        if (scan == selectedScan) AddOutline(rect, 0.12f, y + 0.01f, selectedColor);
+                    }
                 }
-                AddScanGhost(y);
+                if (!gateMode) AddScanGhost(y);
             }
             previewMesh.Clear();
             previewMesh.SetVertices(verts);
@@ -1119,7 +1186,8 @@ namespace APC.UI
             saveButton.interactable = scanMode ? HasPendingScan && scanAffordable : done && affordable && !pathBlocked;
             undoButton.interactable = !scanMode && start != null;
             beltModeButton.interactable = scanMode;   // 지금 모드 버튼은 눌린 채(꺼짐)
-            scanModeButton.interactable = !scanMode;
+            scanModeButton.interactable = !scanMode || gateMode;
+            if (gateModeButton != null) gateModeButton.interactable = !gateMode;
             scanRemoveButton.gameObject.SetActive(scanMode && selectedScan != null && removingScan == null);
         }
 
@@ -1133,8 +1201,9 @@ namespace APC.UI
         {
             if (draggingScan != null || removingScan != null || ScanZoneAt(lastGround) != null) return;
             var belt = BeltAt(lastGround);
-            if (belt == null || belt.ScanZone != null) return;
+            if (belt == null) return;
             var distance = ClampAlong(belt, belt.DistanceAlong(lastGround));
+            if (TileTaken(belt, distance, null)) return;
             belt.PoseAt(distance, out var point, out var dir);
             var right = Vector3.Cross(Vector3.up, dir);
             var pointer = Vector3.Dot(lastGround - point, right) >= 0f ? 1 : -1;
@@ -1144,7 +1213,7 @@ namespace APC.UI
             var along = Mathf.Abs(dir.x) > 0.5f;
             AddRect(point, along ? new Vector2(0.5f, ConveyorBelt.Width + 0.1f) : new Vector2(ConveyorBelt.Width + 0.1f, 0.5f), y, color);
             var center = point + right * (side * BeltScanZone.WorkOffset);
-            var size = BeltScanZone.WorkSize;
+            var size = BeltScanZone.WorkSizeFor(dir);
             var rect = new Rect(center.x - size.x * 0.5f, center.z - size.y * 0.5f, size.x, size.y);
             AddRect(center, size, y, color);
             AddOutline(rect, 0.1f, y + 0.01f, Color.white);

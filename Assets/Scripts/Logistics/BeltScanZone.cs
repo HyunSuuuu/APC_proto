@@ -1,4 +1,5 @@
 using APC.Interaction;
+using DG.Tweening;
 using UnityEngine;
 
 namespace APC.Logistics
@@ -14,20 +15,22 @@ namespace APC.Logistics
     }
 
     /// <summary>
-    /// 벨트 스캔 구역 (GDD 7.2a · 7.10, M20-5). 하차 칸 공간 → 스캔 팔레트 벨트의 한 지점(`Distance`) 옆 작업 존.
-    /// 미분류 상자는 그 지점에서 멈추고(뒤 상자도 줄지어), 존에 멈춰 선 플레이어 · 하차 알바가 1개씩 `scanSecondsPerBox`(1초) 스캔 →
-    /// 색이 정해진 상자만 다시 움직여 팔레트로 간다. 사람이 없거나 정할 색이 없으면 기다린다.
+    /// 컨베이어 테이블 (M28-4, 옛 M20-5 벨트 스캔 구역): 벨트 한 칸(`Distance`) 옆 테이블 + 그 옆 작업 존. 벨트 하나에 칸마다 여러 개.
+    /// 존에 멈춰 선 스캔 알바 · 플레이어가 있으면 지나가는 미분류 상자를 테이블로 집어 올려(`TakeUnsortedNear`) 1개씩 `scanSecondsPerBox`(1초) 스캔 →
+    /// 색이 정해지면 그 자리에서 스캔 구역 그 색 분류대로 날아간다(끝 작업대 `Store`가 분류대로 보냄). 사람이 없으면 상자는 그냥 지나가 작업대로 간다.
     /// 벨트 자식이라 벨트를 철거하면 같이 없어진다. 위치 · 쪽은 `Place`로 (설치 화면에서 옮기기 · 뒤집기).
     /// </summary>
     public sealed class BeltScanZone : InteractionZone, IScanStation
     {
-        static readonly Vector2 ZoneSize = new(1.6f, 1.6f); // `임시`
+        static readonly Vector2 ZoneSize = new(0.95f, 1.2f); // 벨트 방향 한 칸(1m)에 하나씩 (M28-4) `임시`
+        const float TableDepth = 0.45f; // 벨트와 작업 존 사이 테이블 (m) `임시`
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         Interactor scanner;
         float progress;
         ScanIndicator indicator;
-        GameObject marker; // 벨트 위 초록 상자
+        GameObject marker; // 벨트 옆 테이블 (초록 상자)
+        Cargo onTable;     // 테이블에 올린 상자
 
         public ConveyorBelt Belt { get; private set; }
 
@@ -65,11 +68,11 @@ namespace APC.Logistics
             var renderer = zone.marker.GetComponent<Renderer>();
             if (config.BeltMaterial != null) renderer.sharedMaterial = config.BeltMaterial;
             var block = new MaterialPropertyBlock();
-            block.SetColor(BaseColorId, new Color(0.25f, 0.85f, 0.35f)); // shortcut: 벨트 재질에 초록만 — 스캔 구역 모델이 오면 교체
+            block.SetColor(BaseColorId, new Color(0.25f, 0.85f, 0.35f)); // shortcut: 벨트 재질에 초록 상자 — 컨베이어 테이블 모델이 오면 교체
             renderer.SetPropertyBlock(block);
             zone.Place(distance, side);
             go.SetActive(true);
-            belt.ScanZone = zone;
+            belt.AddScanZone(zone);
             return zone;
         }
 
@@ -83,19 +86,22 @@ namespace APC.Logistics
             transform.SetPositionAndRotation(point + right * WorkOffset, Quaternion.LookRotation(-right)); // 작업 지점이 벨트를 본다
             var width = ConveyorBelt.Width;
             var top = Core.GameManager.Instance.Database.Logistics.BeltHeight;
-            marker.transform.SetPositionAndRotation(point + Vector3.up * (top + 0.03f), Quaternion.LookRotation(dir)); // 벨트 윗면 위에 얇게 (묻히지 않게)
-            marker.transform.localScale = new Vector3(width + 0.1f, 0.06f, 0.5f);
+            marker.transform.SetPositionAndRotation(point + right * (width * 0.5f + TableDepth * 0.5f) + Vector3.up * (top * 0.5f), Quaternion.LookRotation(dir)); // 벨트 옆 테이블 (벨트 높이)
+            marker.transform.localScale = new Vector3(TableDepth, top, 0.9f);
             scanner = null;
             progress = 0f;
         }
 
-        /// <summary>벨트 중심선에서 작업 존 중심까지 (벨트 반 폭 + 존 반 크기).</summary>
-        public static float WorkOffset => ConveyorBelt.Width * 0.5f + ZoneSize.y * 0.5f;
+        /// <summary>벨트 중심선에서 작업 존 중심까지 (벨트 반 폭 + 테이블 + 존 반 크기).</summary>
+        public static float WorkOffset => ConveyorBelt.Width * 0.5f + TableDepth + ZoneSize.y * 0.5f;
 
         public static Vector2 WorkSize => ZoneSize;
 
-        /// <summary>하차 알바가 올 만한가: 그 벨트에 미분류 상자가 지점으로 오는 중이거나 기다린다 (GDD 7.2a M20-5).</summary>
-        public bool StaffScanWanted => Belt != null && Belt.UnsortedBeforeScan > 0 && SharedStorage.AnyScanRoom();
+        /// <summary>작업 존의 월드 크기 (x, z): 벨트가 dir 방향일 때 — 벨트 방향 = ZoneSize.x, 가로질러 = ZoneSize.y.</summary>
+        public static Vector2 WorkSizeFor(Vector3 dir) => Mathf.Abs(dir.x) > 0.5f ? ZoneSize : new Vector2(ZoneSize.y, ZoneSize.x);
+
+        /// <summary>스캔 알바가 올 만한가: 테이블에 상자가 있거나, 그 칸으로 미분류 상자가 오는 중 (M28-4).</summary>
+        public bool StaffScanWanted => Belt != null && (onTable != null || Belt.UnsortedBefore(Distance) > 0) && SharedStorage.AnyScanRoom();
 
         bool CanScanBy(Interactor who)
         {
@@ -124,17 +130,30 @@ namespace APC.Logistics
                 }
             }
 
-            var target = Belt.CargoAtScan();
-            if (scanner != null && target != null && SharedStorage.AnyScanRoom())
+            // 사람이 있으면 지나가는 미분류 상자를 테이블로 (M28-4)
+            if (onTable == null && scanner != null && SharedStorage.AnyScanRoom())
             {
-                progress = Mathf.Min(1f, progress + Time.deltaTime / Mathf.Max(0.05f, config.ScanSecondsPerBox));
-                if (progress >= 1f)
+                onTable = Belt.TakeUnsortedNear(Distance, 0.5f);
+                if (onTable != null)
                 {
-                    if (SharedStorage.RevealOne(target, scanner.Accuracy)) scanner.NotifyWork(1); // 색이 정해지면 벨트가 다시 움직인다
+                    onTable.transform.SetParent(transform, true);
+                    onTable.transform.DOJump(marker.transform.position + Vector3.up * marker.transform.localScale.y * 0.5f, 0.6f, 1, 0.25f).SetLink(onTable.gameObject);
                     progress = 0f;
                 }
             }
-            else if (target == null) progress = 0f;
+            if (scanner != null && onTable != null && !DOTween.IsTweening(onTable.transform) && SharedStorage.AnyScanRoom())
+            {
+                progress = Mathf.Min(1f, progress + Time.deltaTime / Mathf.Max(0.05f, config.ScanSecondsPerBox));
+                if (progress >= 1f && SharedStorage.RevealOne(onTable, scanner.Accuracy))
+                {
+                    scanner.NotifyWork(1);
+                    var cargo = onTable;
+                    onTable = null;
+                    progress = 0f;
+                    Belt.End.ReceiveFromBelt(cargo); // 작업대 Store가 색이 정해진 상자를 그 색 분류대로 바로 보낸다 (분류대가 없으면 작업대에)
+                }
+            }
+            else if (onTable == null) progress = 0f;
 
             if (scanner != null && indicator == null) indicator = ScanIndicator.Create(transform);
             if (indicator != null) indicator.Show(scanner, progress);
@@ -151,6 +170,10 @@ namespace APC.Logistics
         void OnDestroy()
         {
             if (marker != null) Destroy(marker);
+            if (Belt != null) Belt.RemoveScanZone(this);
+            // 테이블에 남은 상자는 작업대로 (철거)
+            if (onTable != null && Belt != null && (Belt.End as Object) != null) Belt.End.ReceiveFromBelt(onTable);
+            onTable = null;
         }
     }
 }
