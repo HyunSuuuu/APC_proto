@@ -22,6 +22,7 @@ MonoBehaviour:
   orthographicSize: 10
   defaultDistance: 20
   minDistance: 5
-  maxDistance: 40
+  maxDistance: 60
   scrollZoomStep: 2
+  labelHideDistance: 40
   returnDuration: 0.4

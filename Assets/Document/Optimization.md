@@ -164,7 +164,7 @@
 2. **판단 0인데 남는 131ms** 내역 확정(기기 Profiler 캡처, 줌아웃 · 시간 멈춤).
 3. 드로: 알바 링 · 블롭 그림자 · 먼지(각 55~69 드로) 합치기(`RenderMeshInstanced`가 안 그려진 원인부터), 모듈 소품 · 배경 메시 합치기(94~394), 선반 · 상자 TMP 글자를 텍스처로 / 줌아웃 때 숨기기, fbx 내장 재질을 `M_Prop`으로 통일, 줌아웃 때 외곽선 끄기.
 4. 정점 많은 모델 LOD / 저폴리 (트럭 5417 · 튤립 1110 · 선반 988).
-5. **카메라 최대 줌아웃 제한** — 가장 싸고 확실(줌아웃 CPU 38 → 146ms). 기획 결정 필요.
+5. **카메라 최대 줌아웃 제한** — 가장 싸고 확실(줌아웃 CPU 38 → 146ms). 기획 결정 필요. **주의 (2026-11-30)**: 사용자 요청으로 최대 거리 40 → 60으로 오히려 늘림 — 60m에서 실기기 FPS 확인 필요.
 6. A* 장애물을 충돌체 대신 데이터로(`INavObstacleSource`), ChooseStand 후보 미리 굽기 · 슬롯 인원 카운터.
 7. 메모리: TMP 폰트 아틀라스 4096² × 3(각 약 37MB) → 쓰는 글자만 / 2048. 오디오 압축 · Load Type 확인.
 8. 작은 것: `SiteWalls.LateUpdate` 흐려지는 벽만 돌기, `PlayerMover.CarryReach` 짐 바뀔 때만, `CharacterAnimator` 매 프레임 `GetComponentInChildren`, `ConveyorBelt`의 `DOTween.IsTweening` → bool, `GuideArrow` 별도 Canvas, Animator Culling = Cull Update Transforms, `Physics.simulationMode = Script`(BeltPlacer 겹침 검사 확인 뒤), 남은 GC 90~130KB/s(떠오르는 글자 TMP `AddComponent`).
