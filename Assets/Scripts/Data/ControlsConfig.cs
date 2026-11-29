@@ -28,6 +28,7 @@ namespace APC.Data
         [SerializeField, Min(1f)] float minDistance = 12f;
         [SerializeField, Min(1f)] float maxDistance = 30f;
         [SerializeField, Min(0.1f), Tooltip("에디터/PC 마우스 휠 한 칸당 거리 변화")] float scrollZoomStep = 2f;
+        [SerializeField, Min(1f), Tooltip("이 거리보다 멀면 선반 · 보관함 용량 글자를 숨긴다 (드로 줄이기, 2026-11-30 임시). 2m 더 가까워지면 다시 보임")] float labelHideDistance = 28f;
 
         [Header("카메라 — 자유 이동")]
         [SerializeField, Min(0.01f), Tooltip("자유 모드 → 추적 복귀 시간 (초)")] float returnDuration = 0.4f;
@@ -44,6 +45,7 @@ namespace APC.Data
         public float MinDistance => minDistance;
         public float MaxDistance => maxDistance;
         public float ScrollZoomStep => scrollZoomStep;
+        public float LabelHideDistance => labelHideDistance;
         public float ReturnDuration => returnDuration;
 
         public float ClampDistance(float distance) => Mathf.Clamp(distance, minDistance, maxDistance);

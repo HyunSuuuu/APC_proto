@@ -72,6 +72,7 @@ namespace APC.Logistics
             }
 
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
+            Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
         }
 
         public void Store(Cargo cargo)

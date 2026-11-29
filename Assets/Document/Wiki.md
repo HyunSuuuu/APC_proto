@@ -399,6 +399,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   - **튜토리얼 강조** (M13-17): `Spotlight(point, zoom, duration)` = 초점을 대상으로 · 거리를 기본 × zoom으로 (unscaled, 멈춘 시간에도), 그동안 추적 안 함. `EndSpotlight()` = 추적 복귀 (`ReturnToFollow`도 unscaled).
   - **자유 모드**: 한 손가락 드래그로 이동(손가락 아래 바닥 지점이 따라오게), 두 손가락 핀치나 마우스 휠로 줌.
   - 추적으로 돌아갈 때는 0.4초 동안 부드럽게 복귀한다.
+  - **줌아웃 글자 숨김** (2026-11-30): `ApplyCamera`가 거리 > `ControlsConfig.labelHideDistance`(28 `임시`)이면 `ZoomedOut` = true, 2m 더 가까워져야 false(깜빡임 방지). 정적 `Instance`(Play 중) · `HideWhenZoomedOut(Behaviour, owner)` — `Shelf.Setup` · `SharedStorage.Start`가 용량 글자(TMP)를 넘겨 `enabled`를 끄고 켬. TMP를 끄면 렌더러는 켜진 채 메시가 비어 안 그려지고, 개수가 바뀌어도 메시를 다시 만들지 않음. 구독 때 지금 값이 바로 와서 줌아웃 중에 생긴 선반도 숨겨진 채 시작. `FloatingNotice.Show`는 복제한 글자를 `enabled = true`로 켬(원본이 꺼져 있어도 '가득' 알림이 보이게).
 - **주의**: `[ExecuteAlways]` — Play 전에도 config대로 플레이어를 비춘다. 값이 같으면 Transform을 건드리지 않아 씬이 수정된 것으로 표시되지 않는다. 조이스틱 방향 변환용 `Yaw`를 `PlayerMover`에 제공한다.
 
 #### PlayerMover
