@@ -37,4 +37,10 @@ MonoBehaviour:
   offlineMinSeconds: 60
   offlineIncomePerStat: 10
   offlineTimeUrl: https://www.google.com
-  xpPurchase: 3
+  utilityCycleDays: 3
+  utilityLandRate: 10
+  utilityBeltRate: 2
+  utilityStaffRate: 15
+  utilityInterestRate: 0.015
+  utilityBankruptStrikes: 3
+  utilityAdReliefPerDay: 1

@@ -129,6 +129,11 @@ namespace APC.Staff
         static void ResetStatics()
         {
             AllWorkers.Clear();
+            WaitCandidates.Clear();
+            ScratchPlan.Clear();
+            DropZones.Clear();
+            for (var i = 0; i < RoleZones.Length; i++) RoleZones[i].Clear();
+            sortOrigin = default;
             PathRequests = NoPathCount = 0;
             thinkFrame = budgetFrame = -1;
             budgetUsed = 0;
@@ -304,8 +309,27 @@ namespace APC.Staff
         {
             if (Fired) return;
             Fired = true;
+            SetOwed(0);
             if (StaffService.Instance != null) StaffService.Instance.Remove(this);
             if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort();
+        }
+
+        /// <summary>
+        /// 파산 즉시 퇴사: 진행 중인 작업 · 예약(`Reservation` · `SharedStorage` 예약) · 들고 있던 화물(`CarryStack` → `CargoPool` · `CarriedIndex`)을
+        /// 누수 없이 즉시 해제하고 비활성화 후 파괴한다.
+        /// </summary>
+        internal void DismissImmediately()
+        {
+            Fired = true;
+            Dragged = false;
+            leaving = false;
+            SetOwed(0);
+            ReleaseAll();
+            StopPath();
+            State = Phase.Idle;
+            if (stack != null) stack.ClearAll();
+            gameObject.SetActive(false); // 같은 프레임 안에 OnDisable(Interactor · CarryStack · StaffNav · AllWorkers) 즉시 정리
+            Destroy(gameObject);
         }
 
         void Start()
@@ -356,6 +380,8 @@ namespace APC.Staff
 
         void OnDisable()
         {
+            iconTween?.Kill();
+            iconTween = null;
             if (OnNav && StaffNav.Shared != null) StaffNav.Shared.Release(crowdId);
             crowdId = -1;
             ReleaseAll();
@@ -895,6 +921,11 @@ namespace APC.Staff
                 var target = TargetZone;
                 NoPathCount++;
                 EditorWarning($"[StaffWorker] {name}: '{(leaving ? "출구" : target != null ? target.name : "대기 위치")}'까지 길이 없습니다.", this);
+                if (leaving)
+                {
+                    Destroy(gameObject);
+                    return false;
+                }
                 Hold();
                 return false;
             }
@@ -1008,6 +1039,8 @@ namespace APC.Staff
             {
                 interactor.Target = null;
                 interactor.AllowScan = false;
+                interactor.AllowDrop = false;
+                interactor.AllowPick = false;
             }
         }
 
@@ -1110,24 +1143,33 @@ namespace APC.Staff
             switch (kind)
             {
                 case Reservation.Truck:
-                    if (reservedTruck != null) reservedTruck.Unreserve(reservedCount);
+                    // 트럭이 이미 풀로 돌아갔다가 다른 베이에 재사용된 경우 남의 예약을 건드리지 않는다
+                    if (reservedTruck != null && reservedTruck.isActiveAndEnabled && zone is TruckPickupZone pickup && pickup.Bay != null && pickup.Bay.DockedTruck == reservedTruck)
+                        reservedTruck.Unreserve(reservedCount);
                     break;
                 case Reservation.ShelfSpace:
                     var warehouse = Warehouse.Instance;
                     if (warehouse != null)
                     {
-                        foreach (var pair in reservedPlan) warehouse.UnreserveShelfSpace(pair.Key, pair.Value);
+                        foreach (var pair in reservedPlan)
+                        {
+                            if (pair.Value > 0) warehouse.UnreserveShelfSpace(pair.Key, pair.Value);
+                        }
                     }
                     if (reservedStorage != null)
                     {
-                        foreach (var pair in reservedPlan) reservedStorage.UnreserveBoxes(pair.Key, pair.Value);
+                        foreach (var pair in reservedPlan)
+                        {
+                            if (pair.Value > 0) reservedStorage.UnreserveBoxes(pair.Key, pair.Value);
+                        }
                     }
                     reservedPlan.Clear();
                     break;
                 case Reservation.Demand:
-                    if (OrderService.Instance != null) OrderService.Instance.Unreserve(reservedItem, reservedCount);
+                    if (OrderService.Instance != null && reservedCount > 0) OrderService.Instance.Unreserve(reservedItem, reservedCount);
                     break;
             }
+            reservedCount = 0;
             reservedTruck = null;
             reservedStorage = null;
             reservedItem = null;
