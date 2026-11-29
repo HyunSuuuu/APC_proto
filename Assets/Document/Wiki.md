@@ -866,6 +866,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **`Kind`** (GDD 4.4): `Fixed`(사무실 · 쓰레기장 · 하차 · 상차) / `Empty`(빈 공간 `Module_Empty`) / `Movable`(보관 `Module_ShelfArea_A~D` · 반품 `Module_Returns`). M12-2 재배치가 쓴다. `StandardModules.Builders`가 정한다.
 
 #### SiteGrid
+- **M28-2 (2026-11-29)**: `Place(id, 칸, 회전)` = 산 구역을 열린 빈 공간 칸에 짓기(빈 공간 타일 끔 · 팝 · `OnUnlocked`). 배치 화면 [적용]이 부른다.
 [Site/SiteGrid.cs](../Scripts/Site/SiteGrid.cs)
 - **역할**: 씬의 부지. 붙은 모듈 목록(`Entries`)과 열린 칸 집합을 관리한다.
 - **동작**:
@@ -912,6 +913,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: `Unlock`은 레벨 · 인접 조건을 확인하지 않는다. 그 조건은 `SiteUnlocker`가 확인한다 (디버그 메뉴는 조건 없이 연다). 재배치는 1칸 모듈만 가정한다.
 
 #### SiteExpansion
+- **구역 구매 (M28-2)**: `Catalog`(시작 세트 · 빈 공간이 아닌 배치 = PPT 레벨표 항목) · `Owns` · `Inventory()`(샀지만 안 놓은 것) · `Buy(id)`(레벨 · 한 번 · `TrySpend`) · `NotifyPlaced` · `OnShopChanged`. 산 상태는 이 컴포넌트의 `owned`(저장 없음).
 [Site/SiteExpansion.cs](../Scripts/Site/SiteExpansion.cs)
 - **역할**: 장 확장 (M28-1, 2026-11-29, 기획 발표 PPT 지역 1). SiteGrid 오브젝트에 붙는다. `SiteLayout.Stages`(1장 3×3 → 4×3 → 4×4 → 5×4 → 5×5, 장마다 누적 금액 · 확장 비용 `임시`).
 - **동작**: 사무실 저금통(`PiggyBankView`) 옆(`padOffset`)에 장 확장 발판(`ExpansionPad`, 배치 id 없음) — 돈은 나눠 · 미리 넣을 수 있고, 누적 번 돈(`LevelProgress.TotalXp`) ≥ `earnedRequired`가 될 때까지 99%에서 기다림(`FinishGate`), 이름에 `누적 ₩a / ₩b`. 다 되면 `Expand()`: 장 +1 → 그 장의 빈 공간 칸(배치 `stage`) `Unlock` → 넓어진 쪽 옛 가장자리에서 바깥을 보던 하차 · 상차 구역(회전 180 동 · 270 남)을 새 가장자리 빈 칸과 맞바꿈(`ApplyArrangement`) → `SiteBackground.Rebuild` → 다음 발판. `Stage`(R3) · `IsMaxStage` · `NextStage` · `Pad` · `EarnedReady`. 디버그 CHEAT `Expand → stage N`.
@@ -1107,6 +1109,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **절취선 (2026-11-23)**: `ReceiptTear`가 있으면 정점은 말림 → 뜯기 순서로 변형. `ReceiptPaperGraphic`의 `PaperFlat`은 절취선이 보이면 `EmitTornFlat` = 몸통 · 남는 조각 2벌 격자(절취선 줄 정점 중복, 가로 `perforationPitch` 12 간격, 절취선 위 `bendHeight` 구간은 세로 10 간격) + 양옆 V 노치 + 점선(안 뜯긴 곳) + 톱니 단면 · 테두리(뜯긴 곳).
 - **주의**: 뒤로 넘어가는 말림이라 그리는 순서 = 루트(말린 부분) → 첫 자식 `PaperFlat`(평평한 부분) → 글씨. 말리는 구간에 글씨를 두지 않는다 (위 84 여백).
 
+#### ZoneShopPanel
+[UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
+- **역할**: B책상 `구역` 탭 (M28-2, 옛 `모듈` 탭 자리). 아직 안 지은 구역을 레벨 순서로 `maxRows` 5줄(스크롤 없음 `임시`) — 이름 = 배치 `content`(예: `보관 (초록 선반)`), 값 = `Lv.N에 열림` / `구매하면 보관함으로` / `보관함에 있음`, 버튼 = `잠김` / `₩가격` / `구매함`. 사면 `SiteExpansion.Buy`.
+- **연결**: 씬 `ZoneShopPage`(가로 · 세로, `FacilityPage` 복제 — 같은 줄 템플릿), `ContractPopupView.zoneShopPage`. 레벨 · 산 상태가 바뀌면 줄을 다시 만든다.
+
+#### PlacementHudButton
+[UI/PlacementHudButton.cs](../Scripts/UI/PlacementHudButton.cs)
+- **역할**: HUD [배치] 버튼 (M28-2, `카메라` 버튼 위 — 그 버튼 복제). 누르면 `ContractPopup.OpenPlacement()`. 장 확장이 없는 씬이면 숨김.
+
 #### FacilityPanel
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
 - **역할**: B책상 `설비` 탭 페이지 (GDD 7.3, M16-3). 선반이 세워진 보관 모듈마다 한 줄: `색 보관 (번호)` · `N단계 용량 → N+1단계 용량` · 버튼(`₩비용` / `최대`). 레벨 제한 · XP 없음, 지갑 돈만.
@@ -1120,6 +1131,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: Build Site가 `ContractPopup` 안에 만든다 (`BuildUpgradePage`). 옛 `UpgradePopup`(따로 뜨던 팝업) · `UpgradeDesk`(사무실 책상)는 M11-3에서 삭제 — 스크립트 GUID는 `UpgradePanel`이 이어받음.
 
 #### ModulePanel
+- **M28-2 (2026-11-29) — HUD 구역 배치 화면**: 칸 지도 = 마지막 장 부지(5 × 5) + 맨 아래 **보관함 줄**(`stagedInventory`, 끌거나 골라 빈 공간에 놓으면 `placing` → [적용] 때 `SiteGrid.Place`). 아직 안 열린 칸 = `N장에 열림`. **모든 구역 이동**(사무실 칸 포함, `CanMove`), 하차 · 상차(`IsLot`)는 트럭 쪽이 **지금 열린 칸 밖**을 볼 때만(`TruckSideOutside`), 새 구역 방향 = 배치 회전부터 맞는 쪽(`TryFitNew`). 놓을 예정 칸은 옮길 수 없음(되돌리기). 칸 높이 최소 40(6줄). 장이 없는 씬은 옛 6 × 4 규칙.
 [UI/ModulePanel.cs](../Scripts/UI/ModulePanel.cs)
 - **역할**: 계약 PC 팝업의 `모듈` 탭 페이지 (GDD 4.4, M12-2). 6 × 4 부지 미니맵에서 하차 · 보관 · 반품 칸을 끌어다 놓아 자리를 바꾸고, 칸을 눌러 고른 뒤 [회전]으로 90°씩 돌린다 (M20-3).
 - **동작**: `Begin()`(팝업 열 때) = `SiteGrid.ModuleAt`으로 칸마다 모듈을 찍어 `original` · `staged`에 둔다. `Drop(source, target)` = 대상이 빈 공간 · 보관 · 반품이면 `staged`에서 자리 맞바꿈(이동 · 교체), 고정 모듈 · 잠긴 칸 · 바깥이면 실패(칸 흔들림 + 사유 글자 1.5초). [되돌리기] = `staged` ← `original`. [적용](`ApplyNow`) = `SiteGrid.ApplyArrangement`(칸 + `stagedYaw`) 뒤 `Begin()`으로 새 기준 (2026-11-26). `HasChanges` · `ConfirmDiscard(onConfirm)` = 적용 안 한 채 닫을 때 `ContractPopup.CloseThen`이 부르는 확인창(루트 캔버스 맨 위, 처음 쓸 때 생성).
@@ -1141,6 +1153,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 놓을 칸은 **레이캐스트를 다시 켜기 전에** 찾는다 (켜면 맨 위에 있는 끌던 칸 자신이 잡혀 늘 제자리로 돌아가던 버그, 2026-11-16).
 
 #### ContractPopup
+- **M28-2 (2026-11-29)**: `모듈` 탭 자리 = 컴퓨터에선 **구역 구매**(`ZoneShopPage`, 탭 글자 `구역`), HUD [배치]로 열면(`OpenPlacement`, 탭 없음 · 제목 `구역 배치`) 칸 지도(`ModulePanel`). `placementMode`가 `SetViewArrays`의 페이지를 고른다.
 [UI/ContractPopup.cs](../Scripts/UI/ContractPopup.cs)
 - **역할**: 사무실 책상 팝업 — 두 책상이 같이 쓴다. **A책상 `고용 | 배치 | 스탯`**(스탯 = `upgradeTab` · `UpgradePanel`), **B책상 `설비 | 트럭 | 모듈`** (GDD 4.3, M16-2 2026-11-18). 열려 있는 동안 게임이 멈춘다. 고용 탭(`HirePanel`)은 고용해도 열린 채다.
 - **모양** (2026-11-19, UI 샘플 `ClipboardScene` 방식): `Panel` = 나무 판 + 위 가운데 `MetalClip`, 그 안 `PaperStack` = `PaperBack2` · `PaperBack1`(살짝 기움) · `TabsBehind` · `PaperFront`(페이지 6개 · `SheetTitle` · `SheetDesc` · 구분선) · `TabsFront`. 탭은 오른쪽 가장자리 인덱스 탭(왼쪽 12가 종이 밑, 탭마다 색 = 씬에 칠한 색). 둥근 모서리 = `UISprite` Sliced의 `pixelsPerUnitMultiplier`(판 0.15 · 종이 0.22 · 탭 0.5, 작을수록 둥긂). 스탯 · 트럭 페이지는 줄마다 테두리 칸 `RowNBox`. 씬에서 MCP로 만듦 (빌더 코드에 없음).
