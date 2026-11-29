@@ -141,6 +141,23 @@ namespace APC.Site
             return true;
         }
 
+        /// <summary>
+        /// 산 구역을 그 칸 · 방향에 짓는다 (M28-2 HUD 배치 [적용]). 칸은 열린 빈 공간이어야 한다 — 빈 공간 타일은 끈다. 이미 지었거나 배치가 없으면 false.
+        /// </summary>
+        public bool Place(string id, Vector2Int cell, int yaw)
+        {
+            var entry = Find(id);
+            if (entry == null || entry.instance != null || !layout.TryGetPlacement(id, out var placement) || placement.module == null) return false;
+            if (!IsEmptyTile(cell)) return false;
+            HideEmptyTiles(new List<Vector2Int> { cell });
+            var module = Instantiate(placement.module, CellCenter(cell), Quaternion.Euler(0f, yaw, 0f), transform);
+            module.name = $"Module_{id}";
+            entry.instance = module;
+            FacilityPop.Play(module.transform);
+            unlocked.OnNext(id);
+            return true;
+        }
+
         /// <summary>그 칸들의 빈 공간 타일을 끈다 (GDD 4.2). 끈 타일도 붙어 있는 것으로 친다 (instance 유지).</summary>
         void HideEmptyTiles(List<Vector2Int> cells)
         {

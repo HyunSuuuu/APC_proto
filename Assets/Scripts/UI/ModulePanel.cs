@@ -20,8 +20,20 @@ namespace APC.UI
     /// </summary>
     public sealed partial class ModulePanel : MonoBehaviour
     {
-        const int Columns = 6;
-        const int Rows = 4;
+        // 칸 지도 크기 = 마지막 장 부지 (M28-2, 5 × 5) + 맨 아래 보관함 줄. 장이 없으면 옛 6 × 4
+        static Vector2Int SiteSize
+        {
+            get
+            {
+                var stages = GameManager.Instance.Database.Site.Stages;
+                return stages.Count > 0 ? stages[stages.Count - 1].size : new Vector2Int(6, 4);
+            }
+        }
+
+        static int Columns => SiteSize.x;
+        static int Rows => SiteSize.y + (HasShop ? 1 : 0);
+        static int InventoryRow => SiteSize.y + 1;
+        static bool HasShop => SiteExpansion.Instance != null && GameManager.Instance.Database.Site.Stages.Count > 0;
 
         [SerializeField, Tooltip("칸 템플릿 (꺼진 채). 위치 = (1,1) 칸")] ModuleCell cellTemplate;
         [SerializeField, Tooltip("칸 간격 (px)")] Vector2 cellStep = new(210f, 160f);
@@ -65,6 +77,9 @@ namespace APC.UI
         readonly Dictionary<SiteModule, int> originalYaw = new();
         readonly HashSet<Vector2Int> siteCells = new();
         readonly Dictionary<Vector2Int, Data.SiteLayout.ModulePlacement> cellPlacement = new(); // 잠긴 칸 이름 · 해금 조건
+        // 보관함 (M28-2): 산 구역을 맨 아래 줄에서 골라 빈 칸에 놓으면 [적용] 때 지어진다
+        readonly List<string> stagedInventory = new();
+        readonly Dictionary<Vector2Int, (string id, int yaw)> placing = new();
         Vector2Int? selected; // 고른 칸 (아무 칸 — 설명 카드). 옮길 수 있는 모듈이면 다음 탭 = 그 칸으로 이동, [회전] 가능
         Tween reasonTween;
         bool built;
@@ -126,6 +141,10 @@ namespace APC.UI
         /// <summary>적용하지 않은 배치 변경이 있는가 (자리 · 방향).</summary>
         public bool HasChanges => CountChanges() > 0;
 
+        bool IsInventory(Vector2Int cell) => HasShop && cell.y == InventoryRow;
+
+        string InventoryAt(Vector2Int cell) => IsInventory(cell) && cell.x - 1 < stagedInventory.Count ? stagedInventory[cell.x - 1] : null;
+
         /// <summary>
         /// 적용하지 않은 채 닫으려 할 때 (ContractPopup.Close): "반영되지 않습니다" 확인창. [확인] = 바꾼 배치를 버리고 onConfirm, [취소] = 창만 닫음.
         /// </summary>
@@ -167,12 +186,21 @@ namespace APC.UI
                 belt.Dismantle();
             }
             grid.ApplyArrangement(arrangement);
+            var shop = SiteExpansion.Instance;
+            foreach (var pair in placing) // 보관함 구역 짓기 (M28-2)
+            {
+                if (grid.Place(pair.Value.id, pair.Key, pair.Value.yaw) && shop != null) shop.NotifyPlaced();
+            }
         }
 
         /// <summary>고른 칸이 옮길 수 있는 모듈인가 (다음 탭 = 이동, [회전] 가능).</summary>
         bool SelectedMovable => selected is { } cell && IsMovableAt(cell);
 
-        bool IsMovableAt(Vector2Int cell) => staged.TryGetValue(cell, out var module) && module != null && module.Kind != SiteModule.ModuleKind.Empty && CanMove(module);
+        bool IsMovableAt(Vector2Int cell)
+        {
+            if (IsInventory(cell)) return InventoryAt(cell) != null;
+            return !placing.ContainsKey(cell) && staged.TryGetValue(cell, out var module) && module != null && module.Kind != SiteModule.ModuleKind.Empty && CanMove(module);
+        }
 
         /// <summary>source 칸을 target 칸에 놓았다 (끌어 놓기 · 고른 뒤 탭). target이 null이면 미니맵 밖.</summary>
         public void Drop(ModuleCell source, ModuleCell target)
@@ -188,13 +216,33 @@ namespace APC.UI
                 Fail(source, "여기에는 놓을 수 없어요");
                 return;
             }
+            if (placing.ContainsKey(target.Cell))
+            {
+                Fail(source, "놓을 구역이 이미 있는 칸이에요");
+                return;
+            }
+            if (InventoryAt(source.Cell) is { } newId) // 보관함 → 빈 칸 (M28-2)
+            {
+                staged.TryGetValue(target.Cell, out var tile);
+                if (tile == null || tile.Kind != SiteModule.ModuleKind.Empty) Fail(source, "빈 공간에만 놓을 수 있어요");
+                else if (!TryFitNew(newId, target.Cell, out var newYaw)) Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                else
+                {
+                    placing[target.Cell] = (newId, newYaw);
+                    stagedInventory.Remove(newId);
+                    selected = null;
+                    Render();
+                    Punch(target.Cell);
+                }
+                return;
+            }
 
             var moving = staged[source.Cell];
             staged.TryGetValue(target.Cell, out var other);
             if (other == null) Fail(source, "잠긴 칸에는 놓을 수 없어요");
             else if (!CanMove(other)) Fail(source, "고정 시설에는 놓을 수 없어요");
             else if (!TryFitInbound(moving, target.Cell, out var movingYaw) || !TryFitInbound(other, source.Cell, out var otherYaw))
-                Fail(source, "하차장은 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
             else
             {
                 staged[target.Cell] = moving; // 빈 공간이면 이동, 옮길 수 있는 모듈이면 교체 (둘 다 자리 맞바꿈)
@@ -214,7 +262,7 @@ namespace APC.UI
         /// </summary>
         public void Select(ModuleCell cell)
         {
-            if (!siteCells.Contains(cell.Cell)) return;
+            if (!siteCells.Contains(cell.Cell) && InventoryAt(cell.Cell) == null) return;
             if (SelectedMovable && selected is { } from)
             {
                 if (from == cell.Cell) ClearSelection();
@@ -243,13 +291,13 @@ namespace APC.UI
         /// <summary>[회전]: 고른 모듈을 시계 방향 90°. 하차 모듈은 트럭 쪽이 바깥인 다음 방향으로 (없으면 흔들림 + 사유).</summary>
         void Rotate()
         {
-            if (!SelectedMovable || selected is not { } cell) return;
+            if (!SelectedMovable || selected is not { } cell || IsInventory(cell)) return;
             var module = staged[cell];
             var yaw = stagedYaw[module];
             for (var step = 1; step < 4; step++)
             {
                 var next = (yaw + step * 90) % 360;
-                if (IsInbound(module) && !TruckSideOutside(cell, next)) continue;
+                if (IsLot(module) && !TruckSideOutside(cell, next)) continue;
                 stagedYaw[module] = next;
                 Render();
                 WarnBelts();
@@ -265,14 +313,17 @@ namespace APC.UI
             foreach (var pair in original) staged[pair.Key] = pair.Value;
             stagedYaw.Clear();
             foreach (var pair in originalYaw) stagedYaw[pair.Key] = pair.Value;
+            placing.Clear();
+            stagedInventory.Clear();
+            if (HasShop) stagedInventory.AddRange(SiteExpansion.Instance.Inventory());
             selected = null;
             Render();
         }
 
-        /// <summary>자리나 방향이 바뀐 모듈 수 (빈 공간 제외).</summary>
+        /// <summary>자리나 방향이 바뀐 모듈 수 (빈 공간 제외) + 놓을 보관함 구역 수.</summary>
         int CountChanges()
         {
-            var count = 0;
+            var count = placing.Count;
             foreach (var cell in staged.Keys)
             {
                 if (IsChanged(cell)) count++;
@@ -288,10 +339,30 @@ namespace APC.UI
             return before != module || stagedYaw[module] != yaw;
         }
 
-        /// <summary>끌 수 있는 모듈: 보관 · 반품 · 스캔(Movable), 빈 공간(놓을 자리), 하차장 (M20-3).</summary>
-        static bool CanMove(SiteModule module) => module.Kind != SiteModule.ModuleKind.Fixed || IsInbound(module);
+        /// <summary>끌 수 있는 모듈: 모두 (M28-2 — 사무실 칸도 따로). 장이 없으면 옛 규칙(보관 · 스캔 · 빈 공간 · 하차장).</summary>
+        static bool CanMove(SiteModule module) => HasShop || module.Kind != SiteModule.ModuleKind.Fixed || IsInbound(module);
 
         static bool IsInbound(SiteModule module) => module != null && module.GetComponentInChildren<InboundBay>(true) != null;
+
+        /// <summary>트럭이 서는 구역 (하차 · 상차): 트럭 쪽(로컬 −x)이 부지 바깥을 봐야 한다 (M28-2 — 옛: 하차만).</summary>
+        static bool IsLot(SiteModule module) => IsInbound(module) || (HasShop && module != null && module.GetComponentInChildren<OutboundBay>(true) != null);
+
+        /// <summary>보관함 구역이 그 칸에 놓일 방향: 배치 기본 회전부터 시계 방향으로, 하차 · 상차면 트럭 쪽이 바깥인 첫 방향.</summary>
+        bool TryFitNew(string id, Vector2Int cell, out int yaw)
+        {
+            yaw = 0;
+            if (!GameManager.Instance.Database.Site.TryGetPlacement(id, out var placement) || placement.module == null) return false;
+            yaw = placement.rotation;
+            if (!IsLot(placement.module)) return true;
+            for (var step = 0; step < 4; step++)
+            {
+                var candidate = (placement.rotation + step * 90) % 360;
+                if (!TruckSideOutside(cell, candidate)) continue;
+                yaw = candidate;
+                return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// 하차장이 cell에 놓일 방향. 지금 방향이 되면 그대로(GDD 4.4 방향 유지), 안 되면 시계 방향으로 되는 첫 방향 —
@@ -300,7 +371,7 @@ namespace APC.UI
         bool TryFitInbound(SiteModule module, Vector2Int cell, out int yaw)
         {
             yaw = stagedYaw[module];
-            if (!IsInbound(module)) return true;
+            if (!IsLot(module)) return true;
             for (var step = 0; step < 4; step++)
             {
                 var candidate = (yaw + step * 90) % 360;
@@ -311,8 +382,12 @@ namespace APC.UI
             return false;
         }
 
-        /// <summary>그 칸에서 yaw 방향 트럭 쪽 이웃 칸이 부지 밖인가 (잠긴 칸도 부지 안으로 친다).</summary>
-        bool TruckSideOutside(Vector2Int cell, int yaw) => !siteCells.Contains(cell + TruckSide[yaw / 90 % 4]);
+        /// <summary>그 칸에서 yaw 방향 트럭 쪽 이웃 칸이 부지 밖인가. 장 확장이면 지금 열린 칸 기준(다음 장 칸은 밖), 아니면 잠긴 칸도 부지 안.</summary>
+        bool TruckSideOutside(Vector2Int cell, int yaw)
+        {
+            var next = cell + TruckSide[yaw / 90 % 4];
+            return HasShop ? !SiteGrid.Instance.IsCellOpen(next) : !siteCells.Contains(next);
+        }
 
         void WarnBelts()
         {
@@ -406,8 +481,22 @@ namespace APC.UI
                 view.Rect.localScale = Vector3.one * (selected == cell ? selectedScale : 1f);
                 staged.TryGetValue(cell, out var module);
                 view.Draggable = IsMovableAt(cell);
-                view.ShowTruckSide(module != null && IsInbound(module) ? TruckSide[stagedYaw[module] / 90 % 4] : null, truckBarColor, truckBarThickness);
-                if (!onSite) view.Show("<size=60%>ROAD</size>", RoadColor, RoadText);
+                view.ShowTruckSide(module != null && IsLot(module) && !placing.ContainsKey(cell) ? TruckSide[stagedYaw[module] / 90 % 4] : null, truckBarColor, truckBarThickness);
+                if (IsInventory(cell))
+                {
+                    var newId = InventoryAt(cell);
+                    view.gameObject.SetActive(newId != null || cell.x == 1);
+                    if (newId == null) view.Show("<size=60%>보관함 비어 있음</size>", RoadColor, RoadText);
+                    else view.Show($"{layout.GetDisplayName(newId)}\n<size=70%>보관함</size>", NewColor(newId), darkText);
+                }
+                else if (placing.TryGetValue(cell, out var pending))
+                {
+                    layout.TryGetPlacement(pending.id, out var placement);
+                    view.ShowTruckSide(IsLot(placement.module) ? TruckSide[pending.yaw / 90 % 4] : null, truckBarColor, truckBarThickness);
+                    view.Show($"{layout.GetDisplayName(pending.id)}\n<size=70%>놓을 예정</size>", NewColor(pending.id), darkText);
+                }
+                else if (!onSite) view.Show("<size=60%>ROAD</size>", RoadColor, RoadText);
+                else if (HasShop && !grid.IsCellOpen(cell)) view.Show($"<size=70%>{StageOf(cell)}장에 열림</size>", lockedColor, LockedText);
                 else if (module == null) view.Show($"{LockedName(cell, layout)}\n<size=70%>잠김</size>", lockedColor, LockedText);
                 else
                 {
@@ -460,6 +549,23 @@ namespace APC.UI
                     var color = StoreColor(id);
                     return (name, color, color.grayscale < 0.5f ? Color.white : darkText); // 어두운 회사 색 위에는 흰 글자
             }
+        }
+
+        /// <summary>보관함 · 놓을 예정 구역 색: 하차 · 상차 = 하차 색, 그 밖 = 보관 색 (id).</summary>
+        Color NewColor(string id)
+        {
+            var layout = GameManager.Instance.Database.Site;
+            return layout.TryGetPlacement(id, out var placement) && IsLot(placement.module) ? inboundColor : StoreColor(id);
+        }
+
+        /// <summary>그 칸의 빈 공간이 열리는 장 (배치 `stage`).</summary>
+        int StageOf(Vector2Int cell)
+        {
+            foreach (var placement in GameManager.Instance.Database.Site.Modules)
+            {
+                if (placement.stage > 1 && Data.SiteLayout.GetCells(placement).Contains(cell)) return placement.stage;
+            }
+            return 1;
         }
 
         string LockedName(Vector2Int cell, Data.SiteLayout layout) => cellPlacement.TryGetValue(cell, out var placement) ? layout.GetDisplayName(placement.id) : "잠긴 칸";

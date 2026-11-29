@@ -30,6 +30,8 @@ namespace APC.Site
             // 하차 · 상차 구역을 옮기면 주차장 바닥도 따라간다
             if (GameManager.Instance.Database.Site.Stages.Count > 0 && SiteGrid.Instance != null)
                 SiteGrid.Instance.OnMoved.Subscribe(_ => Rebuild()).AddTo(this);
+            if (GameManager.Instance.Database.Site.Stages.Count > 0 && SiteGrid.Instance != null)
+                SiteGrid.Instance.OnUnlocked.Subscribe(_ => Rebuild()).AddTo(this); // 구역을 지으면 (M28-2 배치)
         }
 
         /// <summary>배경을 지우고 다시 깐다 (장 확장 · 시작).</summary>

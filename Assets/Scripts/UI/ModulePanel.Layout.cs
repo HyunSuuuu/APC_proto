@@ -217,7 +217,7 @@ namespace APC.UI
         void LayoutGrid(float boardWidth, float boardHeight)
         {
             var gridRoom = boardHeight - boardPadding * 2f - HeaderHeight - HeaderGap;
-            var cellHeight = Mathf.Clamp((gridRoom - cellGap * (Rows - 1)) / Rows, cellHeightRange.x, cellHeightRange.y);
+            var cellHeight = Mathf.Clamp((gridRoom - cellGap * (Rows - 1)) / Rows, Rows > 4 ? 40f : cellHeightRange.x, cellHeightRange.y); // M28-2: 5 × 5 + 보관함 줄이 도면 높이에 들어가게 (최소 40)
             var cellWidth = Mathf.Max(cellHeight * cellAspect, (boardWidth - boardPadding * 2f - cellGap * (Columns - 1)) / Columns);
             var gridHeight = cellHeight * Rows + cellGap * (Rows - 1);
             var contentWidth = cellWidth * Columns + cellGap * (Columns - 1) + boardPadding * 2f;

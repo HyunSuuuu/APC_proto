@@ -48,6 +48,7 @@ namespace APC.Site
         public void Refresh()
         {
             if (!StartSequence.OfficeBuilt) return; // 시작 순서 동안엔 그 순서의 발판만 (GDD 9.6)
+            if (layout.Stages.Count > 0) return; // 장 확장(M28-2): 구역은 컴퓨터에서 사서 HUD로 놓는다 — 레벨 발판 없음
             var level = GameManager.Instance.Level.Level.CurrentValue;
             var open = new List<SiteLayout.ModulePlacement>();
             var nextLevel = int.MaxValue;

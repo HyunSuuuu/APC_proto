@@ -43,6 +43,54 @@ namespace APC.Site
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
 
+        // ── 구역 구매 (M28-2): 컴퓨터 `구역` 탭에서 사면 보관함 → HUD 배치에서 놓을 때 지어진다 ──
+        readonly HashSet<string> owned = new();
+        readonly Subject<Unit> shopChanged = new();
+
+        /// <summary>산 구역 · 보관함이 바뀌었다 (구역 탭 · 배치 화면이 다시 그린다).</summary>
+        public Observable<Unit> OnShopChanged => shopChanged;
+
+        /// <summary>파는 구역 = 시작 세트 · 빈 공간이 아닌 배치 (PPT 레벨표 항목, 각각 한 번).</summary>
+        public IEnumerable<SiteLayout.ModulePlacement> Catalog
+        {
+            get
+            {
+                foreach (var placement in layout.Modules)
+                {
+                    if (placement.isStartArea || placement.IsLinked || placement.module == null || placement.module.Kind == SiteModule.ModuleKind.Empty) continue;
+                    yield return placement;
+                }
+            }
+        }
+
+        /// <summary>샀는가 (보관함에 있거나 이미 놓음).</summary>
+        public bool Owns(string id) => owned.Contains(id) || grid.IsUnlocked(id);
+
+        /// <summary>보관함 = 샀지만 아직 안 놓은 구역 id (산 순서).</summary>
+        public List<string> Inventory()
+        {
+            var list = new List<string>();
+            foreach (var placement in Catalog)
+            {
+                if (owned.Contains(placement.id) && !grid.IsUnlocked(placement.id)) list.Add(placement.id);
+            }
+            return list;
+        }
+
+        /// <summary>산다: 레벨이 되고 · 안 샀고 · 돈이 있으면 지갑에서 빼고 보관함에. 실패하면 false.</summary>
+        public bool Buy(string id)
+        {
+            if (Owns(id) || !layout.TryGetPlacement(id, out var placement)) return false;
+            if (GameManager.Instance.Level.Level.CurrentValue < placement.unlockLevel) return false;
+            if (!GameManager.Instance.Wallet.TrySpend(placement.cost)) return false;
+            owned.Add(id);
+            shopChanged.OnNext(Unit.Default);
+            return true;
+        }
+
+        /// <summary>보관함 구역을 지었다 (배치 [적용] 뒤 SiteGrid.Place가 성공하면).</summary>
+        public void NotifyPlaced() => shopChanged.OnNext(Unit.Default);
+
         void Awake()
         {
             Instance = this;
@@ -54,6 +102,7 @@ namespace APC.Site
         {
             if (Instance == this) Instance = null;
             stage.Dispose();
+            shopChanged.Dispose();
         }
 
         void Start()

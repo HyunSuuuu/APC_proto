@@ -54,13 +54,13 @@ namespace APC.UI
         TMP_Text sheetDesc => view.SheetDesc;
 
         // 순서 = Tab
-        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "모듈 배치", "설비 강화", "트럭 강화", "벨트 설치" };
+        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 구매", "설비 강화", "트럭 강화", "벨트 설치" };
         static readonly string[] Descs =
         {
             "도장을 끌어 이력서 카드에 찍으면 고용됩니다.",
             "직군별로 알바 상태를 확인하고, 필요하면 해고합니다.",
             "적재 도구와 이동 속도를 올립니다.",
-            "칸을 끌어 자리를 바꾸고 [적용]을 누르면 반영됩니다.",
+            "구역을 사면 보관함에 들어갑니다. 화면의 [배치] 버튼에서 빈 칸에 놓으세요.",
             "보관 모듈 선반 단계를 올립니다.",
             "하차 트럭 단계를 올립니다.",
             "물건을 옮길 곳을 벨트로 잇습니다. 1m당 ₩{0}, 철거하면 절반을 돌려받습니다.",
@@ -131,7 +131,11 @@ namespace APC.UI
         void SetViewArrays()
         {
             tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab };
-            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage };
+            // `모듈` 탭 자리 = 컴퓨터에선 구역 구매(M28-2), HUD [배치]로 열면 칸 지도(모듈 배치)
+            var zonePage = view.ZoneShopPage != null && !placementMode ? view.ZoneShopPage : modulePage.gameObject;
+            if (view.ZoneShopPage != null) view.ZoneShopPage.SetActive(false);
+            modulePage.gameObject.SetActive(false);
+            pages = new[] { hirePage, rosterPage, upgradePage, zonePage, facilityPage, truckPage, beltPage };
             tabColors = view.TabColors;
             tabY = view.TabY;
             tabX = view.TabX;
@@ -171,6 +175,7 @@ namespace APC.UI
         {
             if (IsOpen) return;
             IsOpen = true;
+            placementMode = false;
             SetView(IsPortrait());
             openDeskB = deskB;
             ShowView((int)(deskB ? Tab.Facility : Tab.Hire));
@@ -187,6 +192,29 @@ namespace APC.UI
         }
 
         bool openDeskB;
+        bool placementMode;
+
+        /// <summary>
+        /// HUD [배치] 버튼 (M28-2): 칸 지도(모듈 배치)만 연다 — 탭 없음, 게임 멈춤. 보관함 구역 놓기 · 옮기기 · 돌리기 · [적용].
+        /// </summary>
+        public void OpenPlacement()
+        {
+            if (IsOpen) return;
+            IsOpen = true;
+            placementMode = true;
+            SetView(IsPortrait());
+            openDeskB = true;
+            ShowView((int)Tab.Module);
+            GameManager.Instance.OpenPopup();
+            transition?.Kill();
+            group.alpha = 0f;
+            panel.localScale = Vector3.one * 0.85f;
+            transition = DOTween.Sequence()
+                .Append(group.DOFade(1f, 0.15f))
+                .Join(panel.DOScale(1f, 0.25f).SetEase(Ease.OutBack))
+                .SetUpdate(true)
+                .SetLink(gameObject);
+        }
 
         /// <summary>지금 화면을 켜고 연 책상의 탭만 놓은 뒤 tab 페이지를 바로 보인다 (열 때 · 열린 채 화면을 바꿀 때).</summary>
         void ShowView(int tab)
@@ -199,7 +227,8 @@ namespace APC.UI
             Canvas.ForceUpdateCanvases(); // 모듈 탭은 아직 코드 배치 — 켠 뒤에 새 캔버스 크기로 (세로 UI 분리 5단계에서 없앰)
             LayoutModules();
             modulePage.Begin();
-            shownTabs = openDeskB ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { hireTab, rosterTab, upgradeTab };
+            SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
+            shownTabs = placementMode ? new Button[0] : openDeskB ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { hireTab, rosterTab, upgradeTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
             PlaceTabs();
             current = -1;
@@ -251,8 +280,8 @@ namespace APC.UI
                 SetTabLook(i, i == index, instant);
             }
             stampArea.SetActive(tab == Tab.Hire);
-            sheetTitle.text = Titles[index];
-            sheetDesc.text = string.Format(Descs[index], GameManager.Instance.Database.Logistics.BeltCostPerMeter);
+            sheetTitle.text = placementMode ? "구역 배치" : Titles[index];
+            sheetDesc.text = placementMode ? "보관함 구역을 빈 칸에 놓거나, 칸을 끌어 자리를 바꾸고 [적용]을 누르세요." : string.Format(Descs[index], GameManager.Instance.Database.Logistics.BeltCostPerMeter);
 
             // 새 페이지: 아래 16에서 떠오르며 나타남
             var page = Rect(pages[index].transform);
