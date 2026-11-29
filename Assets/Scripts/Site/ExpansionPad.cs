@@ -15,6 +15,24 @@ namespace APC.Site
         /// <summary>다 냈을 때 (해금 뒤).</summary>
         public event Action Purchased;
 
+        /// <summary>
+        /// 다 낸 뒤 끝내도 되는가 (M28-1 장 확장: 누적 금액). null이면 늘 true. false면 돈은 미리 다 넣어 둘 수 있지만 끝나지 않고 기다린다.
+        /// </summary>
+        public Func<bool> FinishGate { get; set; }
+
+        /// <summary>이름 글자 바꾸기 (누적 금액 진행 표시).</summary>
+        public void Retitle(string title) => SetTitle(title);
+
+        protected override bool CanProgress(Interactor who)
+            => base.CanProgress(who) && (Remaining > 0 || FinishGate == null || FinishGate());
+
+        // 마지막 돈이 들어간 그 프레임에 끝나지 않게 (조건이 안 됐으면 99.9%에서 멈춤)
+        protected override float Advance(Interactor who, float current, float deltaTime)
+        {
+            var progress = base.Advance(who, current, deltaTime);
+            return progress >= 1f && FinishGate != null && !FinishGate() ? 0.999f : progress;
+        }
+
         public void Setup(string placementId, string title, int cost)
         {
             PlacementId = placementId;

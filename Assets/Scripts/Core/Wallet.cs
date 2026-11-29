@@ -36,8 +36,11 @@ namespace APC.Core
             cash.Value += amount;
         }
 
-        /// <summary>true면 주운 돈이 저금통 대신 보유 재화로 바로 간다 (사무실 · 저금통을 짓기 전, GDD 9.6).</summary>
-        public bool DirectToCash { get; set; }
+        /// <summary>
+        /// true면 주운 돈이 저금통 대신 보유 재화로 바로 간다. **M28-1부터 늘 true** — 저금통은 확장용 하나(사장실 장 확장 발판)이고,
+        /// 주운 돈은 바로 지갑으로 (옛 M26: 저금통에 모았다가 영수증 때 지갑으로).
+        /// </summary>
+        public bool DirectToCash { get; set; } = true;
 
         /// <summary>주운 현금을 저금통에 넣는다 (현금 존). DirectToCash면 보유 재화로.</summary>
         public void AddToPiggy(int amount)

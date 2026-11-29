@@ -360,6 +360,13 @@ namespace APC.Debugging
             }
 
             Header("Unlock");
+            var expansion = SiteExpansion.Instance; // 장 확장 (M28-1)
+            if (expansion != null)
+            {
+                GUI.enabled = !expansion.IsMaxStage;
+                if (GUILayout.Button(expansion.IsMaxStage ? $"Stage {expansion.Stage.CurrentValue} (max)" : $"Expand → stage {expansion.Stage.CurrentValue + 1}", buttonStyle)) expansion.Expand();
+                GUI.enabled = true;
+            }
             GUI.enabled = next != null;
             if (GUILayout.Button(next != null ? $"Unlock {next} (Lv.{nextLevel})" : "All unlocked", buttonStyle)) grid.Unlock(next);
             GUI.enabled = true;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.CompanyDefinition
   id: C
   displayName: "\uD30C\uB791"
-  unlockLevel: 3
+  unlockLevel: 13
   weight: 20
   isLarge: 0
   items:

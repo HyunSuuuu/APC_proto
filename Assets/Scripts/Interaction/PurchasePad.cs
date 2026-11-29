@@ -102,6 +102,12 @@ namespace APC.Interaction
         /// <summary>구매 완료 시 할 일 (시설 생성, 칸 해금 등).</summary>
         protected abstract void OnPurchased(Interactor who);
 
+        /// <summary>이름 글자만 바꾼다 (장 확장 발판의 누적 금액 표시, M28-1).</summary>
+        protected void SetTitle(string title)
+        {
+            if (nameLabel != null) nameLabel.text = title;
+        }
+
         void RefreshCost()
         {
             if (costLabel != null) costLabel.text = Remaining.ToString("N0");

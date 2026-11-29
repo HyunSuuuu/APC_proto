@@ -7,9 +7,9 @@ using UnityEngine;
 namespace APC.Economy
 {
     /// <summary>
-    /// 사무실 투명 저금통 (GDD 9.5). 이번 파트 저금통 금액만큼 지폐 층이 **3단계**(`EconomyConfig.piggyStepCount`)로 차오르고(`layers`가 있으면 층을 켜고, 없으면 `fill` 높이), 정산 때 비워진다. 꽉 차도 돈은 계속 모인다 (모습만 멈춤).
-    /// 가득 기준 = PartService.PiggyFullAmount (MAX(300, 직전 정산액 × 1.2)). 돈이 들어올 때마다 통이 살짝 튄다.
-    /// 사무실 모듈 프리팹 안에 있으므로 GameManager · PartService를 Instance로 찾는다.
+    /// 사무실(사장실) 투명 저금통 (M28-1, 기획 발표 PPT): **장 확장 발판에 넣은 돈**(SiteExpansion.Pad.Paid)만큼 지폐 층이 **3단계**(`EconomyConfig.piggyStepCount`)로 차오른다
+    /// (`layers`가 있으면 층을 켜고, 없으면 `fill` 높이). 가득 = 확장 비용. 장이 넓어지면 비워진다. 돈이 들어올 때마다 통이 살짝 튄다.
+    /// 옛 (M26 이전): 이번 파트 주운 돈 → 정산 때 비움.
     /// </summary>
     public sealed class PiggyBankView : MonoBehaviour
     {
@@ -26,15 +26,21 @@ namespace APC.Economy
         {
             if (HasLayers) foreach (var layer in layers) layer.SetActive(false);
             else fill.localScale = new Vector3(fill.localScale.x, 0f, fill.localScale.z);
-            GameManager.Instance.Wallet.Piggy.Subscribe(Refresh).AddTo(this);
+            lastAmount = -1;
         }
 
-        void Refresh(int amount)
+        void Update()
+        {
+            var pad = Site.SiteExpansion.Instance != null ? Site.SiteExpansion.Instance.Pad : null;
+            var amount = pad != null ? pad.Paid : 0;
+            if (amount != lastAmount) Refresh(amount, pad != null ? Mathf.Max(1, pad.Cost) : 1);
+        }
+
+        void Refresh(int amount, int full)
         {
             if (amountLabel != null) amountLabel.text = amount > 0 ? amount.ToString("N0") : "";
 
             var steps = GameManager.Instance.Database.Economy.PiggyStepCount;
-            var full = PartService.Instance != null ? PartService.Instance.PiggyFullAmount : 300;
             var step = amount <= 0 ? 0 : Mathf.Clamp(Mathf.CeilToInt((float)amount / full * steps), 1, steps);
 
             if (step != lastStep)
@@ -48,7 +54,7 @@ namespace APC.Economy
                 }
             }
 
-            if (amount > lastAmount && jar != null)
+            if (amount > lastAmount && lastAmount >= 0 && jar != null)
             {
                 jar.DOKill(true);
                 jar.DOPunchScale(new Vector3(0.08f, -0.06f, 0.08f), 0.25f, 6, 0.5f).SetLink(gameObject);

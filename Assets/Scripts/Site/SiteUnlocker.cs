@@ -51,9 +51,10 @@ namespace APC.Site
             var level = GameManager.Instance.Level.Level.CurrentValue;
             var open = new List<SiteLayout.ModulePlacement>();
             var nextLevel = int.MaxValue;
+            var staged = layout.Stages.Count > 0; // 장 확장(M28-1): 칸은 장으로만 열린다 — 열린 빈 공간에 놓이는 구역만 발판
             foreach (var placement in LockedRoots())
             {
-                if (!IsAdjacentToOpen(placement)) continue;
+                if (staged ? !AllCellsOpen(placement) : !IsAdjacentToOpen(placement)) continue;
                 open.Add(placement);
                 if (placement.unlockLevel > level) nextLevel = Mathf.Min(nextLevel, placement.unlockLevel);
             }
@@ -180,6 +181,7 @@ namespace APC.Site
             foreach (var placement in layout.Modules)
             {
                 if (placement.IsLinked || layout.IsStartOpen(placement) || placement.module == null || grid.IsUnlocked(placement.id)) continue;
+                if (placement.module.Kind == SiteModule.ModuleKind.Empty) continue; // 빈 공간 칸은 장 확장이 연다 (SiteExpansion)
                 yield return placement;
             }
         }

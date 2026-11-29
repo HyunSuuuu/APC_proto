@@ -103,6 +103,7 @@ namespace APC.Economy
         int settled; // 끝낸 하루 수 (튜토리얼 제외)
         int dayTrucks, dayBoxes; // 하루 집계, [확인] 때 0
         int dayStressRunaways; // 스트레스 도망 (M27-3)
+        int dayIncome; // 오늘 주운 돈 (M28-1: 주운 돈은 바로 지갑 — 영수증 '오늘 수입' 줄)
 
         // 고정지출 · 파산 (M26-4 · 5 · 6)
         int arrears;
@@ -235,6 +236,7 @@ namespace APC.Economy
                     if ((part.Value == 0 || Tutorial) && Site.StartSequence.OfficeBuilt) BeginPart(1);
                 })
                 .AddTo(this);
+            GameManager.Instance.Wallet.Earned.Subscribe(amount => dayIncome += amount).AddTo(this);
             // 파산 복구: 재화가 0 이상이 되면 불이 다시 켜진다 (M26-6)
             GameManager.Instance.Wallet.Cash.Subscribe(cash =>
             {
@@ -297,11 +299,11 @@ namespace APC.Economy
             {
                 Day = Day,
                 Tutorial = Tutorial,
-                Income = wallet.Piggy.CurrentValue,
+                Income = dayIncome,
                 Trucks = dayTrucks,
                 Boxes = dayBoxes,
             };
-            var pool = wallet.Cash.CurrentValue + wallet.Piggy.CurrentValue;
+            var pool = wallet.Cash.CurrentValue; // 주운 돈은 이미 지갑에 (M28-1)
 
             if (staff != null)
             {
@@ -404,7 +406,7 @@ namespace APC.Economy
             else if (Bankrupt && result.CashAfter >= 0) SetBankrupt(false);
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
-            dayTrucks = dayBoxes = dayStressRunaways = 0;
+            dayTrucks = dayBoxes = dayStressRunaways = dayIncome = 0;
             BeginPart(1);
         }
 
