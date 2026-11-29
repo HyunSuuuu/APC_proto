@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using APC.Ads;
 using APC.Core;
 using APC.Economy;
 using APC.Staff;
@@ -61,6 +62,7 @@ namespace APC.UI
         [SerializeField, Tooltip("미지급 · 퇴사 알바 명단 + 경고 (GDD 11.7)")] TMP_Text staffLabel;
         [SerializeField, Tooltip("`정산 완료` 도장 (CanvasGroup)")] RectTransform stamp;
         [SerializeField] Button confirmButton;
+        [SerializeField] Button adReliefButton;
         [SerializeField] Color incomeColor = new(0.02f, 0.59f, 0.41f);
         [SerializeField] Color expenseColor = new(0.88f, 0.11f, 0.28f);
         [SerializeField, Min(0.05f)] float feedDuration = 0.34f;
@@ -106,6 +108,7 @@ namespace APC.UI
         Tween flutterTween;
         Tween buttonShake;
         TMP_Text confirmLabel;
+        TMP_Text adReliefLabel;
         string confirmText;
         float autoRemaining = -1f; // 0 이상이면 자동 넘김 카운트다운 중
         float paperOut; // 배출구 위로 나온 길이
@@ -121,6 +124,7 @@ namespace APC.UI
         SettlementResult currentResult;
         bool open;
         bool printing;
+        bool adShowing;
 
         public bool IsOpen => open;
 
@@ -129,6 +133,12 @@ namespace APC.UI
             confirmButton.onClick.AddListener(Confirm);
             confirmLabel = confirmButton.GetComponentInChildren<TMP_Text>(true);
             confirmText = confirmLabel != null ? confirmLabel.text : "";
+            if (adReliefButton != null)
+            {
+                adReliefLabel = adReliefButton.GetComponentInChildren<TMP_Text>(true);
+                adReliefButton.onClick.AddListener(OnAdReliefClicked);
+                adReliefButton.gameObject.SetActive(false);
+            }
             // 어디를 눌러도 [확인] (출력 중이면 건너뛰기): 배경 · 종이 그래픽 · 그 밖은 OnPointerClick
             dim.onClick.AddListener(Confirm);
             foreach (var graphic in paper.GetComponentsInChildren<ReceiptPaperGraphic>(true)) graphic.Clicked += Confirm;
@@ -171,7 +181,16 @@ namespace APC.UI
         }
 
         /// <summary>처리기가 없는 그래픽(출력기 · 글씨 등)을 누르면 여기로 올라온다.</summary>
-        public void OnPointerClick(PointerEventData eventData) => Confirm();
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (adShowing) return;
+            if (adReliefButton != null && eventData != null)
+            {
+                var target = eventData.pointerPress != null ? eventData.pointerPress : eventData.pointerCurrentRaycast.gameObject;
+                if (target != null && target.transform.IsChildOf(adReliefButton.transform)) return;
+            }
+            Confirm();
+        }
 
         /// <summary>
         /// 영수증을 배출구 구멍(배출구 스프라이트의 검은 틈)보다 양쪽 paperSlotGap만큼 좁게, 구멍 가운데에 맞춘다 (2026-11-26).
@@ -271,6 +290,7 @@ namespace APC.UI
             if (open) return;
             open = true;
             printing = true;
+            adShowing = false;
             currentResult = result;
             GameManager.Instance.OpenPopup();
             body.SetActive(true);
@@ -327,6 +347,17 @@ namespace APC.UI
             }
             ResetConfirmButton();
             confirmButton.gameObject.SetActive(true); // 처음부터 보임 — 출력 중 누르면 바로 완료 (M17-2)
+            var showAdRelief = !result.Tutorial
+                && !result.UtilityPaid
+                && (result.UtilityOverdue > 0 || result.IsBankrupt)
+                && PartService.Instance != null
+                && PartService.Instance.CanUseUtilityAdRelief;
+            if (adReliefButton != null)
+            {
+                adReliefButton.gameObject.SetActive(showAdRelief);
+                adReliefButton.interactable = showAdRelief;
+                if (adReliefLabel != null) adReliefLabel.text = "광고: 연체 탕감";
+            }
             ApplyLayout();
             printer.anchoredPosition = PrinterHidden;
             SetPrinting(false);
@@ -629,7 +660,7 @@ namespace APC.UI
 
         void TickAutoConfirm()
         {
-            if (autoRemaining < 0f || !open || printing) return;
+            if (autoRemaining < 0f || !open || printing || adShowing) return;
             autoRemaining -= Time.unscaledDeltaTime; // 팝업 중엔 게임 시간이 멈춰 있다
             if (autoRemaining <= 0f) Confirm();
             else UpdateCountdown();
@@ -731,10 +762,71 @@ namespace APC.UI
             printer.DOPunchAnchorPos(Vector2.down * snapPrinterKick, 0.25f, 8, 0.6f).SetUpdate(true).SetLink(gameObject);
         }
 
+        void OnAdReliefClicked()
+        {
+            if (!open || adShowing) return;
+            var parts = PartService.Instance;
+            if (parts == null || !parts.CanUseUtilityAdRelief) return;
+            var ads = AdService.Instance;
+            if (ads == null || ads.IsShowing) return;
+
+            if (printing) SkipPrinting();
+            adShowing = true;
+            if (adReliefButton != null) adReliefButton.interactable = false;
+
+            ads.ShowRewarded(
+                "settlement_debt_relief",
+                () =>
+                {
+                    adShowing = false;
+                    PartService.Instance?.ClearUtilityDebtByAd();
+                    ApplyUtilityAdRelievedUI();
+                    if (adReliefButton != null) adReliefButton.gameObject.SetActive(false);
+                    if (autoRemaining >= 0f && autoRemaining < 2f)
+                    {
+                        autoRemaining = 2f;
+                        UpdateCountdown();
+                    }
+                },
+                _ =>
+                {
+                    adShowing = false;
+                    if (adReliefButton != null && open)
+                    {
+                        var canRetry = PartService.Instance != null && PartService.Instance.CanUseUtilityAdRelief;
+                        adReliefButton.gameObject.SetActive(canRetry);
+                        adReliefButton.interactable = canRetry;
+                    }
+                });
+        }
+
+        void ApplyUtilityAdRelievedUI()
+        {
+            if (utilityCard == null) return;
+            if (utilityHighlight != null) utilityHighlight.gameObject.SetActive(false);
+            if (utilityBorder != null) utilityBorder.color = utilityNormalBorderColor;
+            if (utilityLabel != null)
+            {
+                var titleRect = utilityLabel.rectTransform;
+                titleRect.offsetMax = new Vector2(-140f, titleRect.offsetMax.y);
+                utilityLabel.text = "연체 탕감 완료";
+            }
+            if (utilityValue != null)
+            {
+                utilityValue.text = "₩0";
+                utilityValue.color = utilityNormalColor;
+            }
+            if (utilityNoteLabel != null)
+            {
+                utilityNoteLabel.color = utilityNoteColor;
+                utilityNoteLabel.text = "<color=#059669>광고 보상으로 연체 · 파산 탕감 완료</color>";
+            }
+        }
+
         /// <summary>[확인]: 영수증이 절취선을 따라 뜯겨 위로 날아가고, 출력기가 내려가고, 배경이 밝아진 뒤 다음 파트.</summary>
         void Confirm()
         {
-            if (!open) return;
+            if (!open || adShowing) return;
             if (printing)
             {
                 SkipPrinting(); // 출력 중 [확인] = 바로 완료 (M17-2)
@@ -743,6 +835,7 @@ namespace APC.UI
             open = false;
             ResetConfirmButton();
             confirmButton.gameObject.SetActive(false);
+            if (adReliefButton != null) adReliefButton.gameObject.SetActive(false);
             ledLoop?.Kill();
             shakeLoop?.Kill();
 

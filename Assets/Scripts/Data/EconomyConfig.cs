@@ -53,6 +53,7 @@ namespace APC.Data
         [SerializeField, Min(0), Tooltip("고용 알바 1명당 수도세")] int utilityStaffRate = 15;
         [SerializeField, Min(0f), Tooltip("미납 시 연체 이자율 (0.015 = 1.5%)")] float utilityInterestRate = 0.015f;
         [SerializeField, Min(1), Tooltip("파산 기준 누적 미납 횟수")] int utilityBankruptStrikes = 3;
+        [SerializeField, Min(0), Tooltip("하루 광고로 공과금 연체 · 파산을 탕감할 수 있는 횟수")] int utilityAdReliefPerDay = 1;
 
 
         public int StartingCash => startingCash;
@@ -88,5 +89,6 @@ namespace APC.Data
         public int UtilityStaffRate => utilityStaffRate;
         public float UtilityInterestRate => utilityInterestRate;
         public int UtilityBankruptStrikes => utilityBankruptStrikes;
+        public int UtilityAdReliefPerDay => utilityAdReliefPerDay;
     }
 }

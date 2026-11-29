@@ -100,9 +100,12 @@ namespace APC.Economy
         readonly Subject<SettlementResult> settlementReady = new();
         readonly Subject<Unit> shift = new();
         readonly Subject<Unit> dayEnding = new();
+        readonly Subject<Unit> utilityDebtCleared = new();
 
         SettlementResult? pending;
         int settled; // 끝낸 하루 정산 수 (튜토리얼 제외)
+        int adReliefUsedToday;
+        bool pendingUtilityClearedByAd;
 
         /// <summary>튜토리얼 하차 트럭 상자 수 (`임시`, 2026-11-20). 이만큼 선반에 오르면 2파트로 교대.</summary>
         public const int TutorialBoxes = 5;
@@ -151,6 +154,29 @@ namespace APC.Economy
 
         /// <summary>파산 상태 여부 (누적 미납 횟수 도달 시 true, 완납 시 false).</summary>
         public ReadOnlyReactiveProperty<bool> IsBankrupt => isBankrupt;
+
+        /// <summary>광고 시청으로 연체 · 파산을 탕감받을 수 있는가.</summary>
+        public Observable<Unit> OnUtilityDebtCleared => utilityDebtCleared;
+
+        public bool CanUseUtilityAdRelief
+        {
+            get
+            {
+                var maxPerDay = GameManager.Instance != null ? Mathf.Max(0, GameManager.Instance.Database.Economy.UtilityAdReliefPerDay) : 1;
+                return (OverdueUtility > 0 || isBankrupt.Value) && adReliefUsedToday < maxPerDay;
+            }
+        }
+
+        /// <summary>광고 시청 보상으로 미납 공과금 · 누적 미납 횟수 · 파산 상태를 초기화한다.</summary>
+        public void ClearUtilityDebtByAd()
+        {
+            OverdueUtility = 0;
+            UtilityMissCount = 0;
+            isBankrupt.Value = false;
+            adReliefUsedToday++;
+            if (pending != null) pendingUtilityClearedByAd = true;
+            utilityDebtCleared.OnNext(Unit.Default);
+        }
 
         /// <summary>다음 공과금 납부일까지 남은 정산 횟수 (1일차 정산=2, 2일차 정산=1, 3일차 정산=0).</summary>
         public int DaysUntilUtility
@@ -283,6 +309,7 @@ namespace APC.Economy
             settlementReady.Dispose();
             shift.Dispose();
             dayEnding.Dispose();
+            utilityDebtCleared.Dispose();
         }
 
         void Update()
@@ -405,10 +432,12 @@ namespace APC.Economy
             if (pending == null || GameManager.Instance == null) return;
             var result = pending.Value;
             pending = null;
+            var clearedByAd = pendingUtilityClearedByAd;
+            pendingUtilityClearedByAd = false;
 
             if (StaffService.Instance != null) StaffService.Instance.ApplyWages(result.WagePlan);
             GameManager.Instance.Wallet.SettlePiggy(-result.Wages - result.PaidUtility);
-            if (!result.Tutorial && result.UtilityDue)
+            if (!result.Tutorial && result.UtilityDue && !clearedByAd)
             {
                 if (result.UtilityPaid)
                 {
@@ -437,6 +466,7 @@ namespace APC.Economy
             }
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
+            adReliefUsedToday = 0;
             dayTrucks = dayBoxes = dayIncome = dayBonus = 0;
             BeginPart(result.Part == InboundPart ? OutboundPart : InboundPart); // 1 · 2 반복 (2026-11-19)
         }
@@ -445,6 +475,7 @@ namespace APC.Economy
         {
             Tutorial = false;
             draining = false;
+            pendingUtilityClearedByAd = false;
             partBonus = 0;
             idleSince = -1f;
             idleCheckTimer = GameManager.Instance.Database.Economy.IdleCheckInterval;

@@ -43,3 +43,4 @@ MonoBehaviour:
   utilityStaffRate: 15
   utilityInterestRate: 0.015
   utilityBankruptStrikes: 3
+  utilityAdReliefPerDay: 1
