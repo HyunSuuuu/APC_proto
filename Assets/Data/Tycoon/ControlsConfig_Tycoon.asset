@@ -20,8 +20,9 @@ MonoBehaviour:
   orthographic: 1
   fieldOfView: 60
   orthographicSize: 10
-  defaultDistance: 20.7
-  minDistance: 12
+  defaultDistance: 20
+  minDistance: 5
   maxDistance: 120
   scrollZoomStep: 2
+  labelHideDistance: 40
   returnDuration: 0.4

@@ -13,17 +13,23 @@ namespace APC.EditorTools
     /// 타이쿤 시험 (2026-11-20): Game 씬 · 데이터를 복사해 8 × 8 부지를 만든다. 원본 씬 · 에셋은 건드리지 않는다.
     /// 왼쪽 열 = 하차장 8 (트럭은 서쪽), 오른쪽 열 = 상차장 8 (트럭은 동쪽), 2열 = 사무실 1 + 스캔 7, 3~7열 = 보관 A~D (대각선으로 섞음).
     /// 데이터 복사본(Assets/Data/Tycoon): 배치 · 트럭 간격 · 최대 알바 · 카메라 줌만 바꾼다. 알바 대량 생성은 씬의 TycoonTest.
+    /// **바뀜 (2026-11-30)**: 복사본을 만들 때마다 원본 내용으로 다시 채운다(GUID 유지) — 전엔 있으면 그대로 써서 새 설정(벨트 · 스캔 · 트럭 모델 등)이 빠졌다.
+    /// FPS 창(`FpsCounterPrefab`)을 놓고, 자동 알바 = 하차 15 · 스캔 15 · 분류 35 · 상차 20 · 검수 15 (100명).
     /// </summary>
     public static class TycoonTestBuilder
     {
         const int Size = 8;
         const string Folder = "Assets/Data/Tycoon";
         const string ScenePath = "Assets/Scenes/TycoonTest.unity";
+        const string FpsCounterPrefab = "Assets/Prefabs/Debug/FpsCounter.prefab";
+
+        static readonly HashSet<string> refreshed = new(); // 한 번 Build에 복사본마다 한 번만 원본으로 다시 채운다 (두 번째 Copy가 바꾼 값을 지우지 않게)
 
         [MenuItem("APC/Test/Build Tycoon 8x8 (TycoonTest 씬 덮어쓰기)")]
         public static void Build()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            refreshed.Clear();
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Data", "Tycoon");
 
             var database = Copy<GameDatabase>("GameDatabase");
@@ -55,8 +61,14 @@ namespace APC.EditorTools
             Set(layout, so => WriteLayout(so, placements));
             AssetDatabase.SaveAssets();
 
-            AssetDatabase.DeleteAsset(ScenePath);
-            AssetDatabase.CopyAsset("Assets/Scenes/Game.unity", ScenePath);
+            // 씬 파일 내용만 Game으로 덮어쓴다 — 지우고 복사하면 GUID가 바뀌어 빌드 설정(EditorBuildSettings) 항목과 어긋난다 (2026-11-30)
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene); // 열린 TycoonTest를 내려놓고 덮어쓴다
+            if (System.IO.File.Exists(ScenePath))
+            {
+                System.IO.File.Copy("Assets/Scenes/Game.unity", ScenePath, true);
+                AssetDatabase.ImportAsset(ScenePath, ImportAssetOptions.ForceUpdate);
+            }
+            else AssetDatabase.CopyAsset("Assets/Scenes/Game.unity", ScenePath);
             EditorSceneManager.OpenScene(ScenePath);
             // 씬 복사 · 열기 뒤엔 위에서 받은 에셋 참조가 끊길 수 있어 다시 읽는다 (안 그러면 GameManager.database가 비어 저장됨)
             BuildScene(Copy<GameDatabase>("GameDatabase"), Copy<SiteLayout>("SiteLayout"), placements);
@@ -156,14 +168,24 @@ namespace APC.EditorTools
             var north = 2f * size;
             var south = -(Size + 1f) * size;
             var ground = GameObject.Find("Site/Ground");
-            ground.transform.localPosition = new Vector3((Size + 1) * 0.5f * size, -0.05f, (north + south) * 0.5f);
+            // 높이는 Game 씬 값 그대로 — 고정 −0.05면 바닥 타일(윗면 −0.3)보다 위라 초록 판이 부지를 덮었다 (2026-11-30)
+            ground.transform.localPosition = new Vector3((Size + 1) * 0.5f * size, ground.transform.localPosition.y, (north + south) * 0.5f);
             ground.transform.localScale = new Vector3((Size + 4) * size / 10f, 1f, (north - south) / 10f);
 
             var logistics = GameObject.Find("Site/Logistics");
             var tutorial = logistics.GetComponent<APC.UI.TutorialGuide>();
             if (tutorial != null) Object.DestroyImmediate(tutorial);
-            logistics.AddComponent<APC.Debugging.TycoonTest>();
+            var test = logistics.AddComponent<APC.Debugging.TycoonTest>();
+            Set(test, so =>
+            {
+                // 알바 100명 (2026-11-27 사용자 요청). 2026-11-30: M24 스캔 · M25 검수 추가 — 검수가 없으면 선반 상자가 상차로 못 나가고(CountReady 0),
+                // 분류는 분류대 → 선반 · 선반 → 중간 공간 둘 다라 늘 트럭이 오는 이 씬에선 더 많아야 상차가 돈다
+                foreach (var (role, count) in new[] { ("unload", 15), ("scan", 15), ("sort", 35), ("pick", 20), ("inspect", 15) }) so.FindProperty(role).intValue = count;
+            });
             AddPerformanceHud();
+            var fps = AssetDatabase.LoadAssetAtPath<GameObject>(FpsCounterPrefab);
+            if (fps != null) PrefabUtility.InstantiatePrefab(fps); // 왼쪽 아래 FPS 한 줄 (DEBUG · PERF 버튼 위)
+            else Debug.LogWarning($"[TycoonTestBuilder] {FpsCounterPrefab}이 없어 FPS 창을 빼고 만듭니다.");
 
             var player = Object.FindFirstObjectByType<APC.Characters.PlayerMover>().transform;
             player.position = layout.CellCenter(1, 2) + new Vector3(0f, 0f, -3f);
@@ -173,6 +195,7 @@ namespace APC.EditorTools
         /// <summary>성능 패널: 왼쪽 아래 DEBUG 버튼 오른쪽에 [PERF], 패널은 디버그 패널(x 12~472) 오른쪽. 디버그 메뉴와 같은 1080 높이 기준.</summary>
         static void AddPerformanceHud()
         {
+            if (Object.FindFirstObjectByType<APC.Debugging.PerformanceHUD>(FindObjectsInactive.Include) != null) return; // Game 씬에 이미 있음 (복사해 오면 두 개가 됐다, 2026-11-30)
             var canvasGo = new GameObject("PerformanceHUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -204,9 +227,21 @@ namespace APC.EditorTools
         {
             var path = $"{Folder}/{name}_Tycoon.asset";
             var existing = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (existing != null) return existing;
-            AssetDatabase.CopyAsset($"Assets/Data/{name}.asset", path);
-            return AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing == null)
+            {
+                AssetDatabase.CopyAsset($"Assets/Data/{name}.asset", path);
+                return AssetDatabase.LoadAssetAtPath<T>(path);
+            }
+            // 원본 내용으로 다시 채운다 (GUID는 그대로라 씬 참조가 안 끊김). 바꾸는 값은 Build가 이 뒤에 다시 넣는다
+            var original = AssetDatabase.LoadAssetAtPath<T>($"Assets/Data/{name}.asset");
+            if (original != null && !refreshed.Contains(path))
+            {
+                EditorUtility.CopySerialized(original, existing);
+                existing.name = $"{name}_Tycoon";
+                EditorUtility.SetDirty(existing);
+                refreshed.Add(path);
+            }
+            return existing;
         }
 
         static void Set(Object target, System.Action<SerializedObject> edit)

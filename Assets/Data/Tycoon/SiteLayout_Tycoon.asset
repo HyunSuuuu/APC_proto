@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 29cb43ccdcdfbbe4cb1bdf19293c63e5, type: 3}
   m_Name: SiteLayout_Tycoon
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.SiteLayout
-  cellSize: 10
+  cellSize: 12
   modules:
   - id: In1
     module: {fileID: 2737670130235483938, guid: b9055c8b03ad52f4b98cab154148e486, type: 3}

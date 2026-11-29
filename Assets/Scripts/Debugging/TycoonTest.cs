@@ -17,9 +17,11 @@ namespace APC.Debugging
         [SerializeField, Min(1)] int targetLevel = 5;
         [SerializeField, Min(0), Tooltip("시작 때 지갑에 넣는 돈 — 고용 탭에서 직접 뽑기용")] int startCash = 100000;
         [SerializeField, Min(0)] int unload;
+        [SerializeField, Min(0), Tooltip("스캔 직무 (M24 — 하차 → 스캔 팔레트 → 분류대)")] int scan;
         [SerializeField, Min(0)] int sort;
         [SerializeField, Min(0)] int pick;
         [SerializeField, Min(0)] int forklift;
+        [SerializeField, Min(0), Tooltip("검수 직무 (M25 — 오분류 상자 바로잡기)")] int inspect;
         [SerializeField, Min(0f), Tooltip("알바 한 명씩 나오는 간격 (초) — 생성 지점에 한꺼번에 몰리지 않게")] float spawnInterval = 0.1f;
 
         IEnumerator Start()
@@ -33,7 +35,7 @@ namespace APC.Debugging
             // 알바 명단 · 부지가 생길 때까지 — 첫 생성이 A* 격자를 굽는다 (StaffNav.Ensure, 2026-11-26 NavMesh 삭제)
             yield return new WaitUntil(() => StaffService.Instance != null && Site.SiteGrid.Instance != null);
             var wait = new WaitForSeconds(spawnInterval);
-            foreach (var (role, count) in new[] { (StaffRole.Unload, unload), (StaffRole.Sort, sort), (StaffRole.Pick, pick), (StaffRole.Forklift, forklift) })
+            foreach (var (role, count) in new[] { (StaffRole.Unload, unload), (StaffRole.Scan, scan), (StaffRole.Sort, sort), (StaffRole.Pick, pick), (StaffRole.Forklift, forklift), (StaffRole.Inspect, inspect) })
             {
                 for (var i = 0; i < count; i++)
                 {
