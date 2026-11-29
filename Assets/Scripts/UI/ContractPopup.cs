@@ -72,6 +72,7 @@ namespace APC.UI
         Button[] tabs;
         GameObject[] pages;
         Color[] tabColors; // 씬에 칠해 둔 탭 색 = 기준 색
+        Canvas[] tabCanvases; // 세로 탭 앞/뒤 전환용 Canvas
         float[] tabY;      // 위부터 탭 자리 (처음 배치의 hire · roster · upgrade 자리)
         float tabX;
         int current = -1;
@@ -113,11 +114,13 @@ namespace APC.UI
                 if (BeltPlacer.Instance != null) BeltPlacer.Instance.Begin();
             }));
             view.TabColors = new Color[tabs.Length];
+            view.TabCanvases = new Canvas[tabs.Length];
             for (var i = 0; i < tabs.Length; i++)
             {
                 var index = (Tab)i;
                 tabs[i].onClick.AddListener(() => SelectTab(index, false));
                 view.TabColors[i] = tabs[i].image.color;
+                view.TabCanvases[i] = tabs[i].GetComponent<Canvas>();
             }
             var y0 = Rect(hireTab).anchoredPosition.y;
             var step = Rect(rosterTab).anchoredPosition.y - y0;
@@ -133,13 +136,14 @@ namespace APC.UI
             tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab };
             pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage };
             tabColors = view.TabColors;
+            tabCanvases = view.TabCanvases;
             tabY = view.TabY;
             tabX = view.TabX;
         }
 
         int lastScreenW, lastScreenH;
 
-        // 열려 있는 동안 화면이 돌거나 해상도가 바뀌면 가로 · 세로 화면을 바꿔 켜거나(같은 책상 · 같은 탭) 탭 · 모듈 배치를 다시 잡는다.
+        // 열려 있는 동안 화면이 돌거나 해상도가 바뀌면 가로 · 세로 화면을 바꿔 켜거나(같은 책상 · 같은 탭) 모듈 배치를 다시 잡는다.
         // LateUpdate = HUD CanvasScaler(OrientationCanvasScaler가 기준 해상도를 바꿈)가 Update에서 크기를 다시 잡은 뒤
         void LateUpdate()
         {
@@ -160,7 +164,6 @@ namespace APC.UI
                 lastScreenH = Screen.height;
                 Canvas.ForceUpdateCanvases();
                 LayoutModules();
-                PlaceTabs();
             }
         }
 
@@ -199,11 +202,41 @@ namespace APC.UI
             Canvas.ForceUpdateCanvases(); // 모듈 탭은 아직 코드 배치 — 켠 뒤에 새 캔버스 크기로 (세로 UI 분리 5단계에서 없앰)
             LayoutModules();
             modulePage.Begin();
-            shownTabs = openDeskB ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { hireTab, rosterTab, upgradeTab };
-            foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
-            PlaceTabs();
+            if (openDeskB)
+            {
+                SetDeskTabs(false, true);
+                if (!portrait)
+                {
+                    Rect(facilityTab).anchoredPosition = new Vector2(tabX, tabY[0]);
+                    Rect(truckTab).anchoredPosition = new Vector2(tabX, tabY[1]);
+                    Rect(moduleTab).anchoredPosition = new Vector2(tabX, tabY[2]);
+                    Rect(beltTab).anchoredPosition = new Vector2(tabX, tabY[3]);
+                }
+            }
+            else
+            {
+                SetDeskTabs(true, false);
+                if (!portrait)
+                {
+                    Rect(hireTab).anchoredPosition = new Vector2(tabX, tabY[0]);
+                    Rect(rosterTab).anchoredPosition = new Vector2(tabX, tabY[1]);
+                    Rect(upgradeTab).anchoredPosition = new Vector2(tabX, tabY[2]);
+                }
+            }
+            if (portrait && tabsBehind != null) LayoutRebuilder.ForceRebuildLayoutImmediate(tabsBehind);
             current = -1;
             SelectTab((Tab)tab, true);
+        }
+
+        void SetDeskTabs(bool deskA, bool deskB)
+        {
+            hireTab.gameObject.SetActive(deskA);
+            rosterTab.gameObject.SetActive(deskA);
+            upgradeTab.gameObject.SetActive(deskA);
+            facilityTab.gameObject.SetActive(deskB);
+            truckTab.gameObject.SetActive(deskB);
+            moduleTab.gameObject.SetActive(deskB);
+            beltTab.gameObject.SetActive(deskB);
         }
 
         public void Close() => CloseThen(null);
@@ -240,7 +273,7 @@ namespace APC.UI
             var index = (int)tab;
             if (index == current)
             {
-                Rect(tabs[index]).DOPunchScale(Vector3.one * 0.05f, 0.25f, 8).SetUpdate(true);
+                Rect(tabs[index]).DOPunchScale(portrait ? new Vector3(0f, 0.05f, 0f) : Vector3.one * 0.05f, 0.25f, 8).SetUpdate(true);
                 return;
             }
             current = index;
@@ -270,32 +303,54 @@ namespace APC.UI
             sheetTitle.rectTransform.DOPunchAnchorPos(new Vector2(6f, 0f), 0.3f, 6).SetUpdate(true);
         }
 
+        const int PortraitTabBehindOrder = 1;
+        const int PortraitTabFrontOrder = 10;
+
         /// <summary>
-        /// 선택 탭은 앞 종이 위로 나오고 커지며 밝아짐, 나머지는 종이 밑으로 7 들어가고 어두워짐.
-        /// 가로 = 오른쪽 탭이 왼쪽(종이 쪽)으로, 세로 = 아래 탭이 위쪽(종이 쪽)으로 들어간다.
+        /// 선택 탭은 앞 종이 위로 나오고 커지며 밝아짐, 나머지는 종이 밑으로 들어가고 어두워짐.
+        /// 가로 = 오른쪽 탭을 TabsFront/TabsBehind로 옮기고 왼쪽(종이 쪽)으로 7 들어감.
+        /// 세로 = HorizontalLayoutGroup 유지를 위해 부모/anchoredPosition을 건드리지 않고 Canvas.sortingOrder와 크기 · 색만 전환한다.
         /// </summary>
         void SetTabLook(int i, bool active, bool instant)
         {
             var rt = Rect(tabs[i]);
-            rt.SetParent(active ? tabsFront : tabsBehind, true);
-            var x = active ? tabX : tabX - 7f;
-            var y = active ? portraitTabTuck : portraitTabTuck + 7f;
-            var scale = active ? 1.03f : 0.97f;
-            var bright = active ? 1.03f : 0.84f;
-            var color = new Color(tabColors[i].r * bright, tabColors[i].g * bright, tabColors[i].b * bright, 1f);
             var image = tabs[i].image;
+            var bright = active ? 1.03f : (portrait ? 0.80f : 0.84f);
+            var color = new Color(tabColors[i].r * bright, tabColors[i].g * bright, tabColors[i].b * bright, 1f);
 
             rt.DOKill();
             image.DOKill();
+
+            if (portrait)
+            {
+                var portraitScale = new Vector3(1f, active ? 1.06f : 0.95f, 1f);
+                if (tabCanvases[i] != null)
+                {
+                    tabCanvases[i].overrideSorting = true;
+                    tabCanvases[i].sortingOrder = active ? PortraitTabFrontOrder : PortraitTabBehindOrder;
+                }
+                if (instant)
+                {
+                    rt.localScale = portraitScale;
+                    image.color = color;
+                    return;
+                }
+                rt.DOScale(portraitScale, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
+                image.DOColor(color, 0.2f).SetUpdate(true);
+                return;
+            }
+
+            var scale = active ? 1.03f : 0.97f;
+            rt.SetParent(active ? tabsFront : tabsBehind, true);
+            var x = active ? tabX : tabX - 7f;
             if (instant)
             {
-                rt.anchoredPosition = portrait ? new Vector2(0f, y) : new Vector2(x, rt.anchoredPosition.y);
+                rt.anchoredPosition = new Vector2(x, rt.anchoredPosition.y);
                 rt.localScale = Vector3.one * scale;
                 image.color = color;
                 return;
             }
-            if (portrait) rt.DOAnchorPosY(y, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
-            else rt.DOAnchorPosX(x, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
+            rt.DOAnchorPosX(x, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
             rt.DOScale(scale, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
             image.DOColor(color, 0.2f).SetUpdate(true);
         }

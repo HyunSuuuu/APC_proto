@@ -46,6 +46,15 @@ namespace APC.Data
         [SerializeField, Min(0), Tooltip("알바 스탯 1포인트가 하루(1 · 2파트)에 버는 돈 — 오프라인 계산용 `임시`. 월급은 StaffRules.wagePerStat")] int offlineIncomePerStat = 10;
         [SerializeField, Tooltip("2번 모드(서버 시간)가 시각을 받아올 주소. 응답의 Date 헤더를 쓴다 (임시 — 뒤끝 · Firebase로 교체)")] string offlineTimeUrl = "https://www.google.com";
 
+        [Header("공과금 · 연체 · 파산")]
+        [SerializeField, Min(1), Tooltip("공과금 청구 주기 (정산 N회마다)")] int utilityCycleDays = 3;
+        [SerializeField, Min(0), Tooltip("해금 부지 칸 1개당 토지세")] int utilityLandRate = 10;
+        [SerializeField, Min(0), Tooltip("설치된 벨트 1m당 전기세")] int utilityBeltRate = 2;
+        [SerializeField, Min(0), Tooltip("고용 알바 1명당 수도세")] int utilityStaffRate = 15;
+        [SerializeField, Min(0f), Tooltip("미납 시 연체 이자율 (0.015 = 1.5%)")] float utilityInterestRate = 0.015f;
+        [SerializeField, Min(1), Tooltip("파산 기준 누적 미납 횟수")] int utilityBankruptStrikes = 3;
+        [SerializeField, Min(0), Tooltip("하루 광고로 공과금 연체 · 파산을 탕감할 수 있는 횟수")] int utilityAdReliefPerDay = 1;
+
 
         public int StartingCash => startingCash;
 
@@ -60,7 +69,8 @@ namespace APC.Data
         public int CashMaxVisibleBundles => cashMaxVisibleBundles;
         public float CashPickupRadius => cashPickupRadius;
         public float CashAbsorbInterval => cashAbsorbInterval;
-        public float CashFlyDuration => cashFlyDuration;        public float PartLengthSeconds => partLengthSeconds;
+        public float CashFlyDuration => cashFlyDuration;
+        public float PartLengthSeconds => partLengthSeconds;
         public int PiggyStepCount => piggyStepCount;
         public int PiggyFullMin => piggyFullMin;
         public float PiggyFullRatio => piggyFullRatio;
@@ -73,5 +83,12 @@ namespace APC.Data
         public float OfflineMinSeconds => offlineMinSeconds;
         public int OfflineIncomePerStat => offlineIncomePerStat;
         public string OfflineTimeUrl => offlineTimeUrl;
+        public int UtilityCycleDays => utilityCycleDays;
+        public int UtilityLandRate => utilityLandRate;
+        public int UtilityBeltRate => utilityBeltRate;
+        public int UtilityStaffRate => utilityStaffRate;
+        public float UtilityInterestRate => utilityInterestRate;
+        public int UtilityBankruptStrikes => utilityBankruptStrikes;
+        public int UtilityAdReliefPerDay => utilityAdReliefPerDay;
     }
 }
