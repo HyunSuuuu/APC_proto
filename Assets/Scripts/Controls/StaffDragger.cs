@@ -68,7 +68,7 @@ namespace APC.Controls
                 var bestDistance = PickRadiusPx;
                 foreach (var worker in staff.Workers)
                 {
-                    if (worker == null || worker.Fired) continue;
+                    if (worker == null || worker.Fired || worker.OffDuty) continue; // 퇴근한 알바는 못 잡음 (M26-2)
                     var screen = camera.WorldToScreenPoint(worker.transform.position + Vector3.up);
                     if (screen.z <= 0f) continue;
                     var distance = Vector2.Distance(screen, pointer.Position);

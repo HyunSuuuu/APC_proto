@@ -44,7 +44,6 @@ namespace APC.Staff
         /// <summary>반품 알바가 지금 찾는 일 (GDD 11.3 '막히는 곳부터').</summary>
         [SerializeField, Tooltip("역할 색을 칠할 것 (모델이 있으면 발밑 원판)")] Renderer body;
         [SerializeField, Tooltip("외형 후보. [0] = 물류 유니폼, [1..] = 코스튬 (Setup에서 하나만 켠다, GDD 11.1). 비우면 그대로")] GameObject[] models;
-        [SerializeField, Tooltip("미지급 표시 (머리 위 빨간 ₩, 꺼진 채)")] GameObject unpaidIcon;
         [SerializeField, Tooltip("지게차 모델 (Prop/Forklift + 포크 Plastic_Pallet, 꺼진 채). 지게차 직무일 때만 켠다 (M11-8)")] GameObject forklift;
         [SerializeField, Tooltip("지게차 포크 팔레트 위 — 큰 상자가 한 줄로 쌓이는 바닥")] Transform forkliftAnchor;
         [SerializeField, Tooltip("퇴사할 때 깜빡이는 색")] Color angryColor = new(0.9f, 0.1f, 0.1f);
@@ -85,8 +84,6 @@ namespace APC.Staff
         float workTime;
         float idleTime;
         int lastCount;
-        float iconBaseY;
-        Tween iconTween;
 
         public StaffRole Role { get; private set; }
         public bool Costume { get; private set; }
@@ -104,11 +101,40 @@ namespace APC.Staff
         /// <summary>해고됨: 명단에서 빠졌고, 들고 있던 화물을 배달한 뒤 생성 지점으로 걸어가 사라진다.</summary>
         public bool Fired { get; private set; }
 
-        /// <summary>밀린 시급 (GDD 11.7). 0보다 크면 미지급 상태 — 머리 위 ₩. 다음 정산 때 `밀린 시급 + 이번 시급`을 못 받으면 퇴사.</summary>
-        public int Owed { get; private set; }
-
-        /// <summary>이번 파트에 낼 시급 비율. 고용한 파트는 고용 때 남은 시간 비율, 정산 뒤엔 1.</summary>
+        /// <summary>이번 파트에 낼 시급 비율. 고용한 파트는 고용 때 남은 시간 비율, 파트가 끝나면 1.</summary>
         public float PartShare { get; internal set; } = 1f;
+
+        /// <summary>오늘 근무한 파트 수 (고용한 파트는 비율). 알바비 = 파트 시급 × 이 값 (M26-4), 영수증 뒤 0.</summary>
+        public float DayShare { get; internal set; }
+
+        /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 카드에서 켜고 끈다.</summary>
+        public int Shifts { get; internal set; } = 0b111;
+
+        /// <summary>그 파트에 근무하는가. 파트 0(사무실 전)은 모두 근무.</summary>
+        public bool WorksPart(int part) => part <= 0 || (Shifts & (1 << (part - 1))) != 0;
+
+        /// <summary>퇴근 중 · 퇴근함 (M26-2): 들고 있던 화물을 배달한 뒤 생성 지점으로 걸어가 꺼진다. 명단에는 남는다.</summary>
+        public bool OffDuty { get; private set; }
+
+        /// <summary>퇴근 · 출근 (StaffService가 파트마다). 출근이면 꺼져 있던 알바를 켠다(위치는 StaffService가 생성 지점으로).</summary>
+        internal void SetOffDuty(bool off)
+        {
+            if (Fired || off == OffDuty) return;
+            OffDuty = off;
+            if (off)
+            {
+                if (!gameObject.activeSelf) return;
+                if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort(); // 배달 중이면 끝내고 퇴근
+                return;
+            }
+            leaving = false;
+            if (!gameObject.activeSelf)
+            {
+                gameObject.SetActive(true);
+                FacilityPop.Play(transform);
+            }
+            Abort();
+        }
 
         /// <summary>
         /// 이 알바가 차지하는(차지할) 바닥 위치: 가는 중 · 일하는 중이면 서는 위치, 대기하러 가는 중 · 대기 중이면 대기 위치, 아니면 지금 위치.
@@ -213,11 +239,6 @@ namespace APC.Staff
             interactor.RestrictToTarget = true; // 목표 존에서만 상호작용
             interactor.OwnReservation = OwnReserved;
             interactor.AllowScan = false; // 하차 알바가 스캔하러 갔을 때만 켠다 (GDD 7.2a)
-            if (unpaidIcon != null)
-            {
-                iconBaseY = unpaidIcon.transform.localPosition.y;
-                unpaidIcon.SetActive(false);
-            }
         }
 
         void OnEnable()
@@ -227,28 +248,15 @@ namespace APC.Staff
             if (nav != null) crowdId = nav.Register(transform, speed);
         }
 
-        /// <summary>밀린 시급을 정한다 (정산 [확인] 때 StaffService가 부름). 0보다 크면 머리 위 ₩이 둥실거린다.</summary>
-        internal void SetOwed(int amount)
-        {
-            Owed = Mathf.Max(0, amount);
-            if (unpaidIcon == null) return;
-            iconTween?.Kill();
-            unpaidIcon.SetActive(Owed > 0);
-            if (Owed <= 0) return;
-            var t = unpaidIcon.transform;
-            t.localPosition = new Vector3(t.localPosition.x, iconBaseY, t.localPosition.z);
-            iconTween = t.DOLocalMoveY(iconBaseY + 0.15f, 0.6f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
-        }
-
         /// <summary>
-        /// 퇴사 (GDD 11.7, 두 번째 미지급): 해고처럼 명단에서 빠지고, 몸통이 빨갛게 깜빡이며 제자리에서 두 번 뛴 뒤
+        /// 탈주 (M26-5, 알바비를 못 받음 · 파산): 해고처럼 명단에서 빠지고, 몸통이 빨갛게 깜빡이며 제자리에서 두 번 뛴 뒤
         /// 들고 있던 화물을 배달하고 생성 지점으로 걸어 나가 사라진다.
         /// </summary>
         public void Quit()
         {
             if (Fired) return;
             Fire();
-            SetOwed(0);
+            if (!gameObject.activeSelf) return; // 퇴근해 꺼져 있던 알바는 Fire가 바로 지움
             PauseMove(true);
             var roleColor = rules.GetRoleColor(Role);
             var bodyTransform = models != null && models.Length > 0 ? models[0].transform.parent : body.transform; // 모델이면 모델째 뛴다
@@ -305,6 +313,11 @@ namespace APC.Staff
             if (Fired) return;
             Fired = true;
             if (StaffService.Instance != null) StaffService.Instance.Remove(this);
+            if (!gameObject.activeSelf) // 퇴근해 꺼진 알바 (M26-2)
+            {
+                Destroy(gameObject);
+                return;
+            }
             if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort();
         }
 
@@ -360,7 +373,7 @@ namespace APC.Staff
             crowdId = -1;
             ReleaseAll();
             AllWorkers.Remove(this);
-            if (StaffService.Instance != null) StaffService.Instance.Remove(this);
+            if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
         }
 
         /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
@@ -406,7 +419,14 @@ namespace APC.Staff
             switch (State)
             {
                 case Phase.Moving when leaving:
-                    if (Arrived()) Destroy(gameObject);
+                    if (!Arrived()) break;
+                    if (Fired) Destroy(gameObject);
+                    else
+                    {
+                        leaving = false; // 퇴근 (M26-2): 다음 근무 파트까지 꺼 둔다
+                        State = Phase.Idle;
+                        gameObject.SetActive(false);
+                    }
                     break;
                 case Phase.Moving when parking:
                     if (think) Think(); // 기다리러 가는 중에도 일이 생기면 바로 간다
@@ -454,7 +474,7 @@ namespace APC.Staff
             }
             maxThinksPerFrame = Mathf.Max(maxThinksPerFrame, ++thinksThisFrame);
 
-            if (Fired && stack.Count.CurrentValue == 0)
+            if ((Fired || OffDuty) && stack.Count.CurrentValue == 0)
             {
                 Leave();
                 return;

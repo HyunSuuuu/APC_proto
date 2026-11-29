@@ -30,24 +30,6 @@ namespace APC.Staff
         public bool Hired { get; internal set; }
     }
 
-    /// <summary>
-    /// 파트 정산의 시급 계획 (GDD 11.7). 정산 팝업이 열릴 때 만들고([확인] 전엔 바뀌지 않음), [확인] 때 ApplyWages로 적용한다.
-    /// </summary>
-    public sealed class WagePlan
-    {
-        public static readonly WagePlan Empty = new();
-
-        /// <summary>이번 정산에서 실제로 낸 시급 합계 (밀린 시급 포함).</summary>
-        public int Paid { get; internal set; }
-        public List<StaffWorker> PaidWorkers { get; } = new();
-
-        /// <summary>처음 못 받은 알바와 밀린 금액 (= 이번 시급).</summary>
-        public List<(StaffWorker worker, int owed)> Unpaid { get; } = new();
-
-        /// <summary>두 번째로 못 받아 떠나는 알바.</summary>
-        public List<StaffWorker> Quitting { get; } = new();
-    }
-
     /// <summary>고용할 수 없는 이유.</summary>
     public enum HireBlock { None, Hired, MaxStaff, Cash }
 
@@ -114,7 +96,42 @@ namespace APC.Staff
             Instance = this;
         }
 
-        void Start() => RefreshCandidates(); // 처음 후보
+        void Start()
+        {
+            RefreshCandidates(); // 처음 후보
+            if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
+        }
+
+        /// <summary>파트가 바뀌면: 그 파트 근무가 아닌 알바는 퇴근, 근무인 알바는 출근 (M26-2). 파트 0(사무실 전)은 모두 근무.</summary>
+        void ApplyDuty(int part)
+        {
+            foreach (var worker in workers) SetDuty(worker, worker.WorksPart(part));
+            workersChanged.OnNext(Unit.Default); // 명부 '퇴근' 표시
+        }
+
+        /// <summary>근무 파트 토글 (명부 카드, M26-2). 지금 파트를 바꾸면 바로 출근 · 퇴근.</summary>
+        public void SetShift(StaffWorker worker, int part, bool on)
+        {
+            if (worker == null || part < 1 || part > PartService.PartsPerDay) return;
+            var bit = 1 << (part - 1);
+            worker.Shifts = on ? worker.Shifts | bit : worker.Shifts & ~bit;
+            if (PartService.Instance != null) SetDuty(worker, worker.WorksPart(PartService.Instance.Part.CurrentValue));
+            workersChanged.OnNext(Unit.Default);
+        }
+
+        void SetDuty(StaffWorker worker, bool onDuty)
+        {
+            if (worker == null || worker.Fired) return;
+            if (onDuty && !worker.gameObject.activeSelf)
+            {
+                // 출근: 사무실 생성 지점에서 다시 나타난다
+                var spawn = StaffSpawnPoint.Current;
+                var position = spawn != null ? spawn.transform.position : transform.position;
+                if (StaffNav.Ensure() is { } nav && nav.TrySnap(position, out var snapped)) position = snapped;
+                worker.transform.position = position;
+            }
+            worker.SetOffDuty(!onDuty);
+        }
 
         // 후보 자동 교체: 1파트가 시작되면 타이머 시작. 팝업 중에도 실제 시간으로 흐르고, 일시정지에서만 멈춘다
         void Update()
@@ -234,6 +251,8 @@ namespace APC.Staff
             worker.name = $"Staff_{worker.Number}";
             worker.Setup(role, stats, costume);
             worker.PartShare = CurrentPartShare();
+            var parts = PartService.Instance;
+            if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial) worker.Shifts = 1 << (parts.Part.CurrentValue - 1); // 고용한 파트만 근무 (M26-2, 명부에서 더 켬)
             workers.Add(worker);
             FacilityPop.Play(worker.transform);
             workersChanged.OnNext(Unit.Default);
@@ -246,49 +265,24 @@ namespace APC.Staff
             if (worker != null) worker.Fire(); // Remove가 명단에서 뺀다
         }
 
-        /// <summary>이번 파트 시급 (고용한 파트는 남은 시간 비율만큼, 올림).</summary>
-        public int GetPartWage(StaffWorker worker)
-            => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.PartShare);
+        /// <summary>오늘 알바비 = 파트 시급 × 오늘 근무한 파트 수(고용한 파트는 남은 시간 비율), 올림 (M26-4).</summary>
+        public int GetDayWage(StaffWorker worker)
+            => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
 
-        /// <summary>
-        /// 시급 계획 (GDD 11.7): 쓸 수 있는 돈(정산 금액 + 보유 재화)으로 고용 순서대로 `밀린 시급 + 이번 시급`을 낸다. 부분 지급 없음.
-        /// 못 받은 알바는 밀린 시급이 없으면 미지급, 있으면 퇴사. 상태는 ApplyWages 전엔 바꾸지 않는다.
-        /// </summary>
-        public WagePlan PlanWages(int available)
+        /// <summary>파트가 끝날 때 (PartService): 근무 중인 알바는 이 파트 몫을 오늘 근무에 더한다.</summary>
+        public void CountPartWorked()
         {
-            var plan = new WagePlan();
             foreach (var worker in workers)
             {
-                var wage = GetPartWage(worker);
-                var due = worker.Owed + wage;
-                if (due <= available)
-                {
-                    available -= due;
-                    plan.Paid += due;
-                    plan.PaidWorkers.Add(worker);
-                }
-                else if (worker.Owed > 0) plan.Quitting.Add(worker);
-                else plan.Unpaid.Add((worker, wage));
+                if (!worker.OffDuty) worker.DayShare += worker.PartShare;
+                worker.PartShare = 1f;
             }
-            return plan;
         }
 
-        /// <summary>정산 [확인]: 받은 알바는 밀린 시급을 지우고, 못 받은 알바는 미지급(₩), 두 번째면 퇴사. 남은 알바는 다음 파트 시급 비율 1.</summary>
-        public void ApplyWages(WagePlan plan)
+        /// <summary>영수증 [확인] 뒤: 오늘 근무를 0으로.</summary>
+        public void ResetDay()
         {
-            foreach (var worker in plan.PaidWorkers)
-            {
-                if (worker != null) worker.SetOwed(0);
-            }
-            foreach (var (worker, owed) in plan.Unpaid)
-            {
-                if (worker != null) worker.SetOwed(owed);
-            }
-            foreach (var worker in plan.Quitting)
-            {
-                if (worker != null) worker.Quit();
-            }
-            foreach (var worker in workers) worker.PartShare = 1f;
+            foreach (var worker in workers) worker.DayShare = 0f;
             workersChanged.OnNext(Unit.Default);
         }
 

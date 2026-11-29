@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using APC.Contracts;
 using APC.Core;
 using APC.Staff;
@@ -6,107 +7,142 @@ using UnityEngine;
 
 namespace APC.Economy
 {
-    /// <summary>파트 정산 내역 (정산 팝업에 표시, GDD 9.5).</summary>
-    public readonly struct SettlementResult
+    /// <summary>하루 끝 영수증 내역 (정산 팝업에 표시, M26-3 · 4 · 5 · 6). [확인] 때 PartService.Confirm이 그대로 적용한다.</summary>
+    public sealed class SettlementResult
     {
-        public SettlementResult(int part, int outboundIncome, WagePlan wagePlan, int trucks = 0, int boxes = 0, bool tutorial = false, int timeBonus = 0)
-        {
-            Part = part;
-            TimeBonus = timeBonus;
-            Tutorial = tutorial;
-            Trucks = trucks;
-            Boxes = boxes;
-            OutboundIncome = outboundIncome;
-            WagePlan = wagePlan ?? WagePlan.Empty;
-            Wages = WagePlan.Paid;
-        }
+        public int Day { get; internal set; }
 
-        public int Part { get; }
+        /// <summary>튜토리얼 끝 정산 (일차 · 공과금에 안 셈, 영수증 `튜토리얼`).</summary>
+        public bool Tutorial { get; internal set; }
 
-        /// <summary>번 돈 = 이번 파트 저금통 (주운 돈).</summary>
-        public int OutboundIncome { get; }
+        /// <summary>오늘 수입 = 저금통 (주운 돈).</summary>
+        public int Income { get; internal set; }
 
-        /// <summary>알바 시급 — 실제로 낸 금액 (밀린 시급 포함, GDD 11.7).</summary>
-        public int Wages { get; }
+        /// <summary>오늘 떠난 상차 트럭 수 · 실린 상자 수.</summary>
+        public int Trucks { get; internal set; }
+        public int Boxes { get; internal set; }
 
-        /// <summary>누가 받았고 누가 미지급 · 퇴사인지 ([확인] 때 StaffService.ApplyWages).</summary>
-        public WagePlan WagePlan { get; }
+        /// <summary>낸 알바비 (그날 근무한 파트 수 × 파트 시급).</summary>
+        public int Wages { get; internal set; }
 
-        /// <summary>남은 시간 보너스 (그날 1 · 2파트 합, 이미 저금통에 들어 있음 — M17-3).</summary>
-        public int TimeBonus { get; }
+        /// <summary>알바비를 못 받아 탈주하는 알바 (고용 순서로 낼 수 있는 만큼 내고 남은 사람, M26-5).</summary>
+        public List<StaffWorker> Runaways { get; } = new();
 
-        public int Total => OutboundIncome + TimeBonus - Wages;
+        /// <summary>탈주 벌금 합 (공과금 청구에 합쳐 낸다).</summary>
+        public int Fines { get; internal set; }
 
-        /// <summary>오늘(하루 = 1 · 2파트) 떠난 상차 트럭 수 · 실린 상자 수 (영수증 표시용).</summary>
-        public int Trucks { get; }
+        /// <summary>오늘 공과금 (공과금 날만, 밀린 것 빼고): 토지세 · 전기세 · 수도세.</summary>
+        public int Land { get; internal set; }
+        public int Electricity { get; internal set; }
+        public int Water { get; internal set; }
+        public int UtilityToday => Land + Electricity + Water;
 
-        /// <summary>튜토리얼 2파트 끝 정산 (일차에 안 셈, 영수증 `튜토리얼`).</summary>
-        public bool Tutorial { get; }
-        public int Boxes { get; }
+        /// <summary>오늘 청구 = (밀린 금액 + 이자) + 오늘 공과금 + 벌금. 0이면 낼 것 없음.</summary>
+        public int Charge { get; internal set; }
+
+        /// <summary>청구를 다 냈다 (부분 납부 없음).</summary>
+        public bool ChargePaid { get; internal set; }
+
+        /// <summary>[확인] 뒤 남는 미납 금액 (다음 날 이자 붙어 다시 청구).</summary>
+        public int Arrears { get; internal set; }
+
+        /// <summary>[확인] 뒤 공과금을 못 낸 횟수 (이만큼 = 파산 기준 횟수면 파산).</summary>
+        public int Misses { get; internal set; }
+
+        /// <summary>미납이면 파산까지 남은 날 (0 = 없음).</summary>
+        public int DaysToBankrupt { get; internal set; }
+
+        /// <summary>다음 공과금까지 남은 날 · 지금 기준 금액.</summary>
+        public int NextUtilityDays { get; internal set; }
+        public int NextUtilityAmount { get; internal set; }
+
+        /// <summary>이번 [확인]으로 파산한다 (재화 음수 · 알바 0 · 불 꺼짐, M26-6).</summary>
+        public bool GoBankrupt { get; internal set; }
+
+        /// <summary>파산 중 (이번에 됐거나 아직 못 갚음).</summary>
+        public bool Bankrupt { get; internal set; }
+
+        /// <summary>고용청 딱지 누적 (탈주 1명당 1장, 연출만).</summary>
+        public int Tickets { get; internal set; }
+
+        /// <summary>[확인] 뒤 보유 재화 (파산이면 음수).</summary>
+        public int CashAfter { get; internal set; }
+
+        /// <summary>보유 재화 변화.</summary>
+        public int Total { get; internal set; }
     }
 
     /// <summary>
-    /// 시간 흐름 · 파트 종료 정산 (GDD 9.5, 11.7). 씬에 하나 둔다 (Site/Logistics).
-    /// 게임 시작(첫 색 입고) 순간 1파트가 시작되고(파트마다 180초, 첫 파트 90초는 2026-11-15 삭제), `Time.deltaTime`으로 흐르므로 팝업 · 일시정지 중엔 멈춘다.
-    /// 파트가 끝나면 정산 내역(번 돈 · 알바 월급 · 합계, 할당량 삭제)을 만들어 OnSettlementReady로 알리고(정산 팝업이 연다), [확인] 시 Confirm → 저금통을 지갑으로 옮기고 다음 파트.
-    /// 파트는 **1 · 2가 반복**된다 (2026-11-19): 1 = 하차 파트(하차 트럭만 하차장에 들어옴), 2 = 상차 파트(새 상차 트럭만 옴).
-    /// 튜토리얼(사무실 전, 2026-11-20): 트럭 뒷문 단계에서 시계 없는 1파트(BeginTutorialPart) → 선반에 놓으면 2파트(ShiftTutorial, 교대 배너) → 상차 · 돈 줍기 뒤 튜토리얼이 EndPart → 튜토리얼 정산 → [확인] → 진짜 1파트. 튜토리얼 정산은 일차(Day)에 안 센다.
-    /// 사무실 전엔 저금통이 없어 돈이 바로 지갑으로 가므로, 그때 정산의 번 돈 = 그날 상차 트럭이 받은 돈(dayIncome).
-    /// 정산은 **2파트가 끝날 때만** = 하루 정산 (2026-11-20). 1파트가 끝나면 정산 없이 바로 2파트(OnShift → 파트 교대 배너). 시급은 하루 한 파트 몫 (2026-11-20 확정).
-    /// 사무실 전(파트 0)은 둘 다 열림 (튜토리얼 앞부분). 정차한 트럭은 파트가 바뀌어도 남는다.
-    /// 남은 시간 보너스 (M17-3, 2026-11-20): 더 할 일이 없으면(`Logistics.WorkCheck`) 남은 시간이 3초 만에 0까지 줄고, 10초당 5씩 저금통에 들어간다 (그날 합 = 영수증 `시간 보너스`).
+    /// 시간 흐름 · 하루 끝 영수증 (M26, 콘텐츠 기획 엑셀). 씬에 하나 둔다 (Site/Logistics).
+    /// 하루 = 오전(1) → 오후(2) → 새벽(3) 파트, 파트마다 `partLengthSeconds`(180초). `Time.deltaTime`으로 흐르므로 팝업 · 일시정지 중엔 멈춘다.
+    /// **모든 파트에 하차 · 상차**가 함께 열리고, 파트가 바뀌어도 정차한 트럭은 다 끝낼 때까지 남는다 (파트 = 시간 표시 · 근무 교대).
+    /// 파트가 바뀔 때 OnShift(교대 배너), 근무 파트가 아닌 알바는 퇴근 · 근무 파트인 알바는 출근 (StaffService가 Part를 구독).
+    /// 새벽이 끝나면 영수증(OnSettlementReady → 정산 팝업, 게임 멈춤) → [확인] Confirm → 저금통을 지갑으로 · 알바비 · 공과금 · 벌금 · 파산 적용 → 다음 날 오전.
+    /// 공과금(`utilityIntervalDays`일마다) = 토지세(열린 칸) + 전기세(벨트 칸) + 수도세(알바 수). 못 내면 밀린 금액에 하루 이자를 붙여 매일 청구,
+    /// 공과금 날에 `bankruptMisses`번 못 내면 파산 — 밀린 금액만큼 재화가 음수가 되고 알바가 모두 떠나고 불이 꺼진다. 계속 플레이, 재화가 0 이상이 되면 불이 다시 켜진다.
+    /// 튜토리얼(사무실 전, 2026-11-20): 트럭 뒷문 단계에서 시계 없는 1파트(BeginTutorialPart, 하차만) → 선반에 놓으면 2파트(ShiftTutorial, 상차만) → 튜토리얼이 EndPart → 튜토리얼 영수증 → [확인] → 진짜 1일차 오전.
     /// </summary>
     public sealed class PartService : MonoBehaviour
     {
         public static PartService Instance { get; private set; }
 
+        /// <summary>하루 파트 수 (오전 · 오후 · 새벽).</summary>
+        public const int PartsPerDay = 3;
+
+        static readonly string[] PartNames = { "", "오전", "오후", "새벽" };
+
         readonly ReactiveProperty<int> part = new(0);
         readonly ReactiveProperty<float> remaining = new(0f);
         readonly Subject<SettlementResult> settlementReady = new();
         readonly Subject<Unit> shift = new();
-        readonly Subject<Unit> dayEnding = new();
 
-        SettlementResult? pending;
-        int settled; // 끝낸 하루 정산 수 (튜토리얼 제외)
+        SettlementResult pending;
+        int settled; // 끝낸 하루 수 (튜토리얼 제외)
+        int dayTrucks, dayBoxes; // 하루 집계, [확인] 때 0
+
+        // 고정지출 · 파산 (M26-4 · 5 · 6)
+        int arrears;
+        int misses;
+        readonly List<(Light light, float intensity)> dimmedLights = new();
+        Color ambientBefore;
 
         /// <summary>튜토리얼 하차 트럭 상자 수 (`임시`, 2026-11-20). 이만큼 선반에 오르면 2파트로 교대.</summary>
         public const int TutorialBoxes = 5;
 
         /// <summary>사무실 전 튜토리얼 구간 (파트 0 또는 튜토리얼 파트): 하차 트럭은 첫 대만 받는다.</summary>
         public static bool TutorialPhase => Instance != null && !Site.StartSequence.OfficeBuilt && (Instance.Tutorial || Instance.part.Value == 0);
-        int dayTrucks, dayBoxes, dayIncome, dayBonus; // 하루 집계, 정산 [확인] 때 0
 
-        // 남은 시간 보너스 (M17-3): 할 일이 없으면 남은 시간을 drainSeconds 동안 0까지 줄이며 저금통에 보너스
-        bool draining;
-        float drainRate, drainStart, idleCheckTimer;
-        float idleSince = -1f; // '할 일 없음'이 시작된 시각 (게임 시간), 아니면 −1
-        int partBonus;
-
-        /// <summary>남은 시간을 보너스로 바꾸는 중 (시계가 빠르게 줄어듦).</summary>
-        public bool BonusDraining => draining;
-
-        /// <summary>현재 파트 번호 (1 = 하차 · 2 = 상차, 반복). 0이면 아직 시작 전 (사무실 전).</summary>
+        /// <summary>현재 파트 번호 (1 오전 · 2 오후 · 3 새벽). 0이면 아직 시작 전 (사무실 전).</summary>
         public ReadOnlyReactiveProperty<int> Part => part;
 
         /// <summary>이번 파트 남은 시간 (초).</summary>
         public ReadOnlyReactiveProperty<float> Remaining => remaining;
 
-        /// <summary>파트가 끝나 정산 내역이 나왔다 (정산 팝업이 구독).</summary>
+        /// <summary>하루가 끝나 영수증 내역이 나왔다 (정산 팝업이 구독).</summary>
         public Observable<SettlementResult> OnSettlementReady => settlementReady;
 
-        /// <summary>1파트가 끝나 정산 없이 2파트로 넘어갔다 (파트 교대 배너가 구독).</summary>
+        /// <summary>하루 안에서 다음 파트로 넘어갔다 (파트 교대 배너가 구독).</summary>
         public Observable<Unit> OnShift => shift;
-
-        /// <summary>2파트가 끝나 정산 내역을 만들기 직전 (상차장 트럭 회차 — 실은 만큼 저금통에 넣으면 이번 정산에 잡힘).</summary>
-        public Observable<Unit> OnDayEnding => dayEnding;
 
         public bool IsRunning => part.Value > 0 && pending == null;
 
-        /// <summary>튜토리얼 파트 중 (시계가 흐르지 않고 정산 없음).</summary>
+        /// <summary>튜토리얼 파트 중 (시계가 흐르지 않음).</summary>
         public bool Tutorial { get; private set; }
 
-        /// <summary>지금 일차 = 끝낸 하루 정산 수 + 1 (튜토리얼은 세지 않음).</summary>
+        /// <summary>지금 일차 = 끝낸 하루 + 1 (튜토리얼은 세지 않음).</summary>
         public int Day => settled + 1;
+
+        /// <summary>파산 중 (M26-6): 재화가 0 이상이 될 때까지 불이 꺼져 있다.</summary>
+        public bool Bankrupt { get; private set; }
+
+        /// <summary>고용청 딱지 수 (알바 탈주 1명당 1장, 연출만 — M26-5).</summary>
+        public int Tickets { get; private set; }
+
+        /// <summary>밀린 공과금 (다음 영수증에 이자를 붙여 청구).</summary>
+        public int Arrears => arrears;
+
+        /// <summary>파트 이름 (오전 · 오후 · 새벽). 0이면 빈 글자.</summary>
+        public static string PartName(int number) => number >= 1 && number <= PartsPerDay ? PartNames[number] : "";
 
         /// <summary>튜토리얼 하차 파트를 시작한다 (파트 0일 때만, 시계 없음).</summary>
         public void BeginTutorialPart()
@@ -130,33 +166,32 @@ namespace APC.Economy
         {
             dayTrucks++;
             dayBoxes += boxes;
-            dayIncome += reward;
         }
 
-        /// <summary>하차 파트 번호 (1 · 2 반복 중 1).</summary>
+        /// <summary>튜토리얼 하차 파트 번호 (튜토리얼은 하차 → 상차 순서로만 연다).</summary>
         public const int InboundPart = 1;
 
-        /// <summary>상차 파트 번호 (1 · 2 반복 중 2).</summary>
+        /// <summary>튜토리얼 상차 파트 번호.</summary>
         public const int OutboundPart = 2;
 
-        /// <summary>줄의 하차 트럭이 하차장에 들어가도 되는가: 사무실 전, 또는 하차 파트 진행 중.</summary>
+        /// <summary>줄의 하차 트럭이 하차장에 들어가도 되는가: 사무실 전, 파트 진행 중 (튜토리얼은 하차 파트만).</summary>
         public static bool InboundOpen => IsOpen(InboundPart);
 
-        /// <summary>새 상차 트럭이 들어와도 되는가: 사무실 전, 또는 상차 파트 진행 중.</summary>
+        /// <summary>새 상차 트럭이 들어와도 되는가: 사무실 전, 파트 진행 중 (튜토리얼은 상차 파트만).</summary>
         public static bool OutboundOpen => IsOpen(OutboundPart);
 
-        static bool IsOpen(int number) => AlwaysOpen || Instance == null || Instance.part.Value == 0 || (Instance.part.Value == number && Instance.IsRunning);
+        static bool IsOpen(int number) => AlwaysOpen || Instance == null || Instance.part.Value == 0 || (Instance.IsRunning && (!Instance.Tutorial || Instance.part.Value == number));
 
         /// <summary>타이쿤 시험 씬(TycoonTest): 하차 · 상차를 둘 다 열고 파트 시간도 흐르지 않는다 (정산 없음).</summary>
         public static bool AlwaysOpen;
 
-        /// <summary>직전 파트 정산액 (저금통 가득 기준용).</summary>
+        /// <summary>직전 하루 순수익 (저금통 가득 기준용).</summary>
         public int LastSettlement { get; private set; }
 
         /// <summary>이번 파트 길이 (초). 고용한 파트의 시급 비율에 쓴다.</summary>
         public float CurrentPartLength { get; private set; }
 
-        /// <summary>사무실 저금통이 가득 찬 것으로 보는 금액 = MAX(최소값, 직전 정산액 × 배율).</summary>
+        /// <summary>사무실 저금통이 가득 찬 것으로 보는 금액 = MAX(최소값, 직전 순수익 × 배율).</summary>
         public int PiggyFullAmount
         {
             get
@@ -193,6 +228,11 @@ namespace APC.Economy
                     if ((part.Value == 0 || Tutorial) && Site.StartSequence.OfficeBuilt) BeginPart(1);
                 })
                 .AddTo(this);
+            // 파산 복구: 재화가 0 이상이 되면 불이 다시 켜진다 (M26-6)
+            GameManager.Instance.Wallet.Cash.Subscribe(cash =>
+            {
+                if (Bankrupt && cash >= 0) SetBankrupt(false);
+            }).AddTo(this);
         }
 
         /// <summary>사무실을 지었을 때 (StartSequence, GDD 9.6): 파트 시계가 멈춰 있었으면 1파트를 시작한다.</summary>
@@ -208,61 +248,16 @@ namespace APC.Economy
             remaining.Dispose();
             settlementReady.Dispose();
             shift.Dispose();
-            dayEnding.Dispose();
         }
 
         void Update()
         {
             if (!IsRunning || Tutorial) return;
-            var deltaTime = Time.deltaTime;
-            if (!draining)
-            {
-                idleCheckTimer -= deltaTime;
-                if (idleCheckTimer <= 0f)
-                {
-                    var economy = GameManager.Instance.Database.Economy;
-                    idleCheckTimer = economy.IdleCheckInterval;
-                    if (HasWorkLeft()) idleSince = -1f;
-                    else if (idleSince < 0f) idleSince = Time.time;
-                    if (idleSince >= 0f && Time.time - idleSince >= economy.IdleConfirmSeconds) StartBonusDrain(); // 잠깐의 빈틈은 무시
-                }
-            }
-            if (draining)
-            {
-                remaining.Value = Mathf.Max(0f, remaining.Value - drainRate * deltaTime);
-                PayTimeBonus();
-            }
-            else remaining.Value = Mathf.Max(0f, remaining.Value - deltaTime);
+            remaining.Value = Mathf.Max(0f, remaining.Value - Time.deltaTime);
             if (remaining.Value <= 0f) EndPart();
         }
 
-        /// <summary>이 파트에 할 일이 남았는가 (1 = 하차 · 2 = 상차, GDD 9.5 · M17-3).</summary>
-        bool HasWorkLeft() => part.Value == InboundPart ? Logistics.WorkCheck.CanUnload() : Logistics.WorkCheck.CanLoad();
-
-        /// <summary>남은 시간 보너스 시작 (디버그 'Time bonus'도 부름): 남은 시간과 관계없이 `idleBonusDrainSeconds` 만에 0.</summary>
-        public void StartBonusDrain()
-        {
-            if (!IsRunning || Tutorial || draining || remaining.Value <= 0f) return;
-            draining = true;
-            drainStart = remaining.Value;
-            drainRate = drainStart / GameManager.Instance.Database.Economy.IdleBonusDrainSeconds;
-            partBonus = 0;
-        }
-
-        /// <summary>줄어든 시간 `idleBonusSecondsPerUnit`초마다 `idleBonusPerUnit`씩 저금통에 (모자란 나머지는 버림).</summary>
-        void PayTimeBonus()
-        {
-            var economy = GameManager.Instance.Database.Economy;
-            var units = Mathf.FloorToInt((drainStart - remaining.Value) / economy.IdleBonusSecondsPerUnit + 0.0001f);
-            var target = Mathf.Min(units, Mathf.FloorToInt(drainStart / economy.IdleBonusSecondsPerUnit + 0.0001f)) * economy.IdleBonusPerUnit;
-            var add = target - partBonus;
-            if (add <= 0) return;
-            partBonus = target;
-            dayBonus += add;
-            GameManager.Instance.Wallet.AddToPiggy(add); // 사무실 전엔 바로 지갑 (Wallet.DirectToCash)
-        }
-
-        /// <summary>파트를 지금 끝낸다 (디버그 '파트 즉시 종료').</summary>
+        /// <summary>파트를 지금 끝낸다 (디버그 'End Part'). 새벽(또는 튜토리얼 상차 파트)이면 하루 끝 영수증.</summary>
         public void EndPart()
         {
             if (!IsRunning) return;
@@ -271,46 +266,170 @@ namespace APC.Economy
                 ShiftTutorial(); // 디버그 'End Part'
                 return;
             }
-            if (part.Value == InboundPart)
+            if (StaffService.Instance != null) StaffService.Instance.CountPartWorked(); // 이 파트 근무 = 알바비 1파트 몫
+            if (!Tutorial && part.Value < PartsPerDay)
             {
-                // 하차 파트는 수익이 없어 정산 없이 교대 (시급은 하루 정산 때 한 파트 몫)
-                BeginPart(OutboundPart);
+                BeginPart(part.Value + 1);
                 shift.OnNext(Unit.Default);
                 return;
             }
-            dayEnding.OnNext(Unit.Default);
-            var wallet = GameManager.Instance.Wallet;
-            // 시급은 정산 금액 + 보유 재화로 고용 순서대로 (GDD 11.7)
-            var available = wallet.Piggy.CurrentValue + wallet.Cash.CurrentValue;
-            var wages = StaffService.Instance != null ? StaffService.Instance.PlanWages(available) : WagePlan.Empty;
-            var income = Site.StartSequence.OfficeBuilt ? Mathf.Max(0, wallet.Piggy.CurrentValue - dayBonus) : dayIncome; // 사무실 전엔 저금통 없음 (이미 지갑에). 보너스는 따로 한 줄
-            var result = new SettlementResult(part.Value, income, wages, dayTrucks, dayBoxes, Tutorial, dayBonus);
-            pending = result;
-            settlementReady.OnNext(result);
+            pending = BuildReceipt();
+            settlementReady.OnNext(pending);
         }
 
-        /// <summary>정산 팝업 [확인]: 저금통 − 월급을 지갑으로 옮기고 다음 파트를 시작한다.</summary>
+        /// <summary>
+        /// 영수증 계산 (M26-5): 쓸 수 있는 돈 = 보유 재화 + 저금통. 알바비를 고용 순서로 먼저 내고(못 받은 알바 = 탈주 + 벌금),
+        /// 그다음 (밀린 금액 + 이자) + 오늘 공과금 + 벌금을 한 번에 낸다 — 모자라면 전액 미납으로 밀린다. 상태는 Confirm 전엔 바꾸지 않는다.
+        /// </summary>
+        SettlementResult BuildReceipt()
+        {
+            var economy = GameManager.Instance.Database.Economy;
+            var wallet = GameManager.Instance.Wallet;
+            var staff = StaffService.Instance;
+            var result = new SettlementResult
+            {
+                Day = Day,
+                Tutorial = Tutorial,
+                Income = wallet.Piggy.CurrentValue,
+                Trucks = dayTrucks,
+                Boxes = dayBoxes,
+            };
+            var pool = wallet.Cash.CurrentValue + wallet.Piggy.CurrentValue;
+
+            if (staff != null)
+            {
+                foreach (var worker in staff.Workers)
+                {
+                    var wage = staff.GetDayWage(worker);
+                    if (wage <= Mathf.Max(0, pool))
+                    {
+                        pool -= wage;
+                        result.Wages += wage;
+                    }
+                    else result.Runaways.Add(worker);
+                }
+            }
+            result.Fines = result.Runaways.Count * economy.RunawayFine;
+
+            var utilityDay = !Tutorial && !Bankrupt && Day % economy.UtilityIntervalDays == 0;
+            if (utilityDay)
+            {
+                result.Land = UtilityLand();
+                result.Electricity = UtilityElectricity();
+                result.Water = UtilityWater(result.Runaways.Count);
+            }
+            var interest = Mathf.CeilToInt(arrears * economy.ArrearsInterest);
+            result.Charge = arrears + interest + result.UtilityToday + result.Fines;
+            result.ChargePaid = result.Charge <= Mathf.Max(0, pool);
+            if (result.ChargePaid)
+            {
+                pool -= result.Charge;
+                result.Arrears = 0;
+                result.Misses = 0;
+            }
+            else
+            {
+                result.Arrears = result.Charge;
+                result.Misses = misses + (utilityDay ? 1 : 0);
+            }
+
+            result.GoBankrupt = !Bankrupt && result.Misses >= economy.BankruptMisses;
+            if (result.GoBankrupt)
+            {
+                pool -= result.Arrears; // 밀린 금액만큼 재화가 음수로 (M26-6)
+                result.Arrears = 0;
+                result.Misses = 0;
+            }
+            result.Bankrupt = Bankrupt || result.GoBankrupt;
+            result.CashAfter = pool;
+            result.Total = pool - wallet.Cash.CurrentValue;
+            result.Tickets = Tickets + result.Runaways.Count;
+
+            var interval = economy.UtilityIntervalDays;
+            result.NextUtilityDays = interval - Day % interval;
+            var staffLeft = result.GoBankrupt || staff == null ? 0 : staff.Workers.Count - result.Runaways.Count;
+            result.NextUtilityAmount = UtilityLand() + UtilityElectricity() + staffLeft * economy.WaterPerStaff;
+            if (result.Arrears > 0)
+                result.DaysToBankrupt = (economy.BankruptMisses - result.Misses - 1) * interval + result.NextUtilityDays;
+            return result;
+        }
+
+        static int UtilityLand()
+            => Site.SiteGrid.Instance != null ? Site.SiteGrid.Instance.OpenedCells.Count * GameManager.Instance.Database.Economy.LandTaxPerCell : 0;
+
+        static int UtilityElectricity()
+        {
+            var economy = GameManager.Instance.Database.Economy;
+            var tiles = 0;
+            foreach (var belt in Logistics.ConveyorBelt.All) tiles += Mathf.CeilToInt(belt.Length / economy.BeltTileLength - 0.01f);
+            return tiles * economy.ElectricityPerBeltTile;
+        }
+
+        static int UtilityWater(int leaving)
+            => StaffService.Instance != null ? Mathf.Max(0, StaffService.Instance.Workers.Count - leaving) * GameManager.Instance.Database.Economy.WaterPerStaff : 0;
+
+        /// <summary>영수증 [확인]: 계산한 대로 지갑 · 알바 · 미납 · 파산을 적용하고 다음 날 오전을 시작한다.</summary>
         public void Confirm()
         {
             if (pending == null) return;
-            var result = pending.Value;
+            var result = pending;
             pending = null;
 
-            if (StaffService.Instance != null) StaffService.Instance.ApplyWages(result.WagePlan);
-            GameManager.Instance.Wallet.SettlePiggy(-result.Wages);
+            var staff = StaffService.Instance;
+            if (staff != null)
+            {
+                foreach (var worker in result.Runaways)
+                {
+                    if (worker != null) worker.Quit(); // 탈주 (M26-5)
+                }
+                if (result.GoBankrupt)
+                {
+                    foreach (var worker in new List<StaffWorker>(staff.Workers)) worker.Quit(); // 알바 0명 (M26-6)
+                }
+                staff.ResetDay();
+            }
+            Tickets = result.Tickets;
+            arrears = result.Arrears;
+            misses = result.Misses;
+            GameManager.Instance.Wallet.SettleDay(result.CashAfter);
+            if (result.GoBankrupt) SetBankrupt(true);
+            else if (Bankrupt && result.CashAfter >= 0) SetBankrupt(false);
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
-            dayTrucks = dayBoxes = dayIncome = dayBonus = 0;
-            BeginPart(result.Part == InboundPart ? OutboundPart : InboundPart); // 1 · 2 반복 (2026-11-19)
+            dayTrucks = dayBoxes = 0;
+            BeginPart(1);
+        }
+
+        /// <summary>파산 연출 (M26-6): 방향광 · 주변광을 `bankruptLight`배로 낮춘다. 풀면 원래대로.</summary>
+        void SetBankrupt(bool value)
+        {
+            if (Bankrupt == value) return;
+            Bankrupt = value;
+            if (value)
+            {
+                var factor = GameManager.Instance.Database.Economy.BankruptLight;
+                dimmedLights.Clear();
+                foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                {
+                    if (light.type != LightType.Directional) continue;
+                    dimmedLights.Add((light, light.intensity));
+                    light.intensity *= factor;
+                }
+                ambientBefore = RenderSettings.ambientLight;
+                RenderSettings.ambientLight = ambientBefore * factor;
+                return;
+            }
+            foreach (var (light, intensity) in dimmedLights)
+            {
+                if (light != null) light.intensity = intensity;
+            }
+            dimmedLights.Clear();
+            RenderSettings.ambientLight = ambientBefore;
         }
 
         void BeginPart(int number)
         {
             Tutorial = false;
-            draining = false;
-            partBonus = 0;
-            idleSince = -1f;
-            idleCheckTimer = GameManager.Instance.Database.Economy.IdleCheckInterval;
             CurrentPartLength = GameManager.Instance.Database.Economy.PartLengthSeconds;
             remaining.Value = CurrentPartLength;
             part.Value = number;

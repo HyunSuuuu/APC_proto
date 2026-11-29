@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace APC.UI
 {
-    /// <summary>HUD 파트 시계 (GDD 12.1): `3파트 · 01:42`. 계약 전(파트 0)에는 숨기고, 10초 남으면 빨갛게.</summary>
+    /// <summary>HUD 파트 시계 (GDD 12.1, M26-1): `2일 오후 · 01:42`. 계약 전(파트 0)에는 숨기고, 10초 남으면 빨갛게.</summary>
     public sealed class PartClockView : MonoBehaviour
     {
         [SerializeField] GameObject root;
@@ -34,8 +34,8 @@ namespace APC.UI
             if (number <= 0) return;
 
             var seconds = Mathf.CeilToInt(parts.Remaining.CurrentValue);
-            var kind = number == PartService.InboundPart ? " 하차" : number == PartService.OutboundPart ? " 상차" : ""; // 1 · 2 반복 (2026-11-19)
-            label.text = parts.Tutorial ? $"{number}파트{kind} · 튜토리얼" : $"{number}파트{kind} · {seconds / 60:00}:{seconds % 60:00}";
+            var kind = number == PartService.InboundPart ? "하차" : "상차";
+            label.text = parts.Tutorial ? $"튜토리얼 · {kind}" : $"{parts.Day}일 {PartService.PartName(number)} · {seconds / 60:00}:{seconds % 60:00}";
             label.color = !parts.Tutorial && parts.Remaining.CurrentValue <= warningSeconds ? warningColor : normalColor; // 튜토리얼은 시계 0이라 경고 색 빼기
         }
     }

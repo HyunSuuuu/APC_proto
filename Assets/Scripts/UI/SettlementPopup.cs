@@ -12,9 +12,10 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 하루 정산 = 영수증 출력기 (GDD 9.5, 12.3, UI 샘플 BillScene 방식 2026-11-20). 2파트가 끝나면 열리고 게임이 멈춘다.
+    /// 하루 끝 영수증 출력기 (GDD 9.5, 12.3, UI 샘플 BillScene 방식 2026-11-20, M26). 새벽 파트가 끝나면 열리고 게임이 멈춘다.
     /// 배경이 어두워지고 출력기가 아래에서 올라온 뒤, 영수증이 줄마다 한 칸씩 밀려 올라오며(출력기 떨림 · LED 깜빡임)
-    /// 머리(`[일일 물류 정산서]` · DAY N) → 상차 수익 · 알바 시급 · 출고(트럭 · 상자) · 반품 처리 → 순수익 + `정산 완료` 도장 쾅. 출력 중 화면을 누르면 끝까지 건너뛴다.
+    /// 머리(`[일일 물류 정산서]` · DAY N) → 오늘 수입 · 알바비 · 출고(트럭 · 상자) · 공과금(밀린 것 · 벌금 포함) → 순수익 + `정산 완료` 도장 쾅
+    /// → 안내(탈주 · 공과금 내역 · 미납 경고 + 팁 · 파산 · 다음 공과금). 출력 중 화면을 누르면 끝까지 건너뛴다.
     /// 출력기 = 배출구 · 몸체를 틈 없이 쌓고, 영수증은 그 위 마스크 안에서 배출구 틈부터 올라온다 (2026-11-20).
     /// 영수증 윗부분은 나온 길이만큼 화면 안쪽(뒤)으로 말려 넘어간다 (ReceiptCurl, UI 샘플과 같음). 줄이 나올 때마다 살짝 펄럭이고, 뜯을 때 더 말린다.
     /// 출력이 끝나면 조금 더 밀려 나오고 배출구 바로 위에 절취선이 나타난다 (ReceiptTear, 2026-11-23).
@@ -42,12 +43,12 @@ namespace APC.UI
         [SerializeField] CanvasGroup paperGroup;
         [SerializeField, Tooltip("머리의 `DAY N`")] TMP_Text titleLabel;
         [SerializeField, Tooltip("출력 순서대로 (머리 · 수익 · 시급 · 출고 · 순수익(도장) · 알바 안내 · 뜯기 안내). 줄마다 CanvasGroup")] CanvasGroup[] rows;
-        [SerializeField, Tooltip("상차 수익 (= 저금통)")] TMP_Text outboundValue;
-        [SerializeField, Tooltip("알바 시급")] TMP_Text wageValue;
+        [SerializeField, Tooltip("오늘 수입 (= 저금통)")] TMP_Text outboundValue;
+        [SerializeField, Tooltip("알바비")] TMP_Text wageValue;
         [SerializeField, Tooltip("출고 트럭 · 상자")] TMP_Text shippedValue;
-        [SerializeField, Tooltip("남은 시간 보너스 (M17-3, 반품 처리 다음 줄)")] TMP_Text bonusValue;
+        [SerializeField, Tooltip("공과금 · 벌금 (밀린 것 포함, M26-4 · 5)")] TMP_Text bonusValue;
         [SerializeField, Tooltip("순수익")] TMP_Text totalValue;
-        [SerializeField, Tooltip("미지급 · 퇴사 알바 명단 + 경고 (GDD 11.7)")] TMP_Text staffLabel;
+        [SerializeField, Tooltip("안내: 탈주 · 공과금 내역 · 미납 경고 · 파산 · 다음 공과금 (M26)")] TMP_Text staffLabel;
         [SerializeField, Tooltip("`정산 완료` 도장 (CanvasGroup)")] RectTransform stamp;
         [SerializeField] Button confirmButton;
         [SerializeField] Color incomeColor = new(0.02f, 0.59f, 0.41f);
@@ -232,20 +233,20 @@ namespace APC.UI
             GameManager.Instance.OpenPopup();
             body.SetActive(true);
 
-            titleLabel.text = result.Tutorial ? "튜토리얼" : $"DAY {PartService.Instance.Day}";
+            titleLabel.text = result.Tutorial ? "튜토리얼" : $"DAY {result.Day}";
             shippedValue.text = $"{result.Trucks}대 · {result.Boxes}개";
-            outboundValue.text = $"+{result.OutboundIncome:N0}";
+            outboundValue.text = $"+{result.Income:N0}";
             outboundValue.color = incomeColor;
             wageValue.text = $"−{result.Wages:N0}";
             wageValue.color = expenseColor;
             if (bonusValue != null)
             {
-                bonusValue.text = $"+{result.TimeBonus:N0}";
-                bonusValue.color = incomeColor;
+                bonusValue.text = result.Charge == 0 ? "0" : result.ChargePaid ? $"−{result.Charge:N0}" : $"미납 {result.Charge:N0}";
+                bonusValue.color = expenseColor;
             }
             totalValue.text = $"{(result.Total >= 0 ? "+" : "−")}{Mathf.Abs(result.Total):N0}";
             totalValue.color = result.Total >= 0 ? incomeColor : expenseColor;
-            staffLabel.text = StaffText(result.WagePlan);
+            staffLabel.text = NotesText(result);
 
             sequence?.Kill();
             screenShake?.Kill();
@@ -416,22 +417,25 @@ namespace APC.UI
             if (on) shakeLoop = printer.DOShakeAnchorPos(1f, 1.6f, 25, 90f, false, false).SetLoops(-1).SetUpdate(true).SetLink(gameObject);
         }
 
-        /// <summary>`미지급: 알바 3, 알바 5 — 다음 정산 때 못 받으면 떠납니다` / `퇴사: 알바 2`. 둘 다 없으면 빈 글자.</summary>
-        static string StaffText(WagePlan plan)
+        /// <summary>안내 줄 (M26): 탈주 · 벌금 · 딱지 / 공과금 내역 / 미납 경고 + 팁 / 파산 / 다음 공과금.</summary>
+        static string NotesText(SettlementResult result)
         {
             var lines = new List<string>();
-            if (plan.Unpaid.Count > 0)
+            if (result.Runaways.Count > 0)
             {
                 var names = new List<string>();
-                foreach (var (worker, _) in plan.Unpaid) names.Add(worker.DisplayName);
-                lines.Add($"미지급: {string.Join(", ", names)} — 다음 정산 때 못 받으면 떠납니다");
+                foreach (var worker in result.Runaways) names.Add(worker.DisplayName);
+                lines.Add($"<color=#D9262B>탈주: {string.Join(", ", names)}</color> — 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
             }
-            if (plan.Quitting.Count > 0)
+            if (result.UtilityToday > 0) lines.Add($"공과금: 토지 ₩{result.Land:N0} · 전기 ₩{result.Electricity:N0} · 수도 ₩{result.Water:N0}");
+            if (result.GoBankrupt) lines.Add($"<color=#D9262B>파산! 재화 ₩{result.CashAfter:N0} · 알바가 모두 떠났어요</color>\n빚을 다 갚으면 불이 다시 켜져요");
+            else if (result.Bankrupt) lines.Add("<color=#D9262B>파산 중</color> — 재화가 0 이상이 되면 불이 켜져요");
+            else if (result.Arrears > 0)
             {
-                var names = new List<string>();
-                foreach (var worker in plan.Quitting) names.Add(worker.DisplayName);
-                lines.Add($"퇴사: {string.Join(", ", names)}");
+                lines.Add($"<color=#D9262B>공과금 ₩{result.Arrears:N0} 미납 — 파산까지 {result.DaysToBankrupt}일</color> (하루 이자 붙음)");
+                lines.Add("팁: 벨트를 줄이거나 알바를 해고하면 공과금이 줄어요");
             }
+            if (!result.Tutorial && !result.Bankrupt) lines.Add($"다음 공과금 {result.NextUtilityDays}일 뒤 · 약 ₩{result.NextUtilityAmount:N0}");
             return string.Join("\n", lines);
         }
 

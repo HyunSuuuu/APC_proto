@@ -7,7 +7,7 @@ namespace APC.Core
     /// <summary>
     /// 돈 (GDD 9.1, 9.5). 두 칸으로 나뉜다.
     /// - <see cref="Cash"/> = **보유 재화**: 실제로 쓰는 돈 (구매 패드 · 고용).
-    /// - <see cref="Piggy"/> = **저금통**: 이번 파트에 주운 돈. 쓸 수 없고, 파트 종료 정산 때 보유 재화로 옮겨진다.
+    /// - <see cref="Piggy"/> = **저금통**: 오늘 주운 돈. 쓸 수 없고, 하루 끝 영수증 때 보유 재화로 옮겨진다 (M26-3).
     /// </summary>
     public sealed class Wallet : IDisposable
     {
@@ -48,17 +48,11 @@ namespace APC.Core
             if (amount > 0) earned.OnNext(amount);
         }
 
-        /// <summary>
-        /// 파트 종료 정산: 저금통을 비우고 `저금통 + 조정액`(보너스 − 시급)을 보유 재화에 반영한다. 보유 재화는 0 밑으로 내려가지 않는다.
-        /// 실제로 늘어난 금액을 돌려준다 (음수 가능).
-        /// </summary>
-        public int SettlePiggy(int adjustment)
+        /// <summary>하루 끝 영수증 [확인] (M26-3): 저금통을 비우고 보유 재화를 영수증 계산 결과로. 파산이면 음수 (M26-6).</summary>
+        public void SettleDay(int cashAfter)
         {
-            var before = cash.Value;
-            var total = piggy.Value + adjustment;
             piggy.Value = 0;
-            cash.Value = Mathf.Max(0, before + total);
-            return cash.Value - before;
+            cash.Value = cashAfter;
         }
 
         /// <summary>전액을 낼 수 있을 때만 보유 재화에서 차감한다 (고용금, 시급).</summary>
@@ -73,7 +67,7 @@ namespace APC.Core
         /// <summary>가진 만큼만 보유 재화에서 차감하고 실제로 낸 금액을 돌려준다 (구매 패드의 부분 투입, GDD 9.2).</summary>
         public int SpendUpTo(int amount)
         {
-            var paid = Mathf.Clamp(amount, 0, cash.Value);
+            var paid = Mathf.Clamp(amount, 0, Mathf.Max(0, cash.Value)); // 파산 중엔 음수
             cash.Value -= paid;
             return paid;
         }

@@ -57,12 +57,7 @@ namespace APC.Logistics
             }
         }
 
-        /// <summary>줄의 트럭을 모두 회차: 바깥쪽(트럭 앞)으로 빠져나가며 작아진 뒤 사라짐.</summary>
-        void SendAwayLine()
-        {
-            foreach (var line in lines.Values) SendAway(line);
-        }
-
+        /// <summary>그 줄의 트럭을 모두 회차 (칸이 사라질 때): 바깥쪽(트럭 앞)으로 빠져나가며 작아진 뒤 사라짐.</summary>
         void SendAway(List<InboundTruck> line)
         {
             foreach (var truck in line)
@@ -105,8 +100,6 @@ namespace APC.Logistics
 
         IEnumerator Start()
         {
-            // 상차 파트가 되면 줄에 선 하차 트럭은 바로 돌아간다 (2026-11-20). 하차장에 정차한 트럭은 남음
-            if (Economy.PartService.Instance != null) Economy.PartService.Instance.OnShift.Subscribe(_ => { if (!FillAtOnce) SendAwayLine(); }).AddTo(this); // 바로 채우는 모드는 줄 유지 (돌려보내며 다시 채우면 잠깐 80대)
             var config = GameManager.Instance.Database.Logistics;
             // 동시에 나오는 최대 = 줄 합계 + 칸마다 1대(주차 또는 떠나는 중). 트럭 TMP Awake 비용을 시작 때 (풀 최대 64에서 잘림)
             // shortcut: 시작 때 있는 칸만 센다 — 확장으로 칸이 늘면 그만큼은 도중에 만든다
