@@ -359,7 +359,7 @@ namespace APC.UI
                 }
                 startZone = hoverZone;
                 start = AsStart(startZone);
-                points.Add(Center(startZone));
+                points.Add(TileCenter(Center(startZone))); // 시작도 1m 칸 가운데 (M28-3)
                 Hint("가로 · 세로로 늘여 꺾을 곳을 누르고, 보낼 곳을 누르세요");
                 return;
             }
@@ -642,19 +642,21 @@ namespace APC.UI
                 return;
             }
 
-            // 마지막 점에서 가로 또는 세로(움직인 거리가 큰 쪽)로 beltSnap(0.5m)마다 늘인다. 막히면 멈춤 (M20-4 — 2m 격자 없음).
+            // 마지막 점에서 가로 또는 세로(움직인 거리가 큰 쪽)로 beltSnap(1m) 칸 가운데(n + 0.5)마다 늘인다. 막히면 멈춤 (M28-3 — 바닥 1m 타일 칸)
             var last = points[^1];
             var delta = ground - last;
             var horizontal = Mathf.Abs(delta.x) >= Mathf.Abs(delta.z);
             var size = Config.BeltSnap;
-            var from = horizontal ? last.x : last.z;
-            var to = horizontal ? ground.x : ground.z;
+            var half = size * 0.5f; // 칸 가운데 = 격자 + 반 칸
+            var from = (horizontal ? last.x : last.z) - half;
+            var to = (horizontal ? ground.x : ground.z) - half;
             var step = to >= from ? 1 : -1;
             var k = step > 0 ? Mathf.FloorToInt(from / size + 0.001f) + 1 : Mathf.CeilToInt(from / size - 0.001f) - 1;
             var reached = last;
             for (var guard = 0; guard < 400 && (step > 0 ? k * size <= to + size * 0.5f : k * size >= to - size * 0.5f); guard++, k += step)
             {
-                var next = horizontal ? new Vector3(k * size, 0f, last.z) : new Vector3(last.x, 0f, k * size);
+                var at = k * size + half;
+                var next = horizontal ? new Vector3(at, 0f, last.z) : new Vector3(last.x, 0f, at);
                 if (!SegmentFree(reached, next, null) || OverlapsSelf(last, next, points)) break;
                 reached = next;
             }
@@ -676,6 +678,7 @@ namespace APC.UI
             var p = points[^1];
             var rect = zone.WorldRect;
             var c = new Vector3(rect.center.x, 0f, rect.center.y);
+            var axis = TileCenter(c); // 들어가는 축은 1m 칸 가운데 (M28-3) — 변까지 거리는 실제 중심 c 기준
             var gapX = Mathf.Abs(p.x - c.x) - rect.width * 0.5f;
             var gapZ = Mathf.Abs(p.z - c.z) - rect.height * 0.5f;
             var sideFirst = gapX >= gapZ;
@@ -686,9 +689,9 @@ namespace APC.UI
                 if (horizontal ? gapX <= 0f : gapZ <= 0f) continue;
                 var sign = Mathf.Sign(horizontal ? p.x - c.x : p.z - c.z); // End 중심에서 P 쪽
                 var edge = horizontal
-                    ? new Vector3(c.x + sign * rect.width * 0.5f, 0f, c.z)
-                    : new Vector3(c.x, 0f, c.z + sign * rect.height * 0.5f);
-                var corner = horizontal ? new Vector3(p.x, 0f, c.z) : new Vector3(c.x, 0f, p.z);
+                    ? new Vector3(c.x + sign * rect.width * 0.5f, 0f, axis.z)
+                    : new Vector3(axis.x, 0f, c.z + sign * rect.height * 0.5f);
+                var corner = horizontal ? new Vector3(p.x, 0f, axis.z) : new Vector3(axis.x, 0f, p.z);
                 if (points.Count == 1 && startZone.Contains(corner))
                 {
                     // Start 변 ~ End 변 사이 가운데에서 꺾기
@@ -698,7 +701,7 @@ namespace APC.UI
                     if ((from - to) * sign <= 0f) continue; // 두 존이 그 방향으로 겹침
                     var mid = (from + to) * 0.5f;
                     tail.Add(horizontal ? new Vector3(mid, 0f, p.z) : new Vector3(p.x, 0f, mid));
-                    tail.Add(horizontal ? new Vector3(mid, 0f, c.z) : new Vector3(c.x, 0f, mid));
+                    tail.Add(horizontal ? new Vector3(mid, 0f, axis.z) : new Vector3(axis.x, 0f, mid));
                 }
                 else tail.Add(corner);
                 tail.Add(edge);
@@ -968,6 +971,13 @@ namespace APC.UI
         static IBeltStart AsStart(InteractionZone zone) => zone is StorageZone { Storage: { Kind: StorageKind.Pallet } storage } ? storage : null;
 
         static IBeltEnd AsEnd(InteractionZone zone) => zone is StorageZone { Storage: { Kind: StorageKind.Scan } storage } ? storage : null;
+
+        /// <summary>그 위치가 든 1m 바닥 칸의 가운데 (n + 0.5, M28-3).</summary>
+        static Vector3 TileCenter(Vector3 p)
+        {
+            var size = Config.BeltSnap;
+            return new Vector3((Mathf.Floor(p.x / size) + 0.5f) * size, 0f, (Mathf.Floor(p.z / size) + 0.5f) * size);
+        }
 
         static Vector3 Center(InteractionZone zone)
         {

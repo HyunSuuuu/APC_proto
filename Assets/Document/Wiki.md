@@ -561,6 +561,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **스캔 팔레트 · 벨트** (2026-11-24, `conveyor-scan`): 종류 `Scan = 6`(스캔 모듈 팔레트) — 하차 칸 공간(`Pallet`)은 미분류만 내주고(`ScanAllowance()` = 스캔 팔레트 빈자리 − 손 · 벨트 위 미분류, 출처 `CargoOrigin.Unscanned`), `Scan`은 미분류를 받아 스캔 뒤 색 상자를 선반 · 반품 팔레트로 준다. `ScanRoom`은 스캔 팔레트에 스캔돼 기다리는 수를 뺀다. 벨트 Start / End(`IBeltStart` · `IBeltEnd`): 연결은 `Pallet → Scan`뿐 (`ConveyorBelt.CanConnect`).
 
 #### ConveyorBelt · BeltPlacer
+- **M28-3 (2026-11-29)**: 1m 바닥 칸 맞춤 — 시작점 `TileCenter`(n + 0.5), 늘이기 `beltSnap`(1) 칸 가운데마다, 끝 존에 들어가는 축도 칸 가운데(변까지 거리는 실제 중심). 칸당 ₩20. `CanConnect` = 하차 팔레트 → 스캔 작업대 + `HasBeltInto(end)`가 없을 때만(작업대마다 1줄). `벨트` 탭은 Lv.7부터(`LogisticsConfig.beltUnlockLevel`, `ContractPopup`이 탭을 숨김).
 [Logistics/ConveyorBelt.cs](../Scripts/Logistics/ConveyorBelt.cs) · [UI/BeltPlacer.cs](../Scripts/UI/BeltPlacer.cs)
 - **역할**: 컨베이어 벨트 (GDD 7.10, 2026-11-24 축소). 2m 격자 경로로 화물을 초당 1칸 옮김, End가 차면 줄지어 멈춤, 착지 0.3초 뒤 가져감, '찼다' 계산에 벨트 위 수 포함(`CountOnBelts`). `BeltPlacer` = B책상 `벨트` 탭 [설치] 화면(위에서 보기 · 격자 · 비용 · 저장/취소 · 철거 확인). 재배치 때 걸친 벨트 철거는 `ModulePanel`.
 - **연결**: 하차 칸 공간 → 스캔 모듈 팔레트 하나뿐. 씬 `HUD Canvas/BeltPlacer`, `ContractPopup` `beltTab` · `beltPage` · `beltInstallButton`.

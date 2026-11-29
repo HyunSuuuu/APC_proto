@@ -228,7 +228,8 @@ namespace APC.UI
             LayoutModules();
             modulePage.Begin();
             SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
-            shownTabs = placementMode ? new Button[0] : openDeskB ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { hireTab, rosterTab, upgradeTab };
+            var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.7부터 (M28-3, PPT)
+            shownTabs = placementMode ? new Button[0] : openDeskB ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab }) : new[] { hireTab, rosterTab, upgradeTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
             PlaceTabs();
             current = -1;

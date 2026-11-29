@@ -120,7 +120,17 @@ namespace APC.Logistics
         /// 이을 수 있는 Start → End: **하차 칸 공간 → 스캔 모듈 팔레트** 하나뿐 (2026-11-24 축소, 옛 7구간 삭제 — GDD 7.10).
         /// </summary>
         public static bool CanConnect(IBeltStart start, IBeltEnd end)
-            => start is SharedStorage { Kind: StorageKind.Pallet } && end is SharedStorage { Kind: StorageKind.Scan };
+            => start is SharedStorage { Kind: StorageKind.Pallet } && end is SharedStorage { Kind: StorageKind.Scan } && !HasBeltInto(end);
+
+        /// <summary>그 끝으로 들어오는 벨트가 이미 있는가 — 스캔 작업대마다 1줄 (M28-3).</summary>
+        public static bool HasBeltInto(IBeltEnd end)
+        {
+            foreach (var belt in Registered)
+            {
+                if (belt.End == end) return true;
+            }
+            return false;
+        }
 
         /// <summary>착지 후 beltPickupDelay가 지났는가 — 쌓이자마자 벨트로 빠져 순간이동처럼 보이지 않게 (GDD 7.10).</summary>
         public static bool Settled(Cargo cargo) => Time.time >= cargo.LandedAt + GameManager.Instance.Database.Logistics.BeltPickupDelay;
