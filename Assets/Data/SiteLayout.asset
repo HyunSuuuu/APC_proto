@@ -444,6 +444,17 @@ MonoBehaviour:
     unlockWith: 
     content: "\uBCF4\uAD00 \uD558\uB098 \uB354 (\uCD08\uB85D)"
     stage: 0
+  - id: ForkliftZone
+    module: {fileID: 6141205791527666534, guid: 4a5700afde91b3c4290a842191292c33, type: 3}
+    row: 3
+    column: 5
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 18
+    cost: 600
+    unlockWith: 
+    content: "\uC9C0\uAC8C\uCC28 \uAD6C\uC5ED (\uC8FC\uCC28 4)"
+    stage: 0
   background:
   - prefab: {fileID: 3098004022579536603, guid: acb1080ffa5433544950063f96fe91aa, type: 3}
     row: 4

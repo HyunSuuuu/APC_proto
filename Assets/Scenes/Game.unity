@@ -14382,6 +14382,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.ZoneShopPanel
   rowTemplate: {fileID: 1485411986}
   rowSpacing: 130
+  maxRows: 6
 --- !u!1 &462484586
 GameObject:
   m_ObjectHideFlags: 0
@@ -24497,6 +24498,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.ZoneShopPanel
   rowTemplate: {fileID: 1769746887}
   rowSpacing: 130
+  maxRows: 6
 --- !u!1 &811996137
 GameObject:
   m_ObjectHideFlags: 0
@@ -24650,6 +24652,8 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: StoreB2
     instance: {fileID: 0}
+  - id: ForkliftZone
+    instance: {fileID: 0}
 --- !u!114 &811996141
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24722,6 +24726,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.SiteExpansion
   padOffset: {x: 0, y: 0, z: -2.2}
+  forkliftCost: 500
+  forkliftMax: 4
 --- !u!1 &812258941
 GameObject:
   m_ObjectHideFlags: 0

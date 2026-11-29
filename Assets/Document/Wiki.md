@@ -717,6 +717,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 ### 4.5b Staff — 알바
 
+#### ForkliftYard
+[Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
+- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝).
+- **연결**: `SiteExpansion.BuyForklift`(구역을 놓아야, `구역` 탭 '지게차' 줄), `StaffService.IsRoleOpen(Forklift)` = 1대 이상 · `HasFreeForklift`(고용 · 끌어서 배치 막기, `HireBlock.NoForklift`).
+
 #### RestArea
 [Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
 - **역할**: 휴게실 (M27-1, 2026-11-29). `Module_Rest` 안 `Content/RestArea`. 자리 `seats`(지점 + 초당 회복: 소파 자리 2개 3 · 자판기 1개 6, 2026-11-29 3배) · 줄 자리 `queuePoint` · 쓰레기통 `bin`.

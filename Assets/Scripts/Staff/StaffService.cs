@@ -31,7 +31,7 @@ namespace APC.Staff
     }
 
     /// <summary>고용할 수 없는 이유.</summary>
-    public enum HireBlock { None, Hired, MaxStaff, Cash }
+    public enum HireBlock { None, Hired, MaxStaff, Cash, NoForklift }
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
@@ -192,6 +192,7 @@ namespace APC.Staff
         {
             if (candidate.Hired) return HireBlock.Hired;
             if (workers.Count >= MaxStaff) return HireBlock.MaxStaff;
+            if (candidate.Role == StaffRole.Forklift && !HasFreeForklift) return HireBlock.NoForklift; // 지게차 대수만큼 (M28-5)
             return GameManager.Instance.Wallet.Cash.CurrentValue < GetHireCost(candidate) ? HireBlock.Cash : HireBlock.None;
         }
 
@@ -215,7 +216,15 @@ namespace APC.Staff
 
         /// <summary>지게차 직무는 D보관(StoreD)을 지은 뒤에 열린다 (GDD 11.3).</summary>
         // shortcut: `StoreD` id로만 본다 — 구역이 여러 종류가 되면 SiteGrid에서 Kind로 찾기
-        public bool IsRoleOpen(StaffRole role) => role != StaffRole.Forklift || (SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD"));
+        public bool IsRoleOpen(StaffRole role)
+        {
+            if (role != StaffRole.Forklift) return true;
+            if (SiteExpansion.Instance != null) return SiteExpansion.Instance.Forklifts > 0; // 지게차를 한 대라도 사면 (M28-5)
+            return SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD");
+        }
+
+        /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>
+        public bool HasFreeForklift => SiteExpansion.Instance == null || CountRole(StaffRole.Forklift) < SiteExpansion.Instance.Forklifts;
 
         public int CountRole(StaffRole role)
         {

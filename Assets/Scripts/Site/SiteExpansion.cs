@@ -88,6 +88,29 @@ namespace APC.Site
             return true;
         }
 
+        // ── 지게차 (M28-5): 지게차 구역을 놓은 뒤 `구역` 탭에서 산다. 대수 = 지게차 알바 자리 수 ──
+        /// <summary>지게차 구역 배치 id.</summary>
+        public const string ForkliftZoneId = "ForkliftZone";
+        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 500;
+        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 4;
+
+        /// <summary>가진 지게차 대수.</summary>
+        public int Forklifts { get; private set; }
+        public int ForkliftCost => forkliftCost;
+        public int ForkliftMax => forkliftMax;
+
+        /// <summary>지게차를 살 수 있는 상태인가 (지게차 구역을 놓았고 최대가 아님).</summary>
+        public bool CanBuyForklift => grid.IsUnlocked(ForkliftZoneId) && Forklifts < forkliftMax;
+
+        /// <summary>지게차 1대를 산다. 실패하면 false.</summary>
+        public bool BuyForklift()
+        {
+            if (!CanBuyForklift || !GameManager.Instance.Wallet.TrySpend(forkliftCost)) return false;
+            Forklifts++;
+            shopChanged.OnNext(Unit.Default);
+            return true;
+        }
+
         /// <summary>보관함 구역을 지었다 (배치 [적용] 뒤 SiteGrid.Place가 성공하면).</summary>
         public void NotifyPlaced() => shopChanged.OnNext(Unit.Default);
 

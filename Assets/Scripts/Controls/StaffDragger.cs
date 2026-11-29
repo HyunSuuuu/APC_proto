@@ -104,7 +104,7 @@ namespace APC.Controls
         void Drop()
         {
             var worker = dragged;
-            var role = RoleFor(InteractionZone.FindAt(lastGround));
+            var role = RoleFor(InteractionZone.FindAt(lastGround), worker);
             if (worker != null)
             {
                 if (!role.HasValue) worker.DragTo(startPosition); // 작업 자리가 아니면 제자리로
@@ -137,7 +137,7 @@ namespace APC.Controls
         }
 
         /// <summary>그 존에서 하는 일의 직무. 작업 존이 아니면 null.</summary>
-        static StaffRole? RoleFor(InteractionZone zone)
+        static StaffRole? RoleFor(InteractionZone zone, StaffWorker worker)
         {
             switch (zone)
             {
@@ -152,7 +152,7 @@ namespace APC.Controls
                     };
                 case ShelfZone shelf:
                     if (!Warehouse.IsLarge(shelf.Shelf.Item)) return StaffRole.Inspect; // 선반 = 검수 (M25-2). 운반은 분류대에 놓는다
-                    return StaffService.Instance != null && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) ? StaffRole.Forklift : null;
+                    return StaffService.Instance != null && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) && (StaffService.Instance.HasFreeForklift || (worker != null && worker.Role == StaffRole.Forklift)) ? StaffRole.Forklift : null; // 빈 지게차가 있어야 (M28-5)
                 case TruckLoadZone:
                     return StaffRole.Pick;
                 case TruckPickupZone:

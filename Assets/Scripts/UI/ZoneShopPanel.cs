@@ -22,6 +22,7 @@ namespace APC.UI
 
         readonly List<RectTransform> rows = new();
         readonly List<string> ids = new();
+        const string ForkliftRow = "#forklift"; // 지게차 구매 줄 (M28-5)
 
         void Start()
         {
@@ -47,13 +48,16 @@ namespace APC.UI
                 if (!SiteGrid.Instance.IsUnlocked(placement.id)) catalog.Add(placement);
             }
             catalog.Sort((a, b) => a.unlockLevel.CompareTo(b.unlockLevel));
-            if (catalog.Count > maxRows) catalog.RemoveRange(maxRows, catalog.Count - maxRows);
-            for (var i = 0; i < catalog.Count; i++)
+            var rowIds = new List<string>();
+            if (SiteGrid.Instance.IsUnlocked(SiteExpansion.ForkliftZoneId)) rowIds.Add(ForkliftRow); // 지게차 구역을 놓았으면 맨 위에 지게차 줄
+            foreach (var placement in catalog) rowIds.Add(placement.id);
+            if (rowIds.Count > maxRows) rowIds.RemoveRange(maxRows, rowIds.Count - maxRows);
+            for (var i = 0; i < rowIds.Count; i++)
             {
                 var row = Instantiate(rowTemplate, rowTemplate.parent);
                 row.gameObject.SetActive(true);
                 row.anchoredPosition = rowTemplate.anchoredPosition + Vector2.down * (rowSpacing * i);
-                var id = catalog[i].id;
+                var id = rowIds[i];
                 row.Find("Buy").GetComponent<Button>().onClick.AddListener(() => Buy(id));
                 rows.Add(row);
                 ids.Add(id);
@@ -64,7 +68,7 @@ namespace APC.UI
         void Buy(string id)
         {
             var shop = SiteExpansion.Instance;
-            if (shop == null || !shop.Buy(id)) return;
+            if (shop == null || !(id == ForkliftRow ? shop.BuyForklift() : shop.Buy(id))) return;
             var row = rows[ids.IndexOf(id)];
             row.DOKill(true);
             row.DOPunchScale(Vector3.one * 0.08f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
@@ -82,8 +86,17 @@ namespace APC.UI
             for (var i = 0; i < rows.Count; i++)
             {
                 var id = ids[i];
-                layout.TryGetPlacement(id, out var placement);
                 var row = rows[i];
+                if (id == ForkliftRow)
+                {
+                    row.Find("Name").GetComponent<TMP_Text>().text = "지게차";
+                    row.Find("Value").GetComponent<TMP_Text>().text = $"{shop.Forklifts}/{shop.ForkliftMax}대 — 1대 = 지게차 알바 1명";
+                    var fbuy = row.Find("Buy").GetComponent<Button>();
+                    fbuy.GetComponentInChildren<TMP_Text>().text = shop.CanBuyForklift ? $"₩{shop.ForkliftCost:N0}" : "최대";
+                    fbuy.interactable = shop.CanBuyForklift && cash >= shop.ForkliftCost;
+                    continue;
+                }
+                layout.TryGetPlacement(id, out var placement);
                 row.Find("Name").GetComponent<TMP_Text>().text = string.IsNullOrEmpty(placement.content) ? id : placement.content; // "보관 (초록 선반)"처럼 괄호까지
                 var value = row.Find("Value").GetComponent<TMP_Text>();
                 var buy = row.Find("Buy").GetComponent<Button>();
