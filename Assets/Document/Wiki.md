@@ -579,7 +579,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### StorageZone
 [Logistics/StorageZone.cs](../Scripts/Logistics/StorageZone.cs)
-- **역할**: 팔레트 둘레 존 (4.2 × 3.8m). 팔레트 모델 `Box_Interaction`(2.67m)에 BoxCollider 높이 1m — 플레이어가 못 올라감(`Module_LotInbound` · `_M` · `Module_Scan`, 2026-11-27). 알바 A*에는 안 들어감. **트럭 화물 내려놓기 먼저**(`CanAccept`/`Store`), 내려놓을 것이 없으면 선반에 갈 화물을 집는다(`TakeForShelves`). `ShelfZone`과 같은 구조. `HasCargoFor`(분류 알바가 집기 전에 확인)를 구현한다.
+- **역할**: 팔레트 둘레 존 (4.2 × 3.8m). 팔레트 모델 `Box_Interaction`(2.67m)에 BoxCollider 높이 1m — 플레이어가 못 올라감(로컬 중심 (0,0,0.5) · 크기 (2.67,2.67,1), 2026-11-27). **바뀜 (2026-11-30)**: `_M`에만 남아 있고 `Module_LotInbound` · `Module_Scan`(스캔 · 분류 A~C) · `Module_LotOutbound` · `_M`(상차 공간)에 빠져 있던 것을 모두 넣음 — 팔레트 높이 0.36m가 CharacterController 턱(0.3m)보다 조금 높아 모서리에서 올라탔다. 알바 A*에는 안 들어감. **트럭 화물 내려놓기 먼저**(`CanAccept`/`Store`), 내려놓을 것이 없으면 선반에 갈 화물을 집는다(`TakeForShelves`). `ShelfZone`과 같은 구조. `HasCargoFor`(분류 알바가 집기 전에 확인)를 구현한다.
 - **쓰레기 출력** (`Trash`, M13-11): `GiveOrigin` = Trash, 적재 수 무시 · 쓰레기 `trashCarryMax`(12)개까지 (`CanCarryMoreTrash`). 반품 팔레트(`Returns`)는 `GiveOrigin` = ReturnPallet.
 - **스캔** (스캔 팔레트만, GDD 7.2a): 멈추고 `scanStartDelay` 뒤 한 사람이 스캔(`Scanner` · `ScanProgress`). 시간 = 시작 때 미분류 수 × `scanSecondsPerBox`(1초), 스캔 중 미분류가 늘면 그만큼 늘어 게이지가 줄었다 다시 참 (M20-1). `StaffScanWanted` = `CanScan`(미분류 1개 이상 · 남은 빈자리) — 최소 개수 규칙 없음. 다 차면 `RevealUnsorted`.
 - **알림** (M13-3, 플레이어만): 팔레트에 상자는 있는데 하나도 못 집으면(그 색 선반이 다 참) '선반 가득'. 반품 팔레트 · 재포장 입력에서 하나도 못 넣으면 찌그러진 상자면 '가득', 아니면 '넣을 수 없음' (선반에서 꺼낸 상자는 안 셈).
