@@ -61,7 +61,7 @@ namespace APC.Logistics
             return false;
         }
 
-        /// <summary>보관 구역 보관함(선반 모델 4개 통합, M20-2)을 자리의 품목 · 용량으로 설정하고 등록한다 (팝 연출). ShelfSlot.Start가 부른다.</summary>
+        /// <summary>선반 오브젝트(랙 1개, M31-2)를 자리의 품목 · 용량으로 설정하고 등록한다 (팝 연출). ShelfSlot.Start가 부른다.</summary>
         public Shelf SetupShelf(ShelfSlot slot, Shelf shelf)
         {
             shelf.name = $"Shelf_{slot.Item.Id}";
@@ -72,46 +72,20 @@ namespace APC.Logistics
             return shelf;
         }
 
-        // ── 선반 단계 (GDD 7.3, M16-3 · M20-2): 보관 모듈마다 1 → 2 → 3. 용량 = Shelf.CapacityAt → 구역 24 · 32 · 40, 랙 16 · 24 · 32
-        readonly Dictionary<APC.Site.SiteModule, int> shelfStages = new();
+        /// <summary>선반 오브젝트가 사라질 때 (배치에서 뺌 · 모듈 철거, M31-2).</summary>
+        public void Unregister(Shelf shelf) => shelves.Remove(shelf);
 
-        public int GetShelfStage(APC.Site.SiteModule module) => shelfStages.TryGetValue(module, out var stage) ? stage : 1;
+        // ── 선반 단계 (GDD 7.3 · 19b, M31-2 2026-11-30: 선반마다 따로 — 옛 보관 모듈 단위). 용량 = Shelf.CapacityAt → 랙 1개 6 · 8 · 10 `임시`
+        public int GetShelfStage(Shelf shelf) => shelf.Stage;
 
-        /// <summary>선반이 세워진 보관 모듈 (B책상 설비 탭 줄).</summary>
-        public List<APC.Site.SiteModule> ShelfModules()
+        /// <summary>그 선반을 다음 단계로 (돈 · 최대 확인은 부르는 쪽).</summary>
+        public void RaiseShelfStage(Shelf shelf)
         {
-            var modules = new List<APC.Site.SiteModule>();
-            foreach (var shelf in shelves)
-            {
-                var module = shelf.GetComponentInParent<APC.Site.SiteModule>();
-                if (module != null && !modules.Contains(module)) modules.Add(module);
-            }
-            return modules;
-        }
-
-        /// <summary>그 모듈의 첫 선반 (품목 · 기본 용량 표시용).</summary>
-        public Shelf FirstShelfOf(APC.Site.SiteModule module)
-        {
-            foreach (var shelf in shelves)
-            {
-                if (shelf.GetComponentInParent<APC.Site.SiteModule>() == module) return shelf;
-            }
-            return null;
-        }
-
-        /// <summary>그 모듈 선반을 다음 단계로 (돈 · 최대 확인은 부르는 쪽). 그 모듈 선반 전부 용량이 바뀐다.</summary>
-        public void RaiseShelfStage(APC.Site.SiteModule module)
-        {
-            var stage = GetShelfStage(module) + 1;
-            shelfStages[module] = stage;
-            foreach (var shelf in shelves)
-            {
-                if (shelf.GetComponentInParent<APC.Site.SiteModule>() != module) continue;
-                shelf.SetCapacity(shelf.CapacityAt(stage));
-                // 크기 0에서 키우는 FacilityPop은 쓰지 않는다 — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙음
-                shelf.transform.DOKill(true);
-                shelf.transform.DOPunchScale(Vector3.one * 0.12f, 0.35f, 6, 0.5f).SetLink(shelf.gameObject);
-            }
+            shelf.Stage++;
+            shelf.SetCapacity(shelf.CapacityAt(shelf.Stage));
+            // 크기 0에서 키우는 FacilityPop은 쓰지 않는다 — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙음
+            shelf.transform.DOKill(true);
+            shelf.transform.DOPunchScale(Vector3.one * 0.12f, 0.35f, 6, 0.5f).SetLink(shelf.gameObject);
         }
 
         readonly Dictionary<ItemDefinition, int> reservedShelfSpace = new();

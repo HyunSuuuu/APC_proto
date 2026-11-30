@@ -25,7 +25,7 @@ MonoBehaviour:
     maxCount: 16
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
-    prefab: {fileID: 0}
+    prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
     icon: {fileID: 0}
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
@@ -39,7 +39,7 @@ MonoBehaviour:
     maxCount: 16
     capacity: 6
     company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
-    prefab: {fileID: 0}
+    prefab: {fileID: 1404001630247481234, guid: b0056a1182502cf47b42ab5bc6aae4fc, type: 3}
     icon: {fileID: 0}
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
@@ -53,7 +53,7 @@ MonoBehaviour:
     maxCount: 16
     capacity: 6
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
-    prefab: {fileID: 0}
+    prefab: {fileID: 3037548127290089540, guid: 06f533184048f2246b451030a64735f2, type: 3}
     icon: {fileID: 0}
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
@@ -65,9 +65,9 @@ MonoBehaviour:
     price: 250
     unlockLevel: 19
     maxCount: 16
-    capacity: 6
+    capacity: 4
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
-    prefab: {fileID: 0}
+    prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
     icon: {fileID: 0}
   - id: SortPallet
     displayName: "\uBD84\uB958 \uD314\uB808\uD2B8"

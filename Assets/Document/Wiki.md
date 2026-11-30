@@ -588,9 +588,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### Shelf
 [Logistics/Shelf.cs](../Scripts/Logistics/Shelf.cs)
-- **역할**: 색 보관 구역 하나의 **보관함** (M20-2, 2026-11-25 — 선반 4개 통합). 바로 아래 자식 선반 모델(`ShelfModel`) 4개에 실제 상자가 올라가고, 수량(`7/24`)은 구역 가운데에 하나만 뜬다. 가운데 `ShelfZone` 하나로 넣고 꺼낸다.
-- **동작**: `Setup(item, capacity)`(`BaseCapacity` 기억, 모델마다 아이콘 색), `CapacityAt(stage)` = 기본 + `shelfStageStepPerModel`(2) × 모델 수 × (단계 − 1) → 24 · 32 · 40 / 랙 16 · 24 · 32, `SetCapacity(value)`, `Store`, `TakeOne`(마지막에 넣은 상자), `HasSpace` · `FreeSpace` · `ModelCount`. 검수 (M25): `CountUninspected` · `CountReady`(검수 끝 · 이 색) · `CountMisplaced` · `MisplacedItem`, `InspectNext`(먼저 넣은 것부터), `TakeReady`(상차용) · `TakeMisplaced(진짜 색)`. 칸 순서 = **모델을 돌아가며 하나씩**(빈 선반에 하나씩 채워짐).
-- **연결**: 모듈 프리팹 `Content/ShelfArea`(ShelfSlot + Shelf + `Boxes` + `CountLabel` + `Zone` 2.4 × 2.4m, 작업 지점 4) — `StandardModules.BuildShelfGroup`이 만든다. `Warehouse.SetupShelf`가 품목 · 용량을 넣는다.
+- **역할**: **선반 오브젝트 하나의 보관함** (M31-2, 2026-11-30 — 랙 1개 = 선반 1개. 옛 M20-2: 구역 하나에 랙 4개 통합). 바로 아래 자식 선반 모델(`ShelfModel`)에 실제 상자가 올라가고 수량(`3/6`)이 뜬다. 앞 작업 줄의 `ShelfZone`으로 넣고 꺼낸다.
+- **동작**: `Setup(item, capacity)`(`BaseCapacity` 기억, 모델마다 아이콘 색), `Stage`(선반마다 강화 단계, 1부터), `CapacityAt(stage)` = 기본 + `shelfStageStepPerModel`(2) × 모델 수 × (단계 − 1) → 선반 6 · 8 · 10 / 보라 랙 4 · 6 · 8, `SetCapacity(value)`, 사라지면(`OnDestroy`) `Warehouse.Unregister`, `Store`, `TakeOne`(마지막에 넣은 상자), `HasSpace` · `FreeSpace` · `ModelCount`. 검수 (M25): `CountUninspected` · `CountReady`(검수 끝 · 이 색) · `CountMisplaced` · `MisplacedItem`, `InspectNext`(먼저 넣은 것부터), `TakeReady`(상차용) · `TakeMisplaced(진짜 색)`. 칸 순서 = **모델을 돌아가며 하나씩**(빈 선반에 하나씩 채워짐).
+- **연결**: 선반 오브젝트 프리팹 `Assets/Prefabs/Objects/Shelf_Brown · Green · Blue · Purple`(뿌리 = ShelfSlot + Shelf, 자식 = 모델 `Shelf_A`(보라는 `PalletRack`) z +0.5 · `Boxes` · `CountLabel` · `Zone` 2.6 × 1.0m z −1.0) — 3 × 3칸, 앞(−z) 1줄이 작업 자리 (`ObjectCatalog` Shelf*의 `prefab`). 보관 모듈 `Module_Storage`(빈 칸) · `Module_Storage_Start`(갈색 4개 ±2.5, M29 전까지 시작 구역). `Warehouse.SetupShelf`가 품목 · 용량을 넣는다. 옛 `Module_ShelfArea_A~E`는 레이아웃에서 빠짐(파일만 남음).
 - **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게).
 
 #### ShelfModel
@@ -612,18 +612,18 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ShelfSlot
 [Logistics/ShelfSlot.cs](../Scripts/Logistics/ShelfSlot.cs)
-- **역할**: 색 보관 구역 모듈 가운데 "구역 자리" (GDD 4.2 · 7.3, 모듈당 1개 — M20-2). 켜질 때 `ShelfSlot.All`에 스스로 등록하고, **`Start`에서 같은 오브젝트의 보관함(`Shelf`)을 설정 · 등록한다** → 구역 모듈이 생기는(해금 · 시작) 순간 선반 4개가 함께 생긴다 (M11-5). 선반 모델은 중첩 프리팹 (M19-1).
-- **동작**: `item`(구역 색 품목, 비우면 설정 안 함), `capacity`(0 = `LogisticsConfig.shelfCapacity` 24, 랙 16), `unlockLevel`, `order`, `Occupant`(보관함), `WorldFootprint`(선반 4개 + 존 바닥, 반 길이 3.6 — 패드가 피함).
-- **연결**: `Warehouse.SetupShelf(slot, shelf)`. `StandardModules.BuildShelfGroup`이 만든다.
+- **역할**: **선반 오브젝트 뿌리** (M31-2, 2026-11-30 — 옛 M20-2: 색 보관 구역 모듈 가운데 자리). 켜질 때 `ShelfSlot.All`에 스스로 등록하고, **`Start`에서 같은 오브젝트의 보관함(`Shelf`)을 설정 · 등록한다** → 어느 보관 구역에 놓이든 선반이 생기는 순간 Warehouse가 찾는다. 선반 모델은 중첩 프리팹 (M19-1).
+- **동작**: `item`(선반 색 품목, 비우면 설정 안 함), `capacity`(선반 6 · 보라 4, 0 = `LogisticsConfig.shelfCapacity`), `unlockLevel`, `order`, `Occupant`(보관함), `footprintHalf`(바닥 반 길이, 3 × 3칸 = 1.5) → `WorldFootprint`(패드가 피함).
+- **연결**: `Warehouse.SetupShelf(slot, shelf)`. 프리팹은 MCP로 만든 것 — `StandardModules.BuildShelfGroup`(옛 구역 선반)은 아직 옛 모양.
 - **주의**: 보관함이 없으면 경고만 낸다.
 
 #### Warehouse
 [Logistics/Warehouse.cs](../Scripts/Logistics/Warehouse.cs)
 - **역할**: 창고 전체의 선반 목록과 재고 집계. 씬에 하나 (`Site/Logistics`).
-- **선반 단계** (M16-3, GDD 7.3): 보관 모듈(`SiteModule`)마다 단계 1~3 (`GetShelfStage`), `RaiseShelfStage(module)` = 그 모듈 보관함 `SetCapacity(shelf.CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 구역 24 · 32 · 40, 랙 16 · 24 · 32 (M20-2, 옛 `StageCapacity` 삭제). `ShelfModules()` · `FirstShelfOf(module)`은 설비 탭용. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
+- **선반 단계** (GDD 7.3 · 19b, **M31-2 2026-11-30: 선반마다 따로** — 옛 보관 모듈 단위 · `ShelfModules` · `FirstShelfOf` 삭제): `GetShelfStage(shelf)` = `Shelf.Stage`, `RaiseShelfStage(shelf)` = 단계 +1 → `SetCapacity(CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 6 · 8 · 10. `Unregister(shelf)` = 선반이 사라질 때 목록에서 뺌. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
 - **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 D만 · 나머지(플레이어 포함)는 D 말고만. `LargeRoom(item)` = 랙 빈자리 − 트럭에서 꺼내 든 D (예외면 상차 수요까지), `DirectLoad(item)` = 랙 재고 0 + 상차 D 수요 > 0 → 트럭 → 상차 직행.
 - **동작**:
-  - `SetupShelf(slot, shelf)`: 구역 보관함에 자리의 품목 · 용량을 넣고 목록에 등록한다 (팝 연출). 선반을 만들지 않는다 (M19-1). 목록 = **구역마다 1개** (M20-2), 같은 색 구역은 여러 개.
+  - `SetupShelf(slot, shelf)`: 선반 보관함에 자리의 품목 · 용량을 넣고 목록에 등록한다 (팝 연출). 선반을 만들지 않는다 (M19-1). 목록 = **선반 오브젝트마다 1개** (M31-2), 같은 색 선반은 여러 개.
   - `NearestShelfWithSpace(item, from)`: 그 색 선반 중 빈자리 있는 가장 가까운 것 (가이드 화살표)
   - `HasShelf(item)`: 그 색 선반이 하나라도 있나 = 보관 구역이 지어졌나 (하차 트럭 후보, M13-1)
 - **주의**: 선반을 월드 좌표로 세우면 안 된다 — 해금 모듈은 팝 연출로 크기 0에서 시작해 모듈 중심에 붙는다.
@@ -1090,8 +1090,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### FacilityPanel
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
-- **역할**: B책상 `설비` 탭 페이지 (GDD 7.3, M16-3). 선반이 세워진 보관 모듈마다 한 줄: `색 보관 (번호)` · `N단계 용량 → N+1단계 용량` · 버튼(`₩비용` / `최대`). 레벨 제한 · XP 없음, 지갑 돈만.
-- **동작**: 탭이 켜질 때마다(`OnEnable`) `rowTemplate`(자식 Box(둥근 테두리 칸, 2026-11-20) · Name · Value · Buy, 스탯 탭 줄 복제)을 `rowSpacing` 104 간격으로 복제해 다시 만든다. 지갑이 바뀌면 다시 그림. 사면 `Wallet.TrySpend` → `Warehouse.RaiseShelfStage` → 줄이 튐. 비용 = `EconomyConfig.shelfStageCosts`(150 · 300, 단계 수 = 길이 + 1). 보관 모듈이 없으면 `emptyLabel`.
+- **역할**: 사무실 컴퓨터 `설비` 탭 페이지 (GDD 7.3, M16-3 → **M31-2 2026-11-30: 놓인 선반마다 한 줄**): `색 선반 번호` · `N단계 용량 → N+1단계 용량` · 버튼(`₩비용` / `최대`). 레벨 제한 · XP 없음, 지갑 돈만.
+- **동작**: 탭이 켜질 때마다(`OnEnable`) `rowTemplate`(자식 Box(둥근 테두리 칸, 2026-11-20) · Name · Value · Buy, 스탯 탭 줄 복제)을 `rowSpacing` 104 간격으로 복제해 다시 만든다. 지갑이 바뀌면 다시 그림. 사면 `Wallet.TrySpend` → `Warehouse.RaiseShelfStage(shelf)` → 줄이 튐. 비용 = `EconomyConfig.shelfStageCosts`(150 · 300, 단계 수 = 길이 + 1). 선반이 없으면 `emptyLabel`. **shortcut**: 선반이 많으면 줄이 패널 밖으로 넘침 — 고르기 · 스크롤은 M31-7.
 - **주의**: 씬 `ContractPopup`의 `FacilityPage`에 MCP로 붙였다 — Build Site 빌더에는 없다.
 
 #### UpgradePanel

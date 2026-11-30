@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using APC.Core;
 using APC.Logistics;
-using APC.Site;
 using DG.Tweening;
 using R3;
 using TMPro;
@@ -11,18 +10,18 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// B책상 `설비` 탭 (GDD 7.3, M16-3): 선반이 세워진 보관 모듈마다 한 줄 — `지금 단계 용량 → 다음 단계 용량` + 비용 버튼.
-    /// 사면 그 모듈 선반 4개(팔레트 랙도)가 한꺼번에 다음 단계가 된다. 레벨 제한 없음 · XP 없음 · 지갑 돈만.
-    /// 줄은 탭이 켜질 때마다 `rowTemplate`(Name · Value · Buy 자식)을 복제해 다시 만든다.
+    /// 사무실 컴퓨터 `설비` 탭 (GDD 7.3, M16-3 → M31-2 2026-11-30: 선반마다 따로): 놓인 선반마다 한 줄 — `지금 단계 용량 → 다음 단계 용량` + 비용 버튼.
+    /// 레벨 제한 없음 · XP 없음 · 지갑 돈만. 줄은 탭이 켜질 때마다 `rowTemplate`(Name · Value · Buy 자식)을 복제해 다시 만든다.
+    /// shortcut: 선반이 많으면 줄이 패널 밖으로 넘친다 — 고르기 · 스크롤은 M31-7 선반별 강화 UI에서.
     /// </summary>
     public sealed class FacilityPanel : MonoBehaviour
     {
         [SerializeField, Tooltip("줄 원본 (꺼진 채). 자식 Name · Value(TMP) · Buy(Button + Label)")] RectTransform rowTemplate;
         [SerializeField, Min(10f)] float rowSpacing = 100f;
-        [SerializeField, Tooltip("보관 모듈이 없을 때 안내")] TMP_Text emptyLabel;
+        [SerializeField, Tooltip("선반이 없을 때 안내")] TMP_Text emptyLabel;
 
         readonly List<RectTransform> rows = new();
-        readonly List<SiteModule> modules = new();
+        readonly List<Shelf> shelves = new();
 
         void Start() => GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
 
@@ -32,31 +31,30 @@ namespace APC.UI
         {
             foreach (var row in rows) Destroy(row.gameObject);
             rows.Clear();
-            modules.Clear();
+            shelves.Clear();
             rowTemplate.gameObject.SetActive(false);
-            if (Warehouse.Instance != null) modules.AddRange(Warehouse.Instance.ShelfModules());
-            if (emptyLabel != null) emptyLabel.gameObject.SetActive(modules.Count == 0);
+            if (Warehouse.Instance != null) shelves.AddRange(Warehouse.Instance.Shelves);
+            if (emptyLabel != null) emptyLabel.gameObject.SetActive(shelves.Count == 0);
 
-            for (var i = 0; i < modules.Count; i++)
+            for (var i = 0; i < shelves.Count; i++)
             {
                 var row = Instantiate(rowTemplate, rowTemplate.parent);
                 row.gameObject.SetActive(true);
                 row.anchoredPosition = rowTemplate.anchoredPosition + Vector2.down * (rowSpacing * i);
-                var module = modules[i];
-                row.Find("Buy").GetComponent<Button>().onClick.AddListener(() => Buy(module));
+                var shelf = shelves[i];
+                row.Find("Buy").GetComponent<Button>().onClick.AddListener(() => Buy(shelf));
                 rows.Add(row);
             }
             Refresh();
         }
 
-        void Buy(SiteModule module)
+        void Buy(Shelf shelf)
         {
-            var warehouse = Warehouse.Instance;
             var costs = GameManager.Instance.Database.Economy.ShelfStageCosts;
-            var stage = warehouse.GetShelfStage(module);
+            var stage = shelf.Stage;
             if (stage > costs.Length || !GameManager.Instance.Wallet.TrySpend(costs[stage - 1])) return;
-            warehouse.RaiseShelfStage(module);
-            var row = rows[modules.IndexOf(module)];
+            Warehouse.Instance.RaiseShelfStage(shelf);
+            var row = rows[shelves.IndexOf(shelf)];
             row.DOKill(true);
             row.DOPunchScale(Vector3.one * 0.08f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();
@@ -64,19 +62,17 @@ namespace APC.UI
 
         void Refresh()
         {
-            var warehouse = Warehouse.Instance;
-            if (warehouse == null) return;
+            if (Warehouse.Instance == null) return;
             var costs = GameManager.Instance.Database.Economy.ShelfStageCosts;
             var cash = GameManager.Instance.Wallet.Cash.CurrentValue;
             for (var i = 0; i < rows.Count; i++)
             {
-                var module = modules[i];
-                var shelf = warehouse.FirstShelfOf(module);
+                var shelf = shelves[i];
                 if (shelf == null) continue;
-                var stage = warehouse.GetShelfStage(module);
+                var stage = shelf.Stage;
                 var now = shelf.CapacityAt(stage);
                 var row = rows[i];
-                row.Find("Name").GetComponent<TMP_Text>().text = $"{shelf.Item.DisplayName} {SameColorIndex(i)}";
+                row.Find("Name").GetComponent<TMP_Text>().text = $"{shelf.Item.DisplayName} 선반 {SameColorIndex(i)}";
                 var value = row.Find("Value").GetComponent<TMP_Text>();
                 var buy = row.Find("Buy").GetComponent<Button>();
                 var buyLabel = buy.GetComponentInChildren<TMP_Text>();
@@ -93,19 +89,16 @@ namespace APC.UI
             }
         }
 
-        /// <summary>같은 색 모듈이 여럿이면 번호 (A보관 2), 하나면 '보관'.</summary>
-        string SameColorIndex(int index)
+        /// <summary>같은 색 선반 중 몇 번째인가 (1부터).</summary>
+        int SameColorIndex(int index)
         {
-            var warehouse = Warehouse.Instance;
-            var item = warehouse.FirstShelfOf(modules[index]).Item;
-            int count = 0, order = 0;
-            for (var i = 0; i < modules.Count; i++)
+            var item = shelves[index].Item;
+            var order = 0;
+            for (var i = 0; i <= index; i++)
             {
-                if (warehouse.FirstShelfOf(modules[i]).Item != item) continue;
-                count++;
-                if (i <= index) order = count;
+                if (shelves[i] != null && shelves[i].Item == item) order++;
             }
-            return count > 1 ? $"보관 {order}" : "보관";
+            return order;
         }
     }
 }
