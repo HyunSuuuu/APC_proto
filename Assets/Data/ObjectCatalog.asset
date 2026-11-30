@@ -69,8 +69,8 @@ MonoBehaviour:
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
     prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
     icon: {fileID: 0}
-  - id: SortPallet
-    displayName: "\uBD84\uB958 \uD314\uB808\uD2B8"
+  - id: SortPalletBrown
+    displayName: "\uAC08\uC0C9 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
     size: {x: 3, y: 4}
     workRows: 1
@@ -78,10 +78,52 @@ MonoBehaviour:
     required: 0
     price: 80
     unlockLevel: 1
-    maxCount: 8
+    maxCount: 4
     capacity: 0
-    company: {fileID: 0}
-    prefab: {fileID: 0}
+    company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
+    prefab: {fileID: 4598437283133247791, guid: ca932c34df9a1b44ca592e85e091be6f, type: 3}
+    icon: {fileID: 0}
+  - id: SortPalletGreen
+    displayName: "\uCD08\uB85D \uBD84\uB958 \uD314\uB808\uD2B8"
+    kind: 0
+    size: {x: 3, y: 4}
+    workRows: 1
+    zones: 4
+    required: 0
+    price: 100
+    unlockLevel: 6
+    maxCount: 4
+    capacity: 0
+    company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
+    prefab: {fileID: 9199435001332217440, guid: 483476a75c6ac0048b855eb3ccfc1f09, type: 3}
+    icon: {fileID: 0}
+  - id: SortPalletBlue
+    displayName: "\uD30C\uB791 \uBD84\uB958 \uD314\uB808\uD2B8"
+    kind: 0
+    size: {x: 3, y: 4}
+    workRows: 1
+    zones: 4
+    required: 0
+    price: 120
+    unlockLevel: 13
+    maxCount: 4
+    capacity: 0
+    company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
+    prefab: {fileID: 1591154744820433001, guid: 3ede0a3926b6edc439fc0e02e4d35f09, type: 3}
+    icon: {fileID: 0}
+  - id: SortPalletPurple
+    displayName: "\uBCF4\uB77C \uBD84\uB958 \uD314\uB808\uD2B8"
+    kind: 0
+    size: {x: 3, y: 4}
+    workRows: 1
+    zones: 4
+    required: 0
+    price: 140
+    unlockLevel: 19
+    maxCount: 4
+    capacity: 0
+    company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
+    prefab: {fileID: 4555021342009302365, guid: c6a81d3e119ab444d8d114e92799892e, type: 3}
     icon: {fileID: 0}
   - id: ScanTable
     displayName: "\uC2A4\uCE94 \uC791\uC5C5\uB300"
@@ -95,7 +137,7 @@ MonoBehaviour:
     maxCount: 4
     capacity: 0
     company: {fileID: 0}
-    prefab: {fileID: 0}
+    prefab: {fileID: 3213553751522689369, guid: 0247fba2a120feb4ea0e39f1543cf1bf, type: 3}
     icon: {fileID: 0}
   - id: BossComputer
     displayName: "\uC0AC\uC7A5\uC2E4 \uCEF4\uD4E8\uD130"
