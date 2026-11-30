@@ -1,0 +1,418 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using APC.Economy;
+using APC.Site;
+using R3;
+using UnityEngine;
+
+namespace APC.Core
+{
+    /// <summary>
+    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): **구조 · 경제만** JSON 파일 하나(`persistentDataPath/save.json`)에 저장한다.
+    /// 상자 · 트럭 · 벨트 위 물건은 저장하지 않는다(불러오면 빈 상태). 저장 = 파트가 바뀔 때마다 + 앱을 내리거나 닫을 때.
+    /// 불러오기 = 시작할 때 파일이 있으면, 저장한 파트를 남은 시간부터. 새로 시작 = 디버그 패널 · 에디터 메뉴 `DeleteAndRestart` · `Delete`.
+    /// 경제(돈 · 레벨 · 날짜 · 파트 · 공과금 · 오브젝트 보관함)는 Start에서 바로, 구조(장 · 산 구역 · 구역 배치 · 지게차 · 발판 돈 · 놓인 오브젝트)는
+    /// 다른 서비스 Start 뒤(한 프레임 뒤 — 장 확장 발판이 Start에서 생김)에 되살린다. 벨트 · 알바 · 강화는 다음 단계.
+    /// Game 씬 GameManager 오브젝트에 붙는다 (TycoonTest 등 시험 씬에는 붙이지 않음).
+    /// </summary>
+    public sealed class GameSave : MonoBehaviour
+    {
+        const int Version = 1;
+
+        [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
+
+        [Serializable]
+        sealed class ModuleSave
+        {
+            public string id;
+            public int col, row, yaw;
+            public bool active;
+        }
+
+        [Serializable]
+        sealed class ObjectSave
+        {
+            public string id;     // ObjectCatalog id
+            public string module; // 놓인 모듈 배치 id
+            public Vector3 position; // 모듈 Content 기준
+            public float yaw;
+            public int stage;
+        }
+
+        [Serializable]
+        sealed class BeltSave
+        {
+            public List<Vector3> points;
+            public Vector3 start; // 하차 팔레트 자리 (불러올 때 가장 가까운 것)
+            public Vector3 end;   // 스캔 작업대 자리
+            public int cost;      // 게이트 · 테이블 값 포함
+            public List<float> gates;
+            public List<float> tables;
+            public List<int> tableSides;
+        }
+
+        [Serializable]
+        sealed class StaffSave
+        {
+            public int role;
+            public APC.Data.StaffStats stats;
+            public bool costume;
+            public int shifts;
+            public float dayShare;
+            public float stress;
+        }
+
+        [Serializable]
+        sealed class CandidateSave
+        {
+            public int role;
+            public APC.Data.StaffStats stats;
+            public bool costume, free, hired;
+        }
+
+        [Serializable]
+        sealed class Data
+        {
+            public int version;
+            public string savedAt;
+            public int cash;
+            public int level;
+            public int xp;
+            public PartService.State part;
+            public string inventory; // ObjectInventory.Export
+            // 구조 (2단계)
+            public int stage;
+            public List<string> owned;
+            public int forklifts;
+            public int padPaid;
+            public List<ModuleSave> modules;
+            public List<ObjectSave> objects;
+            public List<BeltSave> belts;
+            // 알바 · 강화 (3단계)
+            public List<StaffSave> staff;
+            public List<CandidateSave> candidates;
+            public int carryStep, speedStep, truckStep;
+        }
+
+        public static GameSave Instance { get; private set; }
+
+        public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
+
+        /// <summary>이번 실행에서 세이브를 불러왔나.</summary>
+        public bool Loaded { get; private set; }
+
+        bool ready;   // 불러오기를 끝냈다 — 그전에는 저장하지 않음 (시작 상태로 덮어쓰지 않게)
+        bool blocked; // 세이브를 지우고 다시 시작하는 중 — 나가며 저장하지 않음
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Instance = null;
+
+        void Awake() => Instance = this;
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        void Start()
+        {
+            var data = loadOnStart && File.Exists(FilePath) ? Read() : null;
+            if (data != null) LoadEconomy(data);
+            StartCoroutine(Finish(data));
+        }
+
+        IEnumerator Finish(Data data)
+        {
+            yield return null; // 다른 서비스 Start 뒤 (장 확장 발판 · 구역)
+            if (data != null)
+            {
+                LoadStructure(data);
+                LoadStaff(data); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
+            }
+            ready = true;
+            if (PartService.Instance != null)
+                PartService.Instance.Part.Skip(1).Subscribe(_ => Save()).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날)
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) Save();
+        }
+
+        void OnApplicationQuit() => Save();
+
+        /// <summary>지금 상태를 파일에 쓴다.</summary>
+        public void Save()
+        {
+            var gm = GameManager.Instance;
+            if (!ready || blocked || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
+            var data = new Data
+            {
+                version = Version,
+                savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                cash = gm.Wallet.Cash.CurrentValue,
+                level = gm.Level.Level.CurrentValue,
+                xp = gm.Level.Xp.CurrentValue,
+                part = PartService.Instance.Capture(),
+                inventory = gm.Objects != null ? gm.Objects.Export() : null,
+            };
+            CaptureStructure(data);
+            CaptureStaff(data);
+            try
+            {
+                File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[GameSave] 저장 실패: {e.Message}");
+            }
+        }
+
+        static void CaptureStructure(Data data)
+        {
+            var grid = SiteGrid.Instance;
+            var expansion = SiteExpansion.Instance;
+            if (expansion != null)
+            {
+                data.stage = expansion.Stage.CurrentValue;
+                data.owned = new List<string>(expansion.OwnedIds);
+                data.forklifts = expansion.Forklifts;
+                data.padPaid = expansion.Pad != null ? expansion.Pad.Paid : 0;
+            }
+            if (grid == null) return;
+            data.modules = new List<ModuleSave>();
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.instance == null) continue;
+                var cell = grid.WorldToCell(entry.instance.transform.position);
+                data.modules.Add(new ModuleSave { id = entry.id, col = cell.x, row = cell.y, yaw = SiteGrid.YawOf(entry.instance), active = entry.instance.gameObject.activeSelf });
+            }
+            data.objects = new List<ObjectSave>();
+            foreach (var placed in PlacedObject.All)
+            {
+                var module = placed.GetComponentInParent<SiteModule>();
+                var moduleId = module != null ? grid.IdOf(module) : null;
+                if (moduleId == null) continue;
+                var content = ContentOf(module);
+                data.objects.Add(new ObjectSave
+                {
+                    id = placed.Id,
+                    module = moduleId,
+                    position = content.InverseTransformPoint(placed.transform.position),
+                    yaw = Mathf.Round((placed.transform.eulerAngles.y - content.eulerAngles.y) / 90f) * 90f,
+                    stage = placed.Stage,
+                });
+            }
+            data.belts = new List<BeltSave>();
+            foreach (var belt in Logistics.ConveyorBelt.All)
+            {
+                if (belt.Start is not Component start || belt.End is not Component end) continue;
+                var save = new BeltSave
+                {
+                    points = new List<Vector3>(belt.Points), start = start.transform.position, end = end.transform.position, cost = belt.Cost,
+                    gates = new List<float>(), tables = new List<float>(), tableSides = new List<int>(),
+                };
+                foreach (var gate in belt.Gates) save.gates.Add(gate.Distance);
+                foreach (var table in belt.ScanZones)
+                {
+                    save.tables.Add(table.Distance);
+                    save.tableSides.Add(table.Side);
+                }
+                data.belts.Add(save);
+            }
+        }
+
+        static void CaptureStaff(Data data)
+        {
+            var upgrades = GameManager.Instance.Upgrades;
+            data.carryStep = upgrades.CarryStep.CurrentValue;
+            data.speedStep = upgrades.SpeedStep.CurrentValue;
+            data.truckStep = upgrades.TruckStep.CurrentValue;
+            var service = Staff.StaffService.Instance;
+            if (service == null) return;
+            data.staff = new List<StaffSave>();
+            foreach (var w in service.Workers)
+            {
+                if (w == null || w.Fired) continue;
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress });
+            }
+            data.candidates = new List<CandidateSave>();
+            foreach (var c in service.Candidates)
+                data.candidates.Add(new CandidateSave { role = (int)c.Role, stats = c.Stats, costume = c.Costume, free = c.Free, hired = c.Hired });
+        }
+
+        /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
+        static void LoadStaff(Data data)
+        {
+            GameManager.Instance.Upgrades.Restore(data.carryStep, data.speedStep, data.truckStep);
+            var service = Staff.StaffService.Instance;
+            if (service == null) return;
+            if (data.candidates != null && data.candidates.Count > 0)
+            {
+                var list = new List<Staff.StaffCandidate>();
+                foreach (var c in data.candidates)
+                    list.Add(new Staff.StaffCandidate((APC.Data.StaffRole)c.role, c.stats, c.costume, c.free) { Hired = c.hired });
+                service.RestoreCandidates(list);
+            }
+            if (data.staff == null) return;
+            var part = PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
+            foreach (var s in data.staff)
+            {
+                var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
+                if (worker != null) worker.RestoreState(s.shifts, s.dayShare, s.stress, part);
+            }
+        }
+
+        /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
+        static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)
+        {
+            Logistics.SharedStorage best = null;
+            var bestDistance = 3f * 3f;
+            foreach (var storage in Logistics.SharedStorage.All)
+            {
+                if (storage == null || !storage.isActiveAndEnabled || storage.Kind != kind) continue;
+                var d = (storage.transform.position - at).sqrMagnitude;
+                if (d > bestDistance) continue;
+                best = storage;
+                bestDistance = d;
+            }
+            return best;
+        }
+
+        /// <summary>벨트 · 게이트 · 테이블을 다시 깐다. 시작 · 끝을 못 찾으면 빼고 설치비를 돌려준다 (GDD 19b).</summary>
+        static void LoadBelts(List<BeltSave> belts)
+        {
+            if (belts == null) return;
+            foreach (var b in belts)
+            {
+                var start = NearestStorage(b.start, Logistics.StorageKind.Pallet);
+                var end = NearestStorage(b.end, Logistics.StorageKind.Scan);
+                if (start == null || end == null || b.points == null || b.points.Count < 2)
+                {
+                    if (b.cost > 0) GameManager.Instance.Wallet.Add(b.cost);
+                    Debug.LogWarning($"[GameSave] 벨트를 이을 곳을 못 찾아 빼고 ₩{b.cost:N0}을 돌려줬습니다 (시작 {b.start} → 끝 {b.end}).");
+                    continue;
+                }
+                var belt = Logistics.ConveyorBelt.Create(start, end, b.points);
+                belt.Cost = b.cost;
+                if (b.gates != null) foreach (var d in b.gates) Logistics.BeltGate.Create(belt, d);
+                if (b.tables != null)
+                    for (var i = 0; i < b.tables.Count; i++) Logistics.BeltScanZone.Create(belt, b.tables[i], b.tableSides != null && i < b.tableSides.Count ? b.tableSides[i] : 1);
+            }
+        }
+
+        static Transform ContentOf(SiteModule module)
+        {
+            var content = module.transform.Find("Content");
+            return content != null ? content : module.transform;
+        }
+
+        Data Read()
+        {
+            try
+            {
+                var data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
+                return data != null && data.version == Version ? data : null;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[GameSave] 세이브를 읽지 못해 처음부터 시작합니다: {e.Message}");
+                return null;
+            }
+        }
+
+        void LoadEconomy(Data data)
+        {
+            var gm = GameManager.Instance;
+            gm.Wallet.SettleDay(data.cash);
+            gm.Level.Restore(data.level, data.xp);
+            if (gm.Objects != null && data.inventory != null) gm.Objects.Import(data.inventory);
+            if (PartService.Instance != null) PartService.Instance.Restore(data.part);
+            Loaded = true; // 튜토리얼은 이것을 보고 시작하지 않는다 (TutorialGuide.Start, M29에서 다시 정리)
+            Debug.Log($"[GameSave] 불러옴: {data.savedAt} · {data.part?.settled + 1}일 {PartService.PartName(data.part?.part ?? 0)} · ₩{data.cash:N0} · Lv.{data.level}");
+        }
+
+        /// <summary>장 → 구역 자리 → 오브젝트(지금 것을 지우고 저장대로) → 발판 · 길찾기.</summary>
+        void LoadStructure(Data data)
+        {
+            var grid = SiteGrid.Instance;
+            var expansion = SiteExpansion.Instance;
+            if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, data.padPaid);
+            if (grid == null || data.modules == null) return;
+            foreach (var m in data.modules) grid.RestoreModule(m.id, new Vector2Int(m.col, m.row), m.yaw, m.active);
+
+            if (data.objects != null)
+            {
+                var catalog = GameManager.Instance.Database.Objects;
+                var saved = new HashSet<string>();
+                foreach (var o in data.objects) saved.Add(o.id);
+                foreach (var placed in new List<PlacedObject>(PlacedObject.All))
+                {
+                    // 필수 오브젝트가 세이브에 없으면 지금 것을 남긴다 (빠진 채로 불러오지 않게)
+                    var definition = catalog != null ? catalog.Get(placed.Id) : null;
+                    if (definition != null && definition.required && !saved.Contains(placed.Id)) continue;
+                    placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
+                    Destroy(placed.gameObject);
+                }
+                foreach (var o in data.objects)
+                {
+                    var definition = catalog != null ? catalog.Get(o.id) : null;
+                    var module = FindModule(grid, o.module);
+                    if (definition == null || definition.prefab == null || module == null) continue;
+                    var content = ContentOf(module);
+                    var go = Instantiate(definition.prefab, content);
+                    go.transform.localPosition = o.position;
+                    go.transform.localRotation = Quaternion.Euler(0f, o.yaw, 0f);
+                    if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
+                }
+            }
+            LoadBelts(data.belts);
+            if (expansion != null) expansion.MovePadToPiggy();
+            grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
+        }
+
+        static SiteModule FindModule(SiteGrid grid, string id)
+        {
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.id == id) return entry.instance;
+            }
+            return null;
+        }
+
+        /// <summary>선반은 Start에서 1단계 용량으로 설정되므로 다음 프레임에 단계를 되살린다.</summary>
+        static IEnumerator ApplyStage(Logistics.Shelf shelf, int stage)
+        {
+            yield return null;
+            if (shelf == null) yield break;
+            shelf.Stage = stage;
+            shelf.SetCapacity(shelf.CapacityAt(stage));
+        }
+
+        /// <summary>세이브 파일을 지운다 (에디터 메뉴 · 디버그).</summary>
+        public static void Delete()
+        {
+            if (File.Exists(FilePath)) File.Delete(FilePath);
+        }
+
+        /// <summary>디버그 [세이브 지우고 다시 시작]: 파일을 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
+        public void DeleteAndRestart()
+        {
+            blocked = true;
+            Delete();
+            Time.timeScale = 1f;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.MenuItem("APC/Save/Delete Save")]
+        static void DeleteFromMenu()
+        {
+            Delete();
+            Debug.Log($"[GameSave] 세이브를 지웠습니다: {FilePath}");
+        }
+#endif
+    }
+}

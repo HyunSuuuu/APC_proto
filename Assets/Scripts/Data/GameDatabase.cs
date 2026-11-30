@@ -20,6 +20,8 @@ namespace APC.Data
         [SerializeField, Tooltip("황금 트럭 확률 · 값 · 연출. 비면 기본값")] GoldenTruckConfig goldenTruck;
         [SerializeField, Tooltip("벽 반투명 (플레이어를 가린 벽 · 주차장). 비면 안 함")] WallFadeConfig wallFade;
         [SerializeField, Tooltip("알바 A* 길찾기 격자 (DEBUG `Path A*`일 때). 비면 기본값")] NavGridConfig navGrid;
+        [SerializeField, Tooltip("오브젝트 목록 (M31-1 — 기능 · 꾸미기)")] ObjectCatalog objects;
+        [SerializeField, Tooltip("배치 화면 카메라 (M31-1). 비면 기본값")] PlacementCameraConfig placementCamera;
 
         public List<CompanyDefinition> Companies => companies; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지 (스캔 색 찾기, 2026-11-26)
         public LogisticsConfig Logistics => logistics;
@@ -29,6 +31,8 @@ namespace APC.Data
         public CarryConfig Carry => carry;
         public WallFadeConfig WallFade => wallFade;
         public NavGridConfig NavGrid => NavGridConfig.OrDefault(navGrid);
+        public ObjectCatalog Objects => objects;
+        public PlacementCameraConfig PlacementCamera => PlacementCameraConfig.OrDefault(placementCamera);
 
         /// <summary>품목이 속한 회사. 없으면 null.</summary>
         public CompanyDefinition GetCompanyOf(ItemDefinition item)

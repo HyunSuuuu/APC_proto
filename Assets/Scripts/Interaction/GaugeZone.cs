@@ -44,6 +44,9 @@ namespace APC.Interaction
 
         public void ResetGauge() => progress.Value = 0f;
 
+        /// <summary>게이지를 그 값으로 (세이브 불러오기, M31-9). 완료 처리는 하지 않는다.</summary>
+        protected void SetGauge(float value) => progress.Value = Mathf.Clamp01(value);
+
         /// <summary>다음 진행도를 계산한다. 구매 패드는 재화를 넣은 만큼만 진행하도록 덮어쓴다 (GDD 9.2).</summary>
         protected virtual float Advance(Interactor who, float current, float deltaTime) => current + deltaTime / duration;
 

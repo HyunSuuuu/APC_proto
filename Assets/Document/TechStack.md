@@ -190,6 +190,8 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 | `Group Module Children` (메뉴 `APC > Art`, M14-5) | 하차 · 상차 · 반품 모듈 `Content` 자식을 기능 묶음 빈 부모(`TruckDock` · `UnloadSpace` · `ReturnShelf` · `RepackOutputArea`)로 모은다. 규칙은 `ModuleGrouping.Rules`. 이미 묶였으면 그대로 |
 | `Background Layout` (메뉴 `APC > Art`, 2026-11-19) | 배경 모듈(`SiteLayout.background`) 배치 창. 팔레트 = `Prefabs/Modules/Background`의 프리팹(상자 안 세로 목록 · 스크롤, [팔레트 높이]로 조절 — 많아져도 창이 안 커짐), 칸 격자 왼클릭 = 놓기(같은 프리팹이면 90° 돌리기) · 오른클릭 = 지우기, 회색 = 부지 6 × 4(못 놓음), [부지 바깥 칸 수] 1~10. [씬 미리보기]를 켜면 편집 중 씬에 배경이 깔린다(저장 안 됨, Play · 창 닫기 때 지움 — 실제 배경은 실행 때 `SiteBackground`). 바뀐 값은 SiteLayout 에셋에 저장(Undo 됨) |
 | `Add Module Floor` (메뉴 `APC > Art`, M14-2) | 모든 모듈 프리팹 루트에 `ModuleFloor`를 붙인다. 바닥은 **모듈 프리팹을 열고 루트를 골라 인스펙터에서 칠한다**: 팔레트(바닥 타일 fbx) 고르고 칸 격자 왼쪽 클릭 · 끌기 = 칠하기, 오른쪽 클릭 = 90° 회전, [붓으로 전체 채우기] · [같은 종류 무작위 섞기](이름 끝 숫자만 다른 타일) · [다시 깔기]. 타일은 `FloorArt` 아래 `M_Prop` 재질로 깔리고 바닥면 y = −0.6(보통 타일 윗면 = 0, 연석 타일은 0.12 솟음, 2026-11-17), 회색 `Floor` 렌더러는 꺼진다(충돌체 그대로) |
+| `Bake Icons` (메뉴 `APC > Objects`, M31-4, 2026-11-30) | `ObjectCatalog` 오브젝트 프리팹을 비스듬히 위에서 찍어 `Assets/Art/Icons/Objects/{id}.png`(256 스프라이트, 바탕 = 상점 카드 크림색)로 굽고 목록 `icon`에 넣는다. 오브젝트를 더하거나 모양을 바꾸면 다시 실행 |
+| `Delete Save` (메뉴 `APC > Save`, M31-9, 2026-11-30) | 게임 세이브 파일(`persistentDataPath/save.json`)을 지운다. 에디터 Play도 세이브를 이어 하므로 처음 상태로 시험할 때 쓴다 (Play 중엔 디버그 패널 `세이브 지우고 다시 시작`) |
 
 **새 모듈 추가 절차**
 1. `APC > Module > New Module...` → 이름 · 크기 입력 → 생성

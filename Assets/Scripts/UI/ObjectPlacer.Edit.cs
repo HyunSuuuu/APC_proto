@@ -1,0 +1,481 @@
+using System.Collections;
+using System.Collections.Generic;
+using APC.Core;
+using APC.Data;
+using APC.Interaction;
+using APC.Logistics;
+using APC.Site;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace APC.UI
+{
+    /// <summary>
+    /// 오브젝트 배치 화면 — 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자 (M31-5 2단계, GDD 19b 2026-11-30).
+    /// 실제 오브젝트를 바로 움직인다(게임은 멈춤). 처음 건드릴 때 원래 자리를 `edits`에 남겨 3단계 [되돌리기] · [적용]이 쓴다.
+    /// 칸 = 1m(모듈 12 × 12), 오브젝트 뿌리 = 차지 칸 가운데, 앞(로컬 −z) `workRows`줄 = 작업 자리.
+    /// 못 놓음 = 모듈 밖 · 경계 넘음 · 허용 구역 아님 · 다른 오브젝트와 겹침 · 벨트 칸 · 오브젝트가 아닌 작업 존.
+    /// </summary>
+    public sealed partial class ObjectPlacer
+    {
+        [Header("고른 오브젝트 (2단계)")]
+        [SerializeField, Tooltip("고른 오브젝트 옆 [돌리기] [빼기] 묶음")] GameObject selectPanel;
+        [SerializeField] Button rotateButton;
+        [SerializeField] Button removeButton;
+        [SerializeField, Tooltip("고른 오브젝트 화면 위치에서 패널까지 (px)")] Vector2 selectPanelOffset = new(0f, 170f);
+        [SerializeField] Color okColor = new(0.25f, 0.9f, 0.35f, 0.55f);
+        [SerializeField] Color badColor = new(1f, 0.2f, 0.2f, 0.6f);
+        [SerializeField, Range(0f, 1f), Tooltip("작업 자리 칸 색 진하기 (오브젝트 칸 대비)")] float workAlpha = 0.45f;
+        [SerializeField] Color gridLineColor = new(1f, 1f, 1f, 0.35f);
+        [SerializeField, Range(0f, 0.3f), Tooltip("화면 가장자리 이만큼(비율) 안으로 끌면 카메라가 따라감")] float edgePan = 0.08f;
+        [SerializeField, Min(0f), Tooltip("가장자리 따라가기 속도 (px/초)")] float edgePanSpeed = 900f;
+        [SerializeField, Min(0), Tooltip("카드에서 꺼낼 때 화면 가운데에서 놓을 자리를 찾는 반경 (칸)")] int spotSearch = 8;
+
+        const float OverlayHeight = 0.06f;
+
+        /// <summary>이번 배치 화면에서 건드린 오브젝트의 원래 상태 (3단계 되돌리기 · 적용).</summary>
+        sealed class Edit
+        {
+            public PlacedObject obj;
+            public bool isNew;     // 보관함에서 꺼내 놓음
+            public int stage;      // 보관함 단계 (새것)
+            public Transform parent;
+            public Vector3 position;
+            public Quaternion rotation;
+            public bool removed;   // [빼기] 함 (원래 있던 것은 꺼 둠)
+        }
+
+        readonly List<Edit> edits = new();
+        PlacedObject selected;
+        bool draggingObject;
+        Vector3 dragOffset;
+        Vector3 lastValid; // 끄는 중 마지막으로 놓을 수 있던 자리 — 못 놓는 곳에서 떼면 여기로 (3단계: 못 놓는 배치는 미리 막음)
+        GameObject overlayRoot;
+        Mesh overlayMesh;
+        Material overlayMaterial;
+        readonly List<Vector3> verts = new();
+        readonly List<Color> colors = new();
+        readonly List<int> tris = new();
+
+        static ObjectCatalog Catalog => GameManager.Instance.Database.Objects;
+        static float CellSize => GameManager.Instance.Database.Site.CellSize;
+
+        void BeginEditing()
+        {
+            edits.Clear();
+            selected = null;
+            draggingObject = false;
+            overlayRoot = new GameObject("ObjectPlacerOverlay");
+            overlayMaterial = new Material(GameManager.Instance.Database.Logistics.BeltOverlayMaterial);
+            overlayRoot.AddComponent<MeshRenderer>().sharedMaterial = overlayMaterial;
+            overlayMesh = new Mesh();
+            overlayMesh.MarkDynamic();
+            overlayRoot.AddComponent<MeshFilter>().mesh = overlayMesh;
+            reachableBefore = ReachableZones();
+        }
+
+        void EndEditing()
+        {
+            Select(null);
+            draggingObject = false;
+            if (overlayRoot != null) Destroy(overlayRoot);
+            if (overlayMaterial != null) Destroy(overlayMaterial);
+            if (overlayMesh != null) Destroy(overlayMesh);
+            overlayRoot = null;
+        }
+
+        // ── 고르기 · 끌기 ─────────────────────────────────────
+
+        void Press(Vector2 screen)
+        {
+            if (!rig.ScreenToGround(screen, out var ground)) return;
+            var hit = PickAt(ground);
+            if (hit == null)
+            {
+                Select(null);
+                return;
+            }
+            Select(hit);
+            draggingObject = true;
+            dragOffset = hit.transform.position - ground;
+            dragOffset.y = 0f;
+            lastValid = hit.transform.position;
+            Remember(hit);
+        }
+
+        void DragTo(Vector2 screen)
+        {
+            if (selected == null) return;
+            EdgePan(screen);
+            if (!rig.ScreenToGround(screen, out var ground)) return;
+            var definition = Catalog.Get(selected.Id);
+            var size = RotatedSize(definition, selected.transform.eulerAngles.y);
+            var target = Snap(ground + dragOffset, size);
+            target.y = selected.transform.position.y;
+            selected.transform.position = target;
+            if (CanPlace(selected, target, selected.transform.eulerAngles.y, out _)) lastValid = target;
+        }
+
+        void EndDrag()
+        {
+            if (!draggingObject) return;
+            draggingObject = false;
+            if (selected == null) return;
+            var t = selected.transform;
+            var ok = CanPlace(selected, t.position, t.eulerAngles.y, out var why);
+            if (!ok) t.position = lastValid; // 못 놓는 자리 → 마지막으로 놓을 수 있던 자리
+            var module = ModuleAt(t.position);
+            if (module != null) t.SetParent(ContentOf(module), true); // 모듈을 옮기면 같이 감
+            Hint(ok ? "[적용]을 누르면 반영돼요" : $"{why} — 원래 자리로 돌렸어요");
+        }
+
+        /// <summary>끄는 손가락이 화면 가장자리면 그쪽으로 카메라를 민다.</summary>
+        void EdgePan(Vector2 screen)
+        {
+            var dir = Vector2.zero;
+            if (screen.x < Screen.width * edgePan) dir.x = -1f;
+            else if (screen.x > Screen.width * (1f - edgePan)) dir.x = 1f;
+            if (screen.y < Screen.height * edgePan) dir.y = -1f;
+            else if (screen.y > Screen.height * (1f - edgePan)) dir.y = 1f;
+            if (dir == Vector2.zero) return;
+            var center = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            rig.PanTopDown(center + dir * (edgePanSpeed * Time.unscaledDeltaTime), center);
+        }
+
+        /// <summary>그 바닥 지점을 차지 칸 안에 둔 오브젝트 (고른 것 먼저, 작은 것 먼저).</summary>
+        PlacedObject PickAt(Vector3 ground)
+        {
+            var point = new Vector2(ground.x, ground.z);
+            if (selected != null && FootprintOf(selected).Contains(point)) return selected;
+            PlacedObject best = null;
+            var bestArea = float.MaxValue;
+            foreach (var placed in PlacedObject.All)
+            {
+                var rect = FootprintOf(placed);
+                if (!rect.Contains(point) || rect.width * rect.height >= bestArea) continue;
+                best = placed;
+                bestArea = rect.width * rect.height;
+            }
+            return best;
+        }
+
+        void Select(PlacedObject obj)
+        {
+            selected = obj;
+            if (selectPanel == null) return;
+            selectPanel.SetActive(obj != null);
+            if (obj == null) return;
+            var definition = Catalog.Get(obj.Id);
+            removeButton.gameObject.SetActive(definition != null && !definition.required); // 필수는 뺄 수 없음
+        }
+
+        void PlaceSelectPanel()
+        {
+            if (selected == null || selectPanel == null || !selectPanel.activeSelf) return;
+            var screen = Camera.main.WorldToScreenPoint(selected.transform.position);
+            var canvas = selectPanel.GetComponentInParent<Canvas>();
+            var scale = canvas != null ? canvas.scaleFactor : 1f;
+            var rt = (RectTransform)selectPanel.transform;
+            rt.position = (Vector2)screen + selectPanelOffset * scale;
+        }
+
+        /// <summary>처음 건드릴 때 원래 자리를 남긴다.</summary>
+        void Remember(PlacedObject obj, bool isNew = false, int stage = 1)
+        {
+            foreach (var edit in edits)
+            {
+                if (edit.obj == obj) return;
+            }
+            edits.Add(new Edit
+            {
+                obj = obj, isNew = isNew, stage = stage,
+                parent = obj.transform.parent, position = obj.transform.position, rotation = obj.transform.rotation,
+            });
+        }
+
+        // ── 보관함에서 꺼내기 · 돌리기 · 빼기 ─────────────────────
+
+        void PickCard(string id, int stage)
+        {
+            var definition = Catalog.Get(id);
+            var inventory = GameManager.Instance.Objects;
+            if (definition == null || definition.prefab == null || inventory == null) return;
+            if (!rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center)) return;
+            if (!FindSpot(definition, center, out var position))
+            {
+                Hint($"화면 가운데 근처에 {definition.displayName}을(를) 놓을 자리가 없어요 — 놓을 구역으로 화면을 옮기세요");
+                return;
+            }
+            if (!inventory.Take(id, stage)) return;
+            var module = ModuleAt(position);
+            var go = Instantiate(definition.prefab, position, Quaternion.identity, module != null ? ContentOf(module) : null);
+            var placed = go.GetComponent<PlacedObject>();
+            Remember(placed, true, stage);
+            if (stage > 1 && go.TryGetComponent<Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, stage));
+            Select(placed);
+            Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
+        }
+
+        /// <summary>center에서 가까운 칸부터 (1m씩 바깥으로, 반경 spotSearch) 놓을 수 있는 자리를 찾는다.</summary>
+        bool FindSpot(ObjectDefinition definition, Vector3 center, out Vector3 spot)
+        {
+            var size = RotatedSize(definition, 0f);
+            var origin = Snap(center, size);
+            for (var r = 0; r <= spotSearch; r++)
+            {
+                for (var dx = -r; dx <= r; dx++)
+                {
+                    for (var dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
+                        spot = origin + new Vector3(dx, 0f, dz);
+                        if (CanPlaceAt(definition, null, spot, 0f, out _)) return true;
+                    }
+                }
+            }
+            spot = origin;
+            return false;
+        }
+
+        /// <summary>선반은 Start에서 1단계 용량으로 설정되므로 다음 프레임에 단계를 되살린다 (보관함에서 꺼낸 강화 선반).</summary>
+        static IEnumerator ApplyStage(Shelf shelf, int stage)
+        {
+            yield return null;
+            if (shelf == null) yield break;
+            shelf.Stage = stage;
+            shelf.SetCapacity(shelf.CapacityAt(stage));
+        }
+
+        void RotateSelected()
+        {
+            if (selected == null) return;
+            var t = selected.transform;
+            var yaw = Mathf.Round(t.eulerAngles.y / 90f) * 90f + 90f;
+            var position = Snap(t.position, RotatedSize(Catalog.Get(selected.Id), yaw)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
+            position.y = t.position.y;
+            if (!CanPlace(selected, position, yaw, out var why))
+            {
+                Hint($"돌리면 놓을 수 없어요 — {why}");
+                return;
+            }
+            Remember(selected);
+            t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            Hint("돌렸어요");
+        }
+
+        void RemoveSelected()
+        {
+            if (selected == null) return;
+            var definition = Catalog.Get(selected.Id);
+            if (definition == null || definition.required) return;
+            Remember(selected);
+            var boxes = (selected.TryGetComponent<Shelf>(out var shelf) ? shelf.Count.CurrentValue : 0)
+                + (selected.TryGetComponent<SharedStorage>(out var storage) ? storage.Count.CurrentValue : 0);
+            var stage = selected.Stage;
+            GameManager.Instance.Objects.Add(selected.Id, stage);
+            var edit = edits.Find(e => e.obj == selected);
+            if (edit.isNew)
+            {
+                edits.Remove(edit);
+                Destroy(selected.gameObject);
+            }
+            else
+            {
+                edit.removed = true;
+                selected.gameObject.SetActive(false);
+            }
+            Select(null);
+            Hint(boxes > 0 ? $"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요" : "보관함에 넣었어요");
+        }
+
+        // ── 칸 · 판정 ─────────────────────────────────────────
+
+        static Vector2Int RotatedSize(ObjectDefinition definition, float yaw)
+        {
+            if (definition == null) return Vector2Int.one;
+            var quarter = Mathf.RoundToInt(yaw / 90f) & 1;
+            return quarter == 1 ? new Vector2Int(definition.size.y, definition.size.x) : definition.size;
+        }
+
+        /// <summary>차지 칸 가운데를 1m 칸에 맞춘다 (홀수 칸 = 칸 가운데 .5, 짝수 칸 = 칸 경계).</summary>
+        static Vector3 Snap(Vector3 p, Vector2Int size)
+        {
+            float Axis(float v, int n) => (n & 1) == 1 ? Mathf.Floor(v) + 0.5f : Mathf.Round(v);
+            return new Vector3(Axis(p.x, size.x), 0f, Axis(p.z, size.y));
+        }
+
+        static Rect Footprint(Vector3 center, Vector2Int size) => new(center.x - size.x * 0.5f, center.z - size.y * 0.5f, size.x, size.y);
+
+        static Rect FootprintOf(PlacedObject placed) => Footprint(placed.transform.position, RotatedSize(Catalog.Get(placed.Id), placed.transform.eulerAngles.y));
+
+        static Rect Shrink(Rect r) => new(r.x + 0.05f, r.y + 0.05f, r.width - 0.1f, r.height - 0.1f);
+
+        /// <summary>그 지점이 든 열린 모듈. 없으면 null.</summary>
+        static SiteModule ModuleAt(Vector3 point)
+        {
+            var grid = SiteGrid.Instance;
+            if (grid == null) return null;
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.instance == null || !entry.instance.gameObject.activeInHierarchy) continue;
+                if (ModuleRect(entry.instance).Contains(new Vector2(point.x, point.z))) return entry.instance;
+            }
+            return null;
+        }
+
+        static Rect ModuleRect(SiteModule module)
+        {
+            var size = (Vector2)module.Size * CellSize;
+            if ((Mathf.RoundToInt(module.transform.eulerAngles.y / 90f) & 1) == 1) size = new Vector2(size.y, size.x);
+            var c = module.transform.position;
+            return new Rect(c.x - size.x * 0.5f, c.z - size.y * 0.5f, size.x, size.y);
+        }
+
+        static Transform ContentOf(SiteModule module)
+        {
+            var content = module.transform.Find("Content");
+            return content != null ? content : module.transform;
+        }
+
+        static string IdOf(SiteModule module)
+        {
+            foreach (var entry in SiteGrid.Instance.Entries)
+            {
+                if (entry.instance == module) return entry.id;
+            }
+            return "";
+        }
+
+        /// <summary>모듈의 구역 종류 (배치 id로, M31-5). shortcut: id 앞글자로 판단 — 구역 종류가 데이터에 생기면 바꾸기.</summary>
+        static ObjectZone ZoneOf(SiteModule module)
+        {
+            if (module.Kind == SiteModule.ModuleKind.Empty) return ObjectZone.Empty;
+            var id = IdOf(module);
+            if (id.StartsWith("In")) return ObjectZone.Inbound;
+            if (id.StartsWith("Out")) return ObjectZone.Outbound;
+            if (id.StartsWith("Scan")) return ObjectZone.Scan;
+            if (id.StartsWith("Store")) return ObjectZone.Storage;
+            if (id.StartsWith("Office") || id.StartsWith("Boss") || id.StartsWith("Hr")) return ObjectZone.Office;
+            if (id.StartsWith("Rest")) return ObjectZone.Rest;
+            if (id.StartsWith("Forklift")) return ObjectZone.Forklift;
+            return ObjectZone.Empty;
+        }
+
+        /// <summary>그 자리 · 방향에 놓을 수 있나. 안 되면 why에 이유.</summary>
+        bool CanPlace(PlacedObject obj, Vector3 center, float yaw, out string why) => CanPlaceAt(Catalog.Get(obj.Id), obj, center, yaw, out why);
+
+        /// <summary>definition을 그 자리 · 방향에 놓을 수 있나 (self = 옮기는 오브젝트 자신, 새로 놓을 땐 null).</summary>
+        static bool CanPlaceAt(ObjectDefinition definition, PlacedObject self, Vector3 center, float yaw, out string why)
+        {
+            var obj = self;
+            var rect = Footprint(center, RotatedSize(definition, yaw));
+            var module = ModuleAt(center);
+            if (module == null) { why = "열린 구역 안에 놓으세요"; return false; }
+            var moduleRect = ModuleRect(module);
+            if (rect.xMin < moduleRect.xMin - 0.01f || rect.xMax > moduleRect.xMax + 0.01f || rect.yMin < moduleRect.yMin - 0.01f || rect.yMax > moduleRect.yMax + 0.01f)
+            {
+                why = "구역 경계를 넘을 수 없어요";
+                return false;
+            }
+            if (definition != null && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
+            var inner = Shrink(rect);
+            foreach (var other in PlacedObject.All)
+            {
+                if (other == obj || !inner.Overlaps(FootprintOf(other))) continue;
+                why = "다른 오브젝트와 겹쳐요";
+                return false;
+            }
+            if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
+            foreach (var zone in InteractionZone.Active)
+            {
+                if (zone == null || !zone.isActiveAndEnabled || zone is PurchasePad || zone.GetComponentInParent<PlacedObject>() != null) continue;
+                if (!inner.Overlaps(zone.WorldRect)) continue;
+                why = "작업 자리를 막을 수 없어요";
+                return false;
+            }
+            why = null;
+            return true;
+        }
+
+        /// <summary>벨트 경로가 지나는 1m 칸과 겹치나 (경로를 0.25m씩 따라가며 칸을 본다).</summary>
+        static bool OverlapsBelt(Rect inner)
+        {
+            foreach (var belt in ConveyorBelt.All)
+            {
+                var points = belt.Points;
+                for (var i = 1; i < points.Count; i++)
+                {
+                    var a = points[i - 1];
+                    var b = points[i];
+                    var steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(a, b) / 0.25f));
+                    for (var s = 0; s <= steps; s++)
+                    {
+                        var p = Vector3.Lerp(a, b, (float)s / steps);
+                        var tile = new Rect(Mathf.Floor(p.x), Mathf.Floor(p.z), 1f, 1f);
+                        if (inner.Overlaps(tile)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // ── 격자 그리기 ────────────────────────────────────────
+
+        void DrawOverlay()
+        {
+            if (overlayMesh == null) return;
+            verts.Clear();
+            colors.Clear();
+            tris.Clear();
+            if (selected != null && selected.gameObject.activeInHierarchy)
+            {
+                var t = selected.transform;
+                var module = ModuleAt(t.position);
+                if (module != null)
+                {
+                    var m = ModuleRect(module);
+                    for (var x = 0; x <= Mathf.RoundToInt(m.width); x++) AddRect(new Vector2(m.xMin + x, m.center.y), new Vector2(0.04f, m.height), gridLineColor);
+                    for (var z = 0; z <= Mathf.RoundToInt(m.height); z++) AddRect(new Vector2(m.center.x, m.yMin + z), new Vector2(m.width, 0.04f), gridLineColor);
+                }
+                var definition = Catalog.Get(selected.Id);
+                var ok = CanPlace(selected, t.position, t.eulerAngles.y, out _);
+                var color = ok ? okColor : badColor;
+                var work = new Color(color.r, color.g, color.b, color.a * workAlpha);
+                var size = definition != null ? definition.size : Vector2Int.one;
+                var rows = definition != null ? definition.workRows : 0;
+                // 로컬 칸(가로 x, 앞뒤 z) → 월드: 앞(−z)부터 workRows줄이 작업 자리
+                for (var x = 0; x < size.x; x++)
+                {
+                    for (var z = 0; z < size.y; z++)
+                    {
+                        var local = new Vector3(x - (size.x - 1) * 0.5f, 0f, z - (size.y - 1) * 0.5f);
+                        var world = t.position + t.rotation * local;
+                        AddRect(new Vector2(world.x, world.z), new Vector2(0.92f, 0.92f), z < rows ? work : color);
+                    }
+                }
+            }
+            overlayMesh.Clear();
+            overlayMesh.SetVertices(verts);
+            overlayMesh.SetColors(colors);
+            overlayMesh.SetTriangles(tris, 0);
+        }
+
+        void AddRect(Vector2 center, Vector2 size, Color color)
+        {
+            var hx = size.x * 0.5f;
+            var hz = size.y * 0.5f;
+            var i = verts.Count;
+            verts.Add(new Vector3(center.x - hx, OverlayHeight, center.y - hz));
+            verts.Add(new Vector3(center.x - hx, OverlayHeight, center.y + hz));
+            verts.Add(new Vector3(center.x + hx, OverlayHeight, center.y + hz));
+            verts.Add(new Vector3(center.x + hx, OverlayHeight, center.y - hz));
+            for (var n = 0; n < 4; n++) colors.Add(color);
+            tris.Add(i);
+            tris.Add(i + 1);
+            tris.Add(i + 2);
+            tris.Add(i);
+            tris.Add(i + 2);
+            tris.Add(i + 3);
+        }
+    }
+}

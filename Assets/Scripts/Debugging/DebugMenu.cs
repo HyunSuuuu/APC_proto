@@ -179,6 +179,14 @@ namespace APC.Debugging
             }
             GUILayout.EndHorizontal();
             if (GUILayout.Button(gm.IsPaused ? "Resume" : "Pause", buttonStyle)) gm.SetPaused(!gm.IsPaused);
+            var save = GameSave.Instance; // 게임 세이브 (M31-9)
+            if (save != null)
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Save now", buttonStyle)) save.Save();
+                if (GUILayout.Button("세이브 지우고 다시 시작", buttonStyle)) save.DeleteAndRestart();
+                GUILayout.EndHorizontal();
+            }
             var tutorial = APC.UI.TutorialGuide.Instance; // 튜토리얼 (GDD 13)
             if (tutorial != null && tutorial.Running)
             {

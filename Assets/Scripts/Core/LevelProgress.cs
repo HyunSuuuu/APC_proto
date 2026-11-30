@@ -70,6 +70,13 @@ namespace APC.Core
             }
         }
 
+        /// <summary>세이브 불러오기 (M31-9): 레벨 · 이번 레벨 XP를 바로 넣는다. 레벨업 이벤트(배너)는 보내지 않는다 — Level을 구독한 해금은 그대로 따라온다.</summary>
+        public void Restore(int savedLevel, int savedXp)
+        {
+            xp.Value = Math.Max(0, savedXp);
+            level.Value = Math.Max(1, savedLevel);
+        }
+
         /// <summary>디버그용: 다음 레벨까지 남은 XP를 채운다.</summary>
         public void LevelUpNow() => AddXp(XpToNext - xp.Value);
 
