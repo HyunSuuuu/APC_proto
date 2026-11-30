@@ -54,6 +54,25 @@ namespace APC.Core
         }
 
         [Serializable]
+        sealed class StaffSave
+        {
+            public int role;
+            public APC.Data.StaffStats stats;
+            public bool costume;
+            public int shifts;
+            public float dayShare;
+            public float stress;
+        }
+
+        [Serializable]
+        sealed class CandidateSave
+        {
+            public int role;
+            public APC.Data.StaffStats stats;
+            public bool costume, free, hired;
+        }
+
+        [Serializable]
         sealed class Data
         {
             public int version;
@@ -71,6 +90,10 @@ namespace APC.Core
             public List<ModuleSave> modules;
             public List<ObjectSave> objects;
             public List<BeltSave> belts;
+            // 알바 · 강화 (3단계)
+            public List<StaffSave> staff;
+            public List<CandidateSave> candidates;
+            public int carryStep, speedStep, truckStep;
         }
 
         public static GameSave Instance { get; private set; }
@@ -103,7 +126,11 @@ namespace APC.Core
         IEnumerator Finish(Data data)
         {
             yield return null; // 다른 서비스 Start 뒤 (장 확장 발판 · 구역)
-            if (data != null) LoadStructure(data);
+            if (data != null)
+            {
+                LoadStructure(data);
+                LoadStaff(data); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
+            }
             ready = true;
             if (PartService.Instance != null)
                 PartService.Instance.Part.Skip(1).Subscribe(_ => Save()).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날)
@@ -132,6 +159,7 @@ namespace APC.Core
                 inventory = gm.Objects != null ? gm.Objects.Export() : null,
             };
             CaptureStructure(data);
+            CaptureStaff(data);
             try
             {
                 File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
@@ -193,6 +221,47 @@ namespace APC.Core
                     save.tableSides.Add(table.Side);
                 }
                 data.belts.Add(save);
+            }
+        }
+
+        static void CaptureStaff(Data data)
+        {
+            var upgrades = GameManager.Instance.Upgrades;
+            data.carryStep = upgrades.CarryStep.CurrentValue;
+            data.speedStep = upgrades.SpeedStep.CurrentValue;
+            data.truckStep = upgrades.TruckStep.CurrentValue;
+            var service = Staff.StaffService.Instance;
+            if (service == null) return;
+            data.staff = new List<StaffSave>();
+            foreach (var w in service.Workers)
+            {
+                if (w == null || w.Fired) continue;
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress });
+            }
+            data.candidates = new List<CandidateSave>();
+            foreach (var c in service.Candidates)
+                data.candidates.Add(new CandidateSave { role = (int)c.Role, stats = c.Stats, costume = c.Costume, free = c.Free, hired = c.Hired });
+        }
+
+        /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
+        static void LoadStaff(Data data)
+        {
+            GameManager.Instance.Upgrades.Restore(data.carryStep, data.speedStep, data.truckStep);
+            var service = Staff.StaffService.Instance;
+            if (service == null) return;
+            if (data.candidates != null && data.candidates.Count > 0)
+            {
+                var list = new List<Staff.StaffCandidate>();
+                foreach (var c in data.candidates)
+                    list.Add(new Staff.StaffCandidate((APC.Data.StaffRole)c.role, c.stats, c.costume, c.free) { Hired = c.hired });
+                service.RestoreCandidates(list);
+            }
+            if (data.staff == null) return;
+            var part = PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
+            foreach (var s in data.staff)
+            {
+                var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
+                if (worker != null) worker.RestoreState(s.shifts, s.dayShare, s.stress, part);
             }
         }
 

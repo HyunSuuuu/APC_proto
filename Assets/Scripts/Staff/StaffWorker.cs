@@ -409,6 +409,15 @@ namespace APC.Staff
         /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
         public bool Dragged { get; private set; }
 
+        /// <summary>세이브 불러오기 (M31-9): 근무 파트 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트가 근무가 아니면 퇴근 상태로.</summary>
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int part)
+        {
+            Shifts = shifts;
+            DayShare = dayShare;
+            stress = Mathf.Clamp(savedStress, 0f, StressMax);
+            if (part >= 1 && (shifts & (1 << (part - 1))) == 0) SetOffDuty(true);
+        }
+
         /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
         public void Replan()
         {

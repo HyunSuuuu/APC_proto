@@ -91,6 +91,14 @@ namespace APC.Core
             _ => speedStep,
         };
 
+        /// <summary>세이브 불러오기 (M31-9): 적재 · 이동 속도 · 트럭 단계를 바로 넣는다 (돈 · 연출 없음).</summary>
+        public void Restore(int carry, int speed, int truck)
+        {
+            carryStep.Value = System.Math.Max(0, carry);
+            speedStep.Value = System.Math.Max(0, speed);
+            truckStep.Value = System.Math.Max(0, truck);
+        }
+
         public void Dispose()
         {
             carryStep.Dispose();
