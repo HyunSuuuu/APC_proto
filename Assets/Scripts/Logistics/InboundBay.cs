@@ -48,6 +48,9 @@ namespace APC.Logistics
         /// <summary>켜진 하차 칸 전부 (남은 시간 보너스 판단, M17-3).</summary>
         public static IReadOnlyList<InboundBay> All => Registered;
 
+        /// <summary>주차 위치 · 방향 (앞 = 바깥쪽). 밤 문 빛(DayLighting)이 문 자리를 잰다.</summary>
+        public Transform ParkPoint => parkPoint;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
