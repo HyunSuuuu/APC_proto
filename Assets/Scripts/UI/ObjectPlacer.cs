@@ -22,7 +22,7 @@ namespace APC.UI
         public static ObjectPlacer Instance { get; private set; }
 
         [SerializeField, Tooltip("위 버튼 줄 · 아래 카드 줄 묶음 (꺼진 채)")] GameObject ui;
-        [SerializeField, Tooltip("[구역 | 오브젝트] 알약형 세그먼트 토글")] PlacementModeToggle placementToggle;
+        [SerializeField, Tooltip("[구역 배치] → 오브젝트 배치 종료 후 구역 배치 팝업으로")] Button zoneButton;
         [SerializeField] Button undoButton;
         [SerializeField] Button applyButton;
         [SerializeField] Button closeButton;
@@ -70,7 +70,7 @@ namespace APC.UI
         void Awake()
         {
             Instance = this;
-            if (placementToggle != null) placementToggle.OnModeRequested += OnPlacementToggleRequested;
+            if (zoneButton != null) zoneButton.onClick.AddListener(() => ConfirmLeave(ToZones));
             closeButton.onClick.AddListener(() => ConfirmLeave(End));
             undoButton.onClick.AddListener(Revert);
             applyButton.onClick.AddListener(Apply);
@@ -125,7 +125,6 @@ namespace APC.UI
             rig.BeginTopDown(ZoneBounds(center), config.MoveDuration, config.Pitch, config.Yaw);
 
             ui.SetActive(true);
-            if (placementToggle != null) placementToggle.SetMode(PlacementModeToggle.Mode.Object, true);
             BeginEditing();
             var inventory = GameManager.Instance.Objects;
             inventorySub = inventory?.Changed.Subscribe(_ => BuildCards());
@@ -152,16 +151,7 @@ namespace APC.UI
             GameManager.Instance.ClosePopup();
         }
 
-        void OnPlacementToggleRequested(PlacementModeToggle.Mode mode)
-        {
-            if (mode != PlacementModeToggle.Mode.Zone) return;
-            ConfirmLeave(ToZones, () =>
-            {
-                if (placementToggle != null) placementToggle.SetMode(PlacementModeToggle.Mode.Object, false);
-            });
-        }
-
-        /// <summary>[구역] — 칸 지도(구역 배치) 팝업으로.</summary>
+        /// <summary>[구역 배치] — 칸 지도(구역 배치) 팝업으로.</summary>
         void ToZones()
         {
             End();
