@@ -29,13 +29,15 @@ namespace APC.UI
 
         [Header("모양 · 애니메이션")]
         [SerializeField, Min(0f)] float padding = 4f;
-        [SerializeField, Min(0f)] float switchDelay = 0.16f;
+        [SerializeField, Min(0f)] float switchDelay = 0.08f;
         [SerializeField] Color activeTextColor = new(0.23f, 0.15f, 0.07f);
         [SerializeField] Color inactiveTextColor = new(0.48f, 0.36f, 0.24f);
 
         public event Action<Mode> OnModeRequested;
+        public event Action<bool> OnSelectionChanged;
 
         public Mode CurrentMode => currentMode;
+        public bool IsLeft => currentMode == Mode.Zone;
 
         Mode currentMode = Mode.Zone;
         bool initialized;
@@ -60,7 +62,7 @@ namespace APC.UI
 
         void OnRectTransformDimensionsChange()
         {
-            if (!initialized || liquidSeq != null && liquidSeq.IsActive() && liquidSeq.IsPlaying()) return;
+            if (!initialized || (liquidSeq != null && liquidSeq.IsActive() && liquidSeq.IsPlaying())) return;
             SyncGeometry();
         }
 
@@ -72,6 +74,16 @@ namespace APC.UI
             if (zoneButton != null) zoneButton.onClick.AddListener(() => Select(Mode.Zone));
             if (objectButton != null) objectButton.onClick.AddListener(() => Select(Mode.Object));
         }
+
+        /// <summary>왼쪽/오른쪽 라벨 문구를 바꾼다 (예: "기능" / "꾸미기").</summary>
+        public void SetLabels(string left, string right)
+        {
+            if (zoneLabel != null) zoneLabel.text = left;
+            if (objectLabel != null) objectLabel.text = right;
+        }
+
+        /// <summary>범용 좌/우 선택 API (left=true면 왼쪽, false면 오른쪽).</summary>
+        public void SelectLeft(bool left, bool instant) => SetMode(left ? Mode.Zone : Mode.Object, instant);
 
         /// <summary>외부에서 현재 모드를 맞추거나 확인창 취소 시 원래 위치로 복원한다.</summary>
         public void SetMode(Mode mode, bool instant)
@@ -94,15 +106,22 @@ namespace APC.UI
             if (isSwitching || target == currentMode) return;
             EnsureInit();
             KillTweens();
-            isSwitching = true;
             currentMode = target;
             SyncGeometrySizeOnly();
             PlayLiquid(target);
+            if (switchDelay <= 0f)
+            {
+                OnModeRequested?.Invoke(target);
+                OnSelectionChanged?.Invoke(target == Mode.Zone);
+                return;
+            }
+            isSwitching = true;
             delayTween = DOVirtual.DelayedCall(switchDelay, () =>
                 {
                     delayTween = null;
                     isSwitching = false;
                     OnModeRequested?.Invoke(target);
+                    OnSelectionChanged?.Invoke(target == Mode.Zone);
                 })
                 .SetUpdate(true)
                 .SetLink(gameObject);
@@ -114,9 +133,9 @@ namespace APC.UI
             var targetX = TargetX(mode);
             thumb.localScale = Vector3.one;
             liquidSeq = DOTween.Sequence().SetUpdate(true).SetLink(gameObject);
-            liquidSeq.Append(thumb.DOAnchorPosX(targetX, 0.26f).SetEase(Ease.OutBack, 1.25f));
-            liquidSeq.Join(thumb.DOScale(new Vector3(1.25f, 0.84f, 1f), 0.11f).SetEase(Ease.OutQuad));
-            liquidSeq.Insert(0.11f, thumb.DOScale(Vector3.one, 0.17f).SetEase(Ease.OutElastic, 1.1f));
+            liquidSeq.Append(thumb.DOAnchorPosX(targetX, 0.22f).SetEase(Ease.OutCubic));
+            liquidSeq.Join(thumb.DOScale(new Vector3(1.38f, 0.80f, 1f), 0.10f).SetEase(Ease.OutQuad));
+            liquidSeq.Insert(0.16f, thumb.DOScale(Vector3.one, 0.22f).SetEase(Ease.OutBack, 2.2f));
 
             if (zoneLabel != null)
                 zoneLabel.DOColor(mode == Mode.Zone ? activeTextColor : inactiveTextColor, 0.18f).SetUpdate(true).SetLink(gameObject);
