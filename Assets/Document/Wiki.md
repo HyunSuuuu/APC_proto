@@ -2293,9 +2293,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
 
-- **역할**: 사무실 컴퓨터 `설비` 탭 페이지 (GDD 7.3, M16-3 → **M31-2 2026-11-30: 놓인 선반마다 한 줄**): `색 선반 번호` · `N단계 용량 → N+1단계 용량` · 버튼(`₩비용` / `최대`). 레벨 제한 · XP 없음, 지갑 돈만.
+- **역할**: 사무실 컴퓨터 `설비` 탭 = **선반별 강화** (GDD 7.3 · 19b, **M31-7 2026-11-30: 선반 카드 격자** — 옛 M31-2 줄 목록 · M16-3 모듈 단위). 놓인 선반마다 카드 한 장, 위 색 필터 [전체 · 갈색 · 초록 · 파랑 · 보라](`filterButtons` ↔ `filterIds` 오브젝트 id). 레벨 제한 · XP 없음, 지갑 돈만.
 
-- **동작**: 탭이 켜질 때마다(`OnEnable`) `rowTemplate`(자식 Box(둥근 테두리 칸, 2026-11-20) · Name · Value · Buy, 스탯 탭 줄 복제)을 `rowSpacing` 104 간격으로 복제해 다시 만든다. 지갑이 바뀌면 다시 그림. 사면 `Wallet.TrySpend` → `Warehouse.RaiseShelfStage(shelf)` → 줄이 튐. 비용 = `EconomyConfig.shelfStageCosts`(150 · 300, 단계 수 = 길이 + 1). 선반이 없으면 `emptyLabel`. **shortcut**: 선반이 많으면 줄이 패널 밖으로 넘침 — 고르기 · 스크롤은 M31-7.
+- **동작**: 탭이 켜질 때 · 필터를 바꿀 때 `cardTemplate`(구매 페이지 카드 복제: Frame · Icon · Name · Info · Owned · Buy)을 다시 만든다. Name = `보관 구역 N · 색 M번`(N = SiteGrid 배치 순서 중 선반이 있는 모듈, M = 그 모듈 안 같은 색 순서), Info = `상자 6 → 8` / `상자 12개 (최대)`, Owned = `N단계 · 상자 지금/용량`, Frame 색 = `stageColors`(흰 · 동 · 은 · 금 — ObjectPlacer 보관함 카드와 같게). 사면 `Wallet.TrySpend` → `Warehouse.RaiseShelfStage(shelf)` → 카드 튐. 비용 = `EconomyConfig.shelfStageCosts` **150 · 300 · 600**(4단계, 단계 수 = 길이 + 1). 선반이 없으면 `emptyLabel`.
+
+- **연결**: 씬 `FacilityPage`(가로 · 세로) = `ObjectPage` 복제(하위 탭 → 색 필터 5개, `Empty` = 옛 페이지 `Label` 복제). 옛 `FacilityPage`(줄 템플릿)는 지움.
 
 - **주의**: 씬 `ContractPopup`의 `FacilityPage`에 MCP로 붙였다 — Build Site 빌더에는 없다.
 
