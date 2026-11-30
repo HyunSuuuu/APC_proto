@@ -49,7 +49,7 @@ namespace APC.Staff
     }
 
     /// <summary>고용할 수 없는 이유.</summary>
-    public enum HireBlock { None, Hired, MaxStaff, Cash, Bankrupt }
+    public enum HireBlock { None, Hired, MaxStaff, Cash }
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
@@ -91,10 +91,9 @@ namespace APC.Staff
         /// <summary>지금 수동 [새로고침] 가격.</summary>
         public int ManualRefreshCost => GameManager.Instance.Database.Staff.GetManualRefreshCost(manualRefreshes);
 
-        /// <summary>고용 탭 [새로고침]: 가격을 내고 후보를 새로 뽑는다. 파산 중이거나 돈이 모자라면 false (M23-3).</summary>
+        /// <summary>고용 탭 [새로고침]: 가격을 내고 후보를 새로 뽑는다. 돈이 모자라면 false (M23-3).</summary>
         public bool TryManualRefresh()
         {
-            if (PartService.Instance != null && PartService.Instance.IsBankrupt.CurrentValue) return false;
             if (!GameManager.Instance.Wallet.TrySpend(ManualRefreshCost)) return false;
             manualRefreshes++;
             RefreshCandidates();
@@ -175,7 +174,6 @@ namespace APC.Staff
         public HireBlock GetBlock(StaffCandidate candidate)
         {
             if (candidate.Hired) return HireBlock.Hired;
-            if (PartService.Instance != null && PartService.Instance.IsBankrupt.CurrentValue) return HireBlock.Bankrupt;
             if (workers.Count >= MaxStaff) return HireBlock.MaxStaff;
             return GameManager.Instance.Wallet.Cash.CurrentValue < GetHireCost(candidate) ? HireBlock.Cash : HireBlock.None;
         }
@@ -248,25 +246,6 @@ namespace APC.Staff
             if (worker != null) worker.Fire(); // Remove가 명단에서 뺀다
         }
 
-        /// <summary>파산 시 고용된 모든 알바(퇴사 이동 중인 알바 포함)를 즉시 퇴사시키고 화물 · 예약을 정리한다.</summary>
-        public void DismissAllForBankruptcy()
-        {
-            var hadWorkers = workers.Count > 0;
-            for (var i = workers.Count - 1; i >= 0; i--)
-            {
-                var worker = workers[i];
-                workers.RemoveAt(i);
-                if (worker != null) worker.DismissImmediately();
-            }
-            for (var i = StaffWorker.All.Count - 1; i >= 0; i--)
-            {
-                if (i >= StaffWorker.All.Count) continue;
-                var worker = StaffWorker.All[i];
-                if (worker != null) worker.DismissImmediately();
-            }
-            if (hadWorkers) workersChanged.OnNext(Unit.Default);
-        }
-
         /// <summary>이번 파트 시급 (고용한 파트는 남은 시간 비율만큼, 올림).</summary>
         public int GetPartWage(StaffWorker worker)
             => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.PartShare);
@@ -278,10 +257,8 @@ namespace APC.Staff
         public WagePlan PlanWages(int available)
         {
             var plan = new WagePlan();
-            for (var i = 0; i < workers.Count; i++)
+            foreach (var worker in workers)
             {
-                var worker = workers[i];
-                if (worker == null) continue;
                 var wage = GetPartWage(worker);
                 var due = worker.Owed + wage;
                 if (due <= available)
@@ -299,26 +276,19 @@ namespace APC.Staff
         /// <summary>정산 [확인]: 받은 알바는 밀린 시급을 지우고, 못 받은 알바는 미지급(₩), 두 번째면 퇴사. 남은 알바는 다음 파트 시급 비율 1.</summary>
         public void ApplyWages(WagePlan plan)
         {
-            if (plan == null) return;
-            for (var i = 0; i < plan.PaidWorkers.Count; i++)
+            foreach (var worker in plan.PaidWorkers)
             {
-                var worker = plan.PaidWorkers[i];
                 if (worker != null) worker.SetOwed(0);
             }
-            for (var i = 0; i < plan.Unpaid.Count; i++)
+            foreach (var (worker, owed) in plan.Unpaid)
             {
-                var (worker, owed) = plan.Unpaid[i];
                 if (worker != null) worker.SetOwed(owed);
             }
-            for (var i = 0; i < plan.Quitting.Count; i++)
+            foreach (var worker in plan.Quitting)
             {
-                var worker = plan.Quitting[i];
                 if (worker != null) worker.Quit();
             }
-            for (var i = 0; i < workers.Count; i++)
-            {
-                if (workers[i] != null) workers[i].PartShare = 1f;
-            }
+            foreach (var worker in workers) worker.PartShare = 1f;
             workersChanged.OnNext(Unit.Default);
         }
 

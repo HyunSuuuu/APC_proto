@@ -44,9 +44,8 @@ namespace APC.UI
         [SerializeField] TMP_Text sheetTitle;
         [SerializeField] TMP_Text sheetDesc;
 
-        // 실행 중 ContractPopup이 화면마다 기억하는 값 (씬에 칠한 탭 색 · 가로 탭 자리 · 세로 탭 캔버스)
+        // 실행 중 ContractPopup이 화면마다 기억하는 값 (씬에 칠한 탭 색 · 가로 탭 자리)
         internal Color[] TabColors;
-        internal Canvas[] TabCanvases;
         internal float[] TabY;
         internal float TabX;
 
