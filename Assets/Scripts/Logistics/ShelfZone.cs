@@ -121,7 +121,7 @@ namespace APC.Logistics
                 progress += Time.deltaTime / config.InspectSecondsPerBox;
                 if (progress >= 1f)
                 {
-                    shelf.InspectNext();
+                    if (shelf.InspectNext()) who.NotifyWork(1); // 스트레스 (M27-2)
                     progress = 0f;
                 }
                 inspectProgress[who] = progress;

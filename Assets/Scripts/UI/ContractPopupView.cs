@@ -30,6 +30,7 @@ namespace APC.UI
         [SerializeField] GameObject upgradePage;
         [SerializeField, Tooltip("모듈 재배치 미니맵 (GDD 4.4)")] ModulePanel modulePage;
         [SerializeField] GameObject facilityPage;
+        [SerializeField, Tooltip("구역 구매 (M28-2) — B책상 `구역` 탭 (옛 `모듈` 탭 자리)")] GameObject zoneShopPage;
         [SerializeField] GameObject truckPage;
         [SerializeField] GameObject beltPage;
         [SerializeField, Tooltip("벨트 탭 [설치] → 팝업 닫고 설치 상태 (BeltPlacer)")] Button beltInstallButton;
@@ -64,6 +65,7 @@ namespace APC.UI
         public GameObject UpgradePage => upgradePage;
         public ModulePanel ModulePage => modulePage;
         public GameObject FacilityPage => facilityPage;
+        public GameObject ZoneShopPage => zoneShopPage;
         public GameObject TruckPage => truckPage;
         public GameObject BeltPage => beltPage;
         public Button BeltInstallButton => beltInstallButton;

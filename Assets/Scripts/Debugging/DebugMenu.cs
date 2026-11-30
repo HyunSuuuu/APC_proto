@@ -318,17 +318,16 @@ namespace APC.Debugging
         static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
         readonly bool[] stressPick = { true, true, true, true, true, false }; // StressRoles와 같은 길이. 기본 = 하차 · 스캔 · 운반 · 검수 · 상차 (지게차는 D보관을 지어야 일함)
 
-        /// <summary>파트 테스트: 남은 시간 · 출발 대수, 파트 즉시 종료 (정산 팝업).</summary>
+        /// <summary>파트 테스트: 일차 · 남은 시간 · 밀린 공과금, 파트 즉시 종료 (새벽이면 영수증).</summary>
         void DrawPart()
         {
             var parts = APC.Economy.PartService.Instance;
             if (parts == null) return;
 
             Header("Part");
-            GUILayout.Label($"Part {parts.Part.CurrentValue}   {parts.Remaining.CurrentValue:0}s{(parts.BonusDraining ? "  bonus" : "")}", labelStyle);
+            GUILayout.Label($"Day {parts.Day}  Part {parts.Part.CurrentValue}   {parts.Remaining.CurrentValue:0}s   밀림 {parts.Arrears:N0}{(parts.Bankrupt ? "  파산" : "")}", labelStyle);
             GUI.enabled = parts.IsRunning;
             if (GUILayout.Button("End Part", buttonStyle)) parts.EndPart();
-            if (GUILayout.Button("Time bonus", buttonStyle)) parts.StartBonusDrain(); // 할 일이 없을 때처럼 남은 시간 → 보너스 (M17-3)
             GUI.enabled = true;
         }
 
@@ -361,6 +360,13 @@ namespace APC.Debugging
             }
 
             Header("Unlock");
+            var expansion = SiteExpansion.Instance; // 장 확장 (M28-1)
+            if (expansion != null)
+            {
+                GUI.enabled = !expansion.IsMaxStage;
+                if (GUILayout.Button(expansion.IsMaxStage ? $"Stage {expansion.Stage.CurrentValue} (max)" : $"Expand → stage {expansion.Stage.CurrentValue + 1}", buttonStyle)) expansion.Expand();
+                GUI.enabled = true;
+            }
             GUI.enabled = next != null;
             if (GUILayout.Button(next != null ? $"Unlock {next} (Lv.{nextLevel})" : "All unlocked", buttonStyle)) grid.Unlock(next);
             GUI.enabled = true;

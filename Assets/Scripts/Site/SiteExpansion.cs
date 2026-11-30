@@ -1,0 +1,214 @@
+using System.Collections.Generic;
+using APC.Core;
+using APC.Data;
+using R3;
+using UnityEngine;
+
+namespace APC.Site
+{
+    /// <summary>
+    /// 장 확장 (M28-1, 기획 발표 PPT 지역 1): 1장 3×3에서 시작해 장마다 한 줄씩 넓어진다 (SiteLayout.Stages).
+    /// 다음 장 = ① 누적 번 돈(LevelProgress.TotalXp) ≥ 그 장의 earnedRequired + ② 사장실 저금통(발판)에 확장 비용을 다 넣음.
+    /// 돈은 나눠서 · 미리 넣어도 된다 — 다 넣었는데 누적 금액이 모자라면 발판이 99%에서 기다린다 (ExpansionPad.FinishGate).
+    /// 넓어지면: 그 장의 빈 공간 칸(SiteLayout `stage`)이 열리고, 넓어진 쪽 가장자리에서 바깥을 보던 하차 · 상차 구역은 새 가장자리로 한 칸 밀린다
+    /// (PPT '상차 구역은 이 줄로 내려간다'), 배경(도로 · 주차장)을 다시 깐다.
+    /// 저금통 발판은 사무실(사장실) 저금통 옆에 놓는다. SiteGrid 오브젝트에 붙는다.
+    /// </summary>
+    public sealed class SiteExpansion : MonoBehaviour
+    {
+        [SerializeField, Tooltip("저금통 발판 위치: 사무실 저금통(PiggyBankView)에서 (m, 월드)")] Vector3 padOffset = new(0f, 0f, -2.2f);
+
+        public static SiteExpansion Instance { get; private set; }
+
+        readonly ReactiveProperty<int> stage = new(1);
+        SiteGrid grid;
+        SiteLayout layout;
+        ExpansionPad pad;
+
+        /// <summary>지금 장 (1부터).</summary>
+        public ReadOnlyReactiveProperty<int> Stage => stage;
+
+        /// <summary>마지막 장인가.</summary>
+        public bool IsMaxStage => stage.Value >= layout.Stages.Count;
+
+        /// <summary>다음 장 조건 (마지막 장이면 default).</summary>
+        public SiteLayout.Stage NextStage => IsMaxStage ? default : layout.Stages[stage.Value];
+
+        /// <summary>저금통 발판 (넣은 돈 = Paid). 마지막 장이면 null.</summary>
+        public ExpansionPad Pad => pad;
+
+        /// <summary>누적 금액 조건이 됐나.</summary>
+        public bool EarnedReady => !IsMaxStage && GameManager.Instance.Level.TotalXp >= NextStage.earnedRequired;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Instance = null;
+
+        // ── 구역 구매 (M28-2): 컴퓨터 `구역` 탭에서 사면 보관함 → HUD 배치에서 놓을 때 지어진다 ──
+        readonly HashSet<string> owned = new();
+        readonly Subject<Unit> shopChanged = new();
+
+        /// <summary>산 구역 · 보관함이 바뀌었다 (구역 탭 · 배치 화면이 다시 그린다).</summary>
+        public Observable<Unit> OnShopChanged => shopChanged;
+
+        /// <summary>파는 구역 = 시작 세트 · 빈 공간이 아닌 배치 (PPT 레벨표 항목, 각각 한 번).</summary>
+        public IEnumerable<SiteLayout.ModulePlacement> Catalog
+        {
+            get
+            {
+                foreach (var placement in layout.Modules)
+                {
+                    if (placement.isStartArea || placement.IsLinked || placement.module == null || placement.module.Kind == SiteModule.ModuleKind.Empty) continue;
+                    yield return placement;
+                }
+            }
+        }
+
+        /// <summary>샀는가 (보관함에 있거나 이미 놓음).</summary>
+        public bool Owns(string id) => owned.Contains(id) || grid.IsUnlocked(id);
+
+        /// <summary>보관함 = 샀지만 아직 안 놓은 구역 id (산 순서).</summary>
+        public List<string> Inventory()
+        {
+            var list = new List<string>();
+            foreach (var placement in Catalog)
+            {
+                if (owned.Contains(placement.id) && !grid.IsUnlocked(placement.id)) list.Add(placement.id);
+            }
+            return list;
+        }
+
+        /// <summary>산다: 레벨이 되고 · 안 샀고 · 돈이 있으면 지갑에서 빼고 보관함에. 실패하면 false.</summary>
+        public bool Buy(string id)
+        {
+            if (Owns(id) || !layout.TryGetPlacement(id, out var placement)) return false;
+            if (GameManager.Instance.Level.Level.CurrentValue < placement.unlockLevel) return false;
+            if (!GameManager.Instance.Wallet.TrySpend(placement.cost)) return false;
+            owned.Add(id);
+            shopChanged.OnNext(Unit.Default);
+            return true;
+        }
+
+        // ── 지게차 (M28-5): 지게차 구역을 놓은 뒤 `구역` 탭에서 산다. 대수 = 지게차 알바 자리 수 ──
+        /// <summary>지게차 구역 배치 id.</summary>
+        public const string ForkliftZoneId = "ForkliftZone";
+        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 500;
+        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 4;
+
+        /// <summary>가진 지게차 대수.</summary>
+        public int Forklifts { get; private set; }
+        public int ForkliftCost => forkliftCost;
+        public int ForkliftMax => forkliftMax;
+
+        /// <summary>지게차를 살 수 있는 상태인가 (지게차 구역을 놓았고 최대가 아님).</summary>
+        public bool CanBuyForklift => grid.IsUnlocked(ForkliftZoneId) && Forklifts < forkliftMax;
+
+        /// <summary>지게차 1대를 산다. 실패하면 false.</summary>
+        public bool BuyForklift()
+        {
+            if (!CanBuyForklift || !GameManager.Instance.Wallet.TrySpend(forkliftCost)) return false;
+            Forklifts++;
+            shopChanged.OnNext(Unit.Default);
+            return true;
+        }
+
+        /// <summary>보관함 구역을 지었다 (배치 [적용] 뒤 SiteGrid.Place가 성공하면).</summary>
+        public void NotifyPlaced() => shopChanged.OnNext(Unit.Default);
+
+        void Awake()
+        {
+            Instance = this;
+            grid = GetComponent<SiteGrid>();
+            layout = GameManager.Instance.Database.Site;
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            stage.Dispose();
+            shopChanged.Dispose();
+        }
+
+        void Start()
+        {
+            if (layout.Stages.Count == 0) return;
+            SpawnPad();
+        }
+
+        void Update()
+        {
+            if (pad == null) return;
+            var next = NextStage;
+            var earned = GameManager.Instance.Level.TotalXp;
+            pad.Retitle(EarnedReady ? $"{stage.Value + 1}장 확장" : $"{stage.Value + 1}장 확장\n<size=70%>누적 ₩{earned:N0} / ₩{next.earnedRequired:N0}</size>");
+        }
+
+        void SpawnPad()
+        {
+            if (IsMaxStage) return;
+            var unlocker = GetComponent<SiteUnlocker>();
+            var piggy = FindFirstObjectByType<Economy.PiggyBankView>();
+            if (unlocker == null || unlocker.PadPrefab == null || piggy == null)
+            {
+                Debug.LogWarning("[SiteExpansion] 발판 프리팹이나 사무실 저금통이 없어 장 확장 발판을 놓지 못했습니다.", this);
+                return;
+            }
+            var position = piggy.transform.position + padOffset;
+            position.y = 0f;
+            pad = Instantiate(unlocker.PadPrefab, position, Quaternion.identity, transform);
+            pad.name = $"StagePad_{stage.Value + 1}";
+            pad.Setup(null, $"{stage.Value + 1}장 확장", NextStage.cost);
+            pad.FinishGate = () => EarnedReady;
+            pad.Purchased += Expand;
+            FacilityPop.Play(pad.transform);
+        }
+
+        /// <summary>다음 장으로 넓힌다 (발판 완료 · 디버그).</summary>
+        public void Expand()
+        {
+            if (IsMaxStage) return;
+            if (pad != null && pad.enabled) Destroy(pad.gameObject); // 디버그로 부르면 발판을 치운다
+            pad = null;
+
+            var before = layout.Stages[stage.Value - 1].size;
+            stage.Value++;
+            var after = layout.Stages[stage.Value - 1].size;
+
+            foreach (var placement in layout.Modules)
+            {
+                if (placement.stage == stage.Value) grid.Unlock(placement.id);
+            }
+            ShiftEdgeLots(before, after);
+            var background = GetComponent<SiteBackground>();
+            if (background != null) background.Rebuild();
+            SpawnPad();
+        }
+
+        /// <summary>
+        /// 넓어진 쪽(오른쪽 · 아래) 옛 가장자리에서 바깥을 보던 하차 · 상차 구역을 새 가장자리 칸(빈 공간)과 맞바꾼다.
+        /// 회전: 로컬 −x = 주차장 쪽 — 180 = 동(오른쪽), 270 = 남(아래).
+        /// </summary>
+        void ShiftEdgeLots(Vector2Int before, Vector2Int after)
+        {
+            var arrangement = new Dictionary<SiteModule, (Vector2Int cell, int yaw)>();
+            var right = after.x > before.x;
+            var down = after.y > before.y;
+            if (!right && !down) return;
+            var facing = right ? 180 : 270;
+            var step = right ? Vector2Int.right : Vector2Int.up; // 칸 y = 행 (아래로 늘어남)
+            foreach (var entry in grid.Entries)
+            {
+                var module = entry.instance;
+                if (module == null || !module.gameObject.activeSelf || module.Kind == SiteModule.ModuleKind.Empty) continue;
+                if (SiteGrid.YawOf(module) != facing || module.GetComponentInChildren<Logistics.InboundBay>(true) == null && module.GetComponentInChildren<Logistics.OutboundBay>(true) == null) continue;
+                var cell = grid.WorldToCell(module.transform.position);
+                if (right ? cell.x != before.x : cell.y != before.y) continue;
+                var target = cell + step;
+                var empty = grid.ModuleAt(target);
+                if (empty == null || empty.Kind != SiteModule.ModuleKind.Empty) continue;
+                arrangement[module] = (target, facing);
+                arrangement[empty] = (cell, SiteGrid.YawOf(empty));
+            }
+            if (arrangement.Count > 0) grid.ApplyArrangement(arrangement);
+        }
+    }
+}

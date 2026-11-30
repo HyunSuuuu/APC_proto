@@ -1,3 +1,4 @@
+using APC.Ads;
 using APC.Core;
 using APC.Economy;
 using APC.Staff;
@@ -10,6 +11,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 계약 PC 팝업의 고용 탭 (GDD 11.1). 후보 카드 3장 + 오른쪽 위 다음 교체까지 남은 시간 · [새로고침](유료 ₩가격, M23-3).
+    /// 파산 중이고 오늘 구제 광고를 아직 쓰지 않았으면 새로고침 버튼 자리에 [광고: 긴급 구제] 버튼을 표시한다.
     /// 도장(Stamp)은 팝업에 하나 있고 계약 탭과 같이 쓴다.
     /// 고용해도 팝업은 열린 채라 연달아 고용할 수 있다. 후보 · 고용 규칙은 StaffService가 정한다.
     /// </summary>
@@ -19,23 +21,47 @@ namespace APC.UI
         [SerializeField, Tooltip("알바 n/최대 · 보유 재화")] TMP_Text headerLabel;
         [SerializeField, Tooltip("다음 후보 자동 교체까지")] TMP_Text timerLabel;
         [SerializeField] Button refreshButton;
+        [SerializeField] Button adReliefButton;
 
         TMP_Text refreshLabel;
+        TMP_Text adReliefLabel;
 
         void Awake()
         {
-            refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>(true);
-            refreshButton.onClick.AddListener(() =>
+            if (headerLabel != null)
             {
-                var staff = StaffService.Instance;
-                if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
-            });
+                headerLabel.enableAutoSizing = true;
+                headerLabel.fontSizeMax = headerLabel.fontSize > 0f ? headerLabel.fontSize : 36f;
+                headerLabel.fontSizeMin = 20f;
+            }
+            if (refreshButton != null)
+            {
+                refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>(true);
+                refreshButton.onClick.AddListener(() =>
+                {
+                    var staff = StaffService.Instance;
+                    if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
+                });
+            }
+            if (adReliefButton != null)
+            {
+                adReliefLabel = adReliefButton.GetComponentInChildren<TMP_Text>(true);
+                adReliefButton.onClick.AddListener(OnAdReliefClicked);
+                adReliefButton.gameObject.SetActive(false);
+            }
         }
 
         void Start()
         {
-            if (StaffService.Instance != null) StaffService.Instance.OnCandidatesChanged.Subscribe(_ => Refresh()).AddTo(this);
-            GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
+            if (StaffService.Instance != null)
+            {
+                StaffService.Instance.OnCandidatesChanged.Subscribe(_ => Refresh()).AddTo(this);
+                StaffService.Instance.OnWorkersChanged.Subscribe(_ => Refresh()).AddTo(this);
+            }
+            if (PartService.Instance != null)
+                PartService.Instance.Part.Subscribe(_ => Refresh()).AddTo(this);
+            if (GameManager.Instance?.Wallet != null)
+                GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
         }
 
         void OnEnable() => Refresh();
@@ -44,6 +70,7 @@ namespace APC.UI
 
         void Update()
         {
+            if (timerLabel == null) return;
             var staff = StaffService.Instance;
             var seconds = staff == null || staff.CandidateRefreshRemaining < 0f ? -1 : Mathf.CeilToInt(staff.CandidateRefreshRemaining);
             if (seconds == shownSeconds) return;
@@ -65,19 +92,69 @@ namespace APC.UI
             return false;
         }
 
+        void OnAdReliefClicked()
+        {
+            var parts = PartService.Instance;
+            if (parts == null || !parts.Bankrupt) return;
+            var ads = AdService.Instance;
+            if (ads == null || ads.IsShowing || !ads.CanUseReliefToday(parts.Day)) return;
+
+            if (adReliefButton != null) adReliefButton.interactable = false;
+            var reliefDay = parts.Day;
+            ads.ShowRewarded(
+                "hire_bankrupt_relief",
+                () =>
+                {
+                    ads.MarkReliefUsed(reliefDay);
+                    var wallet = GameManager.Instance?.Wallet;
+                    if (wallet != null)
+                    {
+                        var relief = Mathf.Max(1, -wallet.Cash.CurrentValue);
+                        wallet.Add(relief);
+                    }
+                    Refresh();
+                },
+                _ => Refresh());
+        }
+
         void Refresh()
         {
             var staff = StaffService.Instance;
             var gm = GameManager.Instance;
             if (staff == null || gm == null) return;
 
-            headerLabel.text = $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {gm.Wallet.Cash.CurrentValue:N0}";
+            var parts = PartService.Instance;
             var cash = gm.Wallet.Cash.CurrentValue;
+            var bankrupt = parts != null && parts.Bankrupt;
+            var canUseAd = bankrupt && (AdService.Instance == null || AdService.Instance.CanUseReliefToday(parts.Day));
+            var showAdRelief = canUseAd && adReliefButton != null;
+
+            if (headerLabel != null)
+            {
+                headerLabel.text = bankrupt
+                    ? $"<color=#D92626>파산 중 (부채 ₩{Mathf.Max(0, -cash):N0}) · 빚을 다 갚으면 불이 켜져요</color>"
+                    : $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {cash:N0}";
+            }
+
             var refreshCost = staff.ManualRefreshCost;
-            refreshButton.interactable = cash >= refreshCost;
+            if (refreshButton != null)
+            {
+                refreshButton.gameObject.SetActive(!showAdRelief);
+                refreshButton.interactable = !bankrupt && cash >= refreshCost;
+            }
             if (refreshLabel != null) refreshLabel.text = $"새로고침 ₩{refreshCost:N0}";
+
+            if (adReliefButton != null)
+            {
+                adReliefButton.gameObject.SetActive(showAdRelief);
+                adReliefButton.interactable = showAdRelief && (AdService.Instance == null || !AdService.Instance.IsShowing);
+                if (adReliefLabel != null) adReliefLabel.text = "광고: 긴급 구제";
+            }
+
+            if (cards == null) return;
             for (var i = 0; i < cards.Length; i++)
             {
+                if (cards[i] == null) continue;
                 var visible = i < staff.Candidates.Count;
                 cards[i].gameObject.SetActive(visible);
                 if (!visible) continue;
