@@ -131,6 +131,16 @@ namespace APC.Site
         /// <summary>보관함 구역을 지었다 (배치 [적용] 뒤 SiteGrid.Place가 성공하면).</summary>
         public void NotifyPlaced() => shopChanged.OnNext(Unit.Default);
 
+        /// <summary>보관함 회수 시 소유 목록에 id가 포함되도록 보장한다.</summary>
+        public void EnsureOwned(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            if (owned.Add(id)) shopChanged.OnNext(Unit.Default);
+        }
+
+        /// <summary>구역 소유 · 보관함 변경을 알린다.</summary>
+        public void NotifyShopChanged() => shopChanged.OnNext(Unit.Default);
+
         void Awake()
         {
             Instance = this;

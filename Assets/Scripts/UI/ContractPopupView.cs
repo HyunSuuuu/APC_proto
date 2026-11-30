@@ -39,6 +39,7 @@ namespace APC.UI
         [SerializeField, Tooltip("도장 + 안내 글자 (고용 탭에서만 보임)")] GameObject stampArea;
         [SerializeField, Tooltip("HUD [배치]로 열었을 때만 보이는 [구역] [오브젝트] 버튼 묶음 (M31-5)")] GameObject placementTabs;
         [SerializeField, Tooltip("[오브젝트] → 팝업 닫고 3D 오브젝트 배치 화면 (ObjectPlacer)")] Button placementObjectButton;
+        [SerializeField, Tooltip("[구역 | 오브젝트] 알약형 세그먼트 토글 (M31-5)")] PlacementModeToggle placementToggle;
 
         [Header("클립보드")]
         [SerializeField] RectTransform paperFront;
@@ -78,6 +79,7 @@ namespace APC.UI
         public GameObject StampArea => stampArea;
         public GameObject PlacementTabs => placementTabs;
         public Button PlacementObjectButton => placementObjectButton;
+        public PlacementModeToggle PlacementToggle => placementToggle;
         public RectTransform PaperFront => paperFront;
         public RectTransform PaperBack1 => paperBack1;
         public RectTransform PaperBack2 => paperBack2;
