@@ -54,13 +54,13 @@ namespace APC.UI
         TMP_Text sheetDesc => view.SheetDesc;
 
         // 순서 = Tab
-        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "모듈 배치", "설비 강화", "트럭 강화", "벨트 설치" };
+        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 구매", "설비 강화", "트럭 강화", "벨트 설치" };
         static readonly string[] Descs =
         {
             "도장을 끌어 이력서 카드에 찍으면 고용됩니다.",
             "직군별로 알바 상태를 확인하고, 필요하면 해고합니다.",
             "적재 도구와 이동 속도를 올립니다.",
-            "칸을 끌어 자리를 바꾸고 [적용]을 누르면 반영됩니다.",
+            "구역을 사면 보관함에 들어갑니다. 화면의 [배치] 버튼에서 빈 칸에 놓으세요.",
             "보관 모듈 선반 단계를 올립니다.",
             "하차 트럭 단계를 올립니다.",
             "물건을 옮길 곳을 벨트로 잇습니다. 1m당 ₩{0}, 철거하면 절반을 돌려받습니다.",
@@ -72,7 +72,6 @@ namespace APC.UI
         Button[] tabs;
         GameObject[] pages;
         Color[] tabColors; // 씬에 칠해 둔 탭 색 = 기준 색
-        Canvas[] tabCanvases; // 세로 탭 앞/뒤 전환용 Canvas
         float[] tabY;      // 위부터 탭 자리 (처음 배치의 hire · roster · upgrade 자리)
         float tabX;
         int current = -1;
@@ -114,13 +113,11 @@ namespace APC.UI
                 if (BeltPlacer.Instance != null) BeltPlacer.Instance.Begin();
             }));
             view.TabColors = new Color[tabs.Length];
-            view.TabCanvases = new Canvas[tabs.Length];
             for (var i = 0; i < tabs.Length; i++)
             {
                 var index = (Tab)i;
                 tabs[i].onClick.AddListener(() => SelectTab(index, false));
                 view.TabColors[i] = tabs[i].image.color;
-                view.TabCanvases[i] = tabs[i].GetComponent<Canvas>();
             }
             var y0 = Rect(hireTab).anchoredPosition.y;
             var step = Rect(rosterTab).anchoredPosition.y - y0;
@@ -134,16 +131,19 @@ namespace APC.UI
         void SetViewArrays()
         {
             tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab };
-            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage };
+            // `모듈` 탭 자리 = 컴퓨터에선 구역 구매(M28-2), HUD [배치]로 열면 칸 지도(모듈 배치)
+            var zonePage = view.ZoneShopPage != null && !placementMode ? view.ZoneShopPage : modulePage.gameObject;
+            if (view.ZoneShopPage != null) view.ZoneShopPage.SetActive(false);
+            modulePage.gameObject.SetActive(false);
+            pages = new[] { hirePage, rosterPage, upgradePage, zonePage, facilityPage, truckPage, beltPage };
             tabColors = view.TabColors;
-            tabCanvases = view.TabCanvases;
             tabY = view.TabY;
             tabX = view.TabX;
         }
 
         int lastScreenW, lastScreenH;
 
-        // 열려 있는 동안 화면이 돌거나 해상도가 바뀌면 가로 · 세로 화면을 바꿔 켜거나(같은 책상 · 같은 탭) 모듈 배치를 다시 잡는다.
+        // 열려 있는 동안 화면이 돌거나 해상도가 바뀌면 가로 · 세로 화면을 바꿔 켜거나(같은 책상 · 같은 탭) 탭 · 모듈 배치를 다시 잡는다.
         // LateUpdate = HUD CanvasScaler(OrientationCanvasScaler가 기준 해상도를 바꿈)가 Update에서 크기를 다시 잡은 뒤
         void LateUpdate()
         {
@@ -164,6 +164,7 @@ namespace APC.UI
                 lastScreenH = Screen.height;
                 Canvas.ForceUpdateCanvases();
                 LayoutModules();
+                PlaceTabs();
             }
         }
 
@@ -174,6 +175,7 @@ namespace APC.UI
         {
             if (IsOpen) return;
             IsOpen = true;
+            placementMode = false;
             SetView(IsPortrait());
             openDeskB = deskB;
             ShowView((int)(deskB ? Tab.Facility : Tab.Hire));
@@ -190,6 +192,29 @@ namespace APC.UI
         }
 
         bool openDeskB;
+        bool placementMode;
+
+        /// <summary>
+        /// HUD [배치] 버튼 (M28-2): 칸 지도(모듈 배치)만 연다 — 탭 없음, 게임 멈춤. 보관함 구역 놓기 · 옮기기 · 돌리기 · [적용].
+        /// </summary>
+        public void OpenPlacement()
+        {
+            if (IsOpen) return;
+            IsOpen = true;
+            placementMode = true;
+            SetView(IsPortrait());
+            openDeskB = true;
+            ShowView((int)Tab.Module);
+            GameManager.Instance.OpenPopup();
+            transition?.Kill();
+            group.alpha = 0f;
+            panel.localScale = Vector3.one * 0.85f;
+            transition = DOTween.Sequence()
+                .Append(group.DOFade(1f, 0.15f))
+                .Join(panel.DOScale(1f, 0.25f).SetEase(Ease.OutBack))
+                .SetUpdate(true)
+                .SetLink(gameObject);
+        }
 
         /// <summary>지금 화면을 켜고 연 책상의 탭만 놓은 뒤 tab 페이지를 바로 보인다 (열 때 · 열린 채 화면을 바꿀 때).</summary>
         void ShowView(int tab)
@@ -202,41 +227,13 @@ namespace APC.UI
             Canvas.ForceUpdateCanvases(); // 모듈 탭은 아직 코드 배치 — 켠 뒤에 새 캔버스 크기로 (세로 UI 분리 5단계에서 없앰)
             LayoutModules();
             modulePage.Begin();
-            if (openDeskB)
-            {
-                SetDeskTabs(false, true);
-                if (!portrait)
-                {
-                    Rect(facilityTab).anchoredPosition = new Vector2(tabX, tabY[0]);
-                    Rect(truckTab).anchoredPosition = new Vector2(tabX, tabY[1]);
-                    Rect(moduleTab).anchoredPosition = new Vector2(tabX, tabY[2]);
-                    Rect(beltTab).anchoredPosition = new Vector2(tabX, tabY[3]);
-                }
-            }
-            else
-            {
-                SetDeskTabs(true, false);
-                if (!portrait)
-                {
-                    Rect(hireTab).anchoredPosition = new Vector2(tabX, tabY[0]);
-                    Rect(rosterTab).anchoredPosition = new Vector2(tabX, tabY[1]);
-                    Rect(upgradeTab).anchoredPosition = new Vector2(tabX, tabY[2]);
-                }
-            }
-            if (portrait && tabsBehind != null) LayoutRebuilder.ForceRebuildLayoutImmediate(tabsBehind);
+            SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
+            var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.7부터 (M28-3, PPT)
+            shownTabs = placementMode ? new Button[0] : openDeskB ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab }) : new[] { hireTab, rosterTab, upgradeTab };
+            foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
+            PlaceTabs();
             current = -1;
             SelectTab((Tab)tab, true);
-        }
-
-        void SetDeskTabs(bool deskA, bool deskB)
-        {
-            hireTab.gameObject.SetActive(deskA);
-            rosterTab.gameObject.SetActive(deskA);
-            upgradeTab.gameObject.SetActive(deskA);
-            facilityTab.gameObject.SetActive(deskB);
-            truckTab.gameObject.SetActive(deskB);
-            moduleTab.gameObject.SetActive(deskB);
-            beltTab.gameObject.SetActive(deskB);
         }
 
         public void Close() => CloseThen(null);
@@ -273,7 +270,7 @@ namespace APC.UI
             var index = (int)tab;
             if (index == current)
             {
-                Rect(tabs[index]).DOPunchScale(portrait ? new Vector3(0f, 0.05f, 0f) : Vector3.one * 0.05f, 0.25f, 8).SetUpdate(true);
+                Rect(tabs[index]).DOPunchScale(Vector3.one * 0.05f, 0.25f, 8).SetUpdate(true);
                 return;
             }
             current = index;
@@ -284,8 +281,8 @@ namespace APC.UI
                 SetTabLook(i, i == index, instant);
             }
             stampArea.SetActive(tab == Tab.Hire);
-            sheetTitle.text = Titles[index];
-            sheetDesc.text = string.Format(Descs[index], GameManager.Instance.Database.Logistics.BeltCostPerMeter);
+            sheetTitle.text = placementMode ? "구역 배치" : Titles[index];
+            sheetDesc.text = placementMode ? "보관함 구역을 빈 칸에 놓거나, 칸을 끌어 자리를 바꾸고 [적용]을 누르세요." : string.Format(Descs[index], GameManager.Instance.Database.Logistics.BeltCostPerMeter);
 
             // 새 페이지: 아래 16에서 떠오르며 나타남
             var page = Rect(pages[index].transform);
@@ -303,54 +300,32 @@ namespace APC.UI
             sheetTitle.rectTransform.DOPunchAnchorPos(new Vector2(6f, 0f), 0.3f, 6).SetUpdate(true);
         }
 
-        const int PortraitTabBehindOrder = 1;
-        const int PortraitTabFrontOrder = 10;
-
         /// <summary>
-        /// 선택 탭은 앞 종이 위로 나오고 커지며 밝아짐, 나머지는 종이 밑으로 들어가고 어두워짐.
-        /// 가로 = 오른쪽 탭을 TabsFront/TabsBehind로 옮기고 왼쪽(종이 쪽)으로 7 들어감.
-        /// 세로 = HorizontalLayoutGroup 유지를 위해 부모/anchoredPosition을 건드리지 않고 Canvas.sortingOrder와 크기 · 색만 전환한다.
+        /// 선택 탭은 앞 종이 위로 나오고 커지며 밝아짐, 나머지는 종이 밑으로 7 들어가고 어두워짐.
+        /// 가로 = 오른쪽 탭이 왼쪽(종이 쪽)으로, 세로 = 아래 탭이 위쪽(종이 쪽)으로 들어간다.
         /// </summary>
         void SetTabLook(int i, bool active, bool instant)
         {
             var rt = Rect(tabs[i]);
-            var image = tabs[i].image;
-            var bright = active ? 1.03f : (portrait ? 0.80f : 0.84f);
+            rt.SetParent(active ? tabsFront : tabsBehind, true);
+            var x = active ? tabX : tabX - 7f;
+            var y = active ? portraitTabTuck : portraitTabTuck + 7f;
+            var scale = active ? 1.03f : 0.97f;
+            var bright = active ? 1.03f : 0.84f;
             var color = new Color(tabColors[i].r * bright, tabColors[i].g * bright, tabColors[i].b * bright, 1f);
+            var image = tabs[i].image;
 
             rt.DOKill();
             image.DOKill();
-
-            if (portrait)
-            {
-                var portraitScale = new Vector3(1f, active ? 1.06f : 0.95f, 1f);
-                if (tabCanvases[i] != null)
-                {
-                    tabCanvases[i].overrideSorting = true;
-                    tabCanvases[i].sortingOrder = active ? PortraitTabFrontOrder : PortraitTabBehindOrder;
-                }
-                if (instant)
-                {
-                    rt.localScale = portraitScale;
-                    image.color = color;
-                    return;
-                }
-                rt.DOScale(portraitScale, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
-                image.DOColor(color, 0.2f).SetUpdate(true);
-                return;
-            }
-
-            var scale = active ? 1.03f : 0.97f;
-            rt.SetParent(active ? tabsFront : tabsBehind, true);
-            var x = active ? tabX : tabX - 7f;
             if (instant)
             {
-                rt.anchoredPosition = new Vector2(x, rt.anchoredPosition.y);
+                rt.anchoredPosition = portrait ? new Vector2(0f, y) : new Vector2(x, rt.anchoredPosition.y);
                 rt.localScale = Vector3.one * scale;
                 image.color = color;
                 return;
             }
-            rt.DOAnchorPosX(x, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
+            if (portrait) rt.DOAnchorPosY(y, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
+            else rt.DOAnchorPosX(x, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
             rt.DOScale(scale, 0.25f).SetEase(Ease.OutBack, 2.2f).SetUpdate(true);
             image.DOColor(color, 0.2f).SetUpdate(true);
         }

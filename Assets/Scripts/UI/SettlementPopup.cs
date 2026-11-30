@@ -13,15 +13,15 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 하루 정산 = 영수증 출력기 (GDD 9.5, 12.3, UI 샘플 BillScene 방식 2026-11-20). 2파트가 끝나면 열리고 게임이 멈춘다.
+    /// 하루 끝 영수증 출력기 (GDD 9.5, 12.3, UI 샘플 BillScene 방식 2026-11-20, M26 · UtilityCard). 새벽 파트가 끝나면 열리고 게임이 멈춘다.
     /// 배경이 어두워지고 출력기가 아래에서 올라온 뒤, 영수증이 줄마다 한 칸씩 밀려 올라오며(출력기 떨림 · LED 깜빡임)
-    /// 머리(`[일일 물류 정산서]` · DAY N) → 상차 수익 · 알바 시급 · 출고(트럭 · 상자) · 반품 처리 → 순수익 + `정산 완료` 도장 쾅. 출력 중 화면을 누르면 끝까지 건너뛴다.
+    /// 머리(`[일일 물류 정산서]` · DAY N) → 오늘 수입 · 알바비 · 출고(트럭 · 상자) → 순수익 + `정산 완료` 도장 쾅 → 공과금 카드(UtilityCard) → 안내 · 뜯기 안내.
+    /// 출력 중 화면을 누르면 끝까지 건너뛴다.
     /// 출력기 = 배출구 · 몸체를 틈 없이 쌓고, 영수증은 그 위 마스크 안에서 배출구 틈부터 올라온다 (2026-11-20).
     /// 영수증 윗부분은 나온 길이만큼 화면 안쪽(뒤)으로 말려 넘어간다 (ReceiptCurl, UI 샘플과 같음). 줄이 나올 때마다 살짝 펄럭이고, 뜯을 때 더 말린다.
     /// 출력이 끝나면 조금 더 밀려 나오고 배출구 바로 위에 절취선이 나타난다 (ReceiptTear, 2026-11-23).
     /// [확인] = 화면 어디를 눌러도 (배경 · 종이 · 출력기) → 절취선을 따라 왼쪽부터 '드-드-드-득' 뜯기며(단계마다 화면 흔들림, 끊길 때 크게)
-    /// 위로 날아가고, 남은 조각은 배출구로 들어가고, 출력기가 내려간 뒤 PartService.Confirm (저금통 → 지갑, 다음 1파트).
-    /// [확인]은 처음부터 보이고, 출력 중에 누르면 바로 완료(넘어가진 않음). 출력이 끝나면 흔들리며 `확인 (5)` 카운트다운 → 0이면 자동 [확인] (M17-2, 2026-11-20).
+    /// 위로 날아가고, 남은 조각은 배출구로 들어가고, 출력기가 내려간 뒤 PartService.Confirm (다음 1파트).
     /// 이 오브젝트는 항상 켜 두고 자식 body만 켜고 끈다.
     /// </summary>
     public sealed class SettlementPopup : MonoBehaviour, IPointerClickHandler
@@ -42,11 +42,12 @@ namespace APC.UI
         [SerializeField, Tooltip("배출구 위로 나온 만큼 보이는 마스크 안, 위 끝 기준(pivot y 1) · 아래 가운데 고정")] RectTransform paper;
         [SerializeField] CanvasGroup paperGroup;
         [SerializeField, Tooltip("머리의 `DAY N`")] TMP_Text titleLabel;
-        [SerializeField, Tooltip("출력 순서대로 (머리 · 수익 · 시급 · 출고 · 순수익(도장) · 알바 안내 · 뜯기 안내). 줄마다 CanvasGroup")] CanvasGroup[] rows;
-        [SerializeField, Tooltip("상차 수익 (= 저금통)")] TMP_Text outboundValue;
-        [SerializeField, Tooltip("알바 시급")] TMP_Text wageValue;
+        [SerializeField, Tooltip("출력 순서대로 (머리 · 수익 · 시급 · 출고 · 순수익(도장) · 공과금 카드 · 알바 안내 · 뜯기 안내). 줄마다 CanvasGroup")] CanvasGroup[] rows;
+        [SerializeField, Tooltip("오늘 수입")] TMP_Text outboundValue;
+        [SerializeField, Tooltip("알바비")] TMP_Text wageValue;
         [SerializeField, Tooltip("출고 트럭 · 상자")] TMP_Text shippedValue;
-        [SerializeField, Tooltip("남은 시간 보너스 (M17-3, 반품 처리 다음 줄)")] TMP_Text bonusValue;
+
+        [Header("공과금 카드 (UtilityCard)")]
         [SerializeField, Tooltip("공과금 카드 패널 (CanvasGroup)")] CanvasGroup utilityCard;
         [SerializeField, Tooltip("공과금 제목 라벨")] TMP_Text utilityLabel;
         [SerializeField, Tooltip("공과금 금액")] TMP_Text utilityValue;
@@ -58,8 +59,9 @@ namespace APC.UI
         [SerializeField] Color utilityNoteColor = new(0.522f, 0.392f, 0.278f);
         [SerializeField] Color utilityNormalBorderColor = new(0.816f, 0.741f, 0.620f, 1f);
         [SerializeField] Color utilityD1BorderColor = new(0.88f, 0.16f, 0.28f, 1f);
+
         [SerializeField, Tooltip("순수익")] TMP_Text totalValue;
-        [SerializeField, Tooltip("미지급 · 퇴사 알바 명단 + 경고 (GDD 11.7)")] TMP_Text staffLabel;
+        [SerializeField, Tooltip("안내: 탈주 · 스트레스 도망 · 벌금 · 딱지 · 파산 팁 (M26)")] TMP_Text staffLabel;
         [SerializeField, Tooltip("`정산 완료` 도장 (CanvasGroup)")] RectTransform stamp;
         [SerializeField] Button confirmButton;
         [SerializeField] Button adReliefButton;
@@ -122,6 +124,7 @@ namespace APC.UI
         RectTransform hintRow;
         Vector2 hintHome;
         SettlementResult currentResult;
+        int pendingAdRelief;
         bool open;
         bool printing;
         bool adShowing;
@@ -291,32 +294,24 @@ namespace APC.UI
             open = true;
             printing = true;
             adShowing = false;
+            pendingAdRelief = 0;
             currentResult = result;
             GameManager.Instance.OpenPopup();
             body.SetActive(true);
 
-            titleLabel.text = result.Tutorial ? "튜토리얼" : $"DAY {(PartService.Instance != null ? PartService.Instance.Day : 1)}";
+            titleLabel.text = result.Tutorial ? "튜토리얼" : $"DAY {result.Day}";
             shippedValue.text = $"{result.Trucks}대 · {result.Boxes}개";
-            outboundValue.text = $"+{result.OutboundIncome:N0}";
+            outboundValue.text = $"+{result.Income:N0}";
             outboundValue.color = incomeColor;
             wageValue.text = $"−{result.Wages:N0}";
             wageValue.color = expenseColor;
-            if (bonusValue != null)
-            {
-                bonusValue.text = $"+{result.TimeBonus:N0}";
-                bonusValue.color = incomeColor;
-            }
-            var staffText = StaffText(result.WagePlan);
-            if (result.BecameBankrupt)
-            {
-                const string bankruptNotice = "파산: 모든 알바 퇴사 — 밀린 공과금 완납 후 고용 가능";
-                staffText = string.IsNullOrEmpty(staffText) ? bankruptNotice : $"{staffText}\n{bankruptNotice}";
-            }
+            totalValue.text = $"{(result.Total >= 0 ? "+" : "−")}{Mathf.Abs(result.Total):N0}";
+            totalValue.color = result.Total >= 0 ? incomeColor : expenseColor;
+
+            var staffText = StaffText(result);
             staffLabel.text = staffText;
             SetupUtilityCard(result);
             LayoutBottomRows(result.Tutorial, staffText.Length > 0);
-            totalValue.text = $"{(result.Total >= 0 ? "+" : "−")}{Mathf.Abs(result.Total):N0}";
-            totalValue.color = result.Total >= 0 ? incomeColor : expenseColor;
 
             sequence?.Kill();
             stampTween?.Kill();
@@ -347,17 +342,18 @@ namespace APC.UI
             }
             ResetConfirmButton();
             confirmButton.gameObject.SetActive(true); // 처음부터 보임 — 출력 중 누르면 바로 완료 (M17-2)
+
+            var reliefDay = PartService.Instance != null ? PartService.Instance.Day : result.Day;
             var showAdRelief = !result.Tutorial
-                && !result.UtilityPaid
-                && (result.UtilityOverdue > 0 || result.IsBankrupt)
-                && PartService.Instance != null
-                && PartService.Instance.CanUseUtilityAdRelief;
+                && (result.Bankrupt || result.Arrears > 0)
+                && (AdService.Instance == null || AdService.Instance.CanUseReliefToday(reliefDay));
             if (adReliefButton != null)
             {
                 adReliefButton.gameObject.SetActive(showAdRelief);
                 adReliefButton.interactable = showAdRelief;
-                if (adReliefLabel != null) adReliefLabel.text = "광고: 연체 탕감";
+                if (adReliefLabel != null) adReliefLabel.text = "광고: 긴급 구제";
             }
+
             ApplyLayout();
             printer.anchoredPosition = PrinterHidden;
             SetPrinting(false);
@@ -372,6 +368,7 @@ namespace APC.UI
             var start = 0.55f;
             var emerged = 0f;
             var step = 0;
+            var paidToday = !result.Tutorial && result.Charge > 0 && result.ChargePaid;
             for (var i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
@@ -391,7 +388,7 @@ namespace APC.UI
                     sequence.Insert(t + feedDuration + 0.22f, value.DOScale(1f, 0.3f).SetEase(Ease.OutBack, 2f));
                 }
                 if (stamp != null && row.transform == stamp.parent) sequence.InsertCallback(t + feedDuration, SlamStamp);
-                if (utilityCard != null && row == utilityCard && !result.Tutorial && result.UtilityDue && result.UtilityPaid)
+                if (utilityCard != null && row == utilityCard && paidToday)
                     sequence.InsertCallback(t + feedDuration, PlayUtilityPaidStamp);
             }
             // 마지막 줄 뒤 여백을 조금 더 밀어내 절취선이 글씨 아래에 오게 (건너뛰기 = Complete로 끝 값까지)
@@ -403,14 +400,13 @@ namespace APC.UI
         bool IsSkippedRow(CanvasGroup row)
             => row == null || !row.gameObject.activeSelf || (staffLabel != null && row.transform == staffLabel.transform && staffLabel.text.Length == 0);
 
-        /// <summary>그 줄의 값 글자 (번 돈 · 시급 · 공과금 · 합계), 없으면 null.</summary>
+        /// <summary>그 줄의 값 글자 (오늘 수입 · 알바비 · 출고 · 공과금 · 순수익), 없으면 null.</summary>
         RectTransform ValueIn(CanvasGroup row)
         {
             var parent = row.transform;
             if (outboundValue != null && outboundValue.transform.IsChildOf(parent)) return outboundValue.rectTransform;
             if (wageValue != null && wageValue.transform.IsChildOf(parent)) return wageValue.rectTransform;
             if (shippedValue != null && shippedValue.transform.IsChildOf(parent)) return shippedValue.rectTransform;
-            if (bonusValue != null && bonusValue.transform.IsChildOf(parent)) return bonusValue.rectTransform;
             if (utilityValue != null && utilityValue.transform.IsChildOf(parent)) return utilityValue.rectTransform;
             if (totalValue != null && totalValue.transform.IsChildOf(parent)) return totalValue.rectTransform;
             return null;
@@ -462,9 +458,13 @@ namespace APC.UI
             utilityCard.gameObject.SetActive(true);
 
             var economy = GameManager.Instance.Database.Economy;
-            var strikes = Mathf.Max(1, economy.UtilityBankruptStrikes);
-            var ratePct = Mathf.Max(0f, economy.UtilityInterestRate) * 100f;
-            var isD1 = !result.UtilityDue && result.UtilityDaysLeft == 1;
+            var ratePct = Mathf.Max(0f, economy.ArrearsInterest) * 100f;
+            var interestNote = $"(미납 시 이자 {ratePct:0.#}%)";
+
+            // D-1 붉은 강조: 평상시 NextUtilityDays==1(Charge==0) 또는 미납 상태에서 NextUtilityDays==1/DaysToBankrupt==1
+            var isD1 = !result.GoBankrupt
+                && (result.Charge == 0 || !result.ChargePaid)
+                && (result.NextUtilityDays == 1 || result.DaysToBankrupt == 1);
             if (utilityHighlight != null) utilityHighlight.gameObject.SetActive(isD1);
             if (utilityBorder != null) utilityBorder.color = isD1 ? utilityD1BorderColor : utilityNormalBorderColor;
 
@@ -473,79 +473,67 @@ namespace APC.UI
                 utilityLabel.fontStyle = FontStyles.Normal;
                 // 당일 완납 시 상단 행의 PaidStamp와 겹치지 않게 제목 우측 끝을 줄인다
                 var titleRect = utilityLabel.rectTransform;
-                var rightMargin = result.UtilityDue && result.UtilityPaid ? -246f : -140f;
+                var rightMargin = result.Charge > 0 && result.ChargePaid ? -246f : -140f;
                 titleRect.offsetMax = new Vector2(rightMargin, titleRect.offsetMax.y);
+
+                if (result.GoBankrupt)
+                    utilityLabel.text = "공과금 파산!";
+                else if (result.Charge > 0 && result.ChargePaid)
+                    utilityLabel.text = "공과금 납부일 (D-0)";
+                else if (result.Charge > 0)
+                    utilityLabel.text = $"공과금 미납 (파산까지 D-{result.DaysToBankrupt})";
+                else
+                    utilityLabel.text = $"다음 공과금까지 D-{result.NextUtilityDays}";
             }
-            if (utilityValue != null) utilityValue.fontStyle = FontStyles.Normal;
+
+            if (utilityValue != null)
+            {
+                utilityValue.fontStyle = FontStyles.Normal;
+                if (result.Charge > 0)
+                {
+                    utilityValue.text = result.ChargePaid ? $"−{result.Charge:N0}" : $"₩{result.Charge:N0}";
+                    utilityValue.color = expenseColor;
+                }
+                else
+                {
+                    utilityValue.text = $"₩{result.NextUtilityAmount:N0}";
+                    utilityValue.color = result.Bankrupt ? expenseColor : utilityNormalColor;
+                }
+            }
+
             if (utilityNoteLabel != null)
             {
                 utilityNoteLabel.fontStyle = FontStyles.Normal;
                 utilityNoteLabel.color = utilityNoteColor;
+                utilityNoteLabel.text = BuildUtilitySubLabel(result, interestNote);
             }
+        }
 
-            if (result.UtilityDue && result.UtilityPaid)
+        static string BuildUtilitySubLabel(SettlementResult result, string interestNote)
+        {
+            var breakdown = "";
+            if (result.UtilityToday > 0 && result.Fines > 0)
+                breakdown = $"토지 ₩{result.Land:N0} · 전기 ₩{result.Electricity:N0} · 수도 ₩{result.Water:N0} · 벌금 ₩{result.Fines:N0}";
+            else if (result.UtilityToday > 0)
+                breakdown = $"토지 ₩{result.Land:N0} · 전기 ₩{result.Electricity:N0} · 수도 ₩{result.Water:N0}";
+            else if (result.Fines > 0)
+                breakdown = $"벌금 ₩{result.Fines:N0}";
+
+            if (result.GoBankrupt)
             {
-                if (utilityLabel != null) utilityLabel.text = "공과금 납부일 (D-0)";
-                if (utilityValue != null)
-                {
-                    utilityValue.text = $"−{result.UtilityAmount:N0}";
-                    utilityValue.color = expenseColor;
-                }
-                if (utilityNoteLabel != null)
-                {
-                    utilityNoteLabel.text = result.WasBankrupt
-                        ? $"<color=#059669>연체 완납 · 파산 해제</color> (미납 시 이자 {ratePct:0.#}%)"
-                        : result.UtilityOverdue > 0
-                            ? $"<color=#059669>연체 ₩{result.UtilityOverdue:N0} 포함 완납</color> (미납 시 이자 {ratePct:0.#}%)"
-                            : $"(미납 시 이자 {ratePct:0.#}%)";
-                }
+                var summary = $"<color=#E01C48>파산 · 재화 ₩{result.CashAfter:N0} · 알바 전원 퇴사</color>";
+                return string.IsNullOrEmpty(breakdown) ? $"{summary} {interestNote}" : $"{summary} · {breakdown} {interestNote}";
             }
-            else if (result.UtilityDue)
+            if (result.Charge > 0 && result.ChargePaid)
+                return string.IsNullOrEmpty(breakdown) ? interestNote : $"{breakdown} {interestNote}";
+            if (result.Charge > 0)
             {
-                if (utilityLabel != null)
-                {
-                    utilityLabel.text = result.BecameBankrupt || result.IsBankrupt
-                        ? $"공과금 납부일 (D-0) · <color=#E01C48>파산 ({result.UtilityMissCount}/{strikes})</color>"
-                        : $"공과금 납부일 (D-0) · <color=#E01C48>미납 ({result.UtilityMissCount}/{strikes})</color>";
-                }
-                if (utilityValue != null)
-                {
-                    utilityValue.text = $"₩{result.UtilityAmount:N0}";
-                    utilityValue.color = expenseColor;
-                }
-                if (utilityNoteLabel != null)
-                {
-                    utilityNoteLabel.text = result.BecameBankrupt
-                        ? $"<color=#E01C48>파산: 전 직원 퇴사 · (미납 시 이자 {ratePct:0.#}%)</color>"
-                        : result.IsBankrupt
-                            ? $"<color=#E01C48>파산 유지 · 완납 후 고용 가능 (미납 시 이자 {ratePct:0.#}%)</color>"
-                            : $"<color=#E01C48>연체금 가산 예정 (미납 시 이자 {ratePct:0.#}%)</color>";
-                }
+                var unpaid = $"<color=#E01C48>미납 ₩{result.Arrears:N0}</color>";
+                return string.IsNullOrEmpty(breakdown) ? $"{unpaid} {interestNote}" : $"{unpaid} · {breakdown} {interestNote}";
             }
-            else
-            {
-                if (utilityLabel != null)
-                {
-                    utilityLabel.text = result.IsBankrupt
-                        ? $"다음 공과금까지 D-{result.UtilityDaysLeft} · <color=#E01C48>파산 ({result.UtilityMissCount}/{strikes})</color>"
-                        : result.UtilityMissCount > 0
-                            ? $"다음 공과금까지 D-{result.UtilityDaysLeft} · <color=#E01C48>연체 {result.UtilityMissCount}/{strikes}</color>"
-                            : $"다음 공과금까지 D-{result.UtilityDaysLeft}";
-                }
-                if (utilityValue != null)
-                {
-                    utilityValue.text = $"₩{result.UtilityAmount:N0}";
-                    utilityValue.color = result.UtilityMissCount > 0 || result.IsBankrupt ? expenseColor : utilityNormalColor;
-                }
-                if (utilityNoteLabel != null)
-                {
-                    utilityNoteLabel.text = result.IsBankrupt
-                        ? $"<color=#E01C48>파산 중 · 연체 ₩{result.UtilityOverdue:N0} 완납 후 고용 가능</color> (미납 시 이자 {ratePct:0.#}%)"
-                        : result.UtilityOverdue > 0
-                            ? $"<color=#E01C48>연체 ₩{result.UtilityOverdue:N0} 포함</color> (미납 시 이자 {ratePct:0.#}%)"
-                            : $"(미납 시 이자 {ratePct:0.#}%)";
-                }
-            }
+            if (result.Bankrupt)
+                return $"<color=#E01C48>파산 중 · 빚 상환 시 복구</color> {interestNote}";
+            return interestNote;
         }
 
         void PlayUtilityPaidStamp()
@@ -646,9 +634,9 @@ namespace APC.UI
                 stamp.localScale = Vector3.one;
                 stamp.localEulerAngles = new Vector3(0f, 0f, 8f);
             }
-            if (utilityPaidStamp != null)
+            if (utilityPaidStamp != null && currentResult != null)
             {
-                var showPaid = !currentResult.Tutorial && currentResult.UtilityDue && currentResult.UtilityPaid;
+                var showPaid = !currentResult.Tutorial && currentResult.Charge > 0 && currentResult.ChargePaid;
                 utilityPaidStamp.gameObject.SetActive(showPaid);
                 if (showPaid)
                 {
@@ -708,27 +696,30 @@ namespace APC.UI
             if (on) shakeLoop = printer.DOShakeAnchorPos(1f, 1.6f, 25, 90f, false, false).SetLoops(-1).SetUpdate(true).SetLink(gameObject);
         }
 
-        /// <summary>`미지급: 알바 3, 알바 5 — 다음 정산 때 못 받으면 떠납니다` / `퇴사: 알바 2`. 둘 다 없으면 빈 글자.</summary>
-        static string StaffText(WagePlan plan)
+        /// <summary>안내 줄 (M26): 탈주 · 스트레스 도망 · 벌금 · 딱지 · 파산 팁.</summary>
+        static string StaffText(SettlementResult result)
         {
             var lines = new List<string>();
-            if (plan != null && plan.Unpaid.Count > 0)
+            if (result.Runaways.Count > 0)
             {
-                var names = new List<string>();
-                foreach (var (worker, _) in plan.Unpaid)
+                var names = new List<string>(result.Runaways.Count);
+                for (var i = 0; i < result.Runaways.Count; i++)
                 {
-                    if (worker != null) names.Add(worker.DisplayName);
+                    if (result.Runaways[i] != null) names.Add(result.Runaways[i].DisplayName);
                 }
-                if (names.Count > 0) lines.Add($"미지급: {string.Join(", ", names)} — 다음 정산 때 못 받으면 떠납니다");
+                if (names.Count > 0)
+                    lines.Add($"<color=#D9262B>탈주: {string.Join(", ", names)}</color> — 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
             }
-            if (plan != null && plan.Quitting.Count > 0)
+            if (result.StressRunaways > 0)
+                lines.Add($"<color=#D9262B>스트레스로 도망: {result.StressRunaways}명</color> — 휴게실 자리 · 쓰레기통을 확인하세요");
+            if (result.GoBankrupt)
+                lines.Add($"<color=#D9262B>파산! 재화 ₩{result.CashAfter:N0} · 알바가 모두 떠났어요</color>\n빚을 다 갚으면 불이 다시 켜져요");
+            else if (result.Bankrupt)
+                lines.Add("<color=#D9262B>파산 중</color> — 재화가 0 이상이 되면 불이 켜져요");
+            else if (result.Arrears > 0)
             {
-                var names = new List<string>();
-                foreach (var worker in plan.Quitting)
-                {
-                    if (worker != null) names.Add(worker.DisplayName);
-                }
-                if (names.Count > 0) lines.Add($"퇴사: {string.Join(", ", names)}");
+                lines.Add($"<color=#D9262B>공과금 ₩{result.Arrears:N0} 미납 — 파산까지 {result.DaysToBankrupt}일</color>");
+                lines.Add("팁: 벨트를 줄이거나 알바를 해고하면 공과금이 줄어요");
             }
             return string.Join("\n", lines);
         }
@@ -764,11 +755,11 @@ namespace APC.UI
 
         void OnAdReliefClicked()
         {
-            if (!open || adShowing) return;
-            var parts = PartService.Instance;
-            if (parts == null || !parts.CanUseUtilityAdRelief) return;
+            if (!open || adShowing || currentResult == null || currentResult.Tutorial) return;
+            if (!currentResult.Bankrupt && currentResult.Arrears <= 0) return;
+            var reliefDay = PartService.Instance != null ? PartService.Instance.Day : currentResult.Day;
             var ads = AdService.Instance;
-            if (ads == null || ads.IsShowing) return;
+            if (ads == null || ads.IsShowing || !ads.CanUseReliefToday(reliefDay)) return;
 
             if (printing) SkipPrinting();
             adShowing = true;
@@ -779,8 +770,17 @@ namespace APC.UI
                 () =>
                 {
                     adShowing = false;
-                    PartService.Instance?.ClearUtilityDebtByAd();
-                    ApplyUtilityAdRelievedUI();
+                    ads.MarkReliefUsed(reliefDay);
+                    var wallet = GameManager.Instance?.Wallet;
+                    var currentCash = wallet != null ? wallet.Cash.CurrentValue : 0;
+                    var debt = currentResult.Bankrupt
+                        ? Mathf.Max(currentResult.Arrears, Mathf.Max(-currentResult.CashAfter, -currentCash))
+                        : currentResult.Arrears;
+                    var relief = Mathf.Max(1, debt);
+                    pendingAdRelief = relief;
+                    wallet?.Add(relief);
+
+                    ApplyUtilityAdRelievedUI(relief);
                     if (adReliefButton != null) adReliefButton.gameObject.SetActive(false);
                     if (autoRemaining >= 0f && autoRemaining < 2f)
                     {
@@ -791,16 +791,18 @@ namespace APC.UI
                 _ =>
                 {
                     adShowing = false;
-                    if (adReliefButton != null && open)
+                    if (adReliefButton != null && open && currentResult != null)
                     {
-                        var canRetry = PartService.Instance != null && PartService.Instance.CanUseUtilityAdRelief;
+                        var canRetry = !currentResult.Tutorial
+                            && (currentResult.Bankrupt || currentResult.Arrears > 0)
+                            && ads.CanUseReliefToday(reliefDay);
                         adReliefButton.gameObject.SetActive(canRetry);
                         adReliefButton.interactable = canRetry;
                     }
                 });
         }
 
-        void ApplyUtilityAdRelievedUI()
+        void ApplyUtilityAdRelievedUI(int relief)
         {
             if (utilityCard == null) return;
             if (utilityHighlight != null) utilityHighlight.gameObject.SetActive(false);
@@ -809,17 +811,17 @@ namespace APC.UI
             {
                 var titleRect = utilityLabel.rectTransform;
                 titleRect.offsetMax = new Vector2(-140f, titleRect.offsetMax.y);
-                utilityLabel.text = "연체 탕감 완료";
+                utilityLabel.text = "긴급 지원금 지급 완료";
             }
             if (utilityValue != null)
             {
-                utilityValue.text = "₩0";
-                utilityValue.color = utilityNormalColor;
+                utilityValue.text = $"+₩{relief:N0}";
+                utilityValue.color = incomeColor;
             }
             if (utilityNoteLabel != null)
             {
                 utilityNoteLabel.color = utilityNoteColor;
-                utilityNoteLabel.text = "<color=#059669>광고 보상으로 연체 · 파산 탕감 완료</color>";
+                utilityNoteLabel.text = "<color=#059669>광고 보상으로 긴급 지원금 지급 완료</color>";
             }
         }
 
@@ -856,6 +858,11 @@ namespace APC.UI
                     body.SetActive(false);
                     GameManager.Instance?.ClosePopup();
                     PartService.Instance?.Confirm(); // 게임이 다시 흐를 때 HUD 카운트가 보이도록 닫은 뒤에
+                    if (pendingAdRelief > 0)
+                    {
+                        GameManager.Instance?.Wallet?.Add(pendingAdRelief);
+                        pendingAdRelief = 0;
+                    }
                 });
         }
     }

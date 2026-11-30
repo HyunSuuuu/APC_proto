@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 배치 탭(알바 명부)의 알바 한 줄 (GDD 11.3): 직무 색 · 이름(밀린 시급) · 이동 속도 · 적재 게이지 · 시급 · [해고].
+    /// 배치 탭(알바 명부)의 알바 한 줄 (GDD 11.3): 직무 색 · 이름(퇴근 중) · 이동 속도 · 적재 게이지 · 시급 · 근무 파트 [오전][오후][새벽] · [해고].
     /// 모양은 UI 샘플 ClipboardScene 직원 명부 (2026-11-19). 끌어서 옮기기는 없다 (직무 변경 없음).
     /// </summary>
     public sealed class RosterCard : MonoBehaviour
@@ -20,6 +20,9 @@ namespace APC.UI
         [SerializeField] TMP_Text carryLabel;
         [SerializeField] Image carryBar;
         [SerializeField] Button fireButton;
+        [SerializeField, Tooltip("근무 파트 토글 [오전][오후][새벽] 순서 (M26-2)")] Button[] shiftButtons;
+        [SerializeField] Color shiftOnColor = new(0.25f, 0.7f, 0.4f);
+        [SerializeField] Color shiftOffColor = new(0.75f, 0.75f, 0.75f);
 
         [Header("선택 (세로 템플릿 등, 비워도 됨)")]
         [SerializeField, Tooltip("캐릭터 이미지 자리: 직무 색 사각형")] Image avatar;
@@ -28,7 +31,19 @@ namespace APC.UI
 
         public StaffWorker Worker { get; private set; }
 
-        void Awake() => fireButton.onClick.AddListener(() => GetComponentInParent<RosterPanel>()?.AskFire(Worker));
+        void Awake()
+        {
+            fireButton.onClick.AddListener(() => GetComponentInParent<RosterPanel>()?.AskFire(Worker));
+            if (shiftButtons == null) return;
+            for (var i = 0; i < shiftButtons.Length; i++)
+            {
+                var part = i + 1;
+                shiftButtons[i].onClick.AddListener(() =>
+                {
+                    if (Worker != null) StaffService.Instance?.SetShift(Worker, part, !Worker.WorksPart(part)); // 명단이 바뀌어 Bind가 다시 칠한다
+                });
+            }
+        }
 
         public void Bind(StaffWorker worker, StaffRules rules)
         {
@@ -37,7 +52,12 @@ namespace APC.UI
             if (colorBar != null) colorBar.color = roleColor;
             if (avatar != null) avatar.color = roleColor;
             if (avatarLabel != null) avatarLabel.text = HireCard.RoleName(worker.Role).Substring(0, 1);
-            nameLabel.text = worker.Owed > 0 ? $"{worker.DisplayName}  <size=75%><color=#D9262B>₩{worker.Owed:N0} 밀림</color></size>" : worker.DisplayName;
+            nameLabel.text = worker.OffDuty ? $"{worker.DisplayName}  <size=75%><color=#888888>퇴근</color></size>" : worker.DisplayName;
+            if (shiftButtons != null)
+            {
+                for (var i = 0; i < shiftButtons.Length; i++)
+                    shiftButtons[i].image.color = (worker.Shifts & (1 << i)) != 0 ? shiftOnColor : shiftOffColor;
+            }
             var stats = worker.Stats;
             var fixedCarry = worker.Role == StaffRole.Forklift; // 지게차는 스탯 무관
             if (valuesOnly)

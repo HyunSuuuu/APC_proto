@@ -28,19 +28,16 @@ MonoBehaviour:
   piggyStepCount: 3
   piggyFullMin: 300
   piggyFullRatio: 1.2
-  idleBonusDrainSeconds: 3
-  idleBonusSecondsPerUnit: 10
-  idleBonusPerUnit: 5
-  idleCheckInterval: 0.5
-  idleConfirmSeconds: 2
+  utilityIntervalDays: 3
+  landTaxPerCell: 30
+  electricityPerBeltTile: 5
+  beltTileLength: 1
+  waterPerStaff: 20
+  runawayFine: 100
+  arrearsInterest: 0.015
+  bankruptMisses: 3
+  bankruptLight: 0.3
   offlineMaxHours: 5
   offlineMinSeconds: 60
   offlineIncomePerStat: 10
   offlineTimeUrl: https://www.google.com
-  utilityCycleDays: 3
-  utilityLandRate: 10
-  utilityBeltRate: 2
-  utilityStaffRate: 15
-  utilityInterestRate: 0.015
-  utilityBankruptStrikes: 3
-  utilityAdReliefPerDay: 1

@@ -13,34 +13,101 @@ MonoBehaviour:
   m_Name: LevelTable
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LevelTable
   levels:
-  - xpToNext: 300
+  - xpToNext: 150
     maxStaff: 2
-    unlockNote: "A \uAC08\uC0C9 \uD2B8\uB7ED \xB7 \uD558\uCC28 1\uCE78 \xB7 \uC0C1\uCC28
-      1\uCE78 \xB7 \uAC74\uC124: B\uBCF4\uAD00"
-  - xpToNext: 600
+    unlockNote: "1\uC7A5 \uC2DC\uC791 \uC138\uD2B8: \uC0AC\uBB34\uC2E4 \xB7 \uD558\uCC28
+      1 \xB7 \uC2A4\uCE94 \xB7 \uBCF4\uAD00(\uAC08\uC0C9) \xB7 \uC0C1\uCC28 1 \xB7
+      \uAC08\uC0C9 \uD2B8\uB7ED"
+  - xpToNext: 200
+    maxStaff: 2
+    unlockNote: "\uCCAB \uC54C\uBC14 \uACE0\uC6A9"
+  - xpToNext: 300
     maxStaff: 3
-    unlockNote: "B \uCD08\uB85D \uD2B8\uB7ED \uD569\uB958 \xB7 \uAC74\uC124: \uD558\uCC28
-      2 \xB7 \uC2A4\uD14C\uBBF8\uB108 1"
-  - xpToNext: 1100
+    unlockNote: "\uD50C\uB808\uC774\uC5B4 \uC5C5\uADF8\uB808\uC774\uB4DC"
+  - xpToNext: 350
+    maxStaff: 3
+    unlockNote: "\uAD6C\uC5ED: \uD558\uCC28 2"
+  - xpToNext: 500
     maxStaff: 4
-    unlockNote: "C \uD30C\uB791 \uC804\uC790\uC81C\uD488 \uD2B8\uB7ED \uD569\uB958
-      \xB7 \uAC74\uC124: \uC0C1\uCC28 2 \xB7 C\uBCF4\uAD00 \xB7 \uAD6C\uB8E8\uB9C8
-      \xB7 \uC2A4\uD14C\uBBF8\uB108 2"
-  - xpToNext: 1500
+    unlockNote: "\uAD6C\uC5ED: \uC0C1\uCC28 2"
+  - xpToNext: 500
+    maxStaff: 4
+    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 + \uCD08\uB85D \uC120\uBC18 \xB7 \uCD08\uB85D
+      \uD2B8\uB7ED \uD569\uB958"
+  - xpToNext: 550
     maxStaff: 5
-    unlockNote: "D \uBCF4\uB77C \uAC00\uAD6C \uD2B8\uB7ED \uD569\uB958 \xB7 \uAC74\uC124:
-      D\uBCF4\uAD00 \xB7 \uD558\uCC28 \uD2B8\uB7ED 2\uB2E8\uACC4 \xB7 \uC9C0\uAC8C\uCC28
-      \uC54C\uBC14"
-  - xpToNext: 2000
+    unlockNote: "\uCEE8\uBCA0\uC774\uC5B4 \uBCA8\uD2B8"
+  - xpToNext: 600
+    maxStaff: 5
+    unlockNote: "\uC120\uBC18 2\uB2E8\uACC4"
+  - xpToNext: 600
     maxStaff: 6
-    unlockNote: "\uAC74\uC124: \uC0C1\uCC28 3 \xB7 A\uBCF4\uAD00 2 \xB7 \uB864\uD14C\uC774\uB108
-      \xB7 \uC2A4\uD14C\uBBF8\uB108 3"
-  - xpToNext: 2500
+    unlockNote: "\uAD6C\uC5ED: \uD558\uCC28 3"
+  - xpToNext: 600
+    maxStaff: 6
+    unlockNote: "\uD2B8\uB7ED 2\uB2E8\uACC4"
+  - xpToNext: 650
     maxStaff: 7
-    unlockNote: 
-  - xpToNext: 3000
+    unlockNote: "\uD314\uB808\uD2B8 2\uB2E8\uACC4"
+  - xpToNext: 1100
+    maxStaff: 7
+    unlockNote: "\uAD6C\uC5ED: \uD734\uAC8C\uC2E4 (\uC54C\uBC14 \uC2A4\uD2B8\uB808\uC2A4)"
+  - xpToNext: 1100
     maxStaff: 8
-    unlockNote: 
+    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 + \uD30C\uB791 \uC120\uBC18 \xB7 \uD30C\uB791
+      \uD2B8\uB7ED \uD569\uB958"
+  - xpToNext: 1150
+    maxStaff: 8
+    unlockNote: "\uAD6C\uC5ED: \uC2A4\uCE94 \u2461 (\uC2A4\uCE94 \uB113\uD788\uAE30)"
+  - xpToNext: 1200
+    maxStaff: 9
+    unlockNote: "\uAD6C\uC5ED: \uC0C1\uCC28 3"
+  - xpToNext: 1200
+    maxStaff: 9
+    unlockNote: "\uD734\uAC8C\uC2E4 \uBB3C\uAC74"
+  - xpToNext: 1250
+    maxStaff: 10
+    unlockNote: "\uC120\uBC18 3\uB2E8\uACC4"
+  - xpToNext: 2000
+    maxStaff: 10
+    unlockNote: "\uAD6C\uC5ED: \uC9C0\uAC8C\uCC28 \uAD6C\uC5ED + \uC9C0\uAC8C\uCC28"
+  - xpToNext: 2100
+    maxStaff: 11
+    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 + \uBCF4\uB77C \uC120\uBC18 \xB7 \uBCF4\uB77C
+      \uD2B8\uB7ED \uD569\uB958"
+  - xpToNext: 2150
+    maxStaff: 11
+    unlockNote: "\uD2B8\uB7ED 3\uB2E8\uACC4"
+  - xpToNext: 2200
+    maxStaff: 12
+    unlockNote: "\uAD6C\uC5ED: \uD558\uCC28 4"
+  - xpToNext: 2250
+    maxStaff: 12
+    unlockNote: "\uAD6C\uC5ED: \uC0C1\uCC28 4"
+  - xpToNext: 2300
+    maxStaff: 13
+    unlockNote: "\uD314\uB808\uD2B8 3\uB2E8\uACC4"
+  - xpToNext: 3000
+    maxStaff: 13
+    unlockNote: "\uAD6C\uC5ED: \uD734\uAC8C\uC2E4 \u2461"
+  - xpToNext: 3000
+    maxStaff: 14
+    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 \uD558\uB098 \uB354 (\uAC08\uC0C9)"
+  - xpToNext: 3000
+    maxStaff: 14
+    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 \uD558\uB098 \uB354 (\uCD08\uB85D)"
+  - xpToNext: 3000
+    maxStaff: 15
+    unlockNote: "\uC120\uBC18 4\uB2E8\uACC4"
+  - xpToNext: 3000
+    maxStaff: 15
+    unlockNote: "\uD2B8\uB7ED 4\uB2E8\uACC4"
+  - xpToNext: 3000
+    maxStaff: 16
+    unlockNote: "\uD314\uB808\uD2B8 4\uB2E8\uACC4"
+  - xpToNext: 3000
+    maxStaff: 16
+    unlockNote: "\uC9C0\uC5ED 1 \uC644\uC131"
   overflowBaseXp: 3000
   overflowStepXp: 0
-  overflowMaxStaff: 8
+  overflowMaxStaff: 16

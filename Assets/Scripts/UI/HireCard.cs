@@ -33,9 +33,8 @@ namespace APC.UI
 
         public StaffCandidate Candidate { get; private set; }
 
-        public void Bind(int number, StaffCandidate candidate, StaffRules rules, bool canAfford, bool bankrupt = false)
+        public void Bind(int number, StaffCandidate candidate, StaffRules rules, bool canAfford)
         {
-            if (candidate == null || rules == null) return;
             var changed = Candidate != candidate;
             Candidate = candidate;
             var stats = candidate.Stats;
@@ -43,12 +42,8 @@ namespace APC.UI
             titleLabel.text = candidate.Costume ? $"후보 {number} · {role}  <size=70%><color=#D9662B>코스튬</color></size>" : $"후보 {number} · {role}";
             if (roleIcon != null) roleIcon.gameObject.SetActive(candidate.Role == StaffRole.Forklift); // 지게차 아이콘 (Art/Temp/forklift)
             avatar.color = rules.GetRoleColor(candidate.Role);
-            if (avatarLabel != null)
-            {
-                var roleName = RoleName(candidate.Role);
-                avatarLabel.text = roleName.Length > 0 ? roleName.Substring(0, 1) : "";
-                avatarLabel.gameObject.SetActive(candidate.Role != StaffRole.Forklift);
-            }
+            avatarLabel.text = RoleName(candidate.Role).Substring(0, 1);
+            avatarLabel.gameObject.SetActive(candidate.Role != StaffRole.Forklift);
             var fixedCarry = candidate.Role == StaffRole.Forklift; // 지게차는 스탯 무관
             speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}  <size=75%>({rules.GetMoveSpeed(stats.moveSpeed):0.0} m/s · 정확도 {stats.accuracy}%)</size>";
             carryLabel.text = fixedCarry
@@ -56,13 +51,12 @@ namespace APC.UI
                 : $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개 · 스트레스 {stats.stressMax})</size>";
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
             SetBar(carryBar, fixedCarry ? 1f : (float)stats.carry / rules.StatMax);
-            var unlocked = canAfford && !bankrupt;
-            statusLabel.text = candidate.Hired ? "채용 확정" : bankrupt ? "파산 잠금" : canAfford ? "도장 대기중" : "재화 부족";
-            statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : unlocked ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
+            statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
+            statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : canAfford ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
             costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
-            costLabel.color = unlocked || candidate.Hired ? costColor : costShortColor;
+            costLabel.color = canAfford || candidate.Hired ? costColor : costShortColor;
             if (background == null && TryGetComponent(out background)) backgroundColor = background.color;
-            if (background != null) background.color = unlocked || candidate.Hired ? backgroundColor : backgroundColor * shortTint;
+            if (background != null) background.color = canAfford || candidate.Hired ? backgroundColor : backgroundColor * shortTint;
             wageLabel.text = $"시급 {rules.GetWage(stats.Total):N0} / 파트";
             if (changed || !candidate.Hired) SetStamped(candidate.Hired); // 방금 찍은 자국 연출은 끊지 않는다
         }
@@ -91,9 +85,9 @@ namespace APC.UI
         internal void ShowBlocked(HireBlock block) => Flash(block switch
         {
             HireBlock.Hired => "이미 고용함",
-            HireBlock.Bankrupt => "파산: 공과금 완납 필요",
             HireBlock.MaxStaff => "최대 인원",
             HireBlock.Cash => "보유 재화 부족",
+            HireBlock.NoForklift => "빈 지게차 없음",
             _ => "고용할 수 없음",
         });
     }

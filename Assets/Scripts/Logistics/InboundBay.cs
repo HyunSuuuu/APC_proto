@@ -51,8 +51,7 @@ namespace APC.Logistics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
-        InboundTruck received;
-        bool leaving; // 상차 파트 시작 → 회차
+        InboundTruck received; // 파트가 바뀌어도 정차한 트럭은 그대로 일한다 (M26-1)
 
         /// <summary>InboundQueue가 이 칸에 트럭을 넘긴다 (도착 · 줄 맨 앞).</summary>
         public void Receive(InboundTruck truck) => received = truck;
@@ -69,7 +68,6 @@ namespace APC.Logistics
         {
             var config = GameManager.Instance.Database.Logistics;
             yield return new WaitUntil(() => InboundQueue.Instance != null);
-            if (Economy.PartService.Instance != null) Economy.PartService.Instance.OnShift.Subscribe(_ => leaving = true).AddTo(this);
 
             while (true)
             {
@@ -78,7 +76,6 @@ namespace APC.Logistics
                 InboundQueue.Instance.Request(this);
                 yield return new WaitUntil(() => received != null);
                 var truck = received;
-                leaving = false; // 하차 파트에 받은 트럭 (그 전 교대 신호는 무시)
 
                 // 로컬 좌표로 움직인다: 확장 모듈은 크기 0에서 커지는 중(FacilityPop)에 첫 트럭이 나오므로,
                 // 월드 좌표를 그때 잡으면 엉뚱한 곳에서 들어온다. 주차 · 생성 지점은 이 베이의 바로 아래 자식.
@@ -98,8 +95,8 @@ namespace APC.Logistics
                 DockedTruck = truck;
 
                 // 황금 트럭이면 TruckPickupZone이 금을 존 바닥에 쏟는다 (GDD 6.4)
-                yield return new WaitUntil(() => !truck.HasCargo || leaving);
-                if (truck.Golden && !leaving) yield return new WaitForSeconds(GameManager.Instance.Database.GoldenTruck.LeaveDelay);
+                yield return new WaitUntil(() => !truck.HasCargo);
+                if (truck.Golden) yield return new WaitForSeconds(GameManager.Instance.Database.GoldenTruck.LeaveDelay);
                 DockedTruck = null;
 
                 // 앞으로 나가 칸 앞 도로에서 왼쪽으로 꺾어 도로를 따라 떠난다 (대기 줄은 도로 너머라 안 부딪침)

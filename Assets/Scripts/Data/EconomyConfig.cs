@@ -33,27 +33,22 @@ namespace APC.Data
         [SerializeField, Min(1), Tooltip("저금통 가득 기준 최소값")] int piggyFullMin = 300;
         [SerializeField, Min(1f), Tooltip("저금통 가득 기준 = MAX(최소값, 직전 파트 정산액 × 이 값)")] float piggyFullRatio = 1.2f;
 
-        [Header("남은 시간 보너스 (GDD 9.5, M17-3 — 더 할 일이 없으면)")]
-        [SerializeField, Min(0.1f), Tooltip("남은 시간이 0까지 줄어드는 시간 (초, 남은 시간과 관계없이) `임시`")] float idleBonusDrainSeconds = 3f;
-        [SerializeField, Min(1f), Tooltip("보너스 한 번에 해당하는 남은 시간 (초). 모자란 나머지는 버림")] float idleBonusSecondsPerUnit = 10f;
-        [SerializeField, Min(0), Tooltip("남은 시간 idleBonusSecondsPerUnit초마다 저금통에 더하는 금액 `임시`")] int idleBonusPerUnit = 5;
-        [SerializeField, Min(0.1f), Tooltip("할 일이 남았는지 확인하는 간격 (초)")] float idleCheckInterval = 0.5f;
-        [SerializeField, Min(0f), Tooltip("'할 일 없음'이 이만큼(초) 이어져야 보너스 시작 — 모듈 팝 · 트럭 교대 같은 잠깐의 빈틈 무시 `임시`")] float idleConfirmSeconds = 2f;
+        [Header("하루 · 고정지출 · 파산 (M26, 콘텐츠 기획 엑셀 — 수치 임시)")]
+        [SerializeField, Min(1), Tooltip("공과금을 내는 간격 (일). 이 날마다 영수증에 공과금")] int utilityIntervalDays = 3;
+        [SerializeField, Min(0), Tooltip("토지세 = 열린 부지 칸 1개당 `임시`")] int landTaxPerCell = 30;
+        [SerializeField, Min(0), Tooltip("전기세 = 벨트 칸 1개당 `임시`")] int electricityPerBeltTile = 5;
+        [SerializeField, Min(0.1f), Tooltip("벨트 칸 1개 길이 (m) — 벨트 길이 ÷ 이 값(올림)이 칸 수")] float beltTileLength = 2f;
+        [SerializeField, Min(0), Tooltip("수도세 = 알바 1명당 `임시`")] int waterPerStaff = 20;
+        [SerializeField, Min(0), Tooltip("알바비를 못 받아 탈주한 알바 1명당 벌금 `임시`")] int runawayFine = 100;
+        [SerializeField, Range(0f, 0.5f), Tooltip("밀린 공과금 하루 이자 (0.015 = 1.5%)")] float arrearsInterest = 0.015f;
+        [SerializeField, Min(1), Tooltip("공과금을 이만큼 못 내면 파산 (3번 = 9일)")] int bankruptMisses = 3;
+        [SerializeField, Range(0f, 1f), Tooltip("파산 때 조명 세기 배율 (불 꺼짐 연출) `임시`")] float bankruptLight = 0.3f;
 
         [Header("오프라인 수익 (GDD 9.7, 2026-11-23 — 알바 몫 − 월급, 보유 재화에 바로)")]
         [SerializeField, Min(0f), Tooltip("최대로 쌓이는 오프라인 시간 (시간) `임시`")] float offlineMaxHours = 5f;
         [SerializeField, Min(0f), Tooltip("이보다 짧게 꺼두면 지급하지 않는다 (초) `임시`")] float offlineMinSeconds = 60f;
         [SerializeField, Min(0), Tooltip("알바 스탯 1포인트가 하루(1 · 2파트)에 버는 돈 — 오프라인 계산용 `임시`. 월급은 StaffRules.wagePerStat")] int offlineIncomePerStat = 10;
         [SerializeField, Tooltip("2번 모드(서버 시간)가 시각을 받아올 주소. 응답의 Date 헤더를 쓴다 (임시 — 뒤끝 · Firebase로 교체)")] string offlineTimeUrl = "https://www.google.com";
-
-        [Header("공과금 · 연체 · 파산")]
-        [SerializeField, Min(1), Tooltip("공과금 청구 주기 (정산 N회마다)")] int utilityCycleDays = 3;
-        [SerializeField, Min(0), Tooltip("해금 부지 칸 1개당 토지세")] int utilityLandRate = 10;
-        [SerializeField, Min(0), Tooltip("설치된 벨트 1m당 전기세")] int utilityBeltRate = 2;
-        [SerializeField, Min(0), Tooltip("고용 알바 1명당 수도세")] int utilityStaffRate = 15;
-        [SerializeField, Min(0f), Tooltip("미납 시 연체 이자율 (0.015 = 1.5%)")] float utilityInterestRate = 0.015f;
-        [SerializeField, Min(1), Tooltip("파산 기준 누적 미납 횟수")] int utilityBankruptStrikes = 3;
-        [SerializeField, Min(0), Tooltip("하루 광고로 공과금 연체 · 파산을 탕감할 수 있는 횟수")] int utilityAdReliefPerDay = 1;
 
 
         public int StartingCash => startingCash;
@@ -69,26 +64,22 @@ namespace APC.Data
         public int CashMaxVisibleBundles => cashMaxVisibleBundles;
         public float CashPickupRadius => cashPickupRadius;
         public float CashAbsorbInterval => cashAbsorbInterval;
-        public float CashFlyDuration => cashFlyDuration;
-        public float PartLengthSeconds => partLengthSeconds;
+        public float CashFlyDuration => cashFlyDuration;        public float PartLengthSeconds => partLengthSeconds;
         public int PiggyStepCount => piggyStepCount;
         public int PiggyFullMin => piggyFullMin;
         public float PiggyFullRatio => piggyFullRatio;
-        public float IdleBonusDrainSeconds => idleBonusDrainSeconds;
-        public float IdleBonusSecondsPerUnit => idleBonusSecondsPerUnit;
-        public int IdleBonusPerUnit => idleBonusPerUnit;
-        public float IdleCheckInterval => idleCheckInterval;
-        public float IdleConfirmSeconds => idleConfirmSeconds;
+        public int UtilityIntervalDays => utilityIntervalDays;
+        public int LandTaxPerCell => landTaxPerCell;
+        public int ElectricityPerBeltTile => electricityPerBeltTile;
+        public float BeltTileLength => beltTileLength;
+        public int WaterPerStaff => waterPerStaff;
+        public int RunawayFine => runawayFine;
+        public float ArrearsInterest => arrearsInterest;
+        public int BankruptMisses => bankruptMisses;
+        public float BankruptLight => bankruptLight;
         public float OfflineMaxHours => offlineMaxHours;
         public float OfflineMinSeconds => offlineMinSeconds;
         public int OfflineIncomePerStat => offlineIncomePerStat;
         public string OfflineTimeUrl => offlineTimeUrl;
-        public int UtilityCycleDays => utilityCycleDays;
-        public int UtilityLandRate => utilityLandRate;
-        public int UtilityBeltRate => utilityBeltRate;
-        public int UtilityStaffRate => utilityStaffRate;
-        public float UtilityInterestRate => utilityInterestRate;
-        public int UtilityBankruptStrikes => utilityBankruptStrikes;
-        public int UtilityAdReliefPerDay => utilityAdReliefPerDay;
     }
 }

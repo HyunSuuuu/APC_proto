@@ -28,6 +28,7 @@ namespace APC.Data
             [Tooltip("다른 배치의 id를 적으면 그 배치가 해금될 때 같이 해금된다 (ㄱ자 구역 등). 이때 이 배치의 시작 여부 · 레벨은 쓰지 않는다. 비워 두면 자기 레벨로 해금")]
             public string unlockWith;
             public string content;
+            [Min(0), Tooltip("빈 공간 칸: 이 장이 되면 열린다 (M28-1). 0 · 1 = 처음부터 (isStartArea와 같이 씀)")] public int stage;
 
             /// <summary>다른 배치와 같이 해금되는 배치인가.</summary>
             public bool IsLinked => !string.IsNullOrEmpty(unlockWith);
@@ -48,6 +49,19 @@ namespace APC.Data
         }
 
         [SerializeField, Tooltip("배경 모듈 (M14-7). SiteBackground가 시작할 때 놓는다")] List<BackgroundPlacement> background = new();
+
+        /// <summary>장 (M28-1, 기획 발표 PPT): 부지 크기 · 다음 장으로 넘어가는 조건. 0번 = 1장.</summary>
+        [Serializable]
+        public struct Stage
+        {
+            [Tooltip("부지 크기 (x = 열, y = 행). 왼쪽 위 = (1, 1)")] public Vector2Int size;
+            [Min(0), Tooltip("이 장으로 넘어오는 데 필요한 누적 번 돈 (₩) `임시`")] public int earnedRequired;
+            [Min(0), Tooltip("이 장으로 넘어오는 확장 비용 = 사장실 저금통에 넣을 돈 (₩) `임시`")] public int cost;
+        }
+
+        [SerializeField, Tooltip("장 목록 (M28-1). 비어 있으면 장 확장 없음 (옛 부지)")] List<Stage> stages = new();
+
+        public IReadOnlyList<Stage> Stages => stages;
 
         public float CellSize => cellSize;
         public IReadOnlyList<ModulePlacement> Modules => modules;

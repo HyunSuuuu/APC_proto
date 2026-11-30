@@ -62,6 +62,10 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("할 일 없을 때 마지막 일한 존 가장자리에서 바깥으로 비켜 서는 거리 (m) (임시)")] float waitOffset = 0.6f;
         [SerializeField, Min(0.1f), Tooltip("대기하는 알바끼리 옆으로 벌려 서는 간격 (m) (임시)")] float waitSpacing = 0.6f;
 
+        [Header("스트레스 · 휴게실 (M27, 수치 임시)")]
+        [SerializeField, Min(0f), Tooltip("상자 1개 옮길 때(집기 · 내려놓기 · 스캔 · 검수 1번) 오르는 스트레스")] float stressPerBox = 1f;
+        [SerializeField, Min(1f), Tooltip("스트레스가 가득 찬 뒤 이만큼(초) 못 쉬면 도망")] float runawaySeconds = 60f;
+
         [Header("고용 (계약 PC 고용 탭)")]
         [SerializeField, Min(1), Tooltip("고용 탭 후보 수. 자동 교체 · [새로고침]으로 다시 뽑는다")] int candidateCount = 3;
         [SerializeField, Min(1f), Tooltip("후보 자동 교체 간격 (초). 엑셀 = 실제 30분 (M23-3). 파트와 따로 흐르고 팝업이 열려 있어도 멈추지 않는다 (일시정지에서만 멈춤)")] float candidateRefreshSeconds = 1800f;
@@ -84,6 +88,8 @@ namespace APC.Data
         [SerializeField] Color scanColor = new(0.3f, 0.6f, 0.95f);
         [SerializeField] Color inspectColor = new(0.3f, 0.8f, 0.35f);
 
+        public float StressPerBox => stressPerBox;
+        public float RunawaySeconds => runawaySeconds;
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;
 

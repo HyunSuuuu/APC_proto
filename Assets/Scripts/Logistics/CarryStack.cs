@@ -63,40 +63,12 @@ namespace APC.Logistics
             if (config != null) Reflow(0);
         }
 
+        /// <summary>최대 적재 수 (플레이어 = PlayerConfig, 알바 = 힘 스탯).</summary>
         /// <summary>어느 스택이든 화물이 들어오거나 나가면 +1 (`CarriedIndex` 다시 세기, 2026-11-26).</summary>
         public static int Version { get; private set; }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Version = 0;
-
         void OnEnable() => Version++;
         void OnDisable() => Version++;
-
-        /// <summary>들고 있는 화물을 모두 풀로 돌려보내고 스택을 비운다 (파산 즉시 퇴사 등).</summary>
-        public void ClearAll()
-        {
-            if (items.Count > 0)
-            {
-                for (var i = items.Count - 1; i >= 0; i--)
-                {
-                    var cargo = items[i];
-                    if (cargo == null) continue;
-                    cargo.transform.DOKill();
-                    if (cargo.Visual != null)
-                    {
-                        cargo.Visual.DOKill();
-                        cargo.Visual.localPosition = Vector3.zero;
-                        cargo.Visual.localRotation = Quaternion.identity;
-                    }
-                    cargo.Release();
-                }
-                items.Clear();
-                Version++;
-                count.Value = 0;
-            }
-            bounce?.Kill(true);
-            if (anchor != null) anchor.localScale = Vector3.one;
-        }
 
         public void SetCapacity(int value) => capacity.Value = Mathf.Max(1, value);
 
