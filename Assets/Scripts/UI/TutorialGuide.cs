@@ -85,6 +85,7 @@ namespace APC.UI
         {
             if (!runOnStart || Disabled) yield break;
             yield return null; // 모듈 · 선반 · 알바 서비스가 Start를 마칠 때까지
+            if (Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded) yield break; // 세이브를 이어 하면 튜토리얼 없음 (M31-9, M29에서 다시 정리)
             BuildBanner();
             foreach (var who in Interactor.All)
             {

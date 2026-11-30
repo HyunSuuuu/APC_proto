@@ -609,11 +609,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### GameSave
+
+[Core/GameSave.cs](../Scripts/Core/GameSave.cs)
+
+- **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
+
+- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함 — 구역 · 오브젝트 배치 · 알바 · 강화는 다음 단계.
+
+- **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 다르면 불러오지 않음.
+
 #### LevelProgress
 
 [Core/LevelProgress.cs](../Scripts/Core/LevelProgress.cs)
 
-- **역할**: 레벨과 경험치. 필요 XP와 최대 알바 수는 `LevelTable`에서 읽는다.
+- **역할**: 레벨과 경험치. 필요 XP와 최대 알바 수는 `LevelTable`에서 읽는다. `Restore(레벨, XP)` = 세이브 불러오기(레벨업 이벤트 없이, M31-9).
 
 - **M23-4 (2026-11-28)**: XP = **누적으로 번 돈(₩)**. `GameManager`가 `Wallet.Earned`를 `AddXp`에 연결, 구매 XP(`PurchasePad.GivesXp` · `ExpansionPad.RewardXp` · `PlayerUpgrades` · `EconomyConfig.xpPurchase`) 삭제. 이름은 그대로(Xp · XpToNext), `LevelTable.xpToNext` = 다음 단계까지 더 벌 돈 300 · 600 · 1,100 · 1,500 · 2,000 · 2,500 · 3,000, 이후 3,000 `임시`.
 
@@ -1675,6 +1685,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Economy/PartService.cs](../Scripts/Economy/PartService.cs)
 
 - **역할**: 시간 흐름(하루 3파트) · 하루 끝 영수증 · 공과금 · 파산 (M26, GDD 19b). 씬에 하나 (`Site/Logistics`).
+
+- **M31-9 (2026-11-30)**: `State`(직렬화 — 끝낸 날 · 파트 · 남은 시간 · 밀린 공과금 · 못 낸 횟수 · 딱지 · 하루 집계 · 직전 순수익 · 파산) · `Capture()` · `Restore(state)`(그 파트를 시작한 뒤 남은 시간을 넣음, 0초면 바로 다음 처리) — `GameSave`가 쓴다.
 
 - **파트** (M26-1): 하루 = 오전(1) → 오후(2) → 새벽(3), 파트마다 `partLengthSeconds`(180초), `Time.deltaTime`이라 팝업 · 일시정지 중엔 멈춤. **모든 파트에 하차 · 상차** — 정적 `InboundOpen` · `OutboundOpen` = 파트 0 · 진행 중(`IsRunning`), 튜토리얼만 하차 1 · 상차 2 파트로 나눔. 정차 트럭은 파트 · 하루가 바뀌어도 남음(옛 교대 회차 · 하루 끝 회차 삭제). 파트가 바뀌면 `OnShift`(교대 배너), `Part`를 `StaffService`가 구독해 근무 교대. `PartName(n)`, `PartsPerDay` 3, `Day` = 끝낸 하루 + 1.
 

@@ -437,6 +437,40 @@ namespace APC.Economy
             RenderSettings.ambientLight = ambientBefore;
         }
 
+        /// <summary>세이브용 하루 · 파트 상태 (M31-9).</summary>
+        [System.Serializable]
+        public sealed class State
+        {
+            public int settled, part, arrears, misses, tickets, dayIncome, dayTrucks, dayBoxes, dayStressRunaways, lastSettlement;
+            public float remaining;
+            public bool bankrupt;
+        }
+
+        public State Capture() => new()
+        {
+            settled = settled, part = part.Value, remaining = remaining.Value, arrears = arrears, misses = misses, tickets = Tickets,
+            dayIncome = dayIncome, dayTrucks = dayTrucks, dayBoxes = dayBoxes, dayStressRunaways = dayStressRunaways,
+            lastSettlement = LastSettlement, bankrupt = Bankrupt,
+        };
+
+        /// <summary>세이브 불러오기 (M31-9): 저장한 파트를 남은 시간부터 이어 한다. 영수증 대기 중(새벽 0초)이었으면 바로 다시 영수증.</summary>
+        public void Restore(State state)
+        {
+            if (state == null || state.part <= 0) return;
+            settled = state.settled;
+            arrears = state.arrears;
+            misses = state.misses;
+            Tickets = state.tickets;
+            dayIncome = state.dayIncome;
+            dayTrucks = state.dayTrucks;
+            dayBoxes = state.dayBoxes;
+            dayStressRunaways = state.dayStressRunaways;
+            LastSettlement = state.lastSettlement;
+            BeginPart(Mathf.Clamp(state.part, 1, PartsPerDay));
+            remaining.Value = Mathf.Clamp(state.remaining, 0f, CurrentPartLength);
+            SetBankrupt(state.bankrupt);
+        }
+
         void BeginPart(int number)
         {
             Tutorial = false;
