@@ -111,7 +111,7 @@ namespace APC.Staff
         float stress;
         float fullTime; // 가득 찬 채 못 쉰 시간
         RestArea restArea;
-        int restSeat = -1;
+        Transform restSeat; // 잡은 휴게실 자리 (M31-2: 자리 = 오브젝트의 점)
         bool goingToRest; // 자리로 가는 중
         bool queueing;    // 자리가 없어 줄 서는 중
 
@@ -1077,18 +1077,18 @@ namespace APC.Staff
                 restArea = area;
             }
             var seat = area.TakeSeat(this);
-            if (seat < 0)
+            if (seat == null)
             {
                 if (queueing) return; // 이미 줄 서는 중
                 queueing = true;
-                SetPath(area.QueuePosition(Number));
+                SetPath(area.QueuePosition(Number, transform.position));
                 State = Phase.Moving;
                 return;
             }
             queueing = false;
             restSeat = seat;
             goingToRest = true;
-            SetPath(area.SeatPoint(seat).position);
+            SetPath(seat.position);
             State = Phase.Moving;
         }
 
@@ -1096,22 +1096,21 @@ namespace APC.Staff
         {
             goingToRest = false;
             StopPath();
-            var point = restArea != null && restSeat >= 0 ? restArea.SeatPoint(restSeat) : null;
-            if (point != null) transform.rotation = point.rotation;
+            if (restArea != null && restSeat != null) transform.rotation = restSeat.rotation;
             State = Phase.Resting;
         }
 
         /// <summary>쉬는 중: 자리 회복 속도로 줄고, 0이면 쓰레기 1개를 넣고 일하러 (M27-2 · 3).</summary>
         void TickRest(float deltaTime)
         {
-            if (restArea == null || restSeat < 0)
+            if (restArea == null || restSeat == null) // 자리 오브젝트가 치워졌으면 다시 찾는다
             {
                 Abort();
                 return;
             }
-            stress = Mathf.Max(0f, stress - restArea.RecoverRate(restSeat) * deltaTime);
+            stress = Mathf.Max(0f, stress - RestArea.RecoverRate(restSeat) * deltaTime);
             if (stress > 0f) return;
-            if (restArea.Bin != null) restArea.Bin.TryAdd();
+            restArea.AddTrash();
             Abort();
         }
 
@@ -1134,7 +1133,7 @@ namespace APC.Staff
         {
             if (restArea != null) restArea.ReleaseSeat(this);
             restArea = null;
-            restSeat = -1;
+            restSeat = null;
             goingToRest = false;
             queueing = false;
             ReleaseReservation();
