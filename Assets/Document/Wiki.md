@@ -615,7 +615,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
 
-- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함 — 구역 · 오브젝트 배치 · 알바 · 강화는 다음 단계.
+- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. 벨트 · 알바 · 강화는 다음 단계.
 
 - **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 다르면 불러오지 않음.
 

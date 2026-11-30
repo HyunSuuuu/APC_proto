@@ -47,6 +47,14 @@ namespace APC.Interaction
             ResetGauge();
         }
 
+        /// <summary>세이브 불러오기 (M31-9): 넣었던 돈을 되살린다. 다 넣었어도 완료는 하지 않는다 (다음에 밟으면 끝남).</summary>
+        public void RestorePaid(int value)
+        {
+            paid = Mathf.Clamp(value, 0, cost);
+            RefreshCost();
+            SetGauge(cost > 0 ? Mathf.Min((float)paid / cost, 0.999f) : 0f);
+        }
+
         protected override bool CanProgress(Interactor who)
             => !done && who.GetComponent<CashCollector>() != null && (Remaining == 0 || Wallet.Cash.CurrentValue > 0);
 

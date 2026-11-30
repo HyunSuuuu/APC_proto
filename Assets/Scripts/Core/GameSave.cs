@@ -1,6 +1,9 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using APC.Economy;
+using APC.Site;
 using R3;
 using UnityEngine;
 
@@ -10,7 +13,8 @@ namespace APC.Core
     /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): **구조 · 경제만** JSON 파일 하나(`persistentDataPath/save.json`)에 저장한다.
     /// 상자 · 트럭 · 벨트 위 물건은 저장하지 않는다(불러오면 빈 상태). 저장 = 파트가 바뀔 때마다 + 앱을 내리거나 닫을 때.
     /// 불러오기 = 시작할 때 파일이 있으면, 저장한 파트를 남은 시간부터. 새로 시작 = 디버그 패널 · 에디터 메뉴 `DeleteAndRestart` · `Delete`.
-    /// 1단계: 돈 · 레벨 · 날짜 · 파트 · 공과금 · 오브젝트 보관함. 구역 · 오브젝트 배치 · 알바 · 강화는 다음 단계.
+    /// 경제(돈 · 레벨 · 날짜 · 파트 · 공과금 · 오브젝트 보관함)는 Start에서 바로, 구조(장 · 산 구역 · 구역 배치 · 지게차 · 발판 돈 · 놓인 오브젝트)는
+    /// 다른 서비스 Start 뒤(한 프레임 뒤 — 장 확장 발판이 Start에서 생김)에 되살린다. 벨트 · 알바 · 강화는 다음 단계.
     /// Game 씬 GameManager 오브젝트에 붙는다 (TycoonTest 등 시험 씬에는 붙이지 않음).
     /// </summary>
     public sealed class GameSave : MonoBehaviour
@@ -18,6 +22,24 @@ namespace APC.Core
         const int Version = 1;
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
+
+        [Serializable]
+        sealed class ModuleSave
+        {
+            public string id;
+            public int col, row, yaw;
+            public bool active;
+        }
+
+        [Serializable]
+        sealed class ObjectSave
+        {
+            public string id;     // ObjectCatalog id
+            public string module; // 놓인 모듈 배치 id
+            public Vector3 position; // 모듈 Content 기준
+            public float yaw;
+            public int stage;
+        }
 
         [Serializable]
         sealed class Data
@@ -29,6 +51,13 @@ namespace APC.Core
             public int xp;
             public PartService.State part;
             public string inventory; // ObjectInventory.Export
+            // 구조 (2단계)
+            public int stage;
+            public List<string> owned;
+            public int forklifts;
+            public int padPaid;
+            public List<ModuleSave> modules;
+            public List<ObjectSave> objects;
         }
 
         public static GameSave Instance { get; private set; }
@@ -53,7 +82,15 @@ namespace APC.Core
 
         void Start()
         {
-            if (loadOnStart && File.Exists(FilePath)) Load();
+            var data = loadOnStart && File.Exists(FilePath) ? Read() : null;
+            if (data != null) LoadEconomy(data);
+            StartCoroutine(Finish(data));
+        }
+
+        IEnumerator Finish(Data data)
+        {
+            yield return null; // 다른 서비스 Start 뒤 (장 확장 발판 · 구역)
+            if (data != null) LoadStructure(data);
             ready = true;
             if (PartService.Instance != null)
                 PartService.Instance.Part.Skip(1).Subscribe(_ => Save()).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날)
@@ -81,6 +118,7 @@ namespace APC.Core
                 part = PartService.Instance.Capture(),
                 inventory = gm.Objects != null ? gm.Objects.Export() : null,
             };
+            CaptureStructure(data);
             try
             {
                 File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
@@ -91,19 +129,65 @@ namespace APC.Core
             }
         }
 
-        void Load()
+        static void CaptureStructure(Data data)
         {
-            Data data;
+            var grid = SiteGrid.Instance;
+            var expansion = SiteExpansion.Instance;
+            if (expansion != null)
+            {
+                data.stage = expansion.Stage.CurrentValue;
+                data.owned = new List<string>(expansion.OwnedIds);
+                data.forklifts = expansion.Forklifts;
+                data.padPaid = expansion.Pad != null ? expansion.Pad.Paid : 0;
+            }
+            if (grid == null) return;
+            data.modules = new List<ModuleSave>();
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.instance == null) continue;
+                var cell = grid.WorldToCell(entry.instance.transform.position);
+                data.modules.Add(new ModuleSave { id = entry.id, col = cell.x, row = cell.y, yaw = SiteGrid.YawOf(entry.instance), active = entry.instance.gameObject.activeSelf });
+            }
+            data.objects = new List<ObjectSave>();
+            foreach (var placed in PlacedObject.All)
+            {
+                var module = placed.GetComponentInParent<SiteModule>();
+                var moduleId = module != null ? grid.IdOf(module) : null;
+                if (moduleId == null) continue;
+                var content = ContentOf(module);
+                data.objects.Add(new ObjectSave
+                {
+                    id = placed.Id,
+                    module = moduleId,
+                    position = content.InverseTransformPoint(placed.transform.position),
+                    yaw = Mathf.Round((placed.transform.eulerAngles.y - content.eulerAngles.y) / 90f) * 90f,
+                    stage = placed.Stage,
+                });
+            }
+        }
+
+        static Transform ContentOf(SiteModule module)
+        {
+            var content = module.transform.Find("Content");
+            return content != null ? content : module.transform;
+        }
+
+        Data Read()
+        {
             try
             {
-                data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
+                var data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
+                return data != null && data.version == Version ? data : null;
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[GameSave] 세이브를 읽지 못해 처음부터 시작합니다: {e.Message}");
-                return;
+                return null;
             }
-            if (data == null || data.version != Version) return;
+        }
+
+        void LoadEconomy(Data data)
+        {
             var gm = GameManager.Instance;
             gm.Wallet.SettleDay(data.cash);
             gm.Level.Restore(data.level, data.xp);
@@ -111,6 +195,62 @@ namespace APC.Core
             if (PartService.Instance != null) PartService.Instance.Restore(data.part);
             Loaded = true; // 튜토리얼은 이것을 보고 시작하지 않는다 (TutorialGuide.Start, M29에서 다시 정리)
             Debug.Log($"[GameSave] 불러옴: {data.savedAt} · {data.part?.settled + 1}일 {PartService.PartName(data.part?.part ?? 0)} · ₩{data.cash:N0} · Lv.{data.level}");
+        }
+
+        /// <summary>장 → 구역 자리 → 오브젝트(지금 것을 지우고 저장대로) → 발판 · 길찾기.</summary>
+        void LoadStructure(Data data)
+        {
+            var grid = SiteGrid.Instance;
+            var expansion = SiteExpansion.Instance;
+            if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, data.padPaid);
+            if (grid == null || data.modules == null) return;
+            foreach (var m in data.modules) grid.RestoreModule(m.id, new Vector2Int(m.col, m.row), m.yaw, m.active);
+
+            if (data.objects != null)
+            {
+                var catalog = GameManager.Instance.Database.Objects;
+                var saved = new HashSet<string>();
+                foreach (var o in data.objects) saved.Add(o.id);
+                foreach (var placed in new List<PlacedObject>(PlacedObject.All))
+                {
+                    // 필수 오브젝트가 세이브에 없으면 지금 것을 남긴다 (빠진 채로 불러오지 않게)
+                    var definition = catalog != null ? catalog.Get(placed.Id) : null;
+                    if (definition != null && definition.required && !saved.Contains(placed.Id)) continue;
+                    placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
+                    Destroy(placed.gameObject);
+                }
+                foreach (var o in data.objects)
+                {
+                    var definition = catalog != null ? catalog.Get(o.id) : null;
+                    var module = FindModule(grid, o.module);
+                    if (definition == null || definition.prefab == null || module == null) continue;
+                    var content = ContentOf(module);
+                    var go = Instantiate(definition.prefab, content);
+                    go.transform.localPosition = o.position;
+                    go.transform.localRotation = Quaternion.Euler(0f, o.yaw, 0f);
+                    if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
+                }
+            }
+            if (expansion != null) expansion.MovePadToPiggy();
+            grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
+        }
+
+        static SiteModule FindModule(SiteGrid grid, string id)
+        {
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.id == id) return entry.instance;
+            }
+            return null;
+        }
+
+        /// <summary>선반은 Start에서 1단계 용량으로 설정되므로 다음 프레임에 단계를 되살린다.</summary>
+        static IEnumerator ApplyStage(Logistics.Shelf shelf, int stage)
+        {
+            yield return null;
+            if (shelf == null) yield break;
+            shelf.Stage = stage;
+            shelf.SetCapacity(shelf.CapacityAt(stage));
         }
 
         /// <summary>세이브 파일을 지운다 (에디터 메뉴 · 디버그).</summary>

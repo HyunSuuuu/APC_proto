@@ -111,6 +111,23 @@ namespace APC.Site
             return true;
         }
 
+        /// <summary>세이브용 (M31-9): 산 구역 id (보관함 + 지은 것 중 산 것).</summary>
+        public IReadOnlyCollection<string> OwnedIds => owned;
+
+        /// <summary>
+        /// 세이브 불러오기 (M31-9): 그 장까지 넓히고(Expand — 그 장 빈 칸이 열림), 산 구역 · 지게차 대수 · 발판에 넣은 돈을 되살린다.
+        /// 구역 자리는 다음에 SiteGrid.RestoreModule이 덮는다.
+        /// </summary>
+        public void Restore(int savedStage, IEnumerable<string> ownedIds, int forklifts, int padPaid)
+        {
+            while (stage.Value < savedStage && !IsMaxStage) Expand();
+            owned.Clear();
+            if (ownedIds != null) foreach (var id in ownedIds) owned.Add(id);
+            Forklifts = Mathf.Clamp(forklifts, 0, forkliftMax);
+            if (pad != null) pad.RestorePaid(padPaid);
+            shopChanged.OnNext(Unit.Default);
+        }
+
         /// <summary>보관함 구역을 지었다 (배치 [적용] 뒤 SiteGrid.Place가 성공하면).</summary>
         public void NotifyPlaced() => shopChanged.OnNext(Unit.Default);
 
