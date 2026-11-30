@@ -1,4 +1,3 @@
-using APC.Ads;
 using APC.Core;
 using APC.Economy;
 using APC.Staff;
@@ -20,49 +19,23 @@ namespace APC.UI
         [SerializeField, Tooltip("알바 n/최대 · 보유 재화")] TMP_Text headerLabel;
         [SerializeField, Tooltip("다음 후보 자동 교체까지")] TMP_Text timerLabel;
         [SerializeField] Button refreshButton;
-        [SerializeField] Button adReliefButton;
 
         TMP_Text refreshLabel;
-        TMP_Text adReliefLabel;
 
         void Awake()
         {
-            if (headerLabel != null)
+            refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>(true);
+            refreshButton.onClick.AddListener(() =>
             {
-                headerLabel.enableAutoSizing = true;
-                headerLabel.fontSizeMax = headerLabel.fontSize > 0f ? headerLabel.fontSize : 36f;
-                headerLabel.fontSizeMin = 20f;
-            }
-            if (refreshButton != null)
-            {
-                refreshLabel = refreshButton.GetComponentInChildren<TMP_Text>(true);
-                refreshButton.onClick.AddListener(() =>
-                {
-                    var staff = StaffService.Instance;
-                    if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
-                });
-            }
-            if (adReliefButton != null)
-            {
-                adReliefLabel = adReliefButton.GetComponentInChildren<TMP_Text>(true);
-                adReliefButton.onClick.AddListener(OnAdReliefClicked);
-                adReliefButton.gameObject.SetActive(false);
-            }
+                var staff = StaffService.Instance;
+                if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
+            });
         }
 
         void Start()
         {
-            if (StaffService.Instance != null)
-            {
-                StaffService.Instance.OnCandidatesChanged.Subscribe(_ => Refresh()).AddTo(this);
-                StaffService.Instance.OnWorkersChanged.Subscribe(_ => Refresh()).AddTo(this);
-            }
-            if (PartService.Instance != null)
-            {
-                PartService.Instance.IsBankrupt.Subscribe(_ => Refresh()).AddTo(this);
-                PartService.Instance.OnUtilityDebtCleared.Subscribe(_ => Refresh()).AddTo(this);
-            }
-            if (GameManager.Instance?.Wallet != null) GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
+            if (StaffService.Instance != null) StaffService.Instance.OnCandidatesChanged.Subscribe(_ => Refresh()).AddTo(this);
+            GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
         }
 
         void OnEnable() => Refresh();
@@ -71,7 +44,6 @@ namespace APC.UI
 
         void Update()
         {
-            if (timerLabel == null) return;
             var staff = StaffService.Instance;
             var seconds = staff == null || staff.CandidateRefreshRemaining < 0f ? -1 : Mathf.CeilToInt(staff.CandidateRefreshRemaining);
             if (seconds == shownSeconds) return;
@@ -93,62 +65,24 @@ namespace APC.UI
             return false;
         }
 
-        void OnAdReliefClicked()
-        {
-            var parts = PartService.Instance;
-            if (parts == null || !parts.IsBankrupt.CurrentValue || !parts.CanUseUtilityAdRelief) return;
-            var ads = AdService.Instance;
-            if (ads == null || ads.IsShowing) return;
-
-            if (adReliefButton != null) adReliefButton.interactable = false;
-            ads.ShowRewarded(
-                "hire_bankrupt_relief",
-                () =>
-                {
-                    PartService.Instance?.ClearUtilityDebtByAd();
-                    Refresh();
-                },
-                _ => Refresh());
-        }
-
         void Refresh()
         {
             var staff = StaffService.Instance;
             var gm = GameManager.Instance;
             if (staff == null || gm == null) return;
 
-            var parts = PartService.Instance;
-            var bankrupt = parts != null && parts.IsBankrupt.CurrentValue;
-            var showAdRelief = bankrupt && parts.CanUseUtilityAdRelief && adReliefButton != null;
-            if (headerLabel != null)
-            {
-                headerLabel.text = bankrupt
-                    ? $"<color=#D92626>파산: 미납 ₩{parts.OverdueUtility:N0} 완납 후 고용 가능</color>"
-                    : $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {gm.Wallet.Cash.CurrentValue:N0}";
-            }
+            headerLabel.text = $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {gm.Wallet.Cash.CurrentValue:N0}";
             var cash = gm.Wallet.Cash.CurrentValue;
             var refreshCost = staff.ManualRefreshCost;
-            if (refreshButton != null)
-            {
-                refreshButton.gameObject.SetActive(!showAdRelief);
-                refreshButton.interactable = !bankrupt && cash >= refreshCost;
-            }
+            refreshButton.interactable = cash >= refreshCost;
             if (refreshLabel != null) refreshLabel.text = $"새로고침 ₩{refreshCost:N0}";
-            if (adReliefButton != null)
-            {
-                adReliefButton.gameObject.SetActive(showAdRelief);
-                adReliefButton.interactable = showAdRelief && (AdService.Instance == null || !AdService.Instance.IsShowing);
-                if (adReliefLabel != null) adReliefLabel.text = "광고: 파산 해제";
-            }
-            if (cards == null) return;
             for (var i = 0; i < cards.Length; i++)
             {
-                if (cards[i] == null) continue;
                 var visible = i < staff.Candidates.Count;
                 cards[i].gameObject.SetActive(visible);
                 if (!visible) continue;
                 var candidate = staff.Candidates[i];
-                cards[i].Bind(i + 1, candidate, gm.Database.Staff, cash >= staff.GetHireCost(candidate), bankrupt);
+                cards[i].Bind(i + 1, candidate, gm.Database.Staff, cash >= staff.GetHireCost(candidate));
             }
         }
     }

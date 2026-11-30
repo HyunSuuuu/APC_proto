@@ -9,22 +9,7 @@ namespace APC.Economy
     /// <summary>파트 정산 내역 (정산 팝업에 표시, GDD 9.5).</summary>
     public readonly struct SettlementResult
     {
-        public SettlementResult(
-            int part,
-            int outboundIncome,
-            WagePlan wagePlan,
-            int trucks = 0,
-            int boxes = 0,
-            bool tutorial = false,
-            int timeBonus = 0,
-            int utilityDaysLeft = 0,
-            int utilityAmount = 0,
-            bool utilityDue = false,
-            bool utilityPaid = false,
-            int utilityMissCount = 0,
-            bool becameBankrupt = false,
-            int utilityOverdue = 0,
-            bool wasBankrupt = false)
+        public SettlementResult(int part, int outboundIncome, WagePlan wagePlan, int trucks = 0, int boxes = 0, bool tutorial = false, int timeBonus = 0)
         {
             Part = part;
             TimeBonus = timeBonus;
@@ -34,14 +19,6 @@ namespace APC.Economy
             OutboundIncome = outboundIncome;
             WagePlan = wagePlan ?? WagePlan.Empty;
             Wages = WagePlan.Paid;
-            UtilityDaysLeft = utilityDaysLeft;
-            UtilityAmount = utilityAmount;
-            UtilityDue = utilityDue;
-            UtilityPaid = utilityPaid;
-            UtilityMissCount = utilityMissCount;
-            BecameBankrupt = becameBankrupt;
-            UtilityOverdue = utilityOverdue;
-            WasBankrupt = wasBankrupt;
         }
 
         public int Part { get; }
@@ -58,18 +35,7 @@ namespace APC.Economy
         /// <summary>남은 시간 보너스 (그날 1 · 2파트 합, 이미 저금통에 들어 있음 — M17-3).</summary>
         public int TimeBonus { get; }
 
-        public int UtilityDaysLeft { get; }
-        public int UtilityAmount { get; }
-        public int UtilityOverdue { get; }
-        public bool UtilityDue { get; }
-        public bool UtilityPaid { get; }
-        public int UtilityMissCount { get; }
-        public bool BecameBankrupt { get; }
-        public bool WasBankrupt { get; }
-        public bool IsBankrupt => (WasBankrupt && !UtilityPaid) || BecameBankrupt;
-        public int PaidUtility => UtilityPaid ? UtilityAmount : 0;
-
-        public int Total => OutboundIncome + TimeBonus - Wages - PaidUtility;
+        public int Total => OutboundIncome + TimeBonus - Wages;
 
         /// <summary>오늘(하루 = 1 · 2파트) 떠난 상차 트럭 수 · 실린 상자 수 (영수증 표시용).</summary>
         public int Trucks { get; }
@@ -96,16 +62,12 @@ namespace APC.Economy
 
         readonly ReactiveProperty<int> part = new(0);
         readonly ReactiveProperty<float> remaining = new(0f);
-        readonly ReactiveProperty<bool> isBankrupt = new(false);
         readonly Subject<SettlementResult> settlementReady = new();
         readonly Subject<Unit> shift = new();
         readonly Subject<Unit> dayEnding = new();
-        readonly Subject<Unit> utilityDebtCleared = new();
 
         SettlementResult? pending;
         int settled; // 끝낸 하루 정산 수 (튜토리얼 제외)
-        int adReliefUsedToday;
-        bool pendingUtilityClearedByAd;
 
         /// <summary>튜토리얼 하차 트럭 상자 수 (`임시`, 2026-11-20). 이만큼 선반에 오르면 2파트로 교대.</summary>
         public const int TutorialBoxes = 5;
@@ -145,67 +107,6 @@ namespace APC.Economy
 
         /// <summary>지금 일차 = 끝낸 하루 정산 수 + 1 (튜토리얼은 세지 않음).</summary>
         public int Day => settled + 1;
-
-        /// <summary>미납 연체 공과금 (이자 포함).</summary>
-        public int OverdueUtility { get; private set; }
-
-        /// <summary>누적 공과금 미납 횟수.</summary>
-        public int UtilityMissCount { get; private set; }
-
-        /// <summary>파산 상태 여부 (누적 미납 횟수 도달 시 true, 완납 시 false).</summary>
-        public ReadOnlyReactiveProperty<bool> IsBankrupt => isBankrupt;
-
-        /// <summary>광고 시청으로 연체 · 파산을 탕감받을 수 있는가.</summary>
-        public Observable<Unit> OnUtilityDebtCleared => utilityDebtCleared;
-
-        public bool CanUseUtilityAdRelief
-        {
-            get
-            {
-                var maxPerDay = GameManager.Instance != null ? Mathf.Max(0, GameManager.Instance.Database.Economy.UtilityAdReliefPerDay) : 1;
-                return (OverdueUtility > 0 || isBankrupt.Value) && adReliefUsedToday < maxPerDay;
-            }
-        }
-
-        /// <summary>광고 시청 보상으로 미납 공과금 · 누적 미납 횟수 · 파산 상태를 초기화한다.</summary>
-        public void ClearUtilityDebtByAd()
-        {
-            OverdueUtility = 0;
-            UtilityMissCount = 0;
-            isBankrupt.Value = false;
-            adReliefUsedToday++;
-            if (pending != null) pendingUtilityClearedByAd = true;
-            utilityDebtCleared.OnNext(Unit.Default);
-        }
-
-        /// <summary>다음 공과금 납부일까지 남은 정산 횟수 (1일차 정산=2, 2일차 정산=1, 3일차 정산=0).</summary>
-        public int DaysUntilUtility
-        {
-            get
-            {
-                var cycle = GameManager.Instance != null ? Mathf.Max(1, GameManager.Instance.Database.Economy.UtilityCycleDays) : 3;
-                return cycle - 1 - (settled % cycle);
-            }
-        }
-
-        /// <summary>이번 주기 예상 공과금 = (해금 부지 칸 × 토지세) + (활성 벨트 총 길이 올림 × 전기세) + (고용 알바 수 × 수도세).</summary>
-        public int EstimateUtilityBill()
-        {
-            if (GameManager.Instance == null) return 0;
-            var economy = GameManager.Instance.Database.Economy;
-            var landCells = Site.SiteGrid.Instance != null ? Site.SiteGrid.Instance.OpenedCells.Count : 0;
-            var beltLengthSum = 0f;
-            var belts = Logistics.ConveyorBelt.All;
-            for (var i = 0; i < belts.Count; i++)
-            {
-                if (belts[i] != null) beltLengthSum += belts[i].Length;
-            }
-            var beltMeters = beltLengthSum > 0.001f ? Mathf.Max(1, Mathf.CeilToInt(beltLengthSum - 0.001f)) : 0;
-            var staffCount = StaffService.Instance != null ? StaffService.Instance.Workers.Count : 0;
-            return landCells * Mathf.Max(0, economy.UtilityLandRate)
-                   + beltMeters * Mathf.Max(0, economy.UtilityBeltRate)
-                   + staffCount * Mathf.Max(0, economy.UtilityStaffRate);
-        }
 
         /// <summary>튜토리얼 하차 파트를 시작한다 (파트 0일 때만, 시계 없음).</summary>
         public void BeginTutorialPart()
@@ -305,11 +206,9 @@ namespace APC.Economy
             if (Instance == this) Instance = null;
             part.Dispose();
             remaining.Dispose();
-            isBankrupt.Dispose();
             settlementReady.Dispose();
             shift.Dispose();
             dayEnding.Dispose();
-            utilityDebtCleared.Dispose();
         }
 
         void Update()
@@ -385,88 +284,22 @@ namespace APC.Economy
             var available = wallet.Piggy.CurrentValue + wallet.Cash.CurrentValue;
             var wages = StaffService.Instance != null ? StaffService.Instance.PlanWages(available) : WagePlan.Empty;
             var income = Site.StartSequence.OfficeBuilt ? Mathf.Max(0, wallet.Piggy.CurrentValue - dayBonus) : dayIncome; // 사무실 전엔 저금통 없음 (이미 지갑에). 보너스는 따로 한 줄
-            var result = BuildSettlement(part.Value, income, wages, available);
+            var result = new SettlementResult(part.Value, income, wages, dayTrucks, dayBoxes, Tutorial, dayBonus);
             pending = result;
             settlementReady.OnNext(result);
         }
 
-        SettlementResult BuildSettlement(int partNumber, int income, WagePlan wages, int available)
-        {
-            if (Tutorial)
-            {
-                return new SettlementResult(partNumber, income, wages, dayTrucks, dayBoxes, true, dayBonus);
-            }
-
-            var economy = GameManager.Instance.Database.Economy;
-            var strikes = Mathf.Max(1, economy.UtilityBankruptStrikes);
-            var daysLeft = DaysUntilUtility;
-            var due = daysLeft == 0;
-            var overdue = Mathf.Max(0, OverdueUtility);
-            var wasBankrupt = isBankrupt.Value;
-            var amount = EstimateUtilityBill() + overdue;
-            var paid = false;
-            var missCount = UtilityMissCount;
-            var bankrupt = false;
-
-            if (due)
-            {
-                var afterWages = Mathf.Max(0, available - wages.Paid);
-                if (amount <= 0 || afterWages >= amount)
-                {
-                    paid = true;
-                    missCount = 0;
-                }
-                else
-                {
-                    missCount = Mathf.Min(strikes, UtilityMissCount + 1);
-                    bankrupt = !wasBankrupt && missCount >= strikes;
-                }
-            }
-
-            return new SettlementResult(partNumber, income, wages, dayTrucks, dayBoxes, false, dayBonus, daysLeft, amount, due, paid, missCount, bankrupt, overdue, wasBankrupt);
-        }
-
-        /// <summary>정산 팝업 [확인]: 저금통 − 월급 − 공과금을 지갑으로 옮기고 다음 파트를 시작한다.</summary>
+        /// <summary>정산 팝업 [확인]: 저금통 − 월급을 지갑으로 옮기고 다음 파트를 시작한다.</summary>
         public void Confirm()
         {
-            if (pending == null || GameManager.Instance == null) return;
+            if (pending == null) return;
             var result = pending.Value;
             pending = null;
-            var clearedByAd = pendingUtilityClearedByAd;
-            pendingUtilityClearedByAd = false;
 
             if (StaffService.Instance != null) StaffService.Instance.ApplyWages(result.WagePlan);
-            GameManager.Instance.Wallet.SettlePiggy(-result.Wages - result.PaidUtility);
-            if (!result.Tutorial && result.UtilityDue && !clearedByAd)
-            {
-                if (result.UtilityPaid)
-                {
-                    OverdueUtility = 0;
-                    UtilityMissCount = 0;
-                    isBankrupt.Value = false;
-                }
-                else
-                {
-                    UtilityMissCount = result.UtilityMissCount;
-                    var interestRate = Mathf.Max(0f, GameManager.Instance.Database.Economy.UtilityInterestRate);
-                    var rate = (decimal)System.Math.Round(interestRate, 6);
-                    OverdueUtility = result.UtilityAmount > 0
-                        ? (int)System.Math.Min(int.MaxValue, System.Math.Ceiling((decimal)result.UtilityAmount * (1m + rate)))
-                        : 0;
-                    if (result.BecameBankrupt)
-                    {
-                        if (StaffService.Instance != null) StaffService.Instance.DismissAllForBankruptcy();
-                        isBankrupt.Value = true;
-                    }
-                    else if (result.IsBankrupt)
-                    {
-                        isBankrupt.Value = true;
-                    }
-                }
-            }
+            GameManager.Instance.Wallet.SettlePiggy(-result.Wages);
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
-            adReliefUsedToday = 0;
             dayTrucks = dayBoxes = dayIncome = dayBonus = 0;
             BeginPart(result.Part == InboundPart ? OutboundPart : InboundPart); // 1 · 2 반복 (2026-11-19)
         }
@@ -475,7 +308,6 @@ namespace APC.Economy
         {
             Tutorial = false;
             draining = false;
-            pendingUtilityClearedByAd = false;
             partBonus = 0;
             idleSince = -1f;
             idleCheckTimer = GameManager.Instance.Database.Economy.IdleCheckInterval;
