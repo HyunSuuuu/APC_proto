@@ -345,6 +345,14 @@ namespace APC.Debugging
             if (GUILayout.Button(APC.Visuals.BlobShadow.Hidden ? "[Shadows off]" : "Shadows on", buttonStyle)) APC.Visuals.BlobShadow.SetHidden(!APC.Visuals.BlobShadow.Hidden);
             if (GUILayout.Button(APC.Visuals.WallCutout.FineDither ? "[Dither fine]" : "Dither noise", buttonStyle)) APC.Visuals.WallCutout.FineDither = !APC.Visuals.WallCutout.FineDither;
             GUILayout.EndHorizontal();
+            // 시간대 조명 (DayLighting): 고정 시간대 · 파산 불 꺼짐 확인
+            GUILayout.BeginHorizontal();
+            string[] times = { "Auto", "AM", "PM", "Night" };
+            for (var i = 0; i < times.Length; i++)
+                if (GUILayout.Button(APC.Visuals.DayLighting.ForcePart == i ? $"[{times[i]}]" : times[i], buttonStyle)) APC.Visuals.DayLighting.ForcePart = i;
+            var parts = APC.Economy.PartService.Instance;
+            if (parts != null && GUILayout.Button(parts.Bankrupt ? "[Bankrupt]" : "Bankrupt", buttonStyle)) parts.SetBankrupt(!parts.Bankrupt);
+            GUILayout.EndHorizontal();
         }
 
         /// <summary>모듈 해금 (치트). 해금 레벨이 낮은 잠긴 모듈부터 연다.</summary>

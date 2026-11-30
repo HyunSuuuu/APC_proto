@@ -108,8 +108,6 @@ namespace APC.Economy
         // 고정지출 · 파산 (M26-4 · 5 · 6)
         int arrears;
         int misses;
-        readonly List<(Light light, float intensity)> dimmedLights = new();
-        Color ambientBefore;
 
         /// <summary>튜토리얼 하차 트럭 상자 수 (`임시`, 2026-11-20). 이만큼 선반에 오르면 2파트로 교대.</summary>
         public const int TutorialBoxes = 5;
@@ -225,6 +223,7 @@ namespace APC.Economy
                 return;
             }
             Instance = this;
+            if (FindAnyObjectByType<Visuals.DayLighting>() == null) gameObject.AddComponent<Visuals.DayLighting>(); // 시간대 조명 — 씬에 따로 두면 그쪽 값
         }
 
         void Start()
@@ -410,32 +409,8 @@ namespace APC.Economy
             BeginPart(1);
         }
 
-        /// <summary>파산 연출 (M26-6): 방향광 · 주변광을 `bankruptLight`배로 낮춘다. 풀면 원래대로.</summary>
-        void SetBankrupt(bool value)
-        {
-            if (Bankrupt == value) return;
-            Bankrupt = value;
-            if (value)
-            {
-                var factor = GameManager.Instance.Database.Economy.BankruptLight;
-                dimmedLights.Clear();
-                foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
-                {
-                    if (light.type != LightType.Directional) continue;
-                    dimmedLights.Add((light, light.intensity));
-                    light.intensity *= factor;
-                }
-                ambientBefore = RenderSettings.ambientLight;
-                RenderSettings.ambientLight = ambientBefore * factor;
-                return;
-            }
-            foreach (var (light, intensity) in dimmedLights)
-            {
-                if (light != null) light.intensity = intensity;
-            }
-            dimmedLights.Clear();
-            RenderSettings.ambientLight = ambientBefore;
-        }
+        /// <summary>파산 상태 (M26-6). 불 꺼짐 연출은 Visuals.DayLighting이 이 값을 보고 한다 (2026-11-30). public = 디버그 토글.</summary>
+        public void SetBankrupt(bool value) => Bankrupt = value;
 
         void BeginPart(int number)
         {
