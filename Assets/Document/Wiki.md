@@ -2263,6 +2263,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: B책상 `구역` 탭 (M28-2, 옛 `모듈` 탭 자리). 아직 안 지은 구역을 레벨 순서로 `maxRows` 5줄(스크롤 없음 `임시`) — 이름 = 배치 `content`(예: `보관 (초록 선반)`), 값 = `Lv.N에 열림` / `구매하면 보관함으로` / `보관함에 있음`, 버튼 = `잠김` / `₩가격` / `구매함`. 사면 `SiteExpansion.Buy`.
 - **연결**: 씬 `ZoneShopPage`(가로 · 세로, `FacilityPage` 복제 — 같은 줄 템플릿), `ContractPopupView.zoneShopPage`. 레벨 · 산 상태가 바뀌면 줄을 다시 만든다.
 
+#### ObjectShopPanel
+[UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)
+- **역할**: 사무실 컴퓨터 `오브젝트` 탭 = 오브젝트 구매 페이지 (M31-4, 2026-11-30, GDD 19b). 하위 탭 [기능] [꾸미기](`functionTab` · `decorTab`, 고른 쪽 `tabOn` 색) + 스크롤 카드 격자. 필수 오브젝트는 안 보임, 열리는 레벨 · 가격 순.
+- **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
+- **연결**: 씬 `ObjectPage`(가로 `Body` · 세로 `BodyPortrait`, MCP로 만듦): 하위 탭 = 설비 줄 `Buy` 버튼 복제, `Scroll`(ScrollRect 세로) / `Viewport`(RectMask2D) / `Content`(GridLayoutGroup 칸 가로 250×340 · 세로 275×360, ContentSizeFitter) / `CardTemplate`(바탕 `ui_rounded_square` 크림). 탭 `ObjectTab` = `BeltTab` 복제.
+- **주의**: 아이콘은 `ObjectIconBaker`가 카드 크림색 바탕으로 굽는다 — 카드 색을 바꾸면 다시 굽기.
+
 #### PlacementHudButton
 [UI/PlacementHudButton.cs](../Scripts/UI/PlacementHudButton.cs)
 - **역할**: HUD [배치] 버튼 (M28-2, `카메라` 버튼 위 — 그 버튼 복제). 누르면 `ContractPopup.OpenPlacement()`. 장 확장이 없는 씬이면 숨김.
@@ -2336,6 +2343,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPopup
 
+- **M31-4 (2026-11-30)**: 탭 8번째 `Object`(`objectTab` · `objectPage` = `ObjectShopPanel`, 제목 `오브젝트 구매`) — 사무실 컴퓨터 탭 = `설비 | 트럭 | 구역 | (벨트) | 오브젝트`(최대 5개, 가로 탭 자리 `TabY` 5칸).
+- **M30-2 (2026-11-30)**: `Open(Desk)` — 인사 담당실 `고용 | 명부`, 사무실 `설비 | 트럭 | 구역 | 벨트`, 사장실 `스탯`(옛 `Open(deskB)` A · B책상).
 - **M28-2 (2026-11-29)**: `모듈` 탭 자리 = 컴퓨터에선 **구역 구매**(`ZoneShopPage`, 탭 글자 `구역`), HUD [배치]로 열면(`OpenPlacement`, 탭 없음 · 제목 `구역 배치`) 칸 지도(`ModulePanel`). `placementMode`가 `SetViewArrays`의 페이지를 고른다.
 [UI/ContractPopup.cs](../Scripts/UI/ContractPopup.cs)
 
@@ -2363,7 +2372,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/ContractPopupView.cs](../Scripts/UI/ContractPopupView.cs)
 
-- **역할**: 책상 팝업 화면 한 벌의 참조 묶음 (판 `Panel` · `CanvasGroup` · 닫기 · 탭 7개 · 페이지 7개(`ModulePanel` 포함) · 벨트 [설치] · `StampArea` · 종이 3장 · 탭 층 2개 · 제목 · 설명). 이 오브젝트 = 켜고 끄는 body. 로직은 없음.
+- **역할**: 책상 팝업 화면 한 벌의 참조 묶음 (판 `Panel` · `CanvasGroup` · 닫기 · 탭 8개 · 페이지 8개(`ModulePanel` 포함, 8번째 = `objectTab` · `objectPage` M31-4) · 벨트 [설치] · `StampArea` · 종이 3장 · 탭 층 2개 · 제목 · 설명). 이 오브젝트 = 켜고 끄는 body. 로직은 없음.
 
 - **연결**: `ContractPopup.landscapeView`(`Body`) · `portraitView`(`BodyPortrait`). 모양은 씬에서 각각 잡는다. 실행 중 값 `TabColors` · `TabY` · `TabX`는 ContractPopup이 채운다.
 
@@ -2752,6 +2761,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 `Assets/Scripts/Editor/`는 빌드에 포함되지 않는다. 씬 · 프리팹 · 데이터를 **코드로 만들어** 같은 결과를 언제든 다시 얻을 수 있게 한다.
 
 
+
+#### ObjectIconBaker (2026-11-30)
+
+[Editor/ObjectIconBaker.cs](../Scripts/Editor/ObjectIconBaker.cs)
+
+- **역할**: 메뉴 `APC > Objects > Bake Icons` (M31-4) — `ObjectCatalog` 프리팹마다 `PreviewRenderUtility`로 비스듬히 위(35°, −35°)에서 찍어 `Assets/Art/Icons/Objects/{id}.png`(256, 스프라이트)로 저장하고 목록 `icon`에 넣는다. 수량 글자(TMP)는 빼고 찍는다.
+
+- **주의**: 정적 미리보기가 알파를 남기지 않아 바탕 = 카드 크림색(투명 아님, shortcut). 선반 · 팔레트는 색이 달라도 같은 모양으로 찍힌다(색은 이름으로). 아트 아이콘이 나오면 교체.
 
 #### AndroidBuilds (2026-11-27)
 

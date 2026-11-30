@@ -26,7 +26,7 @@ MonoBehaviour:
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 5026558574180510885, guid: 0409f12463135d94db3c7fe04dc6b918, type: 3}
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
     kind: 0
@@ -40,7 +40,7 @@ MonoBehaviour:
     capacity: 6
     company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
     prefab: {fileID: 1404001630247481234, guid: b0056a1182502cf47b42ab5bc6aae4fc, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -1842160080455701802, guid: c4f365c897fa4ec45936a76a07c4a9e8, type: 3}
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
     kind: 0
@@ -54,7 +54,7 @@ MonoBehaviour:
     capacity: 6
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
     prefab: {fileID: 3037548127290089540, guid: 06f533184048f2246b451030a64735f2, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 3511830736129060692, guid: 3913df6207dd4ed4baacd0e09fda38d6, type: 3}
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
@@ -68,7 +68,7 @@ MonoBehaviour:
     capacity: 4
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
     prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -2712967502130293957, guid: fa4080f412e24d14295b4944ee4f2a2d, type: 3}
   - id: SortPalletBrown
     displayName: "\uAC08\uC0C9 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
@@ -82,7 +82,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4598437283133247791, guid: ca932c34df9a1b44ca592e85e091be6f, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 4993907283464580222, guid: 413664b1a4f06cc429f2eefc817733cc, type: 3}
   - id: SortPalletGreen
     displayName: "\uCD08\uB85D \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
@@ -96,7 +96,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
     prefab: {fileID: 9199435001332217440, guid: 483476a75c6ac0048b855eb3ccfc1f09, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -4186959072255958314, guid: fe2e23371ed7bef44b9900e4fa2db95d, type: 3}
   - id: SortPalletBlue
     displayName: "\uD30C\uB791 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
@@ -110,7 +110,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
     prefab: {fileID: 1591154744820433001, guid: 3ede0a3926b6edc439fc0e02e4d35f09, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -5418844145015934259, guid: f3bcf02c7b7c2e14db3486c403da45e7, type: 3}
   - id: SortPalletPurple
     displayName: "\uBCF4\uB77C \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
@@ -124,7 +124,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
     prefab: {fileID: 4555021342009302365, guid: c6a81d3e119ab444d8d114e92799892e, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 3536659622030674567, guid: 7d00d63e03f8a1949ac2efd472ab51a7, type: 3}
   - id: ScanTable
     displayName: "\uC2A4\uCE94 \uC791\uC5C5\uB300"
     kind: 0
@@ -138,7 +138,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3213553751522689369, guid: 0247fba2a120feb4ea0e39f1543cf1bf, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 3273478376581248415, guid: 151a9c3abad8f9849809df1d07555723, type: 3}
   - id: BossComputer
     displayName: "\uC0AC\uC7A5\uC2E4 \uCEF4\uD4E8\uD130"
     kind: 0
@@ -152,7 +152,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 755178412694677869, guid: b5382bd228557e246aaa726149e3ea16, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 4272283492758024949, guid: 72ec05876a5473d4f9258f15e0e8cad8, type: 3}
   - id: OfficeComputer
     displayName: "\uC0AC\uBB34\uC2E4 \uCEF4\uD4E8\uD130"
     kind: 0
@@ -166,7 +166,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 5043565020119075037, guid: e15acbf57ecb72f428447dfbc78d6980, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 2949633250291660371, guid: 51c8ad27e2a0ab44bb7f0c73799317c9, type: 3}
   - id: HrDesk
     displayName: "\uC778\uC0AC \uB2F4\uB2F9 \uCC45\uC0C1"
     kind: 0
@@ -180,7 +180,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 7000502206620883388, guid: c07618e4c138b9f40bbd421b5ca9e182, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -533356194972968637, guid: ee8e2902cd0b36b459c491148891b095, type: 3}
   - id: PiggyBank
     displayName: "\uD655\uC7A5 \uC800\uAE08\uD1B5"
     kind: 0
@@ -194,7 +194,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 6930111219650074952, guid: ed4f53cc88eb6d9498c2c54a69c0306f, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -2229383389180679000, guid: f4ba42ae9acebbb47bc30a0286653434, type: 3}
   - id: Sofa
     displayName: "\uD734\uAC8C\uC2E4 \uC758\uC790 (2\uC790\uB9AC)"
     kind: 0
@@ -208,7 +208,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
   - id: VendingMachine
     displayName: "\uC790\uD310\uAE30 (1\uC790\uB9AC)"
     kind: 0
@@ -222,7 +222,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3655284690399256910, guid: ce570fd3e14cbdc4aa251b437dd7fbd3, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 8265045834036228682, guid: 0bae41b2e921e684596d024ad4bda930, type: 3}
   - id: TrashBin
     displayName: "\uC4F0\uB808\uAE30\uD1B5"
     kind: 0
@@ -236,7 +236,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3861276435424912873, guid: d5b95c229dbf48e48b86aed819e3a7b3, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 2340316633164689513, guid: 27f2aee8644ccfd4a9351128a8e5eef6, type: 3}
   - id: DecorSofa
     displayName: "\uC18C\uD30C"
     kind: 1
@@ -250,7 +250,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 8906790317906466058, guid: 1f666f8ac9b130b498c7bcc3415547bb, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 733682461248851174, guid: 758c9efd4e0105c478af0672d35e347e, type: 3}
   - id: DecorSofaTable
     displayName: "\uC18C\uD30C \uD0C1\uC790"
     kind: 1
@@ -264,7 +264,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 2416341677110196524, guid: 8b577f0d85567914d99c91b8548ad3cc, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 7770822411469301643, guid: 81f7790ce56f38a4ba28836461ed4909, type: 3}
   - id: DecorWaterPurifier
     displayName: "\uC815\uC218\uAE30"
     kind: 1
@@ -278,7 +278,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 1977209633429948043, guid: f13f0ee4d6e9cbc4dba0d098d4778e62, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -2420728535263122420, guid: d7b667f29202edf4bb688262f8ffff0e, type: 3}
   - id: DecorTrashBin
     displayName: "\uC4F0\uB808\uAE30\uD1B5 (\uAFB8\uBBF8\uAE30)"
     kind: 1
@@ -292,7 +292,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3016297854820179626, guid: d46068008447d6143a78741537ccfcbb, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 7018145850424287325, guid: 519bd881535e63943957cf3375ee9dc7, type: 3}
   - id: DecorVending
     displayName: "\uC790\uD310\uAE30 (\uAFB8\uBBF8\uAE30)"
     kind: 1
@@ -306,7 +306,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 1203544862936345581, guid: ffab998729dcfcd48953c2925171f0e2, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: 7082348007227717112, guid: f9c7fd9ce8329da43a25d17ca437976d, type: 3}
   - id: DecorOfficeShelfBox
     displayName: "\uC0AC\uBB34\uC2E4 \uCC45\uC7A5 (\uC0C1\uC790)"
     kind: 1
@@ -320,7 +320,7 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 6293347790863699722, guid: 6c6eff654cce5d2479fd7dc8e0a30e59, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -2302805101360514412, guid: 0434cad4cd95d4e4db00f11000162d4f, type: 3}
   - id: DecorOfficeShelfDocs
     displayName: "\uC0AC\uBB34\uC2E4 \uCC45\uC7A5 (\uC11C\uB958)"
     kind: 1
@@ -334,4 +334,4 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3850355329644821068, guid: 7d0aac54a98f44c429703f96cadbd3f7, type: 3}
-    icon: {fileID: 0}
+    icon: {fileID: -5801143676902498913, guid: a65f63b86e35dfd4bb726c832208b81a, type: 3}

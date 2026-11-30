@@ -23,6 +23,7 @@ namespace APC.UI
         [SerializeField, Tooltip("B책상 `설비` (선반 단계)")] Button facilityTab;
         [SerializeField, Tooltip("B책상 `트럭` (트럭 단계)")] Button truckTab;
         [SerializeField, Tooltip("B책상 `벨트` (컨베이어 벨트 설치)")] Button beltTab;
+        [SerializeField, Tooltip("사무실 컴퓨터 `오브젝트` (오브젝트 구매, M31-4)")] Button objectTab;
 
         [Header("페이지")]
         [SerializeField] GameObject hirePage;
@@ -33,6 +34,7 @@ namespace APC.UI
         [SerializeField, Tooltip("구역 구매 (M28-2) — B책상 `구역` 탭 (옛 `모듈` 탭 자리)")] GameObject zoneShopPage;
         [SerializeField] GameObject truckPage;
         [SerializeField] GameObject beltPage;
+        [SerializeField, Tooltip("오브젝트 구매 페이지 (ObjectShopPanel, M31-4)")] GameObject objectPage;
         [SerializeField, Tooltip("벨트 탭 [설치] → 팝업 닫고 설치 상태 (BeltPlacer)")] Button beltInstallButton;
         [SerializeField, Tooltip("도장 + 안내 글자 (고용 탭에서만 보임)")] GameObject stampArea;
 
@@ -60,6 +62,8 @@ namespace APC.UI
         public Button FacilityTab => facilityTab;
         public Button TruckTab => truckTab;
         public Button BeltTab => beltTab;
+        public Button ObjectTab => objectTab;
+        public GameObject ObjectPage => objectPage;
         public GameObject HirePage => hirePage;
         public GameObject RosterPage => rosterPage;
         public GameObject UpgradePage => upgradePage;

@@ -36,6 +36,8 @@ namespace APC.UI
         Button facilityTab => view.FacilityTab;
         Button truckTab => view.TruckTab;
         Button beltTab => view.BeltTab;
+        Button objectTab => view.ObjectTab;
+        GameObject objectPage => view.ObjectPage;
         GameObject hirePage => view.HirePage;
         GameObject rosterPage => view.RosterPage;
         GameObject upgradePage => view.UpgradePage;
@@ -54,7 +56,7 @@ namespace APC.UI
         TMP_Text sheetDesc => view.SheetDesc;
 
         // 순서 = Tab
-        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 구매", "설비 강화", "트럭 강화", "벨트 설치" };
+        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 구매", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매" };
         static readonly string[] Descs =
         {
             "도장을 끌어 이력서 카드에 찍으면 고용됩니다.",
@@ -64,6 +66,7 @@ namespace APC.UI
             "보관 모듈 선반 단계를 올립니다.",
             "하차 트럭 단계를 올립니다.",
             "물건을 옮길 곳을 벨트로 잇습니다. 1m당 ₩{0}, 철거하면 절반을 돌려받습니다.",
+            "오브젝트를 사면 보관함에 들어갑니다. 화면의 [배치] 버튼에서 놓으세요.",
         };
 
         Sequence transition;
@@ -121,7 +124,7 @@ namespace APC.UI
             }
             var y0 = Rect(hireTab).anchoredPosition.y;
             var step = Rect(rosterTab).anchoredPosition.y - y0;
-            view.TabY = new[] { y0, y0 + step, y0 + step * 2f, y0 + step * 3f }; // 4번째 = B책상 `벨트`
+            view.TabY = new[] { y0, y0 + step, y0 + step * 2f, y0 + step * 3f, y0 + step * 4f }; // 4번째 = `벨트`, 5번째 = `오브젝트` (사무실 컴퓨터, M31-4)
             view.TabX = Rect(hireTab).anchoredPosition.x;
             modulePage.Build(); // 모듈 탭이 만드는 버튼 · 세로 UI
             Rect(closeButton).localScale *= closeButtonScale;
@@ -130,12 +133,12 @@ namespace APC.UI
 
         void SetViewArrays()
         {
-            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab };
+            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab };
             // `모듈` 탭 자리 = 컴퓨터에선 구역 구매(M28-2), HUD [배치]로 열면 칸 지도(모듈 배치)
             var zonePage = view.ZoneShopPage != null && !placementMode ? view.ZoneShopPage : modulePage.gameObject;
             if (view.ZoneShopPage != null) view.ZoneShopPage.SetActive(false);
             modulePage.gameObject.SetActive(false);
-            pages = new[] { hirePage, rosterPage, upgradePage, zonePage, facilityPage, truckPage, beltPage };
+            pages = new[] { hirePage, rosterPage, upgradePage, zonePage, facilityPage, truckPage, beltPage, objectPage };
             tabColors = view.TabColors;
             tabY = view.TabY;
             tabX = view.TabX;
@@ -233,7 +236,7 @@ namespace APC.UI
             SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
             var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.7부터 (M28-3, PPT)
             shownTabs = placementMode ? new Button[0]
-                : openDesk == Desk.Office ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab })
+                : openDesk == Desk.Office ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab, objectTab } : new[] { facilityTab, truckTab, moduleTab, objectTab })
                 : openDesk == Desk.Boss ? new[] { upgradeTab }
                 : new[] { hireTab, rosterTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
@@ -269,7 +272,7 @@ namespace APC.UI
                 });
         }
 
-        enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt }
+        enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object }
 
         void SelectTab(Tab tab, bool instant)
         {
