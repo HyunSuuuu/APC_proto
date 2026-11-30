@@ -287,8 +287,8 @@ namespace APC.Economy
         }
 
         /// <summary>
-        /// 영수증 계산 (M26-5): 쓸 수 있는 돈 = 보유 재화 + 저금통. 알바비를 고용 순서로 먼저 내고(못 받은 알바 = 탈주 + 벌금),
-        /// 그다음 (밀린 금액 + 이자) + 오늘 공과금 + 벌금을 한 번에 낸다 — 모자라면 전액 미납으로 밀린다. 상태는 Confirm 전엔 바꾸지 않는다.
+        /// 영수증 계산 (M26-5, 순서 바뀜 2026-11-30): 쓸 수 있는 돈 = 보유 재화. (밀린 금액 + 이자) + 오늘 공과금을 먼저 한 번에 내고
+        /// (모자라면 전액 미납), 남은 돈으로 알바비를 고용 순서로 낸다(못 받은 알바 = 탈주 + 벌금). 벌금은 마지막, 모자라면 미납에 더한다. 상태는 Confirm 전엔 바꾸지 않는다.
         /// </summary>
         SettlementResult BuildReceipt()
         {
@@ -305,6 +305,20 @@ namespace APC.Economy
             };
             var pool = wallet.Cash.CurrentValue; // 주운 돈은 이미 지갑에 (M28-1)
 
+            // 공과금 먼저 (2026-11-30): (밀린 금액 + 이자) + 오늘 공과금을 한 번에 — 모자라면 전액 미납
+            var utilityDay = !Tutorial && !Bankrupt && Day % economy.UtilityIntervalDays == 0;
+            if (utilityDay)
+            {
+                result.Land = UtilityLand();
+                result.Electricity = UtilityElectricity();
+                result.Water = UtilityWater(); // 공과금이 먼저라 오늘 탈주할 알바도 수도 낸다
+            }
+            var interest = Mathf.CeilToInt(arrears * economy.ArrearsInterest);
+            var utilityCharge = arrears + interest + result.UtilityToday;
+            var utilityPaid = utilityCharge <= Mathf.Max(0, pool);
+            if (utilityPaid) pool -= utilityCharge;
+
+            // 남은 돈으로 알바비 (고용 순서)
             if (staff != null)
             {
                 foreach (var worker in staff.Workers)
@@ -321,27 +335,13 @@ namespace APC.Economy
             result.StressRunaways = dayStressRunaways;
             result.Fines = (result.Runaways.Count + dayStressRunaways) * economy.RunawayFine;
 
-            var utilityDay = !Tutorial && !Bankrupt && Day % economy.UtilityIntervalDays == 0;
-            if (utilityDay)
-            {
-                result.Land = UtilityLand();
-                result.Electricity = UtilityElectricity();
-                result.Water = UtilityWater(result.Runaways.Count);
-            }
-            var interest = Mathf.CeilToInt(arrears * economy.ArrearsInterest);
-            result.Charge = arrears + interest + result.UtilityToday + result.Fines;
-            result.ChargePaid = result.Charge <= Mathf.Max(0, pool);
-            if (result.ChargePaid)
-            {
-                pool -= result.Charge;
-                result.Arrears = 0;
-                result.Misses = 0;
-            }
-            else
-            {
-                result.Arrears = result.Charge;
-                result.Misses = misses + (utilityDay ? 1 : 0);
-            }
+            // 벌금은 마지막 — 모자라면 미납에 더한다
+            var finesPaid = result.Fines <= Mathf.Max(0, pool);
+            if (finesPaid) pool -= result.Fines;
+            result.Charge = utilityCharge + result.Fines;
+            result.ChargePaid = utilityPaid && finesPaid;
+            result.Arrears = (utilityPaid ? 0 : utilityCharge) + (finesPaid ? 0 : result.Fines);
+            result.Misses = utilityPaid ? 0 : misses + (utilityDay ? 1 : 0);
 
             result.GoBankrupt = !Bankrupt && result.Misses >= economy.BankruptMisses;
             if (result.GoBankrupt)
@@ -375,8 +375,8 @@ namespace APC.Economy
             return tiles * economy.ElectricityPerBeltTile;
         }
 
-        static int UtilityWater(int leaving)
-            => StaffService.Instance != null ? Mathf.Max(0, StaffService.Instance.Workers.Count - leaving) * GameManager.Instance.Database.Economy.WaterPerStaff : 0;
+        static int UtilityWater()
+            => StaffService.Instance != null ? StaffService.Instance.Workers.Count * GameManager.Instance.Database.Economy.WaterPerStaff : 0;
 
         /// <summary>영수증 [확인]: 계산한 대로 지갑 · 알바 · 미납 · 파산을 적용하고 다음 날 오전을 시작한다.</summary>
         public void Confirm()
