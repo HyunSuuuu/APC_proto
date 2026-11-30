@@ -795,6 +795,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다.
 
+- **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
+
 - **동작**:
 
   - **추적 모드**: 초점이 플레이어를 `SmoothDamp`로 따라가고, 카메라는 초점에서 `pitch` · `yaw` · 거리만큼 떨어진다.
@@ -2269,6 +2271,12 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
 - **연결**: 씬 `ObjectPage`(가로 `Body` · 세로 `BodyPortrait`, MCP로 만듦): 하위 탭 = 설비 줄 `Buy` 버튼 복제, `Scroll`(ScrollRect 세로) / `Viewport`(RectMask2D) / `Content`(GridLayoutGroup 칸 가로 250×340 · 세로 275×360, ContentSizeFitter) / `CardTemplate`(바탕 `ui_rounded_square` 크림). 탭 `ObjectTab` = `BeltTab` 복제.
 - **주의**: 아이콘은 `ObjectIconBaker`가 카드 크림색 바탕으로 굽는다 — 카드 색을 바꾸면 다시 굽기.
+
+#### ObjectPlacer
+[UI/ObjectPlacer.cs](../Scripts/UI/ObjectPlacer.cs)
+- **역할**: 오브젝트 배치 화면 (M31-5, 2026-11-30, GDD 19b). HUD [배치] 팝업의 [오브젝트](`ContractPopupView.placementObjectButton`, `placementTabs`는 `OpenPlacement` 때만 보임) → 팝업을 닫고 `Begin()`: 게임 멈춤(`OpenPopup`) · 레벨업 배너 치움 · `hideWhileActive`(카메라 · 배치 버튼) 숨김 · 화면 가운데에 가장 가까운 모듈 칸으로 `CameraRig.BeginTopDown(칸, PlacementCameraConfig 각도)`.
+- **동작**: 위 [구역](`End` → `ContractPopup.OpenPlacement`) · [되돌리기] · [적용](3단계 전엔 안내만) · [닫기](`End`). 아래 보관함 카드 줄 = `ObjectInventory.Entries()`마다 `cardTemplate` 복제(Frame 색 = `stageColors` 흰 · 동 · 은 · 금, Icon · Name(2단계↑ `N단계`) · Count `×n`), 보관함이 바뀌면 다시 만듦, 비면 `emptyLabel`. 빈 곳 한 손가락 끌기 = `PanTopDown`, 두 손가락 · 휠 = `ZoomTopDown`(UI 위에서 시작한 포인터는 무시). 1단계(화면 틀) — 카드 누르기(놓기) · 옮기기는 2단계, 적용 · 되돌리기는 3단계.
+- **연결**: 씬 `HUD Canvas/ObjectPlacer`(MCP로 만듦): `UI` = 버튼 4개(벨트 화면 `Save` 복제, 위 오른쪽) · `Hint` · `Bar`(아래 300, 가로 ScrollRect · `Content` HorizontalLayoutGroup · `CardTemplate` = 상점 카드 복제 200×260 + Button) · `Empty`. 팝업 `PlacementTabs`(가로 = 판 위 오른쪽, 세로 = 집게와 X 사이 128 × 2).
 
 #### PlacementHudButton
 [UI/PlacementHudButton.cs](../Scripts/UI/PlacementHudButton.cs)

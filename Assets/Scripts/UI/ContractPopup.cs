@@ -115,6 +115,11 @@ namespace APC.UI
             {
                 if (BeltPlacer.Instance != null) BeltPlacer.Instance.Begin();
             }));
+            if (view.PlacementObjectButton != null)
+                view.PlacementObjectButton.onClick.AddListener(() => CloseThen(() =>
+                {
+                    if (ObjectPlacer.Instance != null) ObjectPlacer.Instance.Begin(); // 칸 지도 → 3D 오브젝트 배치 (M31-5)
+                }));
             view.TabColors = new Color[tabs.Length];
             for (var i = 0; i < tabs.Length; i++)
             {
@@ -240,6 +245,7 @@ namespace APC.UI
                 : openDesk == Desk.Boss ? new[] { upgradeTab }
                 : new[] { hireTab, rosterTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
+            if (view.PlacementTabs != null) view.PlacementTabs.SetActive(placementMode);
             PlaceTabs();
             current = -1;
             SelectTab((Tab)tab, true);
