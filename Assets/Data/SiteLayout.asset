@@ -23,10 +23,11 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uC0AC\uBB34\uC2E4 (\uACC4\uC57D PC \xB7 \uC800\uAE08\uD1B5)"
+    content: "\uC0AC\uBB34\uC2E4 (\uAD6C\uC5ED \xB7 \uC124\uBE44 \xB7 \uD2B8\uB7ED
+      \xB7 \uBCA8\uD2B8 \uAD6C\uB9E4)"
     stage: 1
   - id: BossRoom
-    module: {fileID: 6141205791527666534, guid: 0ccfaed6db3eaa24ebe04b1eb7052497, type: 3}
+    module: {fileID: 6676918541067930893, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
     row: 1
     column: 1
     rotation: 0
@@ -34,10 +35,10 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uC0AC\uC7A5\uC2E4 \uC790\uB9AC (\uBC29 \uB098\uB204\uAE30 M30-2)"
+    content: "\uC0AC\uC7A5\uC2E4 (\uC2A4\uD0EF \uAC15\uD654 \xB7 \uD655\uC7A5 \uC800\uAE08\uD1B5)"
     stage: 1
   - id: HrRoom
-    module: {fileID: 6141205791527666534, guid: 0ccfaed6db3eaa24ebe04b1eb7052497, type: 3}
+    module: {fileID: 6676918541067930893, guid: cd7dfa7e1ef6d5548b050e715dcdf9b3, type: 3}
     row: 3
     column: 1
     rotation: 0
@@ -45,8 +46,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uC778\uC0AC \uB2F4\uB2F9\uC2E4 \uC790\uB9AC (\uBC29 \uB098\uB204\uAE30
-      M30-2)"
+    content: "\uC778\uC0AC \uB2F4\uB2F9\uC2E4 (\uC54C\uBC14 \uACE0\uC6A9 \xB7 \uBA85\uBD80)"
     stage: 1
   - id: In1
     module: {fileID: 5740824032745028593, guid: 8e547ddb107c7634991b1d8e5a618413, type: 3}

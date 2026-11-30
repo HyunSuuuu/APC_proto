@@ -192,7 +192,7 @@ ContractService (Start 한 프레임 뒤) → Level 구독: 레벨 ≥ 회사 un
        ├ 첫 OnContracted 이벤트 → OrderService가 첫 주문 1건 · PartService가 1파트 시작 (게임 시작 = A사, 이후 회사는 주문 즉시 생성 없음)
        └ Warehouse.BuildShelf (임시, M11-5 전): 선반 없는 품목에 1개, shelfAreaId → 없으면 아무 빈 자리
 InboundBay 코루틴: 선반 있는 입고 색이 생기면 트럭을 부르기 시작 (색 = 가중치 비율, 같은 색 최대 3연속)
-ContractPC (게이지 0.5초) → ContractPopup.Open(computer) (클립보드 = 고용 탭, 컴퓨터 Lv.2~ = 업그레이드 탭) → GameManager.OpenPopup (timeScale 0)
+ContractPC (게이지 0.5초) → ContractPopup.Open(room) (M30-2: 인사 담당실 = 고용 · 명부, 사무실 Lv.3~ = 설비 · 트럭 · 구역 · 벨트, 사장실 = 스탯) → GameManager.OpenPopup (timeScale 0)
 OrderService.Update: 이후 레벨 구간 간격(Lv.1~3 15초)마다 주문 1건 (큐 8건이면 멈춤)
 ```
 
@@ -772,8 +772,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPC
 [Contracts/ContractPC.cs](../Scripts/Contracts/ContractPC.cs)
-- **역할**: 사무실 책상 게이지 존 (GDD 4.3, M16-2 A · B). 사무실 프리팹에 2개: `ClipboardDesk` = **A책상**(`deskB` 끔, 위에 클립보드 + 모니터 `Computer`) · `ComputerDesk` = **B책상**(`deskB` 켬, `unlockLevel` 3). 다 차면 `ContractPopup.Instance.Open(deskB)`. 나가면 게이지를 되돌린다. 옛 필드 `computerDesk`는 `FormerlySerializedAs`로 이어받음.
-- **동작**: B책상은 레벨이 `unlockLevel` 미만이면 `CanProgress`가 false이고 **자식(책상 모델 전부)을 숨긴다**. 레벨이 되면 보이게 하고 `FacilityPop`으로 올라온다 (처음부터 해금이면 연출 없이 보임).
+- **역할**: 사무실 방 컴퓨터 게이지 존 (GDD 4.3, **M30-2 2026-11-30: 방마다 컴퓨터**). `room`(`ContractPopup.Desk`) = `Hr`(인사 담당실 `Module_HrRoom`의 `ClipboardDesk` → `고용 | 명부`) · `Office`(사무실 `Module_Office`의 `ComputerDesk`, `unlockLevel` 3 → `설비 | 트럭 | 구역 | 벨트`) · `Boss`(사장실 `Module_BossRoom`의 `ComputerDesk` → `스탯`). 다 차면 `ContractPopup.Instance.Open(room)`. 나가면 게이지를 되돌린다. **바뀜**: 옛 bool `deskB`(A · B책상) 삭제.
+- **동작**: `unlockLevel`이 2 이상이고 레벨이 모자라면 `CanProgress`가 false이고 **자식(책상 모델 전부)을 숨긴다**. 레벨이 되면 보이게 하고 `FacilityPop`으로 올라온다.
+- **방 구성** (M30-2): 사장실 = 컴퓨터 + 확장 저금통(`PiggyBankView`, 장 확장 발판이 그 앞), 사무실 = 컴퓨터 + 꾸미기(`Decor`), 인사 담당실 = 클립보드 책상 + `StaffSpawnPoint`(새 알바가 여기서 나옴). 세 프리팹은 `Module_Office` 복사본에서 필요 없는 것을 지운 것.
 - **주의**: 사무실 모듈 프리팹 안에 있으므로 팝업을 직접 참조하지 않고 `Instance`로 찾는다. 클래스 이름은 옛 계약 PC 그대로. `StandardModules`(Rebuild Standard Modules)는 아직 책상 1개만 만든다 — 프리팹은 손으로 고친 것.
 
 ### 4.7 Orders — 주문
@@ -1836,7 +1837,7 @@ ContractService (Start 한 프레임 뒤) → Level 구독: 레벨 ≥ 회사 un
 
 InboundBay 코루틴: 선반 있는 입고 색이 생기면 트럭을 부르기 시작 (색 = 가중치 비율, 같은 색 최대 3연속)
 
-ContractPC (게이지 0.5초) → ContractPopup.Open(computer) (클립보드 = 고용 탭, 컴퓨터 Lv.2~ = 업그레이드 탭) → GameManager.OpenPopup (timeScale 0)
+ContractPC (게이지 0.5초) → ContractPopup.Open(room) (M30-2: 인사 담당실 = 고용 · 명부, 사무실 Lv.3~ = 설비 · 트럭 · 구역 · 벨트, 사장실 = 스탯) → GameManager.OpenPopup (timeScale 0)
 
 OrderService.Update: 이후 레벨 구간 간격(Lv.1~3 15초)마다 주문 1건 (큐 8건이면 멈춤)
 

@@ -7,8 +7,8 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 사무실 책상 팝업 (GDD 4.3, 4.4, 5.1, 11.1, 11.3, 12.3). 두 책상이 같이 쓰고 연 책상에 따라 탭이 다르다:
-    /// A책상 = `고용 | 배치 | 스탯`(스탯 = 옛 업그레이드 탭), B책상 = `설비 | 트럭 | 모듈 | 벨트` (Open(deskB), 2026-11-18 · 벨트 2026-11-24). 열려 있는 동안 게임이 멈춘다.
+    /// 사무실 책상 팝업 (GDD 4.3, 4.4, 5.1, 11.1, 11.3, 12.3). 방 3개의 컴퓨터가 같이 쓰고 연 방에 따라 탭이 다르다 (Open(Desk), M30-2 2026-11-30):
+    /// 인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭 | 구역 | 벨트`, 사장실 = `스탯`(플레이어 업그레이드). 옛: A책상 `고용 | 배치 | 스탯` · B책상. 열려 있는 동안 게임이 멈춘다.
     /// 모양은 클립보드 (UI 샘플 ClipboardScene 방식, 2026-11-19): 나무 판 위 종이 더미, 오른쪽 인덱스 탭(선택 탭은 앞 종이 위로),
     /// 탭을 바꾸면 종이가 흔들리고(셔플) 새 페이지가 아래에서 떠오르며 제목이 튄다.
     /// 모듈 탭(ModulePanel)의 재배치는 [적용]으로 부지에 반영하고, 적용하지 않고 닫으면 확인창을 띄운다.
@@ -170,15 +170,18 @@ namespace APC.UI
 
         static RectTransform Rect(Component c) => (RectTransform)c.transform;
 
-        /// <param name="deskB">true = B책상 (`설비 | 트럭 | 모듈 | 벨트`), false = A책상 (`고용 | 배치 | 스탯`).</param>
-        public void Open(bool deskB)
+        /// <summary>사무실 방 3개 (M30-2, 2026-11-30): 방마다 컴퓨터, 여는 탭이 다르다.</summary>
+        public enum Desk { Hr, Office, Boss }
+
+        /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭 | 구역 | 벨트`, 사장실 = `스탯`.</param>
+        public void Open(Desk desk)
         {
             if (IsOpen) return;
             IsOpen = true;
             placementMode = false;
             SetView(IsPortrait());
-            openDeskB = deskB;
-            ShowView((int)(deskB ? Tab.Facility : Tab.Hire));
+            openDesk = desk;
+            ShowView((int)(desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire));
             GameManager.Instance.OpenPopup();
 
             transition?.Kill();
@@ -191,7 +194,7 @@ namespace APC.UI
                 .SetLink(gameObject);
         }
 
-        bool openDeskB;
+        Desk openDesk;
         bool placementMode;
 
         /// <summary>
@@ -203,7 +206,7 @@ namespace APC.UI
             IsOpen = true;
             placementMode = true;
             SetView(IsPortrait());
-            openDeskB = true;
+            openDesk = Desk.Office;
             ShowView((int)Tab.Module);
             GameManager.Instance.OpenPopup();
             transition?.Kill();
@@ -229,7 +232,10 @@ namespace APC.UI
             modulePage.Begin();
             SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
             var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.7부터 (M28-3, PPT)
-            shownTabs = placementMode ? new Button[0] : openDeskB ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab }) : new[] { hireTab, rosterTab, upgradeTab };
+            shownTabs = placementMode ? new Button[0]
+                : openDesk == Desk.Office ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab })
+                : openDesk == Desk.Boss ? new[] { upgradeTab }
+                : new[] { hireTab, rosterTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
             PlaceTabs();
             current = -1;
