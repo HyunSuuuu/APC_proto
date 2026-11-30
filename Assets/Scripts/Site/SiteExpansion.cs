@@ -162,6 +162,16 @@ namespace APC.Site
             FacilityPop.Play(pad.transform);
         }
 
+        /// <summary>확장 저금통을 옮긴 뒤 (오브젝트 배치 [적용], M31-5): 장 확장 발판을 저금통 앞으로 다시 놓는다.</summary>
+        public void MovePadToPiggy()
+        {
+            var piggy = FindFirstObjectByType<Economy.PiggyBankView>();
+            if (pad == null || piggy == null) return;
+            var position = piggy.transform.position + piggy.transform.rotation * padOffset; // 저금통을 돌리면 발판도 그 앞으로
+            position.y = 0f;
+            pad.transform.position = position;
+        }
+
         /// <summary>다음 장으로 넓힌다 (발판 완료 · 디버그).</summary>
         public void Expand()
         {

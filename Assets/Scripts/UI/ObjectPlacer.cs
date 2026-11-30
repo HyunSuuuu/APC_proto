@@ -14,7 +14,8 @@ namespace APC.UI
     /// <summary>
     /// 오브젝트 배치 화면 (M31-5, GDD 19b 2026-11-30): HUD [배치] 팝업의 [오브젝트] → 팝업을 닫고 3D 부지를 비스듬히 위에서(`PlacementCameraConfig`) 본다. 게임은 멈춘다.
     /// 위 = [구역](칸 지도 팝업으로) · [되돌리기] · [적용] · [닫기], 아래 = 보관함 카드 줄(테두리 = 강화 단계 흰 → 동 → 은 → 금).
-    /// 빈 곳을 끌면 카메라 이동, 두 손가락 · 휠 = 줌. 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자는 ObjectPlacer.Edit.cs (2단계), 적용 · 되돌리기는 3단계.
+    /// 빈 곳을 끌면 카메라 이동, 두 손가락 · 휠 = 줌. 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자 = ObjectPlacer.Edit.cs, 적용 · 되돌리기 · 동선 검사 = ObjectPlacer.Apply.cs.
+    /// 적용 안 한 변경이 있으면 [닫기] · [구역]에서 확인창 → [버리기]면 되돌리고 나간다.
     /// </summary>
     public sealed partial class ObjectPlacer : MonoBehaviour
     {
@@ -34,6 +35,24 @@ namespace APC.UI
             Color.white, new(0.80f, 0.50f, 0.25f), new(0.78f, 0.80f, 0.86f), new(1f, 0.80f, 0.20f),
         };
         [SerializeField, Min(0.1f), Tooltip("휠 한 칸 줌 배율")] float wheelZoom = 1.12f;
+        [Header("적용 안 한 변경 확인창 (3단계)")]
+        [SerializeField] GameObject confirmPanel;
+        [SerializeField] Button confirmYes;
+        [SerializeField] Button confirmNo;
+
+        System.Action pendingLeave;
+
+        /// <summary>[닫기] · [구역]: 적용 안 한 변경이 있으면 확인창 → [버리기]면 되돌리고 진행.</summary>
+        void ConfirmLeave(System.Action leave)
+        {
+            if (!HasChanges)
+            {
+                leave();
+                return;
+            }
+            pendingLeave = leave;
+            confirmPanel.SetActive(true);
+        }
 
         public bool IsActive { get; private set; }
 
@@ -49,10 +68,23 @@ namespace APC.UI
         void Awake()
         {
             Instance = this;
-            zoneButton.onClick.AddListener(ToZones);
-            closeButton.onClick.AddListener(End);
-            undoButton.onClick.AddListener(() => Hint("되돌리기는 준비 중입니다 (M31-5 3단계)"));
-            applyButton.onClick.AddListener(() => Hint("적용은 준비 중입니다 (M31-5 3단계)"));
+            zoneButton.onClick.AddListener(() => ConfirmLeave(ToZones));
+            closeButton.onClick.AddListener(() => ConfirmLeave(End));
+            undoButton.onClick.AddListener(Revert);
+            applyButton.onClick.AddListener(Apply);
+            confirmYes.onClick.AddListener(() =>
+            {
+                confirmPanel.SetActive(false);
+                var then = pendingLeave;
+                pendingLeave = null;
+                then?.Invoke();
+            });
+            confirmNo.onClick.AddListener(() =>
+            {
+                confirmPanel.SetActive(false);
+                pendingLeave = null;
+            });
+            confirmPanel.SetActive(false);
             rotateButton.onClick.AddListener(RotateSelected);
             removeButton.onClick.AddListener(RemoveSelected);
             selectPanel.SetActive(false);
@@ -94,11 +126,14 @@ namespace APC.UI
             Hint("보관함 카드를 눌러 놓으세요 · 빈 곳을 끌면 화면 이동");
         }
 
-        /// <summary>[닫기] — 게임으로 (적용 안 한 변경은 3단계에서 되돌림).</summary>
+        /// <summary>[닫기] — 게임으로. 적용 안 한 변경은 되돌린다 (확인은 ConfirmLeave가 먼저 받음).</summary>
         public void End()
         {
             if (!IsActive) return;
+            if (HasChanges) Revert();
             IsActive = false;
+            confirmPanel.SetActive(false);
+            pendingLeave = null;
             inventorySub?.Dispose();
             inventorySub = null;
             uiPointers.Clear();
@@ -171,6 +206,7 @@ namespace APC.UI
         void Update()
         {
             if (!IsActive) return;
+            if (confirmPanel.activeSelf) return; // 확인창: 지도 입력 안 받음
             var drag = new List<PointerSample>(2);
             var released = false;
             foreach (var pointer in PointerInput.Active)

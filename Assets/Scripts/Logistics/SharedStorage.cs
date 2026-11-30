@@ -75,6 +75,13 @@ namespace APC.Logistics
 
         void OnDisable() => Registered.Remove(this);
 
+        /// <summary>쌓인 상자를 모두 없앤다 (팔레트를 배치에서 빼고 [적용], M31-5 — 남은 상자는 삭제).</summary>
+        public void ClearCargo()
+        {
+            while (pile.Count > 0) pile.RemoveAt(pile.Count - 1).Release();
+            count.Value = 0;
+        }
+
         /// <summary>그 품목 보관 수.</summary>
         public int CountOf(ItemDefinition item)
         {

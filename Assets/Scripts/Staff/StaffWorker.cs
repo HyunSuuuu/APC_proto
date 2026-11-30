@@ -409,6 +409,14 @@ namespace APC.Staff
         /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
         public bool Dragged { get; private set; }
 
+        /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
+        public void Replan()
+        {
+            if (leaving || Dragged || State == Phase.Resting) return;
+            Abort();
+            thinkTimer = 0f;
+        }
+
         /// <summary>끌기 시작: 하던 일을 멈춘다 (예약 풀기). 손에 든 화물은 그대로.</summary>
         public void BeginDrag()
         {

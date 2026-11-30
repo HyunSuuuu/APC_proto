@@ -29,6 +29,7 @@ namespace APC.UI
         [SerializeField] Color gridLineColor = new(1f, 1f, 1f, 0.35f);
         [SerializeField, Range(0f, 0.3f), Tooltip("화면 가장자리 이만큼(비율) 안으로 끌면 카메라가 따라감")] float edgePan = 0.08f;
         [SerializeField, Min(0f), Tooltip("가장자리 따라가기 속도 (px/초)")] float edgePanSpeed = 900f;
+        [SerializeField, Min(0), Tooltip("카드에서 꺼낼 때 화면 가운데에서 놓을 자리를 찾는 반경 (칸)")] int spotSearch = 8;
 
         const float OverlayHeight = 0.06f;
 
@@ -48,6 +49,7 @@ namespace APC.UI
         PlacedObject selected;
         bool draggingObject;
         Vector3 dragOffset;
+        Vector3 lastValid; // 끄는 중 마지막으로 놓을 수 있던 자리 — 못 놓는 곳에서 떼면 여기로 (3단계: 못 놓는 배치는 미리 막음)
         GameObject overlayRoot;
         Mesh overlayMesh;
         Material overlayMaterial;
@@ -69,6 +71,7 @@ namespace APC.UI
             overlayMesh = new Mesh();
             overlayMesh.MarkDynamic();
             overlayRoot.AddComponent<MeshFilter>().mesh = overlayMesh;
+            reachableBefore = ReachableZones();
         }
 
         void EndEditing()
@@ -96,6 +99,7 @@ namespace APC.UI
             draggingObject = true;
             dragOffset = hit.transform.position - ground;
             dragOffset.y = 0f;
+            lastValid = hit.transform.position;
             Remember(hit);
         }
 
@@ -109,6 +113,7 @@ namespace APC.UI
             var target = Snap(ground + dragOffset, size);
             target.y = selected.transform.position.y;
             selected.transform.position = target;
+            if (CanPlace(selected, target, selected.transform.eulerAngles.y, out _)) lastValid = target;
         }
 
         void EndDrag()
@@ -116,9 +121,12 @@ namespace APC.UI
             if (!draggingObject) return;
             draggingObject = false;
             if (selected == null) return;
-            var module = ModuleAt(selected.transform.position);
-            if (module != null) selected.transform.SetParent(ContentOf(module), true); // 모듈을 옮기면 같이 감
-            Hint(CanPlace(selected, selected.transform.position, selected.transform.eulerAngles.y, out var why) ? "놓을 수 있어요 · [적용]을 누르면 반영" : why);
+            var t = selected.transform;
+            var ok = CanPlace(selected, t.position, t.eulerAngles.y, out var why);
+            if (!ok) t.position = lastValid; // 못 놓는 자리 → 마지막으로 놓을 수 있던 자리
+            var module = ModuleAt(t.position);
+            if (module != null) t.SetParent(ContentOf(module), true); // 모듈을 옮기면 같이 감
+            Hint(ok ? "[적용]을 누르면 반영돼요" : $"{why} — 원래 자리로 돌렸어요");
         }
 
         /// <summary>끄는 손가락이 화면 가장자리면 그쪽으로 카메라를 민다.</summary>
@@ -193,15 +201,40 @@ namespace APC.UI
             var inventory = GameManager.Instance.Objects;
             if (definition == null || definition.prefab == null || inventory == null) return;
             if (!rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center)) return;
+            if (!FindSpot(definition, center, out var position))
+            {
+                Hint($"화면 가운데 근처에 {definition.displayName}을(를) 놓을 자리가 없어요 — 놓을 구역으로 화면을 옮기세요");
+                return;
+            }
             if (!inventory.Take(id, stage)) return;
-            var position = Snap(center, RotatedSize(definition, 0f));
             var module = ModuleAt(position);
             var go = Instantiate(definition.prefab, position, Quaternion.identity, module != null ? ContentOf(module) : null);
             var placed = go.GetComponent<PlacedObject>();
             Remember(placed, true, stage);
             if (stage > 1 && go.TryGetComponent<Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, stage));
             Select(placed);
-            Hint(CanPlace(placed, position, 0f, out var why) ? "끌어서 옮기세요 · [돌리기] [빼기]" : why);
+            Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
+        }
+
+        /// <summary>center에서 가까운 칸부터 (1m씩 바깥으로, 반경 spotSearch) 놓을 수 있는 자리를 찾는다.</summary>
+        bool FindSpot(ObjectDefinition definition, Vector3 center, out Vector3 spot)
+        {
+            var size = RotatedSize(definition, 0f);
+            var origin = Snap(center, size);
+            for (var r = 0; r <= spotSearch; r++)
+            {
+                for (var dx = -r; dx <= r; dx++)
+                {
+                    for (var dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
+                        spot = origin + new Vector3(dx, 0f, dz);
+                        if (CanPlaceAt(definition, null, spot, 0f, out _)) return true;
+                    }
+                }
+            }
+            spot = origin;
+            return false;
         }
 
         /// <summary>선반은 Start에서 1단계 용량으로 설정되므로 다음 프레임에 단계를 되살린다 (보관함에서 꺼낸 강화 선반).</summary>
@@ -216,13 +249,18 @@ namespace APC.UI
         void RotateSelected()
         {
             if (selected == null) return;
-            Remember(selected);
             var t = selected.transform;
-            t.rotation = Quaternion.Euler(0f, Mathf.Round(t.eulerAngles.y / 90f) * 90f + 90f, 0f);
-            var position = Snap(t.position, RotatedSize(Catalog.Get(selected.Id), t.eulerAngles.y)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
+            var yaw = Mathf.Round(t.eulerAngles.y / 90f) * 90f + 90f;
+            var position = Snap(t.position, RotatedSize(Catalog.Get(selected.Id), yaw)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
             position.y = t.position.y;
-            t.position = position;
-            Hint(CanPlace(selected, t.position, t.eulerAngles.y, out var why) ? "돌렸어요" : why);
+            if (!CanPlace(selected, position, yaw, out var why))
+            {
+                Hint($"돌리면 놓을 수 없어요 — {why}");
+                return;
+            }
+            Remember(selected);
+            t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            Hint("돌렸어요");
         }
 
         void RemoveSelected()
@@ -230,14 +268,9 @@ namespace APC.UI
             if (selected == null) return;
             var definition = Catalog.Get(selected.Id);
             if (definition == null || definition.required) return;
-            // shortcut: 상자가 올라간 선반 · 팔레트는 빼지 못함 — 상자를 어디로 보낼지 정해지면 바꾸기
-            if ((selected.TryGetComponent<Shelf>(out var shelf) && shelf.Count.CurrentValue > 0)
-                || (selected.TryGetComponent<SharedStorage>(out var storage) && storage.Count.CurrentValue > 0))
-            {
-                Hint("상자가 있는 선반 · 팔레트는 뺄 수 없어요 — 비운 뒤 빼세요");
-                return;
-            }
             Remember(selected);
+            var boxes = (selected.TryGetComponent<Shelf>(out var shelf) ? shelf.Count.CurrentValue : 0)
+                + (selected.TryGetComponent<SharedStorage>(out var storage) ? storage.Count.CurrentValue : 0);
             var stage = selected.Stage;
             GameManager.Instance.Objects.Add(selected.Id, stage);
             var edit = edits.Find(e => e.obj == selected);
@@ -252,7 +285,7 @@ namespace APC.UI
                 selected.gameObject.SetActive(false);
             }
             Select(null);
-            Hint("보관함에 넣었어요");
+            Hint(boxes > 0 ? $"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요" : "보관함에 넣었어요");
         }
 
         // ── 칸 · 판정 ─────────────────────────────────────────
@@ -329,9 +362,12 @@ namespace APC.UI
         }
 
         /// <summary>그 자리 · 방향에 놓을 수 있나. 안 되면 why에 이유.</summary>
-        bool CanPlace(PlacedObject obj, Vector3 center, float yaw, out string why)
+        bool CanPlace(PlacedObject obj, Vector3 center, float yaw, out string why) => CanPlaceAt(Catalog.Get(obj.Id), obj, center, yaw, out why);
+
+        /// <summary>definition을 그 자리 · 방향에 놓을 수 있나 (self = 옮기는 오브젝트 자신, 새로 놓을 땐 null).</summary>
+        static bool CanPlaceAt(ObjectDefinition definition, PlacedObject self, Vector3 center, float yaw, out string why)
         {
-            var definition = Catalog.Get(obj.Id);
+            var obj = self;
             var rect = Footprint(center, RotatedSize(definition, yaw));
             var module = ModuleAt(center);
             if (module == null) { why = "열린 구역 안에 놓으세요"; return false; }

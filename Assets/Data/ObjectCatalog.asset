@@ -310,7 +310,7 @@ MonoBehaviour:
   - id: DecorOfficeShelfBox
     displayName: "\uC0AC\uBB34\uC2E4 \uCC45\uC7A5 (\uC0C1\uC790)"
     kind: 1
-    size: {x: 1, y: 2}
+    size: {x: 1, y: 1}
     workRows: 0
     zones: -1
     required: 0
@@ -324,7 +324,7 @@ MonoBehaviour:
   - id: DecorOfficeShelfDocs
     displayName: "\uC0AC\uBB34\uC2E4 \uCC45\uC7A5 (\uC11C\uB958)"
     kind: 1
-    size: {x: 1, y: 2}
+    size: {x: 1, y: 1}
     workRows: 0
     zones: -1
     required: 0

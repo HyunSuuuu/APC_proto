@@ -88,6 +88,13 @@ namespace APC.Logistics
             count.Value = pile.Count;
         }
 
+        /// <summary>올라간 상자를 모두 없앤다 (배치에서 빼고 [적용], M31-5 — 남은 상자는 삭제).</summary>
+        public void ClearCargo()
+        {
+            Cargo cargo;
+            while ((cargo = TakeOne()) != null) cargo.Release();
+        }
+
         /// <summary>맨 마지막에 넣은 상자를 꺼낸다 (M4 수거 존).</summary>
         public Cargo TakeOne()
         {
