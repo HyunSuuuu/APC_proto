@@ -50,6 +50,8 @@ namespace APC.Logistics
 
         void Awake() => remaining.Subscribe(n => countLabel.text = n.ToString()).AddTo(this);
 
+        void Start() => Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 남은 개수 글자 숨김 (2026-11-30, Start = 풀이 먼저 만들어도 카메라 Awake 뒤)
+
         void OnDestroy() => remaining.Dispose();
 
         /// <summary>TruckPool에 돌려줄 때: 실은 화물 · 예약 · 황금 상태를 지운다 (모델은 다음 Load가 바꾼다).</summary>

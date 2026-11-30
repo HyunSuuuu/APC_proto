@@ -58,5 +58,38 @@ Shader "APC/BakedShadow"
             }
             ENDHLSL
         }
+
+        // 실루엣 (2026-11-30): BakedShadows가 CommandBuffer.DrawRenderer(패스 1)로 그림자 후보만 마스크에 그린다.
+        // LightMode를 URP가 모르는 이름으로 둬서 덮개 판을 그릴 때는 이 패스가 안 그려진다.
+        Pass
+        {
+            Name "Caster"
+            Tags { "LightMode" = "BakedShadowCaster" }
+            Cull Off
+            ZTest Always
+            ZWrite Off
+            Offset 0, 0
+            Blend Off
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Color;
+            CBUFFER_END
+
+            float4 vert(float4 positionOS : POSITION) : SV_POSITION
+            {
+                return TransformObjectToHClip(positionOS.xyz);
+            }
+
+            half4 frag() : SV_Target
+            {
+                return half4(0, 0, 0, 1); // 덮개는 알파만 읽는다
+            }
+            ENDHLSL
+        }
     }
 }

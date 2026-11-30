@@ -30,7 +30,10 @@ namespace APC.Cameras
     {
         [SerializeField] Transform target;
 
+        const float LabelShowMargin = 2f; // 숨김 거리 근처에서 깜빡이지 않게: 이만큼 더 가까워져야 다시 보임
+
         readonly ReactiveProperty<CameraMode> mode = new(CameraMode.Follow);
+        readonly ReactiveProperty<bool> zoomedOut = new(false);
         readonly HashSet<int> uiPointers = new();
         readonly List<PointerSample> dragPointers = new();
 
@@ -50,7 +53,24 @@ namespace APC.Cameras
         /// <summary>카메라 Yaw. 조이스틱 입력을 화면 기준 방향으로 바꿀 때 쓴다.</summary>
         public float Yaw => config != null ? config.Yaw : transform.eulerAngles.y;
 
-        void Awake() => cam = GetComponent<Camera>();
+        /// <summary>Play 중인 메인 카메라 리그. 없으면 null.</summary>
+        public static CameraRig Instance { get; private set; }
+
+        /// <summary>줌아웃해서 `LabelHideDistance`보다 멀다 (용량 글자 숨김, 2026-11-30).</summary>
+        public ReadOnlyReactiveProperty<bool> ZoomedOut => zoomedOut;
+
+        void Awake()
+        {
+            cam = GetComponent<Camera>();
+            if (Application.isPlaying) Instance = this;
+        }
+
+        /// <summary>줌아웃하면 끄고 다시 다가가면 켠다 (선반 · 보관함 용량 글자). 꺼진 동안은 글자가 바뀌어도 메시를 다시 만들지 않는다.</summary>
+        public static void HideWhenZoomedOut(Behaviour target, Component owner)
+        {
+            if (Instance == null || target == null) return;
+            Instance.zoomedOut.Subscribe(far => target.enabled = !far).AddTo(owner);
+        }
 
         void Start()
         {
@@ -61,7 +81,12 @@ namespace APC.Cameras
             ApplyCamera();
         }
 
-        void OnDestroy() => mode.Dispose();
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            mode.Dispose();
+            zoomedOut.Dispose();
+        }
 
 #if UNITY_EDITOR
         void OnEnable() => ControlsConfig.EditorValuesChanged += OnConfigEdited;
@@ -307,6 +332,8 @@ namespace APC.Cameras
         {
             var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, 90f, topDownBlend), Mathf.LerpAngle(config.Yaw, 0f, topDownBlend), 0f);
             var position = focus + Vector3.up * config.FocusHeight + rotation * new Vector3(0f, 0f, -distance);
+            var limit = config.LabelHideDistance;
+            if (zoomedOut.Value ? distance < limit - LabelShowMargin : distance > limit) zoomedOut.Value = !zoomedOut.Value;
             if (transform.position != position || transform.rotation != rotation)
                 transform.SetPositionAndRotation(position, rotation);
 

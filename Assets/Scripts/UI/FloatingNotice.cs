@@ -16,6 +16,7 @@ namespace APC.UI
         {
             if (template == null) return;
             var label = Object.Instantiate(template, position, template.transform.rotation);
+            label.enabled = true; // 원본(용량 글자)이 줌아웃으로 꺼져 있어도 알림은 보인다
             // 건물 · 지붕에 가리지 않게 Overlay 재질로 (아틀라스가 다르면 글자가 깨지니 같은 폰트일 때만)
             var overlay = Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Carry.NoticeMaterial : null;
             if (overlay != null && overlay.mainTexture == label.fontSharedMaterial.mainTexture) label.fontSharedMaterial = overlay;

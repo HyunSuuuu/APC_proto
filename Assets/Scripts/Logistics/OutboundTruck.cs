@@ -40,6 +40,8 @@ namespace APC.Logistics
             orderLabel.text = string.Empty;
         }
 
+        void Start() => Cameras.CameraRig.HideWhenZoomedOut(orderLabel, this); // 줌아웃하면 주문 게이지 글자 숨김 (2026-11-30)
+
         void OnDestroy() => orderSubscription?.Dispose();
 
         /// <summary>상자 1개를 싣는다: 주문에 기록하고, 상자는 뒷문으로 날아 들어가 풀로 돌아간다.</summary>

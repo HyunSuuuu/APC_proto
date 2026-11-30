@@ -49,8 +49,11 @@ namespace APC.Visuals
         [SerializeField, Min(0f), Tooltip("해금 발판(ExpansionPad) 구멍 반지름 (m). 0이면 발판은 뚫지 않는다 (2026-11-27 임시 — 발판을 벽이 가림)")] float padRadius = 1.6f;
         [SerializeField, Tooltip("해금 발판 구멍 중심 높이 (발판에서 m)")] float padHeight = 0.3f;
 
+        static readonly Predicate<Renderer> Destroyed = r => r == null;
+
         readonly Dictionary<Renderer, Material[]> originals = new();
         readonly Dictionary<Material, Material> copies = new();
+        readonly HashSet<Renderer> checkedRenderers = new(); // 한 번 이름을 본 렌더러 — 다음 스캔에선 새로 생긴 것만 본다 (2026-11-30)
         readonly List<Renderer> stale = new();
         readonly System.Diagnostics.Stopwatch scanWatch = new();
         bool dirty; // 부지가 바뀜 → 이번 프레임 끝에 한 번 벽을 찾는다
@@ -69,7 +72,25 @@ namespace APC.Visuals
             TotalScanMs = 0;
         }
 
-        void OnEnable() => dirty = true;
+        /// <summary>지금 켜진 컷아웃 (플레이어). 없으면 null.</summary>
+        public static WallCutout Active { get; private set; }
+
+        void OnEnable()
+        {
+            Active = this;
+            dirty = true;
+        }
+
+        /// <summary>
+        /// 구조물을 만드는 쪽(SiteWalls)이 만든 즉시 컷아웃 재질로 바꾼다 — 해금 프레임 스캔이 벽 조각 수백 개를 다시 찾지 않게 (2026-11-30).
+        /// 컷아웃이 아직 없으면 아무것도 안 함 (켜질 때 스캔이 찾는다).
+        /// </summary>
+        public static void Adopt(Renderer r)
+        {
+            var active = Active;
+            if (active == null || active.cutoutMaterial == null || r == null || !active.checkedRenderers.Add(r)) return;
+            if (!active.originals.ContainsKey(r)) active.Swap(r);
+        }
 
         void Start()
         {
@@ -126,10 +147,11 @@ namespace APC.Visuals
             foreach (var r in originals.Keys)
                 if (r == null) stale.Add(r);
             foreach (var r in stale) originals.Remove(r);
+            checkedRenderers.RemoveWhere(Destroyed);
 
-            // 부지가 바뀔 때만 불리므로 씬 전체를 훑어도 된다 (타이쿤 시험 실기기 약 7ms, 해금 프레임에 한 번)
+            // 부지가 바뀔 때만 불린다 (타이쿤 시험 실기기 약 7ms, 해금 프레임에 한 번). 이름 비교는 처음 보는 렌더러만 (2026-11-30)
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                if (!originals.ContainsKey(r) && IsWall(r.transform)) Swap(r);
+                if (checkedRenderers.Add(r) && !originals.ContainsKey(r) && IsWall(r.transform)) Swap(r);
             if (extraWalls == null) return;
             foreach (var root in extraWalls)
                 if (root != null)
@@ -181,6 +203,8 @@ namespace APC.Visuals
 
         void OnDisable()
         {
+            if (Active == this) Active = null;
+            checkedRenderers.Clear();
             Shader.SetGlobalFloat(CountId, 0f); // 대상 0개 → 셰이더가 아무것도 안 버림
             foreach (var (r, materials) in originals)
                 if (r != null) r.sharedMaterials = materials;
