@@ -138,7 +138,28 @@ namespace APC.Logistics
             return company != null && company.IsLarge;
         }
 
-        /// <summary>그 사람이 그 품목을 다룰 수 있는가: 지게차 알바는 D만, 나머지(플레이어 포함)는 D 말고만 (GDD 11.3, M11-8).</summary>
+        /// <summary>
+        /// D(가구) 물류가 열렸나 (M31-8, GDD 19b): 지게차 구역 + 지게차 1대 이상 + 보라 분류대 + 보라 선반이 모두 있을 때.
+        /// 열리면 하차 트럭의 미분류 상자가 스캔에서 D로도 정해진다 (D 전용 트럭은 없음).
+        /// </summary>
+        public static bool LargeOpen
+        {
+            get
+            {
+                var shop = Site.SiteExpansion.Instance;
+                var grid = Site.SiteGrid.Instance;
+                if (Instance == null || shop == null || grid == null || shop.Forklifts <= 0 || !grid.IsUnlocked(Site.SiteExpansion.ForkliftZoneId)) return false;
+                foreach (var company in GameManager.Instance.Database.Companies)
+                {
+                    if (company == null || !company.IsLarge || company.Items.Count == 0) continue;
+                    var item = company.Items[0];
+                    if (Instance.HasShelf(item) && SharedStorage.HasSorted(item)) return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>그 사람이 그 품목을 다룰 수 있는가: 지게차 알바는 D만, 나머지(플레이어 포함)는 D 말고만 (GDD 11.3, M11-8). 미분류 상자는 D도 일반 상자처럼 (M31-8).</summary>
         public static bool CanHandle(Interactor who, ItemDefinition item) => who != null && IsLarge(item) == who.Forklift;
 
         /// <summary>D 하차 트럭에서 더 꺼낼 수 있는 수 = 팔레트 랙 빈자리 − 트럭에서 꺼내 든 수. 예외(바로 상차)면 상차 수요까지 (GDD 11.3).</summary>

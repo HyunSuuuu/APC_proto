@@ -55,6 +55,9 @@ namespace APC.Logistics
         public List<Cargo> Items => pile.Items; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지 (2026-11-26)
         public StorageKind Kind => kind;
 
+        /// <summary>분류대(Sorted)가 받는 색 품목. 다른 종류는 null.</summary>
+        public ItemDefinition Item => item;
+
         /// <summary>수량 글자 (떠오르는 알림 글자의 폰트 · 모양 원본으로도 쓴다).</summary>
         public TMP_Text CountLabel => countLabel;
         public bool HasSpace => pile.Count < capacity;
@@ -120,7 +123,7 @@ namespace APC.Logistics
             {
                 StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && cargo.Home == this,
                 StorageKind.Scan => cargo.Origin == CargoOrigin.Unscanned, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
-                StorageKind.Loading => cargo.Origin == CargoOrigin.Shelf && cargo.State == CargoState.Normal, // 선반에서 꺼낸 상자 (M24-3)
+                StorageKind.Loading => cargo.Origin == CargoOrigin.Shelf && cargo.State == CargoState.Normal && !Warehouse.IsLarge(cargo.Item), // 선반에서 꺼낸 상자 (M24-3). D는 지게차가 트럭에 바로 (M31-8)
                 _ => false,
             };
         }
@@ -204,7 +207,8 @@ namespace APC.Logistics
         /// 분류 알바 예약용: 지금 집으면 선반에 갈 화물을 품목별로 최대 max개까지 센다 (꺼내지 않음).
         /// TakeForShelves와 같은 순서(최근 것부터) · 같은 조건. 결과는 plan에 비우고 채운다 (알바가 재사용 — 판단마다 new 방지, 2026-11-26). 합계를 돌려준다.
         /// </summary>
-        public int PlanForShelves(int max, Dictionary<ItemDefinition, int> plan)
+        /// <param name="large">true = D만 (지게차), false = D 말고만 (운반 알바, M31-8).</param>
+        public int PlanForShelves(int max, Dictionary<ItemDefinition, int> plan, bool large = false)
         {
             plan.Clear();
             FillSkip(null, null);
@@ -213,6 +217,7 @@ namespace APC.Logistics
             {
                 var item = pile.Items[i].Item;
                 if (pile.Items[i].State != CargoState.Normal || pile.Items[i].Unsorted) continue; // 미분류는 스캔해야 집는다 (GDD 7.2a)
+                if (Warehouse.IsLarge(item) != large) continue;
                 if (SkipPlanned(item)) continue; // 다른 분류 알바가 이미 계획한 상자
                 plan.TryGetValue(item, out var taken);
                 if (ShelfAllowance(item) - taken <= 0) continue;
@@ -286,15 +291,16 @@ namespace APC.Logistics
         /// <summary>스캔해서 색을 정할 수 있는가: 미분류가 있고, 남은 빈자리가 있는 보관 색이 하나라도 있다.</summary>
         public bool CanScan => UnsortedCount > 0 && AnyScanRoom();
 
-        /// <summary>스캔 결과로 나올 수 있는 색 = 지어진 보관 모듈 색 (A~C, D 가구 제외).</summary>
+        /// <summary>스캔 결과로 나올 수 있는 색 = 선반이 놓인 색. D 가구는 `Warehouse.LargeOpen`일 때만 (M31-8 — 옛: D 제외, D 전용 트럭).</summary>
         static void CollectScanColors(List<CompanyDefinition> into)
         {
             into.Clear();
             var warehouse = Warehouse.Instance;
             if (warehouse == null) return;
+            var largeOpen = Warehouse.LargeOpen;
             foreach (var company in GameManager.Instance.Database.Companies)
             {
-                if (company == null || company.IsLarge || company.Items.Count == 0) continue;
+                if (company == null || (company.IsLarge && !largeOpen) || company.Items.Count == 0) continue;
                 if (warehouse.HasShelf(company.Items[0])) into.Add(company);
             }
         }
@@ -391,8 +397,12 @@ namespace APC.Logistics
         /// </summary>
         static CompanyDefinition MisscanColor(CompanyDefinition truth, int accuracy, Dictionary<CompanyDefinition, int> room)
         {
-            if (accuracy >= 100 || Random.Range(0, 100) < accuracy) return truth;
+            if (accuracy >= 100 || truth.IsLarge || Random.Range(0, 100) < accuracy) return truth; // D는 크기가 달라 틀리지 않음 (M31-8)
             var others = new Dictionary<CompanyDefinition, int>(room) { [truth] = 0 };
+            foreach (var company in ScanColors)
+            {
+                if (company.IsLarge) others[company] = 0; // 일반 상자를 D로 잘못 보지도 않음
+            }
             foreach (var company in ScanColors)
             {
                 if (others[company] > 0) return PickColor(ScanColors, others);
@@ -416,6 +426,16 @@ namespace APC.Logistics
                 sorted.count.Value = sorted.pile.Count;
             }
             count.Value = pile.Count;
+        }
+
+        /// <summary>그 색 분류대가 하나라도 놓였나 (M31-8 — 보라 분류대가 있어야 D가 열림).</summary>
+        public static bool HasSorted(ItemDefinition item)
+        {
+            foreach (var storage in Registered)
+            {
+                if (storage.kind == StorageKind.Sorted && storage.item == item) return true;
+            }
+            return false;
         }
 
         /// <summary>그 색 분류대 (자리 있는 것 먼저). 없으면 null.</summary>
@@ -474,6 +494,7 @@ namespace APC.Logistics
             StorageKind.Pallet => candidate.Unsorted && ScanAllowance() > 0,
             StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) > 0, // 정차 트럭이 남은 만큼 (M24-3)
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
+                 && Warehouse.IsLarge(candidate.Item) == (who != null && who.Forklift) // 스캔된 D는 지게차만, 일반 상자는 지게차 말고 (M31-8)
                  && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0) > 0,
         };
 

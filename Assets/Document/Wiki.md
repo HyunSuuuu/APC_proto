@@ -1105,7 +1105,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **M24-2 (2026-11-28)**: `Sorted`(7) = 스캔 모듈 모서리 색별 분류대(`item` 색, 용량 `sortPalletCapacity`). 스캔 작업대(`Scan`)에 색이 정해진 상자가 오면 `Store` · `MoveRevealedToSorted`가 `SortedFor(item)` 분류대로 옮김(없으면 작업대에 남음). `ScanRoom` = min(선반 기준, `SortedFree` − 벨트 위).
 
-- **M31-2 2단계 (2026-11-30)**: 스캔 작업대 · 분류대가 **오브젝트 프리팹**이 됨 — `Assets/Prefabs/Objects/ScanTable` · `SortPallet_Brown · Green · Blue · Purple`(뿌리 = SharedStorage, 3 × 4칸: 팔레트 z +0.5 · 앞(−z) 1줄 작업 자리, `StorageZone` 3 × 4m · `WorkSlot` 앞 2개 — 옛 4 × 4m · 사방 4개). `Module_Scan` = 작업대(0.5, 0) + 갈색 분류대만(−3.5, 3 — M31-5에서 1m 칸에 맞춤)(M29 전까지 시작 구성, 다른 색은 사서 놓음). 보라 분류대는 M31-8(D가 스캔을 거침) 전까지 상자가 안 들어옴. `ClearCargo()` = 쌓인 상자를 모두 `Release`(오브젝트 배치에서 빼고 [적용], M31-5).
+- **M31-2 2단계 (2026-11-30)**: 스캔 작업대 · 분류대가 **오브젝트 프리팹**이 됨 — `Assets/Prefabs/Objects/ScanTable` · `SortPallet_Brown · Green · Blue · Purple`(뿌리 = SharedStorage, 3 × 4칸: 팔레트 z +0.5 · 앞(−z) 1줄 작업 자리, `StorageZone` 3 × 4m · `WorkSlot` 앞 2개 — 옛 4 × 4m · 사방 4개). `Module_Scan` = 작업대(0.5, 0) + 갈색 분류대만(−3.5, 3 — M31-5에서 1m 칸에 맞춤)(M29 전까지 시작 구성, 다른 색은 사서 놓음). 보라 분류대는 M31-8(D가 스캔을 거침) 전까지 상자가 안 들어옴. `ClearCargo()` = 쌓인 상자를 모두 `Release`(오브젝트 배치에서 빼고 [적용], M31-5). **M31-8 D**: `CollectScanColors`가 `Warehouse.LargeOpen`이면 D도 넣음(D는 오분류 없음, 일반 상자를 D로 잘못 보지도 않음) → 스캔된 D는 보라 분류대로. `CanGive`(분류대) = D는 지게차만 · 일반은 지게차 말고, `PlanForShelves(max, plan, large)` = 운반 알바는 D 빼고 · 지게차는 D만, 중간 공간(`Loading`)은 D를 안 받음. `HasSorted(item)` · `Item`(분류대 색) 추가.
 
 - **M23-1 (2026-11-28)**: 반품 팔레트 · 재포장 입력 · 재포장 상자 팔레트 · 쓰레기 출력 종류와 찌그러진 상자 판정(`ReturnsOpen` · `Allowance` · 스캔 때 찌그러짐) 삭제 — 아래 설명 중 반품 · 쓰레기 부분은 옛 내용.
 
@@ -1221,6 +1221,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 보관 구역 가운데 존 하나 (2.4 × 2.4m, M20-2 — 옛 선반마다 둘레 존 대체). **내려놓기 먼저** — 같은 품목, Origin = Storage, Normal 상태 화물을 받고 Origin을 Shelf로 바꾼다 (재포장 상자면 `Warehouse.NotifyRepackedShelved`). 내려놓을 것이 없으면 `OrderService.GetDemand(품목) > 0`일 때만 1개씩 꺼낸다 (GDD 8.4). `Shelf` 프로퍼티로 붙은 선반을 읽고, `HasCargoFor`(알바 판단용)를 구현한다.
 
+- **M31-8 (2026-11-30)**: 받는 것 = 분류대에서 온 상자(Origin = Storage) — D도 보라 분류대 → 지게차(옛: 지게차는 트럭에서 바로 Origin = Truck).
 - **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다.
 
 - **알림** (M13-3, 플레이어만): 하나도 못 넣으면 이 색 상자(Origin = Storage)를 들었으면 '가득'(선반 꽉 참), 그 밖의 상자(다른 색 · 트럭 화물 · 반품)면 '넣을 수 없음'. 선반에서 꺼낸 상자(상차로 가는 중)는 안 센다. 글자 원본 = `Shelf.CountLabel`.
@@ -1259,7 +1260,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **선반 단계** (GDD 7.3 · 19b, **M31-2 2026-11-30: 선반마다 따로** — 옛 보관 모듈 단위 · `ShelfModules` · `FirstShelfOf` 삭제): `GetShelfStage(shelf)` = `Shelf.Stage`, `RaiseShelfStage(shelf)` = 단계 +1 → `SetCapacity(CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 6 · 8 · 10. `Unregister(shelf)` = 선반이 사라질 때 목록에서 뺌. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
 
-- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 D만 · 나머지(플레이어 포함)는 D 말고만. `LargeRoom(item)` = 랙 빈자리 − 트럭에서 꺼내 든 D (예외면 상차 수요까지), `DirectLoad(item)` = 랙 재고 0 + 상차 D 수요 > 0 → 트럭 → 상차 직행.
+- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 D만 · 나머지(플레이어 포함)는 D 말고만. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음.
+- **D 물류 열림** (M31-8, 2026-11-30): static `LargeOpen` = 지게차 구역 열림 + `SiteExpansion.Forklifts` ≥ 1 + 보라 분류대(`SharedStorage.HasSorted`) + 보라 선반(`HasShelf`). 열리면 스캔 색 후보에 D가 들어간다(`SharedStorage.CollectScanColors`).
 
 - **동작**:
 
@@ -1321,6 +1323,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/InboundQueue.cs](../Scripts/Logistics/InboundQueue.cs)
 
+- **M31-8 (2026-11-30)**: 트럭 = 일반(D 아닌 선반이 하나라도 있을 때) · 황금만. **D 전용 트럭 삭제**(`largeTruckChance` · `ComposeInboundLoad(large)` 안 씀) — D는 일반 트럭 미분류 상자가 스캔에서 D로 정해짐(`Warehouse.LargeOpen`).
 - **역할**: 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). 하차장에 넘기는 것은 `PartService.InboundOpen`일 때만 — 아니면 `Request`가 기다리는 목록에 넣고 `Update`가 열릴 때 줄 맨 앞부터 `Dispatch` (2026-11-19). SiteGrid 오브젝트에 붙는다 (`SiteBuilder.BakeGrid`).
 
 - **동작** (2026-11-25 **바뀜**: 한 줄 → 하차 칸마다 칸 앞 줄): 도착 루프 = 줄 합계가 `InboundQueueSize` 미만이고 선반 있는 입고 색이 있고 받을 칸이 있을 때 트럭 생성 → `InboundArrivalInterval` 대기. 받을 칸(`PickBay`) = 줄이 몫(합계 ÷ 칸 수, 올림)보다 짧은 칸 중 (줄 + 주차 중 1)이 가장 적은 칸 — 비어 기다리는 칸이면 칸 앞에서 바로 넘기고, 아니면 그 칸 줄 끝(`InboundBay.LineSlot`)에 팝. `Request(bay)` = 그 칸 줄 맨 앞을 넘기고 나머지를 당김 (0.6초). 대기 자리 표시(반투명 판 `TruckWaitSlot_칸_n`)는 칸마다 줄이 처음 그 길이가 될 때 만든다 — 재질은 에셋 `markerMaterial`(`Art/Materials/M_TruckWaitSlot`, URP Unlit 반투명).
@@ -1405,7 +1408,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 출고 트럭 뒷문 앞 상차 존. Origin = Shelf이고 정차한 트럭 주문에 남은 품목만 받는다. 받기만 한다.
 
-- **지게차 예외** (M11-8): 지게차 알바가 트럭에서 바로 꺼낸 D(Origin = Truck)도 `CanLoadDirect` = `Warehouse.DirectLoad` **또는 랙 빈자리 0**이면 받는다 (뒤 조건 2026-11-19 — 4개 중 3개를 랙에 넣으면 '랙이 빔'이 꺼져 1개를 들고 멈추던 버그).
+- **D** (M31-8, 2026-11-30): 지게차가 D 선반에서 꺼낸 D(Origin = Shelf)를 바로 받는다(중간 공간은 D를 안 받음). **삭제**: 옛 지게차 예외(트럭에서 바로 꺼낸 D · `CanLoadDirect`) — D 전용 하차 트럭이 없어짐.
 
 
 
@@ -1479,6 +1482,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 
 - **M31-5 (2026-11-30)**: `Replan()` = 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단(오브젝트 배치 [적용] 뒤). 쉬는 중 · 퇴근 중 · 끄는 중이면 안 함.
+- **M31-8 (2026-11-30) 지게차**: 할 곳 = 보라 분류대(`StorageZone` Sorted, D 품목) · D 선반(`ShelfZone`, 상차 수요), 놓을 곳 = D 선반 · 상차 트럭(`TruckLoadZone`). 분류대 예약 = `PlanForShelves(..., large: true)`. 옛 D 트럭(`TruckPickupZone`) → 랙은 할 곳에서 뺌.
 
 - **역할**: 알바 1명. 플레이어와 같은 `Interactor` · `CarryStack`을 쓰고, 이동은 부지 A* 격자(`StaffNav` · `NavCrowd`)로 한다 — 2026-11-26 NavMeshAgent 삭제 ([GDD 11](GDD.md#11-알바생)).
 
