@@ -344,6 +344,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1825928077832560700}
   - component: {fileID: 1730992326223633119}
+  - component: {fileID: 4891414253960558769}
   m_Layer: 0
   m_Name: SortPallet_Brown
   m_TagString: Untagged
@@ -391,6 +392,19 @@ MonoBehaviour:
     layerHeight: 0.5
     rowSpacing: 0
   countLabel: {fileID: 5132454759141927130}
+--- !u!114 &4891414253960558769
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4598437283133247791}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: SortPalletBrown
 --- !u!1 &6339814480133545901
 GameObject:
   m_ObjectHideFlags: 0

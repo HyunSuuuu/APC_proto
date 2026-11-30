@@ -37,6 +37,9 @@ namespace APC.Core
         public LevelProgress Level { get; private set; }
         public PlayerUpgrades Upgrades { get; private set; }
 
+        /// <summary>오브젝트 보관함 (M31-3). 목록(`GameDatabase.Objects`)이 비면 null.</summary>
+        public Site.ObjectInventory Objects { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
 
@@ -65,6 +68,7 @@ namespace APC.Core
             Level = new LevelProgress(database.Levels);
             Wallet.Earned.Subscribe(Level.AddXp).AddTo(this); // 레벨 = 누적으로 번 돈 (M23-4, 콘텐츠 기획 엑셀 — XP 삭제)
             Upgrades = new PlayerUpgrades(database.Player, Wallet, Level);
+            if (database.Objects != null) Objects = new Site.ObjectInventory(database.Objects, Wallet, Level);
             ApplyState();
         }
 
@@ -79,6 +83,7 @@ namespace APC.Core
             Wallet?.Dispose();
             Level?.Dispose();
             Upgrades?.Dispose();
+            Objects?.Dispose();
             state.Dispose();
             gameSpeed.Dispose();
         }

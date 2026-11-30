@@ -650,6 +650,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3604739159406255067}
+  - component: {fileID: 8167232896268519536}
   m_Layer: 0
   m_Name: PiggyBankObject
   m_TagString: Untagged
@@ -673,6 +674,19 @@ Transform:
   - {fileID: 1276607319427487904}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8167232896268519536
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6930111219650074952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: PiggyBank
 --- !u!1 &7310298338933713947
 GameObject:
   m_ObjectHideFlags: 0

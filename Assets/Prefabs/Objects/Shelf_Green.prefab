@@ -205,6 +205,7 @@ GameObject:
   - component: {fileID: 6906724837585882618}
   - component: {fileID: 757592754015893669}
   - component: {fileID: 1774814925718283638}
+  - component: {fileID: 4540504021644146301}
   m_Layer: 0
   m_Name: Shelf_Green
   m_TagString: Untagged
@@ -262,6 +263,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.Shelf
   boxRoot: {fileID: 6040306895814526479}
   countLabel: {fileID: 1659527961788275505}
+--- !u!114 &4540504021644146301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1404001630247481234}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: ShelfGreen
 --- !u!1 &1964669727717482384
 GameObject:
   m_ObjectHideFlags: 0

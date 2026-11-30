@@ -41,6 +41,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3607631007960718195}
   - component: {fileID: 5010065399367990144}
+  - component: {fileID: 2761722952805900399}
   m_Layer: 0
   m_Name: RestVending
   m_TagString: Untagged
@@ -80,6 +81,19 @@ MonoBehaviour:
   points:
   - {fileID: 3034671715858823426}
   recoverPerSecond: 6
+--- !u!114 &2761722952805900399
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3655284690399256910}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: VendingMachine
 --- !u!1001 &3970895656162181605
 PrefabInstance:
   m_ObjectHideFlags: 0

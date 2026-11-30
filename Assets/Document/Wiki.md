@@ -564,7 +564,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Core/GameManager.cs](../Scripts/Core/GameManager.cs)
 
-- **역할**: 게임 상태와 `Time.timeScale`을 한곳에서 관리하고, `GameDatabase` · `Wallet` · `LevelProgress`를 다른 스크립트에 제공한다.
+- **역할**: 게임 상태와 `Time.timeScale`을 한곳에서 관리하고, `GameDatabase` · `Wallet` · `LevelProgress` · `Objects`(오브젝트 보관함 `ObjectInventory`, M31-3 — 목록이 비면 null)를 다른 스크립트에 제공한다.
 
 - **동작**: `Awake`에서 `GameDatabase.Validate`로 빠진 참조가 없는지 확인하고, 있으면 오류를 띄우고 꺼진다. 팝업 · 연출은 열린 **개수를 세므로** `OpenPopup`/`ClosePopup`, `BeginCutscene`/`EndCutscene`은 반드시 짝으로 부른다. 상태 우선순위는 Popup > Paused > Cutscene > Playing이고, Popup · Paused면 timeScale 0, 아니면 배속 값이다.
 
@@ -1879,6 +1879,22 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 해금된 배치의 발판 · 울타리는 지운다. 빈 공간 칸 발판 둘이 같은 빈 칸을 고르면 겹친다 (재배치로 빈 칸이 모자랄 때만, shortcut).
 
 
+
+#### ObjectInventory
+
+[Site/ObjectInventory.cs](../Scripts/Site/ObjectInventory.cs)
+
+- **역할**: 오브젝트 보관함 (M31-3, 2026-11-30, GDD 19b). 산 · 배치에서 뺀 오브젝트를 **종류 + 단계별 개수**로 든다(칸 제한 없음 · 판매 없음). `GameManager.Objects`(MonoBehaviour 아님, `Wallet`처럼).
+
+- **동작**: `Count(id, 단계)` · `CountAll(id)` · `Owned(id)` = 보관함 + 놓인 것(`PlacedObject.CountPlaced`). `CanBuy(id)` → `BuyBlock`(None · Unknown · Locked 해금 레벨 · Max 최대 개수 · NoMoney). `Buy(id)` = 돈 내고 +1(1단계). `Add(id, 단계)` · `Take(id, 단계)`(배치에서 뺌 · 놓음). `Entries()` = 0개 아닌 (정의 · 단계 · 개수). `Changed`(R3). `Export()` · `Import(json)`(JsonUtility, 목록에 없는 id는 버림) — 세이브(M31-9)용.
+
+- **주의**: 게임 중 메모리만 — 지금 게임 세이브 없음. 처음엔 비어 있고, 시작 구역에 깔린 오브젝트는 '놓인 것'.
+
+#### PlacedObject
+
+[Site/PlacedObject.cs](../Scripts/Site/PlacedObject.cs)
+
+- **역할**: 부지에 놓인 오브젝트 표시 (M31-3). `Assets/Prefabs/Objects/*` 23종 뿌리에 붙어 `ObjectCatalog` id를 든다. 켜져 있는 동안 static `All`에 등록, `CountPlaced(id)`. `Stage` = 선반이면 `Shelf.Stage`, 아니면 1.
 
 #### ExpansionPad
 

@@ -54,6 +54,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8457024902029214977}
   - component: {fileID: 4384133195613808547}
+  - component: {fileID: 1852831094558118734}
   m_Layer: 0
   m_Name: ScanTable
   m_TagString: Untagged
@@ -101,6 +102,19 @@ MonoBehaviour:
     layerHeight: 0.5
     rowSpacing: 0
   countLabel: {fileID: 7066170078951147650}
+--- !u!114 &1852831094558118734
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3213553751522689369}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: ScanTable
 --- !u!1 &3739698234749139421
 GameObject:
   m_ObjectHideFlags: 0

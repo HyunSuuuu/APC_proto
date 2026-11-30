@@ -41,6 +41,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4868916500808422399}
   - component: {fileID: 7379886370038265878}
+  - component: {fileID: 3040113685589370707}
   m_Layer: 0
   m_Name: RestSofa
   m_TagString: Untagged
@@ -82,6 +83,19 @@ MonoBehaviour:
   - {fileID: 1217214332566561285}
   - {fileID: 3973537553439790773}
   recoverPerSecond: 3
+--- !u!114 &3040113685589370707
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4360537923523047217}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: Sofa
 --- !u!1 &5706551927442499036
 GameObject:
   m_ObjectHideFlags: 0

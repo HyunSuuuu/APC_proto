@@ -487,6 +487,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2869053004075744292}
   - component: {fileID: 3826506224532966230}
+  - component: {fileID: 1690231575484102518}
   m_Layer: 0
   m_Name: SortPallet_Green
   m_TagString: Untagged
@@ -534,3 +535,16 @@ MonoBehaviour:
     layerHeight: 0.5
     rowSpacing: 0
   countLabel: {fileID: 660055995875940716}
+--- !u!114 &1690231575484102518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9199435001332217440}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a2fd0fe94699ab4da30c676e5638f0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
+  id: SortPalletGreen
