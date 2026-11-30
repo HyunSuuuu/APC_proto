@@ -61,7 +61,7 @@ namespace APC.Logistics
             return false;
         }
 
-        /// <summary>보관 구역 보관함(선반 모델 4개 통합, M20-2)을 자리의 품목 · 용량으로 설정하고 등록한다 (팝 연출). ShelfSlot.Start가 부른다.</summary>
+        /// <summary>선반 오브젝트(랙 1개, M31-2)를 자리의 품목 · 용량으로 설정하고 등록한다 (팝 연출). ShelfSlot.Start가 부른다.</summary>
         public Shelf SetupShelf(ShelfSlot slot, Shelf shelf)
         {
             shelf.name = $"Shelf_{slot.Item.Id}";
@@ -72,46 +72,20 @@ namespace APC.Logistics
             return shelf;
         }
 
-        // ── 선반 단계 (GDD 7.3, M16-3 · M20-2): 보관 모듈마다 1 → 2 → 3. 용량 = Shelf.CapacityAt → 구역 24 · 32 · 40, 랙 16 · 24 · 32
-        readonly Dictionary<APC.Site.SiteModule, int> shelfStages = new();
+        /// <summary>선반 오브젝트가 사라질 때 (배치에서 뺌 · 모듈 철거, M31-2).</summary>
+        public void Unregister(Shelf shelf) => shelves.Remove(shelf);
 
-        public int GetShelfStage(APC.Site.SiteModule module) => shelfStages.TryGetValue(module, out var stage) ? stage : 1;
+        // ── 선반 단계 (GDD 7.3 · 19b, M31-2 2026-11-30: 선반마다 따로 — 옛 보관 모듈 단위). 용량 = Shelf.CapacityAt → 랙 1개 6 · 8 · 10 `임시`
+        public int GetShelfStage(Shelf shelf) => shelf.Stage;
 
-        /// <summary>선반이 세워진 보관 모듈 (B책상 설비 탭 줄).</summary>
-        public List<APC.Site.SiteModule> ShelfModules()
+        /// <summary>그 선반을 다음 단계로 (돈 · 최대 확인은 부르는 쪽).</summary>
+        public void RaiseShelfStage(Shelf shelf)
         {
-            var modules = new List<APC.Site.SiteModule>();
-            foreach (var shelf in shelves)
-            {
-                var module = shelf.GetComponentInParent<APC.Site.SiteModule>();
-                if (module != null && !modules.Contains(module)) modules.Add(module);
-            }
-            return modules;
-        }
-
-        /// <summary>그 모듈의 첫 선반 (품목 · 기본 용량 표시용).</summary>
-        public Shelf FirstShelfOf(APC.Site.SiteModule module)
-        {
-            foreach (var shelf in shelves)
-            {
-                if (shelf.GetComponentInParent<APC.Site.SiteModule>() == module) return shelf;
-            }
-            return null;
-        }
-
-        /// <summary>그 모듈 선반을 다음 단계로 (돈 · 최대 확인은 부르는 쪽). 그 모듈 선반 전부 용량이 바뀐다.</summary>
-        public void RaiseShelfStage(APC.Site.SiteModule module)
-        {
-            var stage = GetShelfStage(module) + 1;
-            shelfStages[module] = stage;
-            foreach (var shelf in shelves)
-            {
-                if (shelf.GetComponentInParent<APC.Site.SiteModule>() != module) continue;
-                shelf.SetCapacity(shelf.CapacityAt(stage));
-                // 크기 0에서 키우는 FacilityPop은 쓰지 않는다 — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙음
-                shelf.transform.DOKill(true);
-                shelf.transform.DOPunchScale(Vector3.one * 0.12f, 0.35f, 6, 0.5f).SetLink(shelf.gameObject);
-            }
+            shelf.Stage++;
+            shelf.SetCapacity(shelf.CapacityAt(shelf.Stage));
+            // 크기 0에서 키우는 FacilityPop은 쓰지 않는다 — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙음
+            shelf.transform.DOKill(true);
+            shelf.transform.DOPunchScale(Vector3.one * 0.12f, 0.35f, 6, 0.5f).SetLink(shelf.gameObject);
         }
 
         readonly Dictionary<ItemDefinition, int> reservedShelfSpace = new();
@@ -164,7 +138,28 @@ namespace APC.Logistics
             return company != null && company.IsLarge;
         }
 
-        /// <summary>그 사람이 그 품목을 다룰 수 있는가: 지게차 알바는 D만, 나머지(플레이어 포함)는 D 말고만 (GDD 11.3, M11-8).</summary>
+        /// <summary>
+        /// D(가구) 물류가 열렸나 (M31-8, GDD 19b): 지게차 구역 + 지게차 1대 이상 + 보라 분류대 + 보라 선반이 모두 있을 때.
+        /// 열리면 하차 트럭의 미분류 상자가 스캔에서 D로도 정해진다 (D 전용 트럭은 없음).
+        /// </summary>
+        public static bool LargeOpen
+        {
+            get
+            {
+                var shop = Site.SiteExpansion.Instance;
+                var grid = Site.SiteGrid.Instance;
+                if (Instance == null || shop == null || grid == null || shop.Forklifts <= 0 || !grid.IsUnlocked(Site.SiteExpansion.ForkliftZoneId)) return false;
+                foreach (var company in GameManager.Instance.Database.Companies)
+                {
+                    if (company == null || !company.IsLarge || company.Items.Count == 0) continue;
+                    var item = company.Items[0];
+                    if (Instance.HasShelf(item) && SharedStorage.HasSorted(item)) return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>그 사람이 그 품목을 다룰 수 있는가: 지게차 알바는 D만, 나머지(플레이어 포함)는 D 말고만 (GDD 11.3, M11-8). 미분류 상자는 D도 일반 상자처럼 (M31-8).</summary>
         public static bool CanHandle(Interactor who, ItemDefinition item) => who != null && IsLarge(item) == who.Forklift;
 
         /// <summary>D 하차 트럭에서 더 꺼낼 수 있는 수 = 팔레트 랙 빈자리 − 트럭에서 꺼내 든 수. 예외(바로 상차)면 상차 수요까지 (GDD 11.3).</summary>

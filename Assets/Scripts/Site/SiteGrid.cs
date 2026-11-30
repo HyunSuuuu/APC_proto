@@ -158,6 +158,33 @@ namespace APC.Site
             return true;
         }
 
+        /// <summary>
+        /// 세이브 불러오기 (M31-9): 그 배치의 모듈을 저장한 칸 · 방향 · 켜짐으로 둔다. 아직 없으면 프리팹으로 만든다(산 구역).
+        /// 팝 연출 없음. 모두 끝나면 NotifyMoved를 한 번 부른다.
+        /// </summary>
+        public void RestoreModule(string id, Vector2Int cell, int yaw, bool active)
+        {
+            var entry = Find(id);
+            if (entry == null) return;
+            var position = CellCenter(cell);
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (entry.instance == null)
+            {
+                if (!layout.TryGetPlacement(id, out var placement) || placement.module == null) return;
+                var module = Instantiate(placement.module, position, rotation, transform);
+                module.name = $"Module_{id}";
+                entry.instance = module;
+                openCells.Add(cell);
+                unlocked.OnNext(id);
+            }
+            else entry.instance.transform.SetPositionAndRotation(position, rotation);
+            entry.instance.transform.localScale = Vector3.one;
+            entry.instance.gameObject.SetActive(active);
+        }
+
+        /// <summary>모듈 자리가 한꺼번에 바뀌었다 (세이브 불러오기) — 길찾기 · 벽 · 발판이 다시 맞춘다.</summary>
+        public void NotifyMoved() => movedSubject.OnNext(Unit.Default);
+
         /// <summary>그 칸들의 빈 공간 타일을 끈다 (GDD 4.2). 끈 타일도 붙어 있는 것으로 친다 (instance 유지).</summary>
         void HideEmptyTiles(List<Vector2Int> cells)
         {

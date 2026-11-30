@@ -85,6 +85,7 @@ namespace APC.UI
         {
             if (!runOnStart || Disabled) yield break;
             yield return null; // 모듈 · 선반 · 알바 서비스가 Start를 마칠 때까지
+            if (Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded) yield break; // 세이브를 이어 하면 튜토리얼 없음 (M31-9, M29에서 다시 정리)
             BuildBanner();
             foreach (var who in Interactor.All)
             {
@@ -271,8 +272,8 @@ namespace APC.UI
                 StartPadStep("돈을 모아 사무실을 지으세요", "Office"),
                 new()
                 {
-                    Message = "클립보드 책상에서 하차 알바를 고용하세요 (무료)",
-                    Target = () => Find<ContractPC>(pc => !pc.IsDeskB),
+                    Message = "인사 담당실 컴퓨터에서 하차 알바를 고용하세요 (무료)",
+                    Target = () => Find<ContractPC>(pc => pc.Room == ContractPopup.Desk.Hr),
                     Done = () =>
                     {
                         if (staff == null) return true;
@@ -284,7 +285,7 @@ namespace APC.UI
                 new()
                 {
                     Message = "원하는 알바를 한 명 더 고용하세요",
-                    Target = () => Find<ContractPC>(pc => !pc.IsDeskB),
+                    Target = () => Find<ContractPC>(pc => pc.Room == ContractPopup.Desk.Hr),
                     Done = () =>
                     {
                         if (staff == null || staff.Workers.Count >= Mathf.Min(2, staff.MaxStaff)) return true;

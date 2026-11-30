@@ -111,7 +111,7 @@ namespace APC.Staff
         float stress;
         float fullTime; // 가득 찬 채 못 쉰 시간
         RestArea restArea;
-        int restSeat = -1;
+        Transform restSeat; // 잡은 휴게실 자리 (M31-2: 자리 = 오브젝트의 점)
         bool goingToRest; // 자리로 가는 중
         bool queueing;    // 자리가 없어 줄 서는 중
 
@@ -409,6 +409,23 @@ namespace APC.Staff
         /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
         public bool Dragged { get; private set; }
 
+        /// <summary>세이브 불러오기 (M31-9): 근무 파트 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트가 근무가 아니면 퇴근 상태로.</summary>
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int part)
+        {
+            Shifts = shifts;
+            DayShare = dayShare;
+            stress = Mathf.Clamp(savedStress, 0f, StressMax);
+            if (part >= 1 && (shifts & (1 << (part - 1))) == 0) SetOffDuty(true);
+        }
+
+        /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
+        public void Replan()
+        {
+            if (leaving || Dragged || State == Phase.Resting) return;
+            Abort();
+            thinkTimer = 0f;
+        }
+
         /// <summary>끌기 시작: 하던 일을 멈춘다 (예약 풀기). 손에 든 화물은 그대로.</summary>
         public void BeginDrag()
         {
@@ -624,7 +641,7 @@ namespace APC.Staff
             StaffRole.Unload => zone is TruckPickupZone || (zone is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
             StaffRole.Sort => (zone is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 분류대 → 선반 (M24-2) · 선반 → 중간 공간 (M24-3)
             StaffRole.Pick => zone is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3)
-            StaffRole.Forklift => zone is TruckPickupZone || zone is ShelfZone,
+            StaffRole.Forklift => (zone is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 보라 분류대 → D 선반 → 상차 트럭 (M31-8)
             _ => false,
         };
 
@@ -657,7 +674,8 @@ namespace APC.Staff
             StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
                               || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && (SharedStorage.LoadingRoom() > 0 || shelf.Shelf.CountMisplaced > 0)), // 선반 → 중간 공간 (M24-3) · 틀린 색 → 맞는 선반 (M25-3)
             StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
-            StaffRole.Forklift => candidate is TruckPickupZone || (candidate is ShelfZone rack && Warehouse.IsLarge(rack.Shelf.Item)), // D 트럭 → 랙 → 상차 (M11-8)
+            StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted && Warehouse.IsLarge(sorted.Storage.Item)) // 보라 분류대 → D 선반 (M31-8)
+                                  || (candidate is ShelfZone rack && Warehouse.IsLarge(rack.Shelf.Item)), // D 선반 → 상차 트럭 (옛 M11-8: D 트럭 → 랙)
             _ => false,
         };
 
@@ -1077,18 +1095,18 @@ namespace APC.Staff
                 restArea = area;
             }
             var seat = area.TakeSeat(this);
-            if (seat < 0)
+            if (seat == null)
             {
                 if (queueing) return; // 이미 줄 서는 중
                 queueing = true;
-                SetPath(area.QueuePosition(Number));
+                SetPath(area.QueuePosition(Number, transform.position));
                 State = Phase.Moving;
                 return;
             }
             queueing = false;
             restSeat = seat;
             goingToRest = true;
-            SetPath(area.SeatPoint(seat).position);
+            SetPath(seat.position);
             State = Phase.Moving;
         }
 
@@ -1096,22 +1114,21 @@ namespace APC.Staff
         {
             goingToRest = false;
             StopPath();
-            var point = restArea != null && restSeat >= 0 ? restArea.SeatPoint(restSeat) : null;
-            if (point != null) transform.rotation = point.rotation;
+            if (restArea != null && restSeat != null) transform.rotation = restSeat.rotation;
             State = Phase.Resting;
         }
 
         /// <summary>쉬는 중: 자리 회복 속도로 줄고, 0이면 쓰레기 1개를 넣고 일하러 (M27-2 · 3).</summary>
         void TickRest(float deltaTime)
         {
-            if (restArea == null || restSeat < 0)
+            if (restArea == null || restSeat == null) // 자리 오브젝트가 치워졌으면 다시 찾는다
             {
                 Abort();
                 return;
             }
-            stress = Mathf.Max(0f, stress - restArea.RecoverRate(restSeat) * deltaTime);
+            stress = Mathf.Max(0f, stress - RestArea.RecoverRate(restSeat) * deltaTime);
             if (stress > 0f) return;
-            if (restArea.Bin != null) restArea.Bin.TryAdd();
+            restArea.AddTrash();
             Abort();
         }
 
@@ -1134,7 +1151,7 @@ namespace APC.Staff
         {
             if (restArea != null) restArea.ReleaseSeat(this);
             restArea = null;
-            restSeat = -1;
+            restSeat = null;
             goingToRest = false;
             queueing = false;
             ReleaseReservation();
@@ -1180,7 +1197,7 @@ namespace APC.Staff
                 case StorageZone storageZone when Warehouse.Instance != null:
                 {
                     var warehouse = Warehouse.Instance;
-                    storageZone.Storage.PlanForShelves(room, reservedPlan);
+                    storageZone.Storage.PlanForShelves(room, reservedPlan, Role == StaffRole.Forklift); // 지게차 = D만 (M31-8)
                     reservedStorage = storageZone.Storage;
                     foreach (var pair in reservedPlan)
                     {

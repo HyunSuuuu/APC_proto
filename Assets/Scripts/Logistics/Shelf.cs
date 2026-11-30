@@ -6,9 +6,9 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 색 보관 구역 하나의 보관함 (GDD 7.3, M20-2 통합). 네 모서리 선반 모델(`ShelfModel`, 바로 아래 자식)에 상자가 실제로 올라가고,
-    /// 수량(7/24)은 구역에 하나만 표시한다. 가운데 ShelfZone 하나로 넣고 꺼낸다.
-    /// 칸 순서 = 모델을 돌아가며 하나씩 → 빈 선반에 하나씩 채워진다.
+    /// 선반 오브젝트 하나의 보관함 (GDD 7.3 · 19b, M31-2 2026-11-30: 랙 1개 = 선반 오브젝트 1개 — 옛 M20-2는 구역 하나에 랙 4개 통합).
+    /// 선반 모델(`ShelfModel`, 바로 아래 자식)에 상자가 실제로 올라가고 수량(3/6)을 표시한다. 앞 작업 줄의 ShelfZone으로 넣고 꺼낸다.
+    /// 모델이 여럿이면 칸 순서 = 모델을 돌아가며 하나씩.
     /// </summary>
     public sealed class Shelf : MonoBehaviour
     {
@@ -41,12 +41,19 @@ namespace APC.Logistics
             pile = new CargoPile(boxRoot, SlotPosition);
         }
 
-        void OnDestroy() => count.Dispose();
+        void OnDestroy()
+        {
+            count.Dispose();
+            if (Warehouse.Instance != null) Warehouse.Instance.Unregister(this);
+        }
 
-        /// <summary>1단계 용량 (구역 선반 24 · 팔레트 랙 16). 단계 용량은 `CapacityAt`.</summary>
+        /// <summary>1단계 용량 (랙 1개 = 선반 6 · 팔레트 랙 4, M31-2). 단계 용량은 `CapacityAt`.</summary>
         public int BaseCapacity { get; private set; }
 
-        /// <summary>단계 용량 (GDD 7.3): 단계마다 모델 1개당 `shelfStageStepPerModel`(2)칸씩 → 선반 24 · 32 · 40, 랙 16 · 24 · 32.</summary>
+        /// <summary>이 선반의 강화 단계 (M31-2: 선반마다 따로, 1부터). 보관함에 들어가도 유지 (M31-3).</summary>
+        public int Stage { get; set; } = 1;
+
+        /// <summary>단계 용량 (GDD 7.3): 단계마다 모델 1개당 `shelfStageStepPerModel`(2)칸씩 → 랙 1개 6 · 8 · 10.</summary>
         public int CapacityAt(int stage) => BaseCapacity + Core.GameManager.Instance.Database.Logistics.ShelfStageStepPerModel * ModelCount * (stage - 1);
 
         /// <summary>선반 단계 (GDD 7.3): 용량만 바뀌고 모양 · 상자는 그대로.</summary>
@@ -79,6 +86,13 @@ namespace APC.Logistics
         {
             pile.Add(cargo);
             count.Value = pile.Count;
+        }
+
+        /// <summary>올라간 상자를 모두 없앤다 (배치에서 빼고 [적용], M31-5 — 남은 상자는 삭제).</summary>
+        public void ClearCargo()
+        {
+            Cargo cargo;
+            while ((cargo = TakeOne()) != null) cargo.Release();
         }
 
         /// <summary>맨 마지막에 넣은 상자를 꺼낸다 (M4 수거 존).</summary>

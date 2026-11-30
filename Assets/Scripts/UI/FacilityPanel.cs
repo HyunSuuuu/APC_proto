@@ -11,18 +11,41 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// B책상 `설비` 탭 (GDD 7.3, M16-3): 선반이 세워진 보관 모듈마다 한 줄 — `지금 단계 용량 → 다음 단계 용량` + 비용 버튼.
-    /// 사면 그 모듈 선반 4개(팔레트 랙도)가 한꺼번에 다음 단계가 된다. 레벨 제한 없음 · XP 없음 · 지갑 돈만.
-    /// 줄은 탭이 켜질 때마다 `rowTemplate`(Name · Value · Buy 자식)을 복제해 다시 만든다.
+    /// 사무실 컴퓨터 `설비` 탭 = 선반별 강화 (GDD 7.3 · 19b, M31-7 2026-11-30 — 엑셀 `정책)업그레이드`: 컴퓨터에서만 · 한 단계씩).
+    /// 놓인 선반마다 카드 한 장(구매 페이지와 같은 모양, 스크롤): 아이콘(테두리 = 지금 단계 색 흰 · 동 · 은 · 금) · '보관 구역 N · 색 M번' ·
+    /// 상자 수 → 다음 단계 · [₩비용] / [최대]. 위 색 필터(전체 · 갈색 · 초록 · 파랑 · 보라). 비용 = `EconomyConfig.shelfStageCosts`(단계 수 = 길이 + 1).
+    /// 카드는 `cardTemplate`(자식 Frame · Icon · Name · Info · Owned · Buy(+Label))을 복제해 탭이 켜질 때 · 필터를 바꿀 때 다시 만든다.
     /// </summary>
     public sealed class FacilityPanel : MonoBehaviour
     {
-        [SerializeField, Tooltip("줄 원본 (꺼진 채). 자식 Name · Value(TMP) · Buy(Button + Label)")] RectTransform rowTemplate;
-        [SerializeField, Min(10f)] float rowSpacing = 100f;
-        [SerializeField, Tooltip("보관 모듈이 없을 때 안내")] TMP_Text emptyLabel;
+        [SerializeField, Tooltip("카드 원본 (꺼진 채, 격자 Content 아래)")] RectTransform cardTemplate;
+        [SerializeField, Tooltip("색 필터 버튼 — 순서대로 filterIds와 짝")] Button[] filterButtons;
+        [SerializeField, Tooltip("필터 버튼이 고르는 오브젝트 id (빈 문자 = 전체)")] string[] filterIds = { "", "ShelfBrown", "ShelfGreen", "ShelfBlue", "ShelfPurple" };
+        [SerializeField] Color filterOn = new(1f, 0.85f, 0.4f);
+        [SerializeField] Color filterOff = new(0.85f, 0.85f, 0.85f);
+        [SerializeField, Tooltip("선반이 없을 때 안내")] TMP_Text emptyLabel;
+        [SerializeField, Tooltip("강화 단계 테두리 색 (1단계부터, 넘치면 마지막) — ObjectPlacer 보관함 카드와 같게")] Color[] stageColors =
+        {
+            Color.white, new(0.80f, 0.50f, 0.25f), new(0.78f, 0.80f, 0.86f), new(1f, 0.80f, 0.20f),
+        };
 
-        readonly List<RectTransform> rows = new();
-        readonly List<SiteModule> modules = new();
+        readonly List<RectTransform> cards = new();
+        readonly List<Shelf> shelves = new();
+        readonly List<string> names = new();
+        int filter;
+
+        void Awake()
+        {
+            for (var i = 0; i < filterButtons.Length; i++)
+            {
+                var index = i;
+                filterButtons[i].onClick.AddListener(() =>
+                {
+                    filter = index;
+                    Rebuild();
+                });
+            }
+        }
 
         void Start() => GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
 
@@ -30,82 +53,100 @@ namespace APC.UI
 
         void Rebuild()
         {
-            foreach (var row in rows) Destroy(row.gameObject);
-            rows.Clear();
-            modules.Clear();
-            rowTemplate.gameObject.SetActive(false);
-            if (Warehouse.Instance != null) modules.AddRange(Warehouse.Instance.ShelfModules());
-            if (emptyLabel != null) emptyLabel.gameObject.SetActive(modules.Count == 0);
+            foreach (var card in cards) Destroy(card.gameObject);
+            cards.Clear();
+            shelves.Clear();
+            names.Clear();
+            cardTemplate.gameObject.SetActive(false);
+            for (var i = 0; i < filterButtons.Length; i++) filterButtons[i].image.color = i == filter ? filterOn : filterOff;
+            if (Warehouse.Instance == null) return;
+            var catalog = GameManager.Instance.Database.Objects;
+            var id = filter < filterIds.Length ? filterIds[filter] : "";
 
-            for (var i = 0; i < modules.Count; i++)
+            // 보관 구역 번호 = SiteGrid 배치 순서, 색 번호 = 그 구역 안 같은 색 순서
+            var modules = new List<SiteModule>();
+            if (SiteGrid.Instance != null)
             {
-                var row = Instantiate(rowTemplate, rowTemplate.parent);
-                row.gameObject.SetActive(true);
-                row.anchoredPosition = rowTemplate.anchoredPosition + Vector2.down * (rowSpacing * i);
-                var module = modules[i];
-                row.Find("Buy").GetComponent<Button>().onClick.AddListener(() => Buy(module));
-                rows.Add(row);
+                foreach (var entry in SiteGrid.Instance.Entries)
+                {
+                    if (entry.instance != null && entry.instance.GetComponentInChildren<Shelf>() != null) modules.Add(entry.instance);
+                }
             }
+            foreach (var shelf in Warehouse.Instance.Shelves)
+            {
+                if (shelf == null || !shelf.TryGetComponent<PlacedObject>(out var placed)) continue;
+                if (id.Length > 0 && placed.Id != id) continue;
+                var module = shelf.GetComponentInParent<SiteModule>();
+                var colorIndex = 0;
+                foreach (var other in Warehouse.Instance.Shelves)
+                {
+                    if (other == null || other.Item != shelf.Item || other.GetComponentInParent<SiteModule>() != module) continue;
+                    colorIndex++;
+                    if (other == shelf) break;
+                }
+                var definition = catalog != null ? catalog.Get(placed.Id) : null;
+                var colorName = definition != null ? definition.displayName.Split(' ')[0] : shelf.Item.DisplayName;
+                names.Add($"보관 구역 {modules.IndexOf(module) + 1} · {colorName} {colorIndex}번");
+                shelves.Add(shelf);
+            }
+            if (emptyLabel != null) emptyLabel.gameObject.SetActive(shelves.Count == 0);
+
+            for (var i = 0; i < shelves.Count; i++)
+            {
+                var shelf = shelves[i];
+                var card = Instantiate(cardTemplate, cardTemplate.parent);
+                card.gameObject.SetActive(true);
+                card.Find("Name").GetComponent<TMP_Text>().text = names[i];
+                var definition = catalog != null ? catalog.Get(shelf.GetComponent<PlacedObject>().Id) : null;
+                var icon = card.Find("Icon").GetComponent<Image>();
+                icon.sprite = definition != null ? definition.icon : null;
+                icon.enabled = icon.sprite != null;
+                card.Find("Buy").GetComponent<Button>().onClick.AddListener(() => Buy(shelf));
+                cards.Add(card);
+            }
+            ((RectTransform)cardTemplate.parent).anchoredPosition = Vector2.zero;
             Refresh();
         }
 
-        void Buy(SiteModule module)
+        void Buy(Shelf shelf)
         {
-            var warehouse = Warehouse.Instance;
             var costs = GameManager.Instance.Database.Economy.ShelfStageCosts;
-            var stage = warehouse.GetShelfStage(module);
+            var stage = shelf.Stage;
             if (stage > costs.Length || !GameManager.Instance.Wallet.TrySpend(costs[stage - 1])) return;
-            warehouse.RaiseShelfStage(module);
-            var row = rows[modules.IndexOf(module)];
-            row.DOKill(true);
-            row.DOPunchScale(Vector3.one * 0.08f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
+            Warehouse.Instance.RaiseShelfStage(shelf);
+            var card = cards[shelves.IndexOf(shelf)];
+            card.DOKill(true);
+            card.DOPunchScale(Vector3.one * 0.08f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();
         }
 
         void Refresh()
         {
-            var warehouse = Warehouse.Instance;
-            if (warehouse == null) return;
+            if (Warehouse.Instance == null) return;
             var costs = GameManager.Instance.Database.Economy.ShelfStageCosts;
             var cash = GameManager.Instance.Wallet.Cash.CurrentValue;
-            for (var i = 0; i < rows.Count; i++)
+            for (var i = 0; i < cards.Count; i++)
             {
-                var module = modules[i];
-                var shelf = warehouse.FirstShelfOf(module);
+                var shelf = shelves[i];
                 if (shelf == null) continue;
-                var stage = warehouse.GetShelfStage(module);
-                var now = shelf.CapacityAt(stage);
-                var row = rows[i];
-                row.Find("Name").GetComponent<TMP_Text>().text = $"{shelf.Item.DisplayName} {SameColorIndex(i)}";
-                var value = row.Find("Value").GetComponent<TMP_Text>();
-                var buy = row.Find("Buy").GetComponent<Button>();
-                var buyLabel = buy.GetComponentInChildren<TMP_Text>();
+                var card = cards[i];
+                var stage = shelf.Stage;
+                card.Find("Frame").GetComponent<Image>().color = stageColors[Mathf.Clamp(stage - 1, 0, stageColors.Length - 1)];
+                var info = card.Find("Info").GetComponent<TMP_Text>();
+                card.Find("Owned").GetComponent<TMP_Text>().text = $"{stage}단계 · 상자 {shelf.Count.CurrentValue}/{shelf.Capacity}";
+                var buy = card.Find("Buy").GetComponent<Button>();
+                var label = buy.GetComponentInChildren<TMP_Text>();
                 if (stage > costs.Length)
                 {
-                    value.text = $"{stage}단계  {now}개";
-                    buyLabel.text = "최대";
+                    info.text = $"상자 {shelf.CapacityAt(stage)}개 (최대)";
+                    label.text = "최대";
                     buy.interactable = false;
                     continue;
                 }
-                value.text = $"{stage}단계  {now}개  →  {stage + 1}단계  {shelf.CapacityAt(stage + 1)}개";
-                buyLabel.text = $"₩{costs[stage - 1]:N0}";
+                info.text = $"상자 {shelf.CapacityAt(stage)} → {shelf.CapacityAt(stage + 1)}";
+                label.text = $"₩{costs[stage - 1]:N0}";
                 buy.interactable = cash >= costs[stage - 1];
             }
-        }
-
-        /// <summary>같은 색 모듈이 여럿이면 번호 (A보관 2), 하나면 '보관'.</summary>
-        string SameColorIndex(int index)
-        {
-            var warehouse = Warehouse.Instance;
-            var item = warehouse.FirstShelfOf(modules[index]).Item;
-            int count = 0, order = 0;
-            for (var i = 0; i < modules.Count; i++)
-            {
-                if (warehouse.FirstShelfOf(modules[i]).Item != item) continue;
-                count++;
-                if (i <= index) order = count;
-            }
-            return count > 1 ? $"보관 {order}" : "보관";
         }
     }
 }

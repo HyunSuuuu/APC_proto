@@ -237,6 +237,14 @@ namespace APC.Staff
         }
 
         /// <summary>디버그용: 무작위 스탯으로 바로 만든다 (고용금 · 최대 인원 없음).</summary>
+        /// <summary>세이브 불러오기 (M31-9): 지원자 목록을 저장한 그대로.</summary>
+        public void RestoreCandidates(IEnumerable<StaffCandidate> saved)
+        {
+            candidates.Clear();
+            candidates.AddRange(saved);
+            candidatesChanged.OnNext(Unit.Default);
+        }
+
         public StaffWorker Spawn(StaffRole role)
         {
             var rules = GameManager.Instance.Database.Staff;
