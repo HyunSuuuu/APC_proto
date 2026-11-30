@@ -14,9 +14,9 @@ namespace APC.UI
     /// <summary>
     /// 오브젝트 배치 화면 (M31-5, GDD 19b 2026-11-30): HUD [배치] 팝업의 [오브젝트] → 팝업을 닫고 3D 부지를 비스듬히 위에서(`PlacementCameraConfig`) 본다. 게임은 멈춘다.
     /// 위 = [구역](칸 지도 팝업으로) · [되돌리기] · [적용] · [닫기], 아래 = 보관함 카드 줄(테두리 = 강화 단계 흰 → 동 → 은 → 금).
-    /// 빈 곳을 끌면 카메라 이동, 두 손가락 · 휠 = 줌. 1단계(화면 틀) — 놓기 · 옮기기는 2단계, 적용 · 되돌리기는 3단계.
+    /// 빈 곳을 끌면 카메라 이동, 두 손가락 · 휠 = 줌. 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자는 ObjectPlacer.Edit.cs (2단계), 적용 · 되돌리기는 3단계.
     /// </summary>
-    public sealed class ObjectPlacer : MonoBehaviour
+    public sealed partial class ObjectPlacer : MonoBehaviour
     {
         public static ObjectPlacer Instance { get; private set; }
 
@@ -53,6 +53,9 @@ namespace APC.UI
             closeButton.onClick.AddListener(End);
             undoButton.onClick.AddListener(() => Hint("되돌리기는 준비 중입니다 (M31-5 3단계)"));
             applyButton.onClick.AddListener(() => Hint("적용은 준비 중입니다 (M31-5 3단계)"));
+            rotateButton.onClick.AddListener(RotateSelected);
+            removeButton.onClick.AddListener(RemoveSelected);
+            selectPanel.SetActive(false);
             ui.SetActive(false);
         }
 
@@ -84,6 +87,7 @@ namespace APC.UI
             rig.BeginTopDown(ZoneBounds(center), config.MoveDuration, config.Pitch, config.Yaw);
 
             ui.SetActive(true);
+            BeginEditing();
             var inventory = GameManager.Instance.Objects;
             inventorySub = inventory?.Changed.Subscribe(_ => BuildCards());
             BuildCards();
@@ -98,6 +102,7 @@ namespace APC.UI
             inventorySub?.Dispose();
             inventorySub = null;
             uiPointers.Clear();
+            EndEditing();
             ui.SetActive(false);
             for (var i = 0; i < hideWhileActive.Length; i++) hideWhileActive[i].SetActive(hiddenWasActive[i]);
             rig.EndTopDown();
@@ -158,8 +163,6 @@ namespace APC.UI
             }
         }
 
-        void PickCard(string id, int stage) => Hint("놓기는 준비 중입니다 (M31-5 2단계)");
-
         void Hint(string text)
         {
             if (hintLabel != null) hintLabel.text = text;
@@ -169,17 +172,26 @@ namespace APC.UI
         {
             if (!IsActive) return;
             var drag = new List<PointerSample>(2);
+            var released = false;
             foreach (var pointer in PointerInput.Active)
             {
                 if (pointer.Phase == UnityEngine.InputSystem.TouchPhase.Began && UiHitTest.IsOverUi(pointer.Position)) uiPointers.Add(pointer.Id);
                 if (pointer.IsEnding)
                 {
+                    released |= !uiPointers.Contains(pointer.Id);
                     uiPointers.Remove(pointer.Id);
                     continue;
                 }
                 if (!uiPointers.Contains(pointer.Id)) drag.Add(pointer);
             }
-            if (drag.Count == 1 && drag[0].Delta.sqrMagnitude > 0f) rig.PanTopDown(drag[0].PreviousPosition, drag[0].Position);
+            if (released && drag.Count == 0) EndDrag();
+            if (drag.Count == 1)
+            {
+                // 누른 순간: 오브젝트 위면 고르고 끌기, 빈 곳이면 고르기 풀고 카메라 (2단계)
+                if (drag[0].Phase == UnityEngine.InputSystem.TouchPhase.Began) Press(drag[0].Position);
+                if (draggingObject) DragTo(drag[0].Position);
+                else if (drag[0].Delta.sqrMagnitude > 0f) rig.PanTopDown(drag[0].PreviousPosition, drag[0].Position);
+            }
             else if (drag.Count >= 2)
             {
                 var before = Vector2.Distance(drag[0].PreviousPosition, drag[1].PreviousPosition);
@@ -192,6 +204,8 @@ namespace APC.UI
                 var scroll = mouse.scroll.ReadValue().y;
                 if (!Mathf.Approximately(scroll, 0f)) rig.ZoomTopDown(scroll > 0f ? 1f / wheelZoom : wheelZoom);
             }
+            DrawOverlay();
+            PlaceSelectPanel();
         }
     }
 }
