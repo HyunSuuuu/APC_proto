@@ -246,7 +246,7 @@ MonoBehaviour:
     required: 0
     price: 60
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 8906790317906466058, guid: 1f666f8ac9b130b498c7bcc3415547bb, type: 3}
@@ -260,7 +260,7 @@ MonoBehaviour:
     required: 0
     price: 30
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 2416341677110196524, guid: 8b577f0d85567914d99c91b8548ad3cc, type: 3}
@@ -274,7 +274,7 @@ MonoBehaviour:
     required: 0
     price: 40
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 1977209633429948043, guid: f13f0ee4d6e9cbc4dba0d098d4778e62, type: 3}
@@ -288,7 +288,7 @@ MonoBehaviour:
     required: 0
     price: 20
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3016297854820179626, guid: d46068008447d6143a78741537ccfcbb, type: 3}
@@ -302,7 +302,7 @@ MonoBehaviour:
     required: 0
     price: 50
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 1203544862936345581, guid: ffab998729dcfcd48953c2925171f0e2, type: 3}
@@ -316,7 +316,7 @@ MonoBehaviour:
     required: 0
     price: 40
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 6293347790863699722, guid: 6c6eff654cce5d2479fd7dc8e0a30e59, type: 3}
@@ -330,8 +330,148 @@ MonoBehaviour:
     required: 0
     price: 40
     unlockLevel: 1
-    maxCount: 4
+    maxCount: 8
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3850355329644821068, guid: 7d0aac54a98f44c429703f96cadbd3f7, type: 3}
     icon: {fileID: -5801143676902498913, guid: a65f63b86e35dfd4bb726c832208b81a, type: 3}
+  - id: DecorPlantPot
+    displayName: "\uD654\uBD84"
+    kind: 1
+    size: {x: 1, y: 1}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 20
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 8015376254194699765, guid: a8da9e28d24ac0840893ac2f0d112c87, type: 3}
+    icon: {fileID: 2116514578096267918, guid: 52f3e18e9b434d148b1efe3964291132, type: 3}
+  - id: DecorTulip
+    displayName: "\uD2A4\uB9BD"
+    kind: 1
+    size: {x: 1, y: 1}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 30
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 3986819677480449410, guid: 7b29752784386724c8e8c7c377555333, type: 3}
+    icon: {fileID: -3280929874038735032, guid: f69b4fc760641a9428b085b02e09dab1, type: 3}
+  - id: DecorTreeSmall
+    displayName: "\uC791\uC740 \uB098\uBB34"
+    kind: 1
+    size: {x: 2, y: 2}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 60
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 8582006085456535293, guid: aea418752e541504e901551ca993f635, type: 3}
+    icon: {fileID: -6385125361130111499, guid: df062cb167f26e04b9a2a41030973466, type: 3}
+  - id: DecorTreeLarge
+    displayName: "\uD070 \uB098\uBB34"
+    kind: 1
+    size: {x: 2, y: 2}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 90
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 5745097906129967406, guid: e03b820163664284c8a85e2b90bf0030, type: 3}
+    icon: {fileID: 1916961512163098765, guid: d89c26ad42e27534a8774fa5f459b017, type: 3}
+  - id: DecorPalmTree
+    displayName: "\uC57C\uC790\uC218"
+    kind: 1
+    size: {x: 3, y: 3}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 150
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 6425633265474986074, guid: 24f0a6b6c750f8f43b6e1b36f2baf378, type: 3}
+    icon: {fileID: -1225501712091801100, guid: 47f98521928b9374abe1ab04c8b3247c, type: 3}
+  - id: DecorHandPallet
+    displayName: "\uD578\uB4DC \uD30C\uB81B\uD2B8 \uD2B8\uB7ED"
+    kind: 1
+    size: {x: 1, y: 2}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 50
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 3875421958616798036, guid: a884f4541b3c40a4187d23fd535052c8, type: 3}
+    icon: {fileID: 6560854504453064558, guid: 94341e16038bc16409cbf681f549c13b, type: 3}
+  - id: DecorRolltainer
+    displayName: "\uB864\uD14C\uC774\uB108"
+    kind: 1
+    size: {x: 1, y: 2}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 60
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 6973204915613564415, guid: 34482f8288bb0894a8a476f25809a287, type: 3}
+    icon: {fileID: 9178523668774063801, guid: 0c1c2172e6f3541459450ce1254137d1, type: 3}
+  - id: DecorWagon
+    displayName: "\uC65C\uAC74"
+    kind: 1
+    size: {x: 2, y: 1}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 40
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 568381120050513358, guid: ac545d8af170e6146a1290bd94767165, type: 3}
+    icon: {fileID: -588802585832579259, guid: f177acd8115141648914dfc65bed5649, type: 3}
+  - id: DecorPalletBlue
+    displayName: "\uBE48 \uD314\uB808\uD2B8 (\uD30C\uB791)"
+    kind: 1
+    size: {x: 2, y: 2}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 30
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 793836555504049206, guid: 0728dea4111f36e438152a8551e85ad5, type: 3}
+    icon: {fileID: 4418334989838554248, guid: 429b00cff61719f4c9b1cd70338e7d14, type: 3}
+  - id: DecorPalletPurple
+    displayName: "\uBE48 \uD314\uB808\uD2B8 (\uBCF4\uB77C)"
+    kind: 1
+    size: {x: 2, y: 2}
+    workRows: 0
+    zones: -1
+    required: 0
+    price: 30
+    unlockLevel: 1
+    maxCount: 8
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 815617626228500060, guid: d3b8da0f3a473d94485e6e71efb98f8a, type: 3}
+    icon: {fileID: -5627578585068828942, guid: a9c9ca1ac718e9546a3a0ba403695b87, type: 3}

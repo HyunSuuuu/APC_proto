@@ -679,7 +679,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 | [StampConfig](../Scripts/Data/StampConfig.cs) | `StampConfig` | 계약 PC **도장 연출**: 누르기 배율 · 시간, 카드 위 머무는 시간, 복귀 시간 · 이징, 자국 · 필터, 흔들림 · 사유 시간, 계약 후 팝업 닫힘 지연. **`GameDatabase`가 아니라** Build Site가 `Stamp` · `StampCard` · `ContractPopup`에 직접 연결 (없으면 만들고, 연결이 비면 기본값 `OrDefault`) |
 
-| [ObjectCatalog](../Scripts/Data/ObjectCatalog.cs) | `ObjectCatalog` | 오브젝트 목록 (M31-1, 2026-11-30): `ObjectDefinition` = id · 이름 · `ObjectKind`(기능/꾸미기) · 칸 수(작업 자리 포함, 앞 `workRows`줄) · `ObjectZone` 플래그(놓을 구역) · 필수 · 가격 · 해금 레벨 · 최대 개수 · 상자 수 · 선반 색 회사 · 프리팹(M31-2에서 채움) · 아이콘. `Get(id)`, `OnValidate`가 id 중복 · 크기 오류를 경고. `GameDatabase.Objects`. 지금 13종(선반 4색 · 분류 팔레트 · 스캔 작업대 · 방 컴퓨터 3 · 저금통 · 휴게실 3), 수치 `임시` |
+| [ObjectCatalog](../Scripts/Data/ObjectCatalog.cs) | `ObjectCatalog` | 오브젝트 목록 (M31-1, 2026-11-30): `ObjectDefinition` = id · 이름 · `ObjectKind`(기능/꾸미기) · 칸 수(작업 자리 포함, 앞 `workRows`줄) · `ObjectZone` 플래그(놓을 구역) · 필수 · 가격 · 해금 레벨 · 최대 개수 · 상자 수 · 선반 색 회사 · 프리팹(M31-2에서 채움) · 아이콘. `Get(id)`, `OnValidate`가 id 중복 · 크기 오류를 경고. `GameDatabase.Objects`. 지금 33종 — 기능 16(선반 4색 · 분류 팔레트 4색 · 스캔 작업대 · 방 컴퓨터 3 · 저금통 · 휴게실 3) + 꾸미기 17(사무실 7 · 식물 5 · 물류 소품 5 `Objects/Decor_*`, 모델 = Prop fbx + `M_Prop`, 모델 가운데를 뿌리에 맞추고 BoxCollider), 수치 `임시` |
 | [PlacementCameraConfig](../Scripts/Data/PlacementCameraConfig.cs) | `PlacementCameraConfig` | 배치 화면 카메라 (M31-1): 각도 60° · 거리 18(10~30) · 줌 · 끌기 감도 · 옮겨 가는 시간 · 시야각. `Pose(focus, distance)`로 자리 · 회전. `GameDatabase.PlacementCamera`(비면 기본값 `OrDefault`) |
 | [NavGridConfig](../Scripts/Data/NavGridConfig.cs) | `NavGridConfig` | A* 격자 (2026-11-24): 칸 0.5m · 장애물 키우기 0.5 · 타일 2m · 장애물 높이 띠 0.3~2.0 · 붙이기 반경 2m · 프레임당 길찾기 20. `GameDatabase.NavGrid`(비면 기본값 `OrDefault`, 2026-11-25 A* 토글) · 측정 도구는 에셋 경로로 |
 
@@ -1210,6 +1210,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `SlotInParent(i)` = i번째 칸을 부모(Shelf) 로컬로. 한 단 = 가로 `boxesPerSide` × 세로 `boxRows`(0이면 정사각형), 다 차면 위 단. `IconRenderer`(구역이 색칠). `Shelf.prefab` = 모델 `Shelf` 1.2배 2개 등 맞대기(2.15 × 1.6m, 3 × 2칸, 첫 단 0.29 · 단 높이 0.59, M14-3), `PalletRack.prefab` = 1 × 1, 단 높이 1.45.
 
 - **연결**: `ShelfArea` 네 모서리(±2.4)에 중첩 프리팹 — `Shelf.prefab`을 고치면 A~C 구역 선반 전부에 반영 (M19-1). `BeltPlacer`는 모델마다 막힘으로 본다(가운데 통로는 비움).
+
+- **M31-6 (2026-11-30) 색별 모델**: `Assets/Prefabs/ShelfModel_Brown · Green · Blue · Purple` = `Shelf_A` 프리팹 변형, 등 맞댄 `Brown_Shelf` 메시 두 장만 그 색 `*_Shelf` 메시로 바꿈(상자 칸 · 단 높이 그대로). 선반 오브젝트 4종(`Objects/Shelf_*`)의 모델 자식. **보라도 이 모델**(옛 `PalletRack`, 상자 4 유지) — 지게차 동작은 M31-8에서 확인.
 
 
 
