@@ -42,6 +42,18 @@ namespace APC.Core
         }
 
         [Serializable]
+        sealed class BeltSave
+        {
+            public List<Vector3> points;
+            public Vector3 start; // 하차 팔레트 자리 (불러올 때 가장 가까운 것)
+            public Vector3 end;   // 스캔 작업대 자리
+            public int cost;      // 게이트 · 테이블 값 포함
+            public List<float> gates;
+            public List<float> tables;
+            public List<int> tableSides;
+        }
+
+        [Serializable]
         sealed class Data
         {
             public int version;
@@ -58,6 +70,7 @@ namespace APC.Core
             public int padPaid;
             public List<ModuleSave> modules;
             public List<ObjectSave> objects;
+            public List<BeltSave> belts;
         }
 
         public static GameSave Instance { get; private set; }
@@ -164,6 +177,61 @@ namespace APC.Core
                     stage = placed.Stage,
                 });
             }
+            data.belts = new List<BeltSave>();
+            foreach (var belt in Logistics.ConveyorBelt.All)
+            {
+                if (belt.Start is not Component start || belt.End is not Component end) continue;
+                var save = new BeltSave
+                {
+                    points = new List<Vector3>(belt.Points), start = start.transform.position, end = end.transform.position, cost = belt.Cost,
+                    gates = new List<float>(), tables = new List<float>(), tableSides = new List<int>(),
+                };
+                foreach (var gate in belt.Gates) save.gates.Add(gate.Distance);
+                foreach (var table in belt.ScanZones)
+                {
+                    save.tables.Add(table.Distance);
+                    save.tableSides.Add(table.Side);
+                }
+                data.belts.Add(save);
+            }
+        }
+
+        /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
+        static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)
+        {
+            Logistics.SharedStorage best = null;
+            var bestDistance = 3f * 3f;
+            foreach (var storage in Logistics.SharedStorage.All)
+            {
+                if (storage == null || !storage.isActiveAndEnabled || storage.Kind != kind) continue;
+                var d = (storage.transform.position - at).sqrMagnitude;
+                if (d > bestDistance) continue;
+                best = storage;
+                bestDistance = d;
+            }
+            return best;
+        }
+
+        /// <summary>벨트 · 게이트 · 테이블을 다시 깐다. 시작 · 끝을 못 찾으면 빼고 설치비를 돌려준다 (GDD 19b).</summary>
+        static void LoadBelts(List<BeltSave> belts)
+        {
+            if (belts == null) return;
+            foreach (var b in belts)
+            {
+                var start = NearestStorage(b.start, Logistics.StorageKind.Pallet);
+                var end = NearestStorage(b.end, Logistics.StorageKind.Scan);
+                if (start == null || end == null || b.points == null || b.points.Count < 2)
+                {
+                    if (b.cost > 0) GameManager.Instance.Wallet.Add(b.cost);
+                    Debug.LogWarning($"[GameSave] 벨트를 이을 곳을 못 찾아 빼고 ₩{b.cost:N0}을 돌려줬습니다 (시작 {b.start} → 끝 {b.end}).");
+                    continue;
+                }
+                var belt = Logistics.ConveyorBelt.Create(start, end, b.points);
+                belt.Cost = b.cost;
+                if (b.gates != null) foreach (var d in b.gates) Logistics.BeltGate.Create(belt, d);
+                if (b.tables != null)
+                    for (var i = 0; i < b.tables.Count; i++) Logistics.BeltScanZone.Create(belt, b.tables[i], b.tableSides != null && i < b.tableSides.Count ? b.tableSides[i] : 1);
+            }
         }
 
         static Transform ContentOf(SiteModule module)
@@ -231,6 +299,7 @@ namespace APC.Core
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
                 }
             }
+            LoadBelts(data.belts);
             if (expansion != null) expansion.MovePadToPiggy();
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
         }
