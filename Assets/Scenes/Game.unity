@@ -34096,7 +34096,7 @@ MonoBehaviour:
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1080, y: 2340}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 1
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -36308,6 +36308,7 @@ MonoBehaviour:
   gradientStart: 0
   gradientEnd: 6.8
   pieceLength: 2
+  lowHeightScale: 0.55
   windowPrefab: {fileID: 919132149155446097, guid: 7b302e4c6b6b4fc409dc88f8091e7063, type: 3}
   windowStarts: 0000000003000000
 --- !u!114 &811996142
@@ -50826,7 +50827,7 @@ MonoBehaviour:
   height: 1
   feetHeight: 0.15
   feetRadius: 0.9
-  fineDither: 0
+  stepBlend: 0.3
   depthBias: 0.3
   depthSoftness: 0.8
   padRadius: 1.6
@@ -74505,7 +74506,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1695850976
 MonoBehaviour:
   m_ObjectHideFlags: 0
