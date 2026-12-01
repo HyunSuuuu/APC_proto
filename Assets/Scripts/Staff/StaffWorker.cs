@@ -761,7 +761,7 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 서는 위치 고르기 (2026-11-19). 후보(WorkSlot) 중 다른 알바가 `standSpacing` 안에 가장 적은 곳 (같으면 가까운 곳).
+        /// 서는 위치 고르기 (2026-11-19). 부지 안 후보(WorkSlot) 중 다른 알바가 `standSpacing` 안에 가장 적은 곳 (같으면 가까운 곳).
         /// 모두 차 있으면 후보 둘레를 `standSpacing`씩 넓혀 가며 존 안 · 네비메시 위의 빈 곳을 찾는다. 없으면 가장 덜 붐비는 후보 (겹쳐 섬).
         /// 어느 경우든 존 가장자리에서 `zoneEdgeMargin` 안쪽이다.
         /// </summary>
@@ -772,10 +772,13 @@ namespace APC.Staff
             var best = ClampInside(target, target.transform.position);
             var bestCrowd = int.MaxValue;
             var bestDistance = float.MaxValue;
+            var site = APC.Site.SiteGrid.Instance;
             foreach (var slot in target.Slots)
             {
                 if (!slot.isActiveAndEnabled) continue;
                 var p = ClampInside(target, slot.transform.position);
+                // 사방 작업 지점(2026-12-01) 중 부지 밖 · 닫힌 칸 쪽은 건너뜀. A* 칸은 안 봄 — 몸체 둘레 장애물 부풀림에 앞 지점도 걸려 있고 길찾기가 가까운 칸으로 붙인다
+                if (site != null && !site.IsWalkable(p)) continue;
                 var crowd = CountNear(p, spacing);
                 var distance = FlatDistance(p, from);
                 if (crowd > bestCrowd || (crowd == bestCrowd && distance >= bestDistance)) continue;
