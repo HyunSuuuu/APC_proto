@@ -22,7 +22,7 @@ namespace APC.UI
         public static ObjectPlacer Instance { get; private set; }
 
         [SerializeField, Tooltip("위 버튼 줄 · 아래 카드 줄 묶음 (꺼진 채)")] GameObject ui;
-        [SerializeField] Button zoneButton;
+        [SerializeField, Tooltip("[구역 배치] → 오브젝트 배치 종료 후 구역 배치 팝업으로")] Button zoneButton;
         [SerializeField] Button undoButton;
         [SerializeField] Button applyButton;
         [SerializeField] Button closeButton;
@@ -41,9 +41,10 @@ namespace APC.UI
         [SerializeField] Button confirmNo;
 
         System.Action pendingLeave;
+        System.Action pendingCancel;
 
-        /// <summary>[닫기] · [구역]: 적용 안 한 변경이 있으면 확인창 → [버리기]면 되돌리고 진행.</summary>
-        void ConfirmLeave(System.Action leave)
+        /// <summary>[닫기] · [구역]: 적용 안 한 변경이 있으면 확인창 → [버리기]면 되돌리고 진행, [취소]면 onCancel 후 유지.</summary>
+        void ConfirmLeave(System.Action leave, System.Action onCancel = null)
         {
             if (!HasChanges)
             {
@@ -51,6 +52,7 @@ namespace APC.UI
                 return;
             }
             pendingLeave = leave;
+            pendingCancel = onCancel;
             confirmPanel.SetActive(true);
         }
 
@@ -68,7 +70,7 @@ namespace APC.UI
         void Awake()
         {
             Instance = this;
-            zoneButton.onClick.AddListener(() => ConfirmLeave(ToZones));
+            if (zoneButton != null) zoneButton.onClick.AddListener(() => ConfirmLeave(ToZones));
             closeButton.onClick.AddListener(() => ConfirmLeave(End));
             undoButton.onClick.AddListener(Revert);
             applyButton.onClick.AddListener(Apply);
@@ -77,12 +79,16 @@ namespace APC.UI
                 confirmPanel.SetActive(false);
                 var then = pendingLeave;
                 pendingLeave = null;
+                pendingCancel = null;
                 then?.Invoke();
             });
             confirmNo.onClick.AddListener(() =>
             {
                 confirmPanel.SetActive(false);
+                var cancel = pendingCancel;
                 pendingLeave = null;
+                pendingCancel = null;
+                cancel?.Invoke();
             });
             confirmPanel.SetActive(false);
             rotateButton.onClick.AddListener(RotateSelected);
@@ -134,6 +140,7 @@ namespace APC.UI
             IsActive = false;
             confirmPanel.SetActive(false);
             pendingLeave = null;
+            pendingCancel = null;
             inventorySub?.Dispose();
             inventorySub = null;
             uiPointers.Clear();
@@ -144,7 +151,7 @@ namespace APC.UI
             GameManager.Instance.ClosePopup();
         }
 
-        /// <summary>[구역] — 칸 지도(구역 배치) 팝업으로.</summary>
+        /// <summary>[구역 배치] — 칸 지도(구역 배치) 팝업으로.</summary>
         void ToZones()
         {
             End();

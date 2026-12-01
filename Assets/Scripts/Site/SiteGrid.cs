@@ -159,6 +159,103 @@ namespace APC.Site
         }
 
         /// <summary>
+        /// 배치된 구역 모듈을 제거(비활성화 후 파괴)하고 그 자리에 빈 공간 바닥 타일을 복원한다 (보관함 회수).
+        /// 해당 모듈의 entry.instance를 비워 unlocked에서 해제하고, SiteExpansion 소유 보장 + 알림, SiteWalls · StaffNav를 갱신한다.
+        /// </summary>
+        public bool ReturnModuleToEmpty(SiteModule module)
+        {
+            if (module == null || module.Kind == SiteModule.ModuleKind.Empty) return false;
+            Entry targetEntry = null;
+            foreach (var entry in entries)
+            {
+                if (entry.instance == module)
+                {
+                    targetEntry = entry;
+                    break;
+                }
+            }
+            if (targetEntry == null) return false;
+
+            var cell = WorldToCell(module.transform.position);
+            var objects = GameManager.Instance != null ? GameManager.Instance.Objects : null;
+            if (objects != null)
+            {
+                foreach (var placed in module.GetComponentsInChildren<PlacedObject>(true))
+                {
+                    if (!string.IsNullOrEmpty(placed.Id)) objects.Add(placed.Id, placed.Stage);
+                }
+            }
+
+            targetEntry.instance = null;
+            module.gameObject.SetActive(false);
+            Destroy(module.gameObject);
+
+            RestoreEmptyTile(cell);
+
+            var shop = SiteExpansion.Instance;
+            if (shop != null)
+            {
+                shop.EnsureOwned(targetEntry.id);
+                shop.NotifyShopChanged();
+            }
+
+            movedSubject.OnNext(Unit.Default);
+            return true;
+        }
+
+        void RestoreEmptyTile(Vector2Int cell)
+        {
+            openCells.Add(cell);
+            if (IsEmptyTile(cell)) return;
+
+            SiteModule candidate = null;
+            foreach (var entry in entries)
+            {
+                if (entry.instance == null || entry.instance.Kind != SiteModule.ModuleKind.Empty || entry.instance.gameObject.activeSelf) continue;
+                if (WorldToCell(entry.instance.transform.position) == cell)
+                {
+                    candidate = entry.instance;
+                    break;
+                }
+                if (candidate == null) candidate = entry.instance;
+            }
+
+            if (candidate != null)
+            {
+                candidate.transform.SetPositionAndRotation(CellCenter(cell), Quaternion.identity);
+                candidate.transform.localScale = Vector3.one;
+                candidate.gameObject.SetActive(true);
+                return;
+            }
+
+            var emptyId = $"Empty_R{cell.y}C{cell.x}";
+            var emptyEntry = Find(emptyId);
+            SiteModule emptyPrefab = null;
+            if (layout != null)
+            {
+                if (layout.TryGetPlacement(emptyId, out var emptyPlacement) && emptyPlacement.module != null)
+                    emptyPrefab = emptyPlacement.module;
+                else
+                {
+                    foreach (var m in layout.Modules)
+                    {
+                        if (m.module != null && m.module.Kind == SiteModule.ModuleKind.Empty)
+                        {
+                            emptyPrefab = m.module;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (emptyPrefab == null) return;
+
+            var tile = Instantiate(emptyPrefab, CellCenter(cell), Quaternion.identity, transform);
+            tile.name = $"Module_{emptyId}";
+            if (emptyEntry != null) emptyEntry.instance = tile;
+            else entries.Add(new Entry { id = emptyId, instance = tile });
+        }
+
+        /// <summary>
         /// 세이브 불러오기 (M31-9): 그 배치의 모듈을 저장한 칸 · 방향 · 켜짐으로 둔다. 아직 없으면 프리팹으로 만든다(산 구역).
         /// 팝 연출 없음. 모두 끝나면 NotifyMoved를 한 번 부른다.
         /// </summary>
