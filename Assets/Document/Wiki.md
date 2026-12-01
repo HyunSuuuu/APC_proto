@@ -1187,7 +1187,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/StorageZone.cs](../Scripts/Logistics/StorageZone.cs)
 
-- **역할**: 팔레트 둘레 존 (4.2 × 3.8m). **트럭 화물 내려놓기 먼저**(`CanAccept`/`Store`), 내려놓을 것이 없으면 선반에 갈 화물을 집는다(`TakeForShelves`). `ShelfZone`과 같은 구조. `HasCargoFor`(분류 알바가 집기 전에 확인)를 구현한다.
+- **역할**: 팔레트 둘레 존 (4.2 × 3.8m). **트럭 화물 내려놓기 먼저**(`CanAccept`/`Store`), 내려놓을 것이 없으면 선반에 갈 화물을 집는다(`TakeForShelves`). `ShelfZone`과 같은 구조. `HasCargoFor`(분류 알바가 집기 전에 확인)를 구현한다. **바뀜** (2026-12-01, 사용자): 하차 팔레트(`UnloadSpace`) · 상차 중간 공간(`LoadingSpace`) 존 4 × 4 → 5 × 5(모듈 프리팹 4개), 분류 팔레트 5 × 5 — 모든 팔레트 사방 1m. 작업 지점(WorkSlot)도 사방 (2026-12-01) — 스캔 작업대 · 분류 팔레트 · 선반 = 앞 2 + 뒤 · 왼 · 오른, 스캔 작업대 존 5 × 5. 부지 밖 · 닫힌 칸 지점은 `StaffWorker.ChooseStand`가 건너뜀(`SiteGrid.IsWalkable`).
 
 - **쓰레기 출력** (`Trash`, M13-11): `GiveOrigin` = Trash, 적재 수 무시 · 쓰레기 `trashCarryMax`(12)개까지 (`CanCarryMoreTrash`). 반품 팔레트(`Returns`)는 `GiveOrigin` = ReturnPallet.
 
@@ -1215,7 +1215,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/ShelfModel.cs](../Scripts/Logistics/ShelfModel.cs)
 
-- **역할**: 보관 구역 선반 모델 하나 (M20-2). 모양 · 상자 칸 배치 · 장애물만 갖는다 (보관함 · 존 · 수량 없음).
+- **역할**: 보관 구역 선반 모델 하나 (M20-2). 모양 · 상자 칸 배치 · 장애물만 갖는다 (보관함 · 존 · 수량 없음). 정리 (2026-12-01): `ShelfModel_*` 변형에서 꺼진 옛 `Shelf` 메시 2개 · 빈 `Boxes`(boxRoot 없음 = 모델 원점) 제거, 선반 오브젝트 `Shelf_*` 작업 지점은 존 안 앞 2개(±0.7, 선반 쪽 봄)로 — 옛 4개는 3번이 존 밖 · 4번이 랙 안이었음.
 
 - **동작**: `SlotInParent(i)` = i번째 칸을 부모(Shelf) 로컬로. 한 단 = 가로 `boxesPerSide` × 세로 `boxRows`(0이면 정사각형), 다 차면 위 단. `IconRenderer`(구역이 색칠). `Shelf.prefab` = 모델 `Shelf` 1.2배 2개 등 맞대기(2.15 × 1.6m, 3 × 2칸, 첫 단 0.29 · 단 높이 0.59, M14-3), `PalletRack.prefab` = 1 × 1, 단 높이 1.45.
 
@@ -1229,7 +1229,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/ShelfZone.cs](../Scripts/Logistics/ShelfZone.cs)
 
-- **역할**: 보관 구역 가운데 존 하나 (2.4 × 2.4m, M20-2 — 옛 선반마다 둘레 존 대체). **내려놓기 먼저** — 같은 품목, Origin = Storage, Normal 상태 화물을 받고 Origin을 Shelf로 바꾼다 (재포장 상자면 `Warehouse.NotifyRepackedShelved`). 내려놓을 것이 없으면 `OrderService.GetDemand(품목) > 0`일 때만 1개씩 꺼낸다 (GDD 8.4). `Shelf` 프로퍼티로 붙은 선반을 읽고, `HasCargoFor`(알바 판단용)를 구현한다.
+- **역할**: 보관 구역 가운데 존 하나 (2.4 × 2.4m, M20-2 — 옛 선반마다 둘레 존 대체). **내려놓기 먼저** — 같은 품목, Origin = Storage, Normal 상태 화물을 받고 Origin을 Shelf로 바꾼다 (재포장 상자면 `Warehouse.NotifyRepackedShelved`). 내려놓을 것이 없으면 `OrderService.GetDemand(품목) > 0`일 때만 1개씩 꺼낸다 (GDD 8.4). `Shelf` 프로퍼티로 붙은 선반을 읽고, `HasCargoFor`(알바 판단용)를 구현한다. **바뀜** (2026-12-01, 사용자): 선반 오브젝트(`Shelf_*`) 존 = 몸체 둘레 5 × 4(존 위치 선반 로컬 z 0.5, 사방에서 넣고 꺼냄) — 옛 앞 2.6 × 1.
 
 - **M31-8 (2026-11-30)**: 받는 것 = 분류대에서 온 상자(Origin = Storage) — D도 보라 분류대 → 지게차(옛: 지게차는 트럭에서 바로 Origin = Truck).
 - **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다.
@@ -1266,7 +1266,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/Warehouse.cs](../Scripts/Logistics/Warehouse.cs)
 
-- **역할**: 창고 전체의 선반 목록과 재고 집계. 씬에 하나 (`Site/Logistics`).
+- **역할**: 창고 전체의 선반 목록과 재고 집계. 씬에 하나 (`Site/Logistics`). `SetupShelf`의 팝(`FacilityPop`)은 `SetUpdate(true)` — 배치 화면(게임 멈춤)에서 꺼낸 선반이 크기 0에 머물러 모델이 안 보이던 버그 (2026-12-01).
 
 - **선반 단계** (GDD 7.3 · 19b, **M31-2 2026-11-30: 선반마다 따로** — 옛 보관 모듈 단위 · `ShelfModules` · `FirstShelfOf` 삭제): `GetShelfStage(shelf)` = `Shelf.Stage`, `RaiseShelfStage(shelf)` = 단계 +1 → `SetCapacity(CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 6 · 8 · 10. `Unregister(shelf)` = 선반이 사라질 때 목록에서 뺌. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
 
@@ -1428,7 +1428,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 상차 존 옆 현금 존. 출고 현금이 **10원당 다발 1개**로 보이되 **최대 40개**(4 × 5 × 2층), 넘으면 위에 `+금액`(`overflowLabel`). 플레이어가 **줍는 구역 안에 들어서면** **멈추지 않아도** 흡수 → **저금통**으로 (2026-11-19, 옛 반경 1.5m). 구역 = `useModuleArea`(기본 켬)면 부모 `SiteModule` 칸 전체(`Size × CellSize`, 모듈 루트 기준 · 회전 반영), 모듈이 없거나 끄면 존 바닥 타일 `tileSize`(2.4 × 2.9).
 
-- **글로우** (2026-11-19): `Start`에서 `TileGlow.Create`로 구역 기준 오브젝트(모듈 루트) 자식 `Glow` — 크기 = 구역 − `glowInset` 0.2 × 2, 재질 `glowMaterial` = `M_CashGlow`, 폭 `glowInner` 0.6 · `glowOuter` 0.15, 높이 `glowHeight` 0.08. 금액 > 0일 때만 켬(`RefreshOverflow`에서 같이). 재질이 비면 글로우 없음. 상차 존도 모듈 안이라 상차하는 동안에도 줍는다 (의도).
+- **글로우**: 삭제 (2026-12-01, 사용자) — `TileGlow` · 셰이더 `APC_ZoneGlow` · 재질 `M_CashGlow`도 지움. 줍는 구역(모듈 칸 전체)은 그대로.
 
 - **동작**: 남은 금액(`StoredCash`)만 들고 다발은 보이는 수만큼만 만든다. `AddCash(amount)` — 다발이 위에서 떨어지며 쌓임. 수거 중엔 맨 위부터 하나씩 대상을 따라 날아가고, 다발마다 `남은 금액 ÷ 남은 다발 수`(마지막은 나머지 전부)를 싣는다. 플레이어에게 닿으면 `CashFlyEffect.Fly`로 달러 아이콘이 HUD 저금통으로 날아가고, **아이콘이 도착할 때** `Wallet.AddToPiggy` (효과가 없으면 바로). 줍지 않은 돈은 사라지지 않는다.
 
@@ -1694,7 +1694,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **스트레스 도망** (M27-3): `ReportRunaway()`(StaffWorker) → 그날 `dayStressRunaways` → 영수증 `StressRunaways`, 벌금 · 딱지는 탈주와 같음.
 
-- **파산** (M26-6): `Misses`가 `bankruptMisses`(3)이면 밀린 금액만큼 재화 음수 · 알바 모두 `Quit` · 방향광 · 주변광 × `bankruptLight`(0.3). 파산 중엔 공과금 청구 없음. `Wallet.Cash` ≥ 0이 되면(구독) 불 복구. `Bankrupt` · `Arrears`.
+- **파산** (M26-6): `Misses`가 `bankruptMisses`(3)이면 밀린 금액만큼 재화 음수 · 알바 모두 `Quit` · 불 꺼짐은 `DayLighting`이 `Bankrupt`를 보고 실내만 한 번에 (2026-11-30 옮김, `SetBankrupt`는 상태만 · 디버그 public). 파산 중엔 공과금 청구 없음. `Wallet.Cash` ≥ 0이 되면(구독) 불 복구. `Bankrupt` · `Arrears`.
 
 - **튜토리얼 파트** (2026-11-20): `BeginTutorialPart()`(파트 0 → 1, `Tutorial`, 시계 안 흐름) · `ShiftTutorial()`(1 → 2 + `OnShift`). 1파트 `EndPart()` = 교대만, 2파트 `EndPart()` = 튜토리얼 영수증(`Day` · 공과금에 안 셈) → [확인] → 1일 오전. `TutorialBoxes` 5(`임시`), 정적 `TutorialPhase`.
 
@@ -1809,7 +1809,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
 
-- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정).
+- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleHeight`, fbx는 로컬 z가 위).
 
 - **동작**: `Start`와 `SiteGrid.OnUnlocked` · `OnMoved`(하차장 이동 · 회전, M20-3)마다 `Walls` 자식을 지우고 다시 세운다 → 해금되면 칸 사이 벽이 사라지고 새 테두리에 생긴다. 하차 · 상차장 모듈(`InboundBay` · `OutboundBay`)의 주차장 쪽(모듈 로컬 −x) 변은 비운다.
 
@@ -1822,6 +1822,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 색은 `.linear`로 바꿔 넘긴다 — `Shader.SetGlobalColor`는 `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해서, 그냥 넘기면 밝고 흐리게 나온다 (2026-11-24 측정으로 확인). 화면 색은 조명을 받아 바뀐다: 해가 비치는 북쪽 벽은 넣은 색과 거의 같고(파랑만 약 8 낮음), 동쪽 벽처럼 해 반대쪽은 어둡다.
 
 - **창문** (2026-11-19): 사무실 모듈(`ContractPC`가 있는 모듈) 칸의 바깥 벽은 한 변마다 `windowStarts`(2, 6)번째 조각부터 2칸 자리에 `windowPrefab`(`window_outside`, 폭 2m)을 놓는다. 씬 SiteWalls에 MCP로 연결.
+- **기둥 컷아웃 제외** (2026-12-01): 북 · 서쪽을 보는 변(트럭 쪽 빈 변 포함, `backCorners`)의 끝에 있는 기둥은 모서리까지 `WallCutout.Adopt`를 안 부르고 이름을 `BackPillar`로 바꿔 스캔(`pillar_` 이름)에서도 빠진다 — 플레이어를 가리지 않는데 흐려지던 것. 컷아웃 대상은 남 · 동쪽 변에만 붙은 기둥(남동 모서리 포함).
 
 - **반투명** (2026-11-19, 값은 `WallFadeConfig`): 대상 = 벽 조각 + `WallFadeTarget` 렌더러(하차 · 상차 모듈 `Parking`). `CheckInterval`마다 카메라 → 플레이어 확인 높이(`CheckHeights`) 선이 경계(`HorizontalMargin` · `VerticalMargin` 넓힘, 플레이어 `IgnoreNear` 안은 무시)를 지나면 가림. 알파는 매 프레임 목표(`FadedAlpha` / 1)로 `FadeOut` · `FadeInDuration`에 맞춰 움직이고, 1 미만이 되면 재질을 `FadeMaterial`(`M_PropFade`)로 바꿔 MaterialPropertyBlock `_BaseColor` 알파로 칠함, 1이 되면 원래 재질 · 블록 되돌림. 설정이 없거나 꺼지면 모두 되돌림.
 
@@ -1850,6 +1851,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: Build Site가 `SiteGrid` 오브젝트에 붙인다. 지금 표 30칸 = 주차장 바닥 `Module_BgParking` × 3 — (4,1) 회전 0 · (2,5) 180 · (2,6) 90 (그 칸을 쓰는 하차 · 상차 모듈과 같은 회전) + 도로 `Module_BgRoad` × 17 + 잔디 `Module_BgGrass` × 10 (6 × 4 바깥 한 줄 + 안의 빈 칸 (1,4~6)). 프리팹은 `Prefabs/Modules/Background/`, 모두 `SiteModule` + `ModuleFloor`(인스펙터로 칠함). 행 · 열은 0 · 7까지 쓴다(부지 밖). 장식(2026-11-19): 잔디 `Decor`에 화분 2 · `tree_L` · `tree_s` ×2 · `tulip` ×3, 도로 `Decor`에 `street_lamp` — 잔디 칸은 표에서 칸마다 회전이 달라 반복이 덜 보임. 장식에 충돌체 없음.
 
 - **주의**: 하차 · 상차 모듈은 문 · 지붕 · 기둥(`Content/TruckDock/Parking/TruckParking`)만 갖고 바닥은 여기서 깔린다 — 두 모듈이 한 주차 칸을 같이 써도 바닥이 안 겹친다. 충돌체 · 해금 없음.
+- **배치 줄이기 (2026-12-01)**: 모듈은 `Background/Chunk_r_c`(3×3칸 묶음) 아래 놓이고, 묶음마다 머티리얼별로 합친 메시(`BgMerged_*`, 나무 · 가로등은 원본 이름)를 만든다(`ModuleFloor.Combine`). `CameraRig.ZoomedOut`이면 합친 메시, 아니면 원본 렌더러를 켠다(가까이선 원본이 컬링에 유리). 장식 fbx는 Read/Write가 켜져 있어야 합쳐진다. 합친 메시는 `WallCutout.Scan`보다 먼저 만들어져야 컷아웃 재질로 바뀐다(같은 Start/Rebuild 프레임).
 
 
 
@@ -1859,7 +1861,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 모듈 바닥 타일 데이터 (M14-2): 2m 칸마다 타일 fbx + 회전. 모듈 루트에 붙는다. 실행 중엔 `Awake`에서 `FloorArt` 타일 그림자(Cast Shadows)만 끈다 — 평평해서 안 보이는데 그림자 패스 드로우만 수천 개라서 (2026-11-24).
 
-- **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`.
+- **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다.
 
   - 재배치(M12-2, GDD 4.4): `ApplyArrangement(모듈 → 칸)` — 보관 · 반품 · 빈 공간 모듈의 자리 맞바꿈이라 열린 칸은 그대로. 모듈 **통째로** 옮기므로 선반 · 상자 · 작업 지점이 같이 간다. 옮긴 모듈은 팝 연출, `OnMoved`(네비메시 · 알바 · 발판이 구독).
 
@@ -2297,7 +2299,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/ObjectPlacer.cs](../Scripts/UI/ObjectPlacer.cs)
 - **역할**: 오브젝트 배치 화면 (M31-5, 2026-11-30, GDD 19b). HUD [배치] 팝업의 [오브젝트](`ContractPopupView.placementObjectButton`, `placementTabs`는 `OpenPlacement` 때만 보임) → 팝업을 닫고 `Begin()`: 게임 멈춤(`OpenPopup`) · 레벨업 배너 치움 · `hideWhileActive`(카메라 · 배치 버튼) 숨김 · 화면 가운데에 가장 가까운 모듈 칸으로 `CameraRig.BeginTopDown(칸, PlacementCameraConfig 각도)`.
 - **동작**: 위 [구역](`End` → `ContractPopup.OpenPlacement`) · [되돌리기](`Revert`) · [적용](`Apply`) · [닫기](`End`) — 적용 안 한 변경이 있으면 [구역] · [닫기]는 `DiscardConfirm`(벨트 철거 확인창 복제, [버리기] · [계속 배치]) 뒤 되돌리고 나감. 아래 보관함 카드 줄 = `ObjectInventory.Entries()`마다 `cardTemplate` 복제(Frame 색 = `stageColors` 흰 · 동 · 은 · 금, Icon · Name(2단계↑ `N단계`) · Count `×n`), 보관함이 바뀌면 다시 만듦, 비면 `emptyLabel`. 빈 곳 한 손가락 끌기 = `PanTopDown`, 두 손가락 · 휠 = `ZoomTopDown`(UI 위에서 시작한 포인터는 무시). 적용 · 되돌리기는 3단계.
-- **편집** ([UI/ObjectPlacer.Edit.cs](../Scripts/UI/ObjectPlacer.Edit.cs), M31-5 2단계): 실제 오브젝트를 바로 움직이고(게임 멈춤), 처음 건드릴 때 원래 부모 · 자리 · 회전을 `edits`에 남긴다(새것 `isNew` · 뺀 것 `removed`, 3단계용). 카드 누르기(`PickCard`) = `ObjectInventory.Take` → 화면 가운데 칸에 프리팹 생성(그 모듈 `Content` 아래, 강화 선반은 다음 프레임 `Stage` · 용량 되살림). 누르기(`Press`) = 차지 칸 안이면 고르고 끌기(`DragTo` = 1m 칸 맞춤 `Snap`, 화면 가장자리 `edgePan`이면 카메라 밀기), 떼면(`EndDrag`) 그 모듈 `Content`로 옮겨 붙임, 빈 곳이면 고르기 풀고 카메라. `SelectPanel`(오브젝트 위 `selectPanelOffset`) [돌리기] = 90° + 다시 칸 맞춤(그러면 못 놓게 되면 안 돌림) · [빼기] = 보관함 +1(단계 유지), 새것은 지우고 원래 것은 끔(상자는 [적용] 때 삭제) — 필수는 [빼기] 숨김. **못 놓는 배치는 미리 막음** (M31-5 3단계): 끄는 동안만 빨강, 못 놓는 곳에서 떼면 `lastValid`(마지막으로 놓을 수 있던 자리)로, 카드에서 꺼낼 땐 `FindSpot`(화면 가운데부터 고리 모양으로 `spotSearch` 8칸)이 자리를 못 찾으면 안 꺼냄.
+- **편집** ([UI/ObjectPlacer.Edit.cs](../Scripts/UI/ObjectPlacer.Edit.cs), M31-5 2단계): 실제 오브젝트를 바로 움직이고(게임 멈춤), 처음 건드릴 때 원래 부모 · 자리 · 회전을 `edits`에 남긴다(새것 `isNew` · 뺀 것 `removed`, 3단계용). 카드 누르기(`PickCard`) = `ObjectInventory.Take` → 화면 가운데 칸에 프리팹 생성(그 모듈 `Content` 아래, 강화 선반은 다음 프레임 `Stage` · 용량 되살림). 누르기(`Press`) = 차지 칸 안이면 고르고 끌기(`DragTo` = 1m 칸 맞춤 `Snap`, 화면 가장자리 `edgePan`이면 카메라 밀기), 떼면(`EndDrag`) 그 모듈 `Content`로 옮겨 붙임, 빈 곳이면 고르기 풀고 카메라. `SelectPanel`(오브젝트 위 `selectPanelOffset`) [돌리기] = 90° + 다시 칸 맞춤(그러면 못 놓게 되면 안 돌림) · [빼기] = 보관함 +1(단계 유지), 새것은 지우고 원래 것은 끔(상자는 [적용] 때 삭제) — 필수는 [빼기] 숨김. **못 놓는 배치는 미리 막음** (M31-5 3단계): 끄는 동안만 빨강, 못 놓는 곳에서 떼면 `lastValid`(마지막으로 놓을 수 있던 자리)로, 카드에서 꺼낼 땐 `FindSpot`(화면 가운데부터 고리 모양으로 `spotSearch` 8칸)이 자리를 못 찾으면 안 꺼냄. **바뀜** (2026-12-01, 버그): 겹침 · 경계 · 고르기 = 몸체(`Body` — `size`에서 앞 `workRows`줄 뺀 사각형)만, 작업 자리는 칸 수에 안 듦. 대신 몸체가 다른(놓인 오브젝트 포함) 작업 존을 덮거나 내 존(`ZoneRects` — 놓인 것은 자기, 새것은 프리팹의 InteractionZone)을 다른 몸체가 덮으면 못 놓음, 존끼리 겹침은 됨. 격자 = 몸체 칸 + 실제 존 사각형(연하게). **그림자** (2026-12-01 바뀜, 놓을 때 다시 그려져 렉처럼 보임): 고른 오브젝트는 `BakedShadows.Excluded`로 그림자에서 빠짐 — 고르면 바닥 그림자가 바로 지워지고, 고르기를 풀거나 되돌림 · 적용 · 닫기 때 `Reshadow` → `BakeNextFrame`(한 번만 굽기)으로 다시 그림.
 - **적용 · 되돌리기** ([UI/ObjectPlacer.Apply.cs](../Scripts/UI/ObjectPlacer.Apply.cs), M31-5 3단계): `Apply` = 필수(`required`)가 모두 놓였는지 → 동선(`RouteBlocked`) → 뺀 것 `Shelf.ClearCargo` · `SharedStorage.ClearCargo` 후 지움 · `StaffNav.NotifyObstacleChanged`(전 · 후 자리 둘레 A* 다시 굽기) · 알바 `Replan` · `SiteExpansion.MovePadToPiggy` · 기록 비움. `Revert` = 새것 → 보관함 · 지움, 뺀 것 → 다시 켜고 보관함에서 뺌, 옮긴 것 → 원래 부모 · 자리 · 회전. 동선 = 0.5m 격자에서 열린 모듈 − 오브젝트 몸체(`BodyRect`, 앞 작업 줄 뺌) − 벨트(`ConveyorBelt.BlockRects`)를 사람 반지름(`beltWalkerRadius`)만큼 키워 막고, 가장 큰 덩어리에 닿는 작업 존 — 시작(`BeginEditing`) 때 닿던 존 · 오브젝트의 존이 하나라도 안 닿으면 막힘(발판 `PurchasePad` 제외). 막히면 그 존 쪽으로 카메라. shortcut: 모듈 고정 소품 · 벽은 막는 것으로 안 셈(벨트 설치 `facilityRects`와 다름). 판정 `CanPlace` = 열린 모듈 안 · 경계 안 · `ObjectZone` 허용(모듈 id 앞글자 → 구역, shortcut) · 다른 `PlacedObject`와 안 겹침 · 벨트 경로 칸(0.25m씩 따라가며) · 오브젝트가 아닌 `InteractionZone`(발판 `PurchasePad` 제외) — 안 되면 이유 문자열. 격자 = 고른 오브젝트 밑 모듈 1m 선 + 차지 칸(초록 `okColor` / 빨강 `badColor`, 앞 `workRows`줄은 `workAlpha` 연하게), 재질 = 벨트 오버레이 재질 복제.
 - **연결**: 씬 `HUD Canvas/ObjectPlacer`(MCP로 만듦): `UI` = 버튼 4개(벨트 화면 `Save` 복제, 위 오른쪽) · `Hint` · `Bar`(아래 300, 가로 ScrollRect · `Content` HorizontalLayoutGroup · `CardTemplate` = 상점 카드 복제 200×260 + Button) · `Empty`. 팝업 `PlacementTabs`(가로 = 판 위 오른쪽, 세로 = 집게와 X 사이 128 × 2).
 
@@ -2538,9 +2540,30 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **바뀜 (2026-11-27)**: ① 구멍 대상 [2..7] = 켜진 해금 발판(`ExpansionPad`, `InteractionZone.Active`에서 매 프레임) 위 `padHeight` 0.3m · `padRadius` 1.6m `임시` — 벽이 발판을 가려 진행이 막히던 것(어떻게 할지는 나중에 정함). ② fbx 내장 재질(M22 `Shader Graphs/PhysicalMaterial3DsMax`, `_BASE_COLOR_MAP` = 팔레트)도 바꾼다 — `M_WallCutout` 사본에 `_BaseMap` · `_BaseColor`만 옮김. 하차 · 상차 주차장 `pillar_L` · `truck_parking1` · `truck_exit`가 안 뚫리던 것. ④ [1] = 플레이어 발(발밑 + `feetHeight` 0.15m, `feetRadius` 0.9m) — 몸 가운데(1m) 기준으론 발 높이의 낮은 면(기둥 밑단 윗면)이 '뒤'로 판정돼 안 지워지던 것. ③ hlsl: 원기둥 축과 거의 나란한 면(정규화 `|facing|` ≤ 0.25)은 평면 교점 대신 픽셀 자신의 앞뒤(`along`)로 판정 — 옆 벽 · 기둥 옆면이 가리지 않는데도 지워지던 것.
 
+- **바뀜 (2026-11-30, 기둥이 한 번에 뚝 사라짐)**: 앞뒤 판정(`hit > -depthBias`)이 딱 끊겨 플레이어 바로 옆 기둥(이미 반지름 안)이 경계를 넘는 순간 통째로 사라졌음 → `depthSoftness`(기본 0.8m, `_WallCutoutParams.w`)만큼 앞뒤 경계도 디더로 이어 줌. 구멍 세기 = 앞뒤 값 × 반지름 값.
+
+- **바뀜 (2026-12-01, 기둥은 통째로 앞뒤 판정)**: 면마다 재면 기둥 안쪽 옆면 · 밑둥 윗면은 '뒤'(기둥 z를 넘어야 지워짐), 높은 기둥 윗면은 '앞'(가리지 않는 북 · 서쪽 기둥이 흐려짐)으로 갈렸음 → 이름이 `pillar_`인 렌더러(또는 부모)는 `Swap` 때 `renderingLayerMask`에 비트 7(`WholeLayerBit` = hlsl `WALL_CUTOUT_WHOLE_BIT`)을 켜고, 셰이더는 그 물체 피벗(바닥 가운데)의 **수평** 앞뒤 하나로 판정 — 피벗이 대상보다 카메라 쪽이면 반지름 안 픽셀 전부(밑둥 포함) 지움 — 원 밖은 남김(사용자 확정, 기둥 통째로 지우지 않음), 0 ~ `depthSoftness`/2 m 사이 디더. 재질을 나누지 않아 SRP Batcher 그대로. 끄면 비트를 되돌림. `Cutout*Fragment`마다 `UNITY_SETUP_INSTANCE_ID` 추가(`UNITY_MATRIX_M` · `unity_RenderingLayer`를 읽음). 이름 있는 rendering layer(0~3)와 겹치지 않게 7번을 씀 — 레이어를 더 늘려 7번을 쓰게 되면 옮길 것.
+
+- **바뀜 (2026-12-01, 툰 디더)**: 디더는 4x4 바이어 고정(노이즈 · `FineDither` · 디버그 `Dither` 토글 삭제). 구멍 세기 `inside`를 3단계(1/3 · 2/3 · 1)로 반올림하고 단계 경계만 `stepBlend`(기본 0.3 `임시`, 단계 한 칸 비율, `_WallCutoutParams.x`) 폭으로 smoothstep — 0이면 딱 끊긴 계단, 1이면 옛 부드러운 디더와 거의 같음. 씬 `softness` 값은 2.65 (가장자리 띠 폭).
+
 - **주의**: `SiteWalls` 반투명(`WallFadeConfig.enabled`)과 같이 켜면 같은 재질을 둘이 바꿔 충돌 — 하나만 켠다. 해금 · 레벨업 신호 없이 구조물을 새로 만드는 코드를 추가하면 그 벽에는 구멍이 안 난다 → 그 코드에서도 신호를 내거나 여기 구독을 더한다.
 
 - **해금 → 사무실 타일 구매 · 직접 배치로 바뀔 때 (예정, 2026-11-20 사용자)**: ① 권장 — 배치 순간 기존 `SiteGrid` 이벤트를 낸다(새 칸 `OnUnlocked`, 옮김 `OnMoved`). `SiteWalls` · `SiteUnlocker`도 같은 이벤트를 구독하므로 WallCutout은 고칠 것 없음. ② 새 이벤트(예: `OnTilePlaced`)를 만들면 `WallCutout.Start`에 `grid.OnTilePlaced.Subscribe(_ => dirty = true).AddTo(this);` 한 줄 추가(+ `SiteWalls` · `SiteUnlocker`에도). 신호는 배치 연출이 끝나 구조물이 **다 생긴 뒤** 낸다 — 벽 찾기는 신호가 온 프레임 끝에 한 번만 돈다. 드래그 미리보기(고스트)는 훑지 않아 구멍이 안 남(의도). 훑는 시간 · 바꾼 렌더러 수를 정적 `LastScanMs` · `MaxScanMs` · `ScanCount` · `TotalScanMs` · `SwappedCount`로 남김 → `PerformanceHUD`가 표시. 예전 0.5초 방식은 실기기 비교(1회 12.7ms, GC의 절반) 뒤 지움.
+
+
+
+#### DayLighting (2026-11-30)
+
+[Visuals/DayLighting.cs](../Scripts/Visuals/DayLighting.cs) · 셰이더 `Shaders/DayTint.shader`(`Hidden/APC/DayTint`) · 재질 `Settings/M_DayTint` (렌더러 Full Screen Pass 피처 `DayTint`)
+
+- **역할**: 시간대 조명 — 건물(열린 칸) 밖은 파트(오전 · 오후 · 새벽) 색, 안은 늘 낮. 파산이면 안만 어둡게. 새벽엔 하차 · 상차장 문 밖으로 실내 빛이 샌다 (2026-12-01).
+
+- **동작**: 방향광 · 주변광은 건드리지 않는다. `SiteGrid.OpenedCells`로 칸 마스크(R8, 칸 1개 = 텍셀 1개, 둘레 여백 0, 점 샘플링)를 만들어 전역 `_DayInteriorMask` · `_DayInteriorMaskST`, 해금(`OnUnlocked`) 때 다시. 매 프레임 `_DayExteriorShade` · `_DayInteriorShade`(= 1 − 색) — 실외는 `transitionSeconds`(4초) 동안 `MoveTowards`, 실내 파산(`BankruptLight` 0.3)은 페이드 없이 한 번에. 후처리가 깊이로 월드 위치를 되돌려 마스크 안이면 실내, 밖(하늘 포함)이면 실외를 곱한다.
+  - **문 빛** (2026-12-01): 새벽 정도 `night`(실외와 같은 속도로 0 ↔ 1) × 실내 밝기 → `_DoorLightStrength`. 0보다 크면 매 프레임 `InboundBay.All` · `OutboundBay.All`마다 문 자리(베이 칸 가운데에서 `ParkPoint` 바깥 방향으로 반 칸 = 주차장 쪽 칸 경계, 옆 위치는 주차 줄)를 `_DoorLights`(최대 8) · `_DoorLightShape`로. 후처리가 픽셀마다 문 안쪽 가상 광원(문 안 8m · 높이 13m `임시`)에서 그 점까지 선이 문 구멍(셔터 `truck_exit` 크기 = 반폭 2.6 · 높이 5.74m)을 지나는지 보고, 지나면 그 픽셀에 **실내(낮) 색**을 곱한다 — 툰 빛기둥, 경계 1픽셀만 부드럽게, 2단(문 가까이 낮 색 그대로 · 멀리 밤과 반쯤 섞음). 끝(문 위쪽 경계 쪽 35% `임시`)은 제곱 감쇠로 흐리게 사라진다 — 옆 경계만 또렷. 바닥 빛은 문에서 약 6.3m (= 거리 × 문 높이 / (광원 높이 − 문 높이)). 빛을 더하지 않고 곱하는 색만 바꾸므로 모바일(HDR 꺼짐)에서도 그대로.
+
+- **연결**: `PartService.Awake`가 씬에 없으면 붙인다. 디버그 Site 줄 `Auto/AM/PM/Night`(`ForcePart`) · `Bankrupt`.
+
+- **주의**: 전역 값이 0이면 후처리는 아무것도 안 바꾼다(DayLighting 없는 씬). 벽은 경계에 걸쳐 있어 바깥 면 = 실외 색, 안쪽 면 = 실내 색. 하차 · 상차장 모듈도 열린 칸이라 실내.
 
 
 
@@ -2554,6 +2577,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: `PlayerSetup.Start`(1.1m), `StaffWorker.SetRole`(1.1m, 지게차 2.4m), `PlayerSetup.ToolShadow`(도구 구루마 · 롤테이너 — 플레이어 자식 `ToolShadow`, 도구 발자국 × 1.5 타원, 도구 없으면 끔, 2026-11-27). 겹이름 `Attach(대상, 이름, 가로·세로 지름, 로컬 중심)`. 도구 아래가 아니라 플레이어 자식인 이유: `ToolRenderers`(PlayerMover 벽 거리)에 섞이지 않게.
 
+- **디버그** (2026-11-30): `SetHidden(bool)` — 블롭 · 구운 그림자(`M_BakedShadow`) 렌더러를 모두 끄고 켠다. 새로 붙는 그림자도 `Hidden`을 따른다. DebugMenu Site 줄 `Shadows`. (옛 `Dither` 토글 = `WallCutout.FineDither`는 2026-12-01 삭제 — 바이어 고정) **기본 숨김** (2026-12-01, 사용자: 라이트 베이킹 전까지 그림자 off) — 플레이어 · 알바 블롭도 같이 꺼짐, 켜기 = 디버그 `Shadows on`.
+
 - **주의**: 그림자 하나 = 드로 하나. GPU 인스턴싱(`Graphics.RenderMeshInstanced` · 재질 인스턴싱)으로는 이 프로젝트에서 그려지지 않아 뺐다(원인 미확인). 트럭(움직임)은 그림자가 없다. 정적 물체는 `BakedShadows`.
 
 
@@ -2562,7 +2587,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/BakedShadows.cs](../Scripts/Visuals/BakedShadows.cs) · 셰이더 `Shaders/BakedShadow.shader`(`APC/BakedShadow`) · 재질 `Resources/M_BakedShadow`
 
-- **역할**: 구운 그림자. 메인 라이트 그림자를 끈 대신 정적 물체(벽 · 기둥 · 선반 · 소품)의 실제 그림자를 **부지가 바뀔 때만** 한 번 찍어 바닥에 깐다 — 프레임마다 계산하지 않음.
+- **역할**: 구운 그림자. 메인 라이트 그림자를 끈 대신 정적 물체(벽 · 기둥 · 선반 · 소품)의 실제 그림자를 **부지가 바뀔 때만** 한 번 찍어 바닥에 깐다 — 프레임마다 계산하지 않음. **바뀜** (2026-12-01): 기본 꺼짐(`BlobShadow.Hidden` 기본 true) — 꺼진 동안 `LateUpdate`가 굽지 않고 예약만 남겨, 디버그 `Shadows on`으로 켜면 남은 예약이 굽는다(라이트 베이킹 전까지, RAM 아낌). `Excluded`(배치 화면에서 고른 오브젝트)는 굽지 않고, `BakeNextFrame` = 팝 · 2초 재굽기 없이 다음 프레임 한 번만 (ObjectPlacer가 고르기 바뀔 때).
 
 - **동작**: `SiteGrid.Awake`가 붙인다. 시작 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경(공사 울타리) 때 **바로** 굽고 2초 동안 0.1초마다 다시(팝 연출 · 차례로 튀어나오는 선반을 따라감, 시간 멈춤이어도 `unscaledTime`. 2026-11-27 — 처음엔 2초 뒤 한 번이라 늦게 생겼다) `Bake`: 그림자를 드리우던(`shadowCastingMode` ≠ Off) 켜진 `MeshRenderer` 중 높이 0.15m 이상만 남기고 나머지는 잠깐 `forceRenderingOff` → 방향광 회전의 직교 카메라(꺼진 채, `Camera.Render` 한 번, 그림자 · 후처리 · MSAA 끔, 벽 구멍 끔)가 물체 + 그림자가 닿는 바닥 범위를 0.06m/칸(최대 2048)으로 찍어 알파 = 실루엣 마스크 → 전역 `_BakedShadowMask` · `_BakedShadowVP`. 바닥 높이(0.13m) 판 `BakedShadowOverlay` 하나가 자기 위치를 그 행렬로 투영해 마스크(5점 평균) 만큼 곱하기로 어둡게(색 0.62). `LastBakeMs` 측정용.
 
@@ -2613,16 +2638,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 외곽선 셰이더(`APC/OutlineStencil` · `APC/Toon`)의 LightMode 패스 3개(Mask · Hull · Outer)를 카메라마다 넣는다 — 렌더러 에셋 수정 없음. Play 중에만(편집 화면엔 외곽선 없음).
 
 - **주의**: 렌더러 에셋에 같은 LightMode Render Objects 피처를 넣으면 두 번 그려진다. 에디터 `OutlineValidator`가 확인.
-
-
-
-#### TileGlow
-
-[Visuals/TileGlow.cs](../Scripts/Visuals/TileGlow.cs)
-
-- **역할**: 바닥 사각 구역 테두리 글로우 (2026-11-19, 현금이 있는 상차장 모듈 외곽). 정적 클래스 `Create(부모, 크기, 안쪽 폭, 바깥 폭, 높이, 재질)` — 안 · 테두리 · 밖 세 사각형을 잇는 링 메시(정점 색 알파 0 · 1 · 0)를 자식 `Glow`로 만들고 꺼 둔 채 돌려준다. 그림자 없음.
-
-- **연결**: 셰이더 `Shaders/Glow/APC_ZoneGlow`(URP 투명 Unlit, 알파 = 정점 알파² × `_Color.a`, 시간 변화 없음) · 재질 `Art/Materials/M_CashGlow`(초록 0.3 · 1 · 0.4). `CashZone`이 쓴다.
 
 
 
@@ -2742,6 +2757,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 성능 측정 패널 (2026-11-20, 사용자 제공 코드). 지금은 `TycoonTest.unity`에만 있음 (`TycoonTestBuilder`가 `PerformanceHUD` 캔버스 · 정렬 1000으로 만듦).
 
+- **바뀜 (2026-12-01, 사용자 — 최적화용)**: 줄 = FPS 지금 · 누적(끊김 >33ms 수) / CPU 메인 · 렌더 스레드 · GPU + `Bound:`(가장 긴 쪽 = 병목) / 스크립트 Update · LateUpdate 시간(개발 빌드만) / Batches · SetPass · 삼각형 · 정점 · 화면 해상도 / 메모리 · 관리 힙 · 텍스처 · 메시 · GC KB/s · 수집 수 / 알바 상태 한 줄 · Think · 길 요청 / 벽 컷아웃 스캔 ms · 그림자 굽기 ms. 프로파일러 기록은 패널이 열려 있을 때만 켬(닫으면 비용 0). 빌드에도 들어감(`AndroidBuilds`의 빌드 제외 삭제). Game · GameVertical · TycoonTest 씬에 있음.
+
 - **동작**: 왼쪽 아래 DEBUG 오른쪽 [PERF] 버튼 · F2로 열고 닫음 (처음 열림, `startOpen`). 열려 있을 때만 0.5초마다 FPS · 프레임 시간, CPU 메인 · 렌더 · GPU 시간(`ProfilerRecorder`), 정점 · 삼각형 · 드로우콜 · 배치 · SetPass, Unity 할당 · 예약 · 관리 힙 · 기기 RAM을 글자로. 2026-11-20 추가: 구간 안 가장 긴 프레임(`max`), 벽 찾기 시간(마지막 · 최대) · 바꾼 벽 수(`WallCutout` 정적 값), GC 할당 KB/s · 프레임 최대(`GC Allocated In Frame`). **누적 평균 `[Avg n s]`**: 패널을 연 때부터(닫았다 열면 처음부터) FPS · 프레임 평균 · 최대 · 33ms 넘은 프레임 수(끊김, 20ms는 실기기 평균 근처라 올림) · 벽 찾기 평균 × 횟수 · GC KB/s · 늘어난 GC 횟수. 2026-11-23 추가: `NavMesh Build` 마지막 · 최대 ms · 횟수(`SiteNavMesh`), 누적 `Paths` 초당 길 요청 · 길 없음 수 · 알바 수(`StaffWorker.PathRequests` · `NoPathCount`). 2026-11-26 추가: `Staff:` 상태별 알바 수(Go = 일하러 이동 · Work · Hold(짐 든 수) · ToPark = 대기 위치로 이동 · Parked · Idle), `Think max n/frame`(구간 안 한 프레임 판단 최대, `StaffWorker.TakeMaxThinksPerFrame`이 읽고 0으로). **바뀜 (2026-11-26, 알바 최적화 측정용으로 줄임)**: 남은 것 = 지금 FPS · 프레임(max) · CPU 메인 · GPU · GC KB/s(프레임 max), 누적 평균 FPS · 프레임 · max · 33ms 넘은 수 · GC KB/s · GC 횟수, 메모리(`Mem 할당/예약MB  Heap 관리 힙MB`, 2026-11-26 다시 넣음 — 기기 RAM 판단용), 알바 수 · 상태 분포 · Think max · 길 요청/s · 길 없음. 뺀 것 = 벽 찾기 · NavMesh 굽기 · 트럭 풀 · 정점/삼각형/드로우콜/배치/SetPass · PathPending(NavMesh 삭제). 세로 화면: Awake의 `FitPortrait`가 씬 배치를 무시하고 패널을 왼쪽 가운데(x 12) 456 × 530, 글자 21로 맞춘다(1080 높이 기준 세로 캔버스 폭 약 480). 패널 · 글자는 터치를 막지 않음(`raycastTarget` 끔).
 
 - **주의**: Awake에서 `Application.targetFrameRate = 120`(인스펙터 `targetFPS`). CPU 렌더 · GPU 시간은 Frame Timing Stats가 꺼져 있거나 에디터에서는 N/A일 수 있음. GC 할당은 Development 빌드에서만 값이 있음(일반 빌드 N/A), 에디터 값은 에디터 할당까지 섞여 큼. 패널 380 × 580 → 480 × 880 (글자 줄 늘어서, 씬은 위쪽 왼쪽 모서리 유지 — 씬 패널 위치는 빌더와 다름).
@@ -2808,7 +2825,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Editor/AndroidBuilds.cs](../Scripts/Editor/AndroidBuilds.cs)
 
-- **역할**: 메뉴 `APC > Build > Android — Game + Tycoon (APK 2개)` — Game 씬 · TycoonTest 씬을 따로 빌드해 한 기기에 같이 설치할 수 있게.
+- **역할**: 메뉴 `APC > Build > Android — Game + Tycoon (APK 2개)` — Game 씬 · TycoonTest 씬을 따로 빌드해 한 기기에 같이 설치할 수 있게. **바뀜** (2026-12-01): 디버그 창 · 성능 패널을 빌드에서 빼던 `StripDebugInBuild` 삭제 — 빌드에도 DEBUG · CHEAT · PERF가 들어간다(DebugMenu `releaseBuild` 켬, 출시 전에 끔).
 
 - **동작**: 메뉴는 바로 끝나고 다음 에디터 틱(`delayCall`)에 빌드. Game = 지금 패키지 ID · 이름 그대로, Tycoon = ID + `.tycoon` · 이름 + ` Tycoon`. 씬은 빌드 설정 목록과 상관없이 하나씩 넘긴다. 끝나면 ID · 이름을 되돌린다. 결과 `Builds/Android/APC_Game.apk` · `APC_Tycoon.apk`(git 제외), 콘솔 `[AndroidBuilds]` 줄. 메뉴 `APC > Build > Android — GameVertical` = GameVertical 씬 하나만 `APC_Vertical.apk`(ID + `.vertical`, 이름 + ` Vertical`) (2026-11-27).
 

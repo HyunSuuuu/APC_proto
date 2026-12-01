@@ -19,6 +19,9 @@ namespace APC.Visuals
     {
         const string LitShaderName = "Universal Render Pipeline/Lit";
         const int MaxTargets = 8; // WallCutout.hlsl WALL_CUTOUT_MAX와 같아야 한다
+        // 기둥 표시 (WallCutout.hlsl WALL_CUTOUT_WHOLE_BIT). 재질을 나누지 않아 SRP Batcher 그대로, 이름 있는 레이어(0~3)와 안 겹침 (2026-12-01)
+        const uint WholeLayerBit = 1u << 7;
+        const string WholePrefix = "pillar_";
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
@@ -45,7 +48,10 @@ namespace APC.Visuals
         [SerializeField, Tooltip("구멍 중심 높이 (발밑에서 m)")] float height = 1f;
         [SerializeField, Tooltip("발 구멍 중심 높이 (발밑에서 m). 몸 가운데 기준으론 발 높이의 낮은 면(기둥 밑단 윗면)이 '뒤'로 판정돼 안 지워져서 하나 더 둔다 (2026-11-27)")] float feetHeight = 0.15f;
         [SerializeField, Min(0f), Tooltip("발 구멍 반지름 (m)")] float feetRadius = 0.9f;
+        // 디더는 4x4 바이어 고정 (2026-12-01, 노이즈 · 디버그 토글 삭제). 세기를 3단계로 끊어 툰처럼
+        [SerializeField, Range(0f, 1f), Tooltip("디더 3단계 사이 그라데이션 폭 (단계 한 칸 비율). 0 = 딱 끊긴 계단, 1 = 끊김 없이 부드럽게 (2026-12-01 임시)")] float stepBlend = 0.3f;
         [SerializeField, Min(0f), Tooltip("플레이어보다 이만큼(m) 카메라 쪽에 있는 벽부터 뚫는다")] float depthBias = 0.3f;
+        [SerializeField, Min(0f), Tooltip("앞뒤 경계 디더 폭 (m). 카메라 쪽으로 이만큼 갈수록 점점 비운다 — 플레이어 옆 기둥이 한 번에 뚝 사라지지 않게 (2026-11-30 임시)")] float depthSoftness = 0.8f;
         [SerializeField, Min(0f), Tooltip("해금 발판(ExpansionPad) 구멍 반지름 (m). 0이면 발판은 뚫지 않는다 (2026-11-27 임시 — 발판을 벽이 가림)")] float padRadius = 1.6f;
         [SerializeField, Tooltip("해금 발판 구멍 중심 높이 (발판에서 m)")] float padHeight = 0.3f;
 
@@ -124,7 +130,7 @@ namespace APC.Visuals
             }
             Shader.SetGlobalVectorArray(CentersId, centers);
             Shader.SetGlobalFloat(CountId, count);
-            Shader.SetGlobalVector(ParamsId, new Vector4(0f, softness, depthBias, 0f));
+            Shader.SetGlobalVector(ParamsId, new Vector4(stepBlend, softness, depthBias, depthSoftness));
 
             // 예전엔 0.5초마다 훑었다 — 실기기 TycoonTest에서 1회 12.7ms · GC 절반이라 바꿈 (2026-11-20)
             if (!dirty || cutoutMaterial == null) return;
@@ -159,7 +165,7 @@ namespace APC.Visuals
                         if (!originals.ContainsKey(r)) Swap(r);
         }
 
-        bool IsWall(Transform t) => HasWallName(t.name) || (t.parent != null && HasWallName(t.parent.name));
+        public bool IsWall(Transform t) => HasWallName(t.name) || (t.parent != null && HasWallName(t.parent.name));
 
         bool HasWallName(string objectName)
         {
@@ -175,7 +181,12 @@ namespace APC.Visuals
             var swapped = new Material[shared.Length];
             for (var i = 0; i < shared.Length; i++) swapped[i] = CutoutCopy(shared[i]);
             r.sharedMaterials = swapped;
+            if (IsPillar(r.transform)) r.renderingLayerMask |= WholeLayerBit; // 기둥은 피벗 하나로 앞뒤 판정
         }
+
+        static bool IsPillar(Transform t)
+            => t.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase)
+               || (t.parent != null && t.parent.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
         /// URP Lit 재질은 사본을 만들어 셰이더를 바꾼다 (속성 이름이 같아 색 · 텍스처가 그대로 옮겨진다).
@@ -207,7 +218,11 @@ namespace APC.Visuals
             checkedRenderers.Clear();
             Shader.SetGlobalFloat(CountId, 0f); // 대상 0개 → 셰이더가 아무것도 안 버림
             foreach (var (r, materials) in originals)
-                if (r != null) r.sharedMaterials = materials;
+                if (r != null)
+                {
+                    r.sharedMaterials = materials;
+                    r.renderingLayerMask &= ~WholeLayerBit;
+                }
             originals.Clear();
             foreach (var copy in copies.Values) Destroy(copy);
             copies.Clear();

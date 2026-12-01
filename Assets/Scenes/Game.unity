@@ -50821,12 +50821,14 @@ MonoBehaviour:
   - background
   - ConstructionFence
   extraWalls: []
-  radius: 1.5
-  softness: 0.4
+  radius: 4.23
+  softness: 2.65
   height: 1
   feetHeight: 0.15
   feetRadius: 0.9
+  fineDither: 0
   depthBias: 0.3
+  depthSoftness: 0.8
   padRadius: 1.6
   padHeight: 0.3
 --- !u!1 &1153428291

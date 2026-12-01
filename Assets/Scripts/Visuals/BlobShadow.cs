@@ -12,6 +12,18 @@ namespace APC.Visuals
         const float Lift = 0.14f; // 발 위치(y 0)보다 바닥 타일 윗면(0.117)이 높다 — 그 위로
 
         static Material material;
+
+        /// <summary>디버그: 블롭 · 구운 그림자를 모두 숨긴다 (2026-11-30). 새로 붙는 그림자도 따른다. 기본 숨김 (2026-12-01 — 라이트 베이킹 전까지, 숨긴 동안 구운 그림자도 안 굽는다).</summary>
+        public static bool Hidden { get; private set; } = true;
+
+        public static void SetHidden(bool hidden)
+        {
+            Hidden = hidden;
+            var baked = Resources.Load<Material>("M_BakedShadow");
+            if (material == null) material = Resources.Load<Material>("M_BlobShadow");
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (r.sharedMaterial != null && (r.sharedMaterial == material || r.sharedMaterial == baked)) r.enabled = !hidden;
+        }
         static Mesh quad;
 
         /// <summary>그림자를 붙이거나(이미 있으면) 지름(m)만 바꾼다.</summary>
@@ -40,6 +52,7 @@ namespace APC.Visuals
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
+                renderer.enabled = !Hidden;
             }
             shadow.localPosition = new Vector3(localCenter.x, Lift, localCenter.z);
             shadow.localScale = new Vector3(size.x, size.y, 1f); // 눕힌 쿼드: 로컬 x = 가로, y = 세로(z)

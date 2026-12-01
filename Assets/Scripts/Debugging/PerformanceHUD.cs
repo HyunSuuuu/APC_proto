@@ -11,8 +11,9 @@ namespace APC.Debugging
 {
     /// <summary>
     /// 성능 측정 패널 (2026-11-20, 사용자 제공 코드). 왼쪽 아래 [PERF] 버튼 · F2로 열고 닫는다.
-    /// 2026-11-26 알바 최적화 측정용으로 줄임: 프레임 · CPU/GPU · GC · 메모리 + 알바 상태 분포 · 길찾기. 세로 화면에 맞게 왼쪽 가운데 456폭 패널.
-    /// 닫혀 있으면 글자를 만들지 않는다. UI는 TycoonTestBuilder가 TycoonTest 씬에 만든다 (Game 씬에도 있음).
+    /// 2026-12-01 최적화용으로 다시 짬: 병목(CPU 메인 · 렌더 스레드 · GPU) · 배치 · SetPass · 삼각형 · 텍스처/메시 메모리 · GC ·
+    /// 스크립트 시간 · 알바 · 길찾기 · 벽 컷아웃 · 그림자 굽기. 빌드에도 들어간다 (2026-12-01, 옛 Android 빌드 제외 삭제).
+    /// 닫혀 있으면 글자를 만들지 않고 프로파일러 기록도 끈다. UI는 TycoonTestBuilder가 TycoonTest 씬에 만든다 (Game 씬에도 있음).
     /// </summary>
     public sealed class PerformanceHUD : MonoBehaviour
     {
@@ -29,15 +30,26 @@ namespace APC.Debugging
         [SerializeField] bool startOpen = true;
 
         // 세로 화면(1080 높이 기준 캔버스 폭 약 480)에 들어가는 크기
-        static readonly Vector2 PanelSize = new(456f, 530f);
+        static readonly Vector2 PanelSize = new(456f, 640f);
         const float PanelMargin = 12f;
         const float TextPadding = 12f;
-        const float FontSize = 21f;
+        const float FontSize = 18f;
         const float Mb = 1024f * 1024f;
+        const float HitchMs = 33f; // 이보다 긴 프레임 = 끊김 (30fps 아래)
 
+        // 열려 있을 때만 켠다 (닫힌 패널은 비용 0). 스크립트 마커 · GC 할당은 개발 빌드에서만 값이 있다
         ProfilerRecorder cpuMainRecorder;
+        ProfilerRecorder cpuRenderRecorder;
         ProfilerRecorder gpuFrameRecorder;
-        ProfilerRecorder gcAllocRecorder; // 개발 빌드에서만 값이 있다 — 일반 빌드는 N/A
+        ProfilerRecorder gcAllocRecorder;
+        ProfilerRecorder batchesRecorder;
+        ProfilerRecorder setPassRecorder;
+        ProfilerRecorder trianglesRecorder;
+        ProfilerRecorder verticesRecorder;
+        ProfilerRecorder textureMemRecorder;
+        ProfilerRecorder meshMemRecorder;
+        ProfilerRecorder updateRecorder;
+        ProfilerRecorder lateUpdateRecorder;
 
         float elapsedTime;
         int frameCount;
@@ -45,17 +57,15 @@ namespace APC.Debugging
         long maxGcAlloc;    // 구간 안 프레임당 GC 할당 최대 (바이트)
         long sumGcAlloc;    // 구간 GC 할당 합 (바이트)
 
-        // 누적 평균: 패널을 연 때부터 (닫았다 열면 처음부터) — 실기기 비교용
-        const float HitchMs = 33f; // 이보다 긴 프레임 = 끊김 (30fps 아래)
+        // 누적: 패널을 연 때부터 (닫았다 열면 처음부터) — 실기기 비교용
         float runTime;
         int runFrames;
         float runMaxFrameMs;
         int runHitches;
-        long runGcAlloc;
         int runGcCount0;
         int runPaths0;
         int runNoPath0;
-        readonly StringBuilder sb = new(512);
+        readonly StringBuilder sb = new(1024);
 
         bool IsOpen => panel != null && panel.activeSelf;
 
@@ -90,16 +100,42 @@ namespace APC.Debugging
 
         void OnEnable()
         {
-            cpuMainRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time");
-            gpuFrameRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time");
-            gcAllocRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
+            if (IsOpen) StartRecorders();
         }
 
-        void OnDisable()
+        void OnDisable() => StopRecorders();
+
+        void StartRecorders()
+        {
+            StopRecorders();
+            cpuMainRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time");
+            cpuRenderRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Render Thread Frame Time");
+            gpuFrameRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "GPU Frame Time");
+            gcAllocRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
+            batchesRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count");
+            setPassRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+            trianglesRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+            verticesRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Vertices Count");
+            textureMemRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Texture Memory");
+            meshMemRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Mesh Memory");
+            updateRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "BehaviourUpdate");
+            lateUpdateRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "LateBehaviourUpdate");
+        }
+
+        void StopRecorders()
         {
             cpuMainRecorder.Dispose();
+            cpuRenderRecorder.Dispose();
             gpuFrameRecorder.Dispose();
             gcAllocRecorder.Dispose();
+            batchesRecorder.Dispose();
+            setPassRecorder.Dispose();
+            trianglesRecorder.Dispose();
+            verticesRecorder.Dispose();
+            textureMemRecorder.Dispose();
+            meshMemRecorder.Dispose();
+            updateRecorder.Dispose();
+            lateUpdateRecorder.Dispose();
         }
 
         public void Toggle() => SetOpen(!IsOpen);
@@ -108,6 +144,8 @@ namespace APC.Debugging
         {
             if (panel != null) panel.SetActive(open);
             if (toggleLabel != null) toggleLabel.text = open ? "PERF off" : "PERF";
+            if (open && isActiveAndEnabled) StartRecorders();
+            else StopRecorders();
             ResetInterval();
             ResetRun();
         }
@@ -118,7 +156,6 @@ namespace APC.Debugging
             runFrames = 0;
             runMaxFrameMs = 0f;
             runHitches = 0;
-            runGcAlloc = 0;
             runGcCount0 = System.GC.CollectionCount(0);
             runPaths0 = StaffWorker.PathRequests;
             runNoPath0 = StaffWorker.NoPathCount;
@@ -152,66 +189,73 @@ namespace APC.Debugging
             {
                 maxGcAlloc = System.Math.Max(maxGcAlloc, gcAlloc);
                 sumGcAlloc += gcAlloc;
-                runGcAlloc += gcAlloc;
             }
             if (elapsedTime < updateInterval) return;
 
             sb.Clear();
-            // 지금 (0.5초 구간)
-            sb.AppendLine($"FPS {frameCount / elapsedTime:F1}  {elapsedTime / frameCount * 1000f:F1}ms (max {maxFrameMs:F1})");
-            sb.AppendLine($"CPU {FormatTime(ReadTimeMs(cpuMainRecorder))}  GPU {FormatTime(ReadGpuMs())}");
-            sb.AppendLine(gcAllocRecorder.Valid
-                ? $"GC {sumGcAlloc / elapsedTime / 1024f:F1}KB/s (frame max {maxGcAlloc / 1024f:F1}KB)"
-                : "GC alloc N/A (dev build only)");
+            // ── 프레임: 지금(0.5초) · 연 뒤 누적 · 끊김
+            sb.AppendLine($"FPS {frameCount / elapsedTime:F1}  {elapsedTime / frameCount * 1000f:F1}ms (max {maxFrameMs:F0}) / {Application.targetFrameRate}");
+            sb.AppendLine($"[{runTime:F0}s] avg {runFrames / runTime:F1}fps  max {runMaxFrameMs:F0}ms  >{HitchMs:0}ms x{runHitches:N0}");
+            // ── 병목: CPU 메인 · 렌더 스레드 · GPU 중 가장 긴 것
+            var main = ReadTimeMs(cpuMainRecorder);
+            var render = ReadTimeMs(cpuRenderRecorder);
+            var gpu = ReadGpuMs();
+            sb.AppendLine($"CPU {FormatTime(main)}  Rend {FormatTime(render)}  GPU {FormatTime(gpu)}");
+            sb.AppendLine($"Bound: {Bottleneck(main, render, gpu)}");
+            sb.AppendLine($"Script Upd {FormatTime(ReadTimeMs(updateRecorder))}  Late {FormatTime(ReadTimeMs(lateUpdateRecorder))}");
             sb.AppendLine();
-            // 누적 평균 (패널을 연 뒤 runTime초)
-            sb.AppendLine($"[Avg {runTime:F0}s] FPS {runFrames / runTime:F1}  {runTime / runFrames * 1000f:F1}ms");
-            sb.AppendLine($"max {runMaxFrameMs:F1}ms, >{HitchMs:0}ms x{runHitches:N0}");
-            sb.AppendLine(gcAllocRecorder.Valid
-                ? $"GC {runGcAlloc / runTime / 1024f:F1}KB/s, +{System.GC.CollectionCount(0) - runGcCount0:N0} GC"
-                : $"GC +{System.GC.CollectionCount(0) - runGcCount0:N0}");
-            // 메모리 (2026-11-26 다시 넣음): Unity 할당 / 예약 · 관리 힙 — 기기 RAM 8GB 판단용 (에디터 값은 에디터 몫이 섞여 큼)
+            // ── 렌더링 (저사양 기기 기준 = 배치 · SetPass 수)
+            sb.AppendLine($"Batches {FormatCount(batchesRecorder)}  SetPass {FormatCount(setPassRecorder)}");
+            sb.AppendLine($"Tris {FormatK(trianglesRecorder)}  Verts {FormatK(verticesRecorder)}");
+            sb.AppendLine($"Screen {Screen.width}x{Screen.height}");
+            sb.AppendLine();
+            // ── 메모리 (기기 RAM 8GB 판단용, 에디터 값은 에디터 몫이 섞여 큼)
             sb.AppendLine($"Mem {Profiler.GetTotalAllocatedMemoryLong() / Mb:F0}/{Profiler.GetTotalReservedMemoryLong() / Mb:F0}MB  Heap {Profiler.GetMonoUsedSizeLong() / Mb:F0}MB");
+            sb.AppendLine($"Tex {FormatMb(textureMemRecorder)}  Mesh {FormatMb(meshMemRecorder)}");
+            var gcCount = System.GC.CollectionCount(0) - runGcCount0;
+            sb.AppendLine(gcAlloc >= 0
+                ? $"GC {sumGcAlloc / elapsedTime / 1024f:F1}KB/s (frame max {maxGcAlloc / 1024f:F1}KB)  collect +{gcCount:N0}"
+                : $"GC alloc N/A (dev build)  collect +{gcCount:N0}");
             sb.AppendLine();
+            // ── 게임 쪽 부하
             AppendStaff();
+            sb.AppendLine($"Cutout scan {Visuals.WallCutout.LastScanMs:F1}ms (max {Visuals.WallCutout.MaxScanMs:F1}) x{Visuals.WallCutout.ScanCount}");
+            sb.Append(Visuals.BlobShadow.Hidden ? "Shadow bake off" : $"Shadow bake {Visuals.BakedShadows.LastBakeMs:F1}ms");
 
             if (performanceText != null) performanceText.text = sb.ToString();
             ResetInterval();
         }
 
-        /// <summary>
-        /// 알바 상태 분포 (2026-11-26, 저사양 기기에서 알바가 서 있는 원인 구분): 일하러 가는 중 ·
-        /// 대기 위치로 가는 중 · 일하는 중 · 그 자리 대기(그중 짐 든 채 = 배달할 곳 없음) · 대기 위치 · 판단 전, 길 요청 · 구간 안 한 프레임 Think 최대 수.
-        /// </summary>
+        /// <summary>가장 긴 쪽 = 병목. GPU를 못 재면 CPU 둘만 비교.</summary>
+        static string Bottleneck(double main, double render, double gpu)
+        {
+            if (main < 0 && render < 0 && gpu < 0) return "N/A";
+            if (gpu >= main && gpu >= render) return "GPU (fill · shader · tris)";
+            return render > main ? "Render thread (batches · SetPass)" : "CPU main (scripts · anim · physics)";
+        }
+
+        /// <summary>알바 상태 한 줄 + 길찾기 (2026-11-26 알바 최적화 측정, 2026-12-01 줄임). Hold(n) = 그중 짐 든 채 서 있음.</summary>
         void AppendStaff()
         {
-            int toWork = 0, toPark = 0, working = 0, waiting = 0, waitCarry = 0, parked = 0, idle = 0;
+            int moving = 0, working = 0, waiting = 0, waitCarry = 0, parked = 0;
             var all = StaffWorker.All;
             for (var i = 0; i < all.Count; i++) // IReadOnlyList foreach = 열거자 박싱
             {
                 var worker = all[i];
                 switch (worker.State)
                 {
-                    case StaffWorker.Phase.Moving:
-                        if (worker.Parking) toPark++;
-                        else toWork++;
-                        break;
+                    case StaffWorker.Phase.Moving: moving++; break;
                     case StaffWorker.Phase.Working: working++; break;
                     case StaffWorker.Phase.Waiting:
                         waiting++;
                         if (worker.Stack.Count.CurrentValue > 0) waitCarry++;
                         break;
                     case StaffWorker.Phase.Parked: parked++; break;
-                    default: idle++; break;
                 }
             }
-            sb.AppendLine($"Staff {all.Count} (A*)");
-            sb.AppendLine($"Go {toWork}  Work {working}  Idle {idle}");
-            sb.AppendLine($"Hold {waiting} (cargo {waitCarry})");
-            sb.AppendLine($"ToPark {toPark}  Parked {parked}");
-            sb.AppendLine($"Think max {StaffWorker.TakeMaxThinksPerFrame()}/f");
-            sb.Append($"Paths {(StaffWorker.PathRequests - runPaths0) / runTime:F1}/s  NoPath +{StaffWorker.NoPathCount - runNoPath0:N0}");
-            if (StaffWorker.ThinkScale > 1f) sb.Append("\nA/B: think x4"); // DEBUG 토글이 켜졌는지 스크린샷으로 알게
+            sb.AppendLine($"Staff {all.Count}: Go {moving} Work {working} Hold {waiting}({waitCarry}) Park {parked}");
+            sb.AppendLine($"Think max {StaffWorker.TakeMaxThinksPerFrame()}/f  Path {(StaffWorker.PathRequests - runPaths0) / runTime:F1}/s  NoPath +{StaffWorker.NoPathCount - runNoPath0:N0}");
+            if (StaffWorker.ThinkScale > 1f) sb.AppendLine("A/B: think x4"); // DEBUG 토글이 켜졌는지 스크린샷으로 알게
         }
 
         readonly FrameTiming[] frameTimings = new FrameTiming[1];
@@ -240,5 +284,23 @@ namespace APC.Debugging
         }
 
         static string FormatTime(double value) => value < 0 ? "N/A" : $"{value:F1}ms";
+
+        static string FormatCount(ProfilerRecorder recorder)
+        {
+            var value = ReadRecorder(recorder);
+            return value < 0 ? "N/A" : value.ToString("N0");
+        }
+
+        static string FormatK(ProfilerRecorder recorder)
+        {
+            var value = ReadRecorder(recorder);
+            return value < 0 ? "N/A" : $"{value / 1000f:F0}K";
+        }
+
+        static string FormatMb(ProfilerRecorder recorder)
+        {
+            var value = ReadRecorder(recorder);
+            return value < 0 ? "N/A" : $"{value / Mb:F0}MB";
+        }
     }
 }

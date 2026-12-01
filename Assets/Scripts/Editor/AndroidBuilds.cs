@@ -11,7 +11,7 @@ namespace APC.EditorTools
     /// Android APK 2개 — Game 씬 · TycoonTest 씬을 따로 빌드해 한 기기에 같이 설치할 수 있게 한다 (2026-11-27).
     /// Tycoon은 패키지 ID 끝에 ".tycoon", 이름 끝에 " Tycoon"을 붙인다. 빌드 뒤 ID · 이름은 원래대로 돌린다.
     /// 결과: Builds/Android/APC_Game.apk · APC_Tycoon.apk, 로그 "[AndroidBuilds]".
-    /// Android 빌드에서는(이 메뉴든 Build Settings든) 디버그 창(DebugMenu) · 성능 패널(PerformanceHUD)을 뺀다 — 저사양 기기 부하, 에디터 · 씬 파일은 그대로 (2026-11-27, StripDebugInBuild).
+    /// 디버그 창(DebugMenu) · 성능 패널(PerformanceHUD)은 빌드에도 들어간다 (2026-12-01 — 옛 StripDebugInBuild 삭제, 실기기에서 측정 · 치트).
     /// </summary>
     public static class AndroidBuilds
     {
@@ -98,22 +98,4 @@ namespace APC.EditorTools
         }
     }
 
-    /// <summary>Android 빌드에서만: 씬의 DebugMenu · PerformanceHUD 오브젝트를 빌드 결과에서 지운다 (에디터 · 씬 파일은 그대로).</summary>
-    sealed class StripDebugInBuild : IProcessSceneWithReport
-    {
-        public int callbackOrder => 0;
-
-        public void OnProcessScene(Scene scene, BuildReport report)
-        {
-            if (report == null || report.summary.platform != BuildTarget.Android) return; // Play 모드 · 다른 플랫폼은 그대로
-            var removed = 0;
-            foreach (var root in scene.GetRootGameObjects())
-            {
-                foreach (var c in root.GetComponentsInChildren<APC.Debugging.DebugMenu>(true)) { Object.DestroyImmediate(c.gameObject); removed++; }
-                if (root == null) continue; // 위에서 루트째 지웠으면
-                foreach (var c in root.GetComponentsInChildren<APC.Debugging.PerformanceHUD>(true)) { Object.DestroyImmediate(c.gameObject); removed++; }
-            }
-            Debug.Log($"[AndroidBuilds] {scene.name}: 디버그 창 · 성능 패널 {removed}개 뺌");
-        }
-    }
 }

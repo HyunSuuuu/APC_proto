@@ -63,6 +63,7 @@ namespace APC.UI
             foreach (var worker in StaffWorker.All) worker.Replan();
             if (SiteExpansion.Instance != null) SiteExpansion.Instance.MovePadToPiggy();
             reachableBefore = ReachableZones();
+            Reshadow();
             Hint("적용했어요");
         }
 
@@ -89,6 +90,7 @@ namespace APC.UI
             }
             edits.Clear();
             Select(null);
+            Reshadow();
             Hint("되돌렸어요");
         }
 
@@ -129,7 +131,7 @@ namespace APC.UI
             var blockers = new List<Rect>();
             foreach (var placed in PlacedObject.All)
             {
-                var body = BodyRect(placed);
+                var body = BodyOf(placed);
                 if (body.width > 0f && body.height > 0f) blockers.Add(Rect.MinMaxRect(body.xMin - radius, body.yMin - radius, body.xMax + radius, body.yMax + radius));
             }
             foreach (var belt in ConveyorBelt.All) ConveyorBelt.BlockRects(belt.Points, radius, blockers);
@@ -209,21 +211,6 @@ namespace APC.UI
                 if (touches) reached.Add(zone);
             }
             return reached;
-        }
-
-        /// <summary>오브젝트 몸체 (차지 칸에서 앞 작업 줄을 뺀 것, 월드 사각형).</summary>
-        static Rect BodyRect(PlacedObject placed)
-        {
-            var definition = Catalog.Get(placed.Id);
-            if (definition == null) return default;
-            var hx = definition.size.x * 0.5f;
-            var hz = definition.size.y * 0.5f;
-            var front = -hz + definition.workRows; // 로컬 −z가 앞
-            if (front >= hz) return default;
-            var t = placed.transform;
-            var a = t.position + t.rotation * new Vector3(-hx, 0f, front);
-            var b = t.position + t.rotation * new Vector3(hx, 0f, hz);
-            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
         }
     }
 }
