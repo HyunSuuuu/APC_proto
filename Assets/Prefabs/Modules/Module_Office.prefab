@@ -10086,6 +10086,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 5756332011059363341}
     m_Modifications:
+    - target: {fileID: 1836764541021653587, guid: e15acbf57ecb72f428447dfbc78d6980, type: 3}
+      propertyPath: unlockLevel
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3017477646920236844, guid: e15acbf57ecb72f428447dfbc78d6980, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
