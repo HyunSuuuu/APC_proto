@@ -67,6 +67,7 @@ namespace APC.Visuals
 
         void LateUpdate()
         {
+            if (BlobShadow.Hidden) return; // 숨긴 동안은 굽지 않고 예약만 남긴다 — 켜면 남은 예약(최소 RebakeWindow)이 굽는다
             var now = Time.unscaledTime;
             var scan = scanFrame >= 0 && Time.frameCount >= scanFrame;
             var bake = scan;

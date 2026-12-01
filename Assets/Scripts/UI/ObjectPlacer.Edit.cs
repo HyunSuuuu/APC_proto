@@ -14,7 +14,8 @@ namespace APC.UI
     /// 오브젝트 배치 화면 — 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자 (M31-5 2단계, GDD 19b 2026-11-30).
     /// 실제 오브젝트를 바로 움직인다(게임은 멈춤). 처음 건드릴 때 원래 자리를 `edits`에 남겨 3단계 [되돌리기] · [적용]이 쓴다.
     /// 칸 = 1m(모듈 12 × 12), 오브젝트 뿌리 = 차지 칸 가운데, 앞(로컬 −z) `workRows`줄 = 작업 자리.
-    /// 못 놓음 = 모듈 밖 · 경계 넘음 · 허용 구역 아님 · 다른 오브젝트와 겹침 · 벨트 칸 · 오브젝트가 아닌 작업 존.
+    /// 못 놓음 = 몸체(작업 줄 뺀 칸)가 모듈 밖 · 경계 넘음 · 허용 구역 아님 · 다른 몸체와 겹침 · 벨트 칸 · 다른 작업 존을 덮음, 또는 내 작업 존을 다른 몸체가 덮음.
+    /// 작업 자리(상호작용 존)는 칸 수에 안 들어가고 존끼리는 겹쳐도 된다 (2026-12-01).
     /// </summary>
     public sealed partial class ObjectPlacer
     {
@@ -127,6 +128,7 @@ namespace APC.UI
             var module = ModuleAt(t.position);
             if (module != null) t.SetParent(ContentOf(module), true); // 모듈을 옮기면 같이 감
             Hint(ok ? "[적용]을 누르면 반영돼요" : $"{why} — 원래 자리로 돌렸어요");
+            Reshadow();
         }
 
         /// <summary>끄는 손가락이 화면 가장자리면 그쪽으로 카메라를 민다.</summary>
@@ -146,12 +148,12 @@ namespace APC.UI
         PlacedObject PickAt(Vector3 ground)
         {
             var point = new Vector2(ground.x, ground.z);
-            if (selected != null && FootprintOf(selected).Contains(point)) return selected;
+            if (selected != null && BodyOf(selected).Contains(point)) return selected;
             PlacedObject best = null;
             var bestArea = float.MaxValue;
             foreach (var placed in PlacedObject.All)
             {
-                var rect = FootprintOf(placed);
+                var rect = BodyOf(placed);
                 if (!rect.Contains(point) || rect.width * rect.height >= bestArea) continue;
                 best = placed;
                 bestArea = rect.width * rect.height;
@@ -213,6 +215,7 @@ namespace APC.UI
             Remember(placed, true, stage);
             if (stage > 1 && go.TryGetComponent<Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, stage));
             Select(placed);
+            Reshadow();
             Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
         }
 
@@ -260,6 +263,7 @@ namespace APC.UI
             }
             Remember(selected);
             t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            Reshadow();
             Hint("돌렸어요");
         }
 
@@ -285,7 +289,15 @@ namespace APC.UI
                 selected.gameObject.SetActive(false);
             }
             Select(null);
+            Reshadow();
             Hint(boxes > 0 ? $"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요" : "보관함에 넣었어요");
+        }
+
+        /// <summary>구운 그림자를 지금 자리로 다시 굽는다 (옮김 · 돌림 · 꺼냄 · 뺌 · 되돌림 · 적용, 2026-12-01). 끄는 중에는 안 구움 — 놓을 때.</summary>
+        static void Reshadow()
+        {
+            var grid = SiteGrid.Instance;
+            if (grid != null && grid.TryGetComponent<Visuals.BakedShadows>(out var shadows)) shadows.Schedule();
         }
 
         // ── 칸 · 판정 ─────────────────────────────────────────
@@ -304,9 +316,41 @@ namespace APC.UI
             return new Vector3(Axis(p.x, size.x), 0f, Axis(p.z, size.y));
         }
 
-        static Rect Footprint(Vector3 center, Vector2Int size) => new(center.x - size.x * 0.5f, center.z - size.y * 0.5f, size.x, size.y);
+        /// <summary>
+        /// 몸체 = 차지 칸에서 앞 작업 줄을 뺀 것 (월드 사각형, 2026-12-01). 배치 겹침 · 경계 판정은 몸체만 본다 —
+        /// 작업 자리(상호작용 존)는 칸 수에 안 들어가고, 존끼리는 겹쳐도 되지만 다른 몸체가 존을 덮으면 안 된다.
+        /// </summary>
+        static Rect Body(ObjectDefinition definition, Vector3 center, float yaw)
+        {
+            var hx = definition != null ? definition.size.x * 0.5f : 0.5f;
+            var hz = definition != null ? definition.size.y * 0.5f : 0.5f;
+            var front = -hz + (definition != null ? definition.workRows : 0); // 로컬 −z가 앞
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            var a = center + rotation * new Vector3(-hx, 0f, front);
+            var b = center + rotation * new Vector3(hx, 0f, hz);
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
+        }
 
-        static Rect FootprintOf(PlacedObject placed) => Footprint(placed.transform.position, RotatedSize(Catalog.Get(placed.Id), placed.transform.eulerAngles.y));
+        static Rect BodyOf(PlacedObject placed) => Body(Catalog.Get(placed.Id), placed.transform.position, placed.transform.eulerAngles.y);
+
+        /// <summary>root(놓인 오브젝트 또는 프리팹) 아래 상호작용 존들을 center · yaw에 놓았을 때의 월드 사각형.</summary>
+        static void ZoneRects(Transform root, Vector3 center, float yaw, List<Rect> result)
+        {
+            result.Clear();
+            if (root == null) return;
+            var place = Matrix4x4.TRS(center, Quaternion.Euler(0f, yaw, 0f), Vector3.one) * root.worldToLocalMatrix;
+            foreach (var zone in root.GetComponentsInChildren<InteractionZone>(true))
+            {
+                if (zone is PurchasePad) continue;
+                var m = place * zone.transform.localToWorldMatrix;
+                var half = zone.Size * 0.5f;
+                var a = m.MultiplyPoint3x4(new Vector3(-half.x, 0f, -half.y));
+                var b = m.MultiplyPoint3x4(new Vector3(half.x, 0f, half.y));
+                result.Add(Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z)));
+            }
+        }
+
+        static readonly List<Rect> ownZones = new();
 
         static Rect Shrink(Rect r) => new(r.x + 0.05f, r.y + 0.05f, r.width - 0.1f, r.height - 0.1f);
 
@@ -367,9 +411,8 @@ namespace APC.UI
         /// <summary>definition을 그 자리 · 방향에 놓을 수 있나 (self = 옮기는 오브젝트 자신, 새로 놓을 땐 null).</summary>
         static bool CanPlaceAt(ObjectDefinition definition, PlacedObject self, Vector3 center, float yaw, out string why)
         {
-            var obj = self;
-            var rect = Footprint(center, RotatedSize(definition, yaw));
-            var module = ModuleAt(center);
+            var rect = Body(definition, center, yaw);
+            var module = ModuleAt(new Vector3(rect.center.x, 0f, rect.center.y));
             if (module == null) { why = "열린 구역 안에 놓으세요"; return false; }
             var moduleRect = ModuleRect(module);
             if (rect.xMin < moduleRect.xMin - 0.01f || rect.xMax > moduleRect.xMax + 0.01f || rect.yMin < moduleRect.yMin - 0.01f || rect.yMax > moduleRect.yMax + 0.01f)
@@ -381,17 +424,31 @@ namespace APC.UI
             var inner = Shrink(rect);
             foreach (var other in PlacedObject.All)
             {
-                if (other == obj || !inner.Overlaps(FootprintOf(other))) continue;
+                if (other == self || !inner.Overlaps(BodyOf(other))) continue;
                 why = "다른 오브젝트와 겹쳐요";
                 return false;
             }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
+            // 몸체가 다른 작업 자리를 덮음 (놓인 오브젝트 · 고정 시설 모두)
             foreach (var zone in InteractionZone.Active)
             {
-                if (zone == null || !zone.isActiveAndEnabled || zone is PurchasePad || zone.GetComponentInParent<PlacedObject>() != null) continue;
+                if (zone == null || !zone.isActiveAndEnabled || zone is PurchasePad) continue;
+                var owner = zone.GetComponentInParent<PlacedObject>();
+                if (owner != null && owner == self) continue;
                 if (!inner.Overlaps(zone.WorldRect)) continue;
                 why = "작업 자리를 막을 수 없어요";
                 return false;
+            }
+            // 내 작업 자리를 다른 몸체가 덮음
+            ZoneRects(self != null ? self.transform : definition?.prefab != null ? definition.prefab.transform : null, center, yaw, ownZones);
+            foreach (var zoneRect in ownZones)
+            {
+                foreach (var other in PlacedObject.All)
+                {
+                    if (other == self || !zoneRect.Overlaps(Shrink(BodyOf(other)))) continue;
+                    why = "작업 자리가 다른 오브젝트에 막혀요";
+                    return false;
+                }
             }
             why = null;
             return true;
@@ -441,17 +498,13 @@ namespace APC.UI
                 var ok = CanPlace(selected, t.position, t.eulerAngles.y, out _);
                 var color = ok ? okColor : badColor;
                 var work = new Color(color.r, color.g, color.b, color.a * workAlpha);
-                var size = definition != null ? definition.size : Vector2Int.one;
-                var rows = definition != null ? definition.workRows : 0;
-                // 로컬 칸(가로 x, 앞뒤 z) → 월드: 앞(−z)부터 workRows줄이 작업 자리
-                for (var x = 0; x < size.x; x++)
+                // 작업 자리 = 실제 상호작용 존 (연하게, 칸 수 아님) → 그 위에 몸체 칸
+                ZoneRects(t, t.position, t.eulerAngles.y, ownZones);
+                foreach (var zoneRect in ownZones) AddRect(zoneRect.center, zoneRect.size - new Vector2(0.08f, 0.08f), work);
+                var body = BodyOf(selected);
+                for (var x = 0; x < Mathf.RoundToInt(body.width); x++)
                 {
-                    for (var z = 0; z < size.y; z++)
-                    {
-                        var local = new Vector3(x - (size.x - 1) * 0.5f, 0f, z - (size.y - 1) * 0.5f);
-                        var world = t.position + t.rotation * local;
-                        AddRect(new Vector2(world.x, world.z), new Vector2(0.92f, 0.92f), z < rows ? work : color);
-                    }
+                    for (var z = 0; z < Mathf.RoundToInt(body.height); z++) AddRect(new Vector2(body.xMin + x + 0.5f, body.yMin + z + 0.5f), new Vector2(0.92f, 0.92f), color);
                 }
             }
             overlayMesh.Clear();

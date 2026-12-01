@@ -68,7 +68,8 @@ namespace APC.Logistics
             shelf.Setup(slot.Item, slot.Capacity > 0 ? slot.Capacity : GameManager.Instance.Database.Logistics.ShelfCapacity);
             slot.Occupant = shelf;
             shelves.Add(shelf);
-            FacilityPop.Play(shelf.transform);
+            // 멈춘 시간에도 팝: 배치 화면(게임 멈춤)에서 꺼낸 선반이 크기 0에 머물러 안 보였다 (2026-12-01)
+            FacilityPop.Play(shelf.transform).SetUpdate(true);
             return shelf;
         }
 

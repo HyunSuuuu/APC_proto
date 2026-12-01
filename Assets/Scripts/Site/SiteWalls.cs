@@ -8,7 +8,7 @@ namespace APC.Site
 {
     /// <summary>
     /// 부지 바깥 벽 (M14-2). 열린 칸과 열리지 않은 칸 · 부지 밖 사이 변에만 1m 조각을 이어 붙여 세우고, 꼭짓점에 기둥을 둔다.
-    /// 카메라 쪽(화면 왼쪽 아래 · 오른쪽 아래) 맨 바깥 변은 낮은 벽, 나머지는 높은 벽. 하차 · 상차장 모듈의 주차장 쪽(모듈 로컬 −x) 변은 비운다 (트럭 출입).
+    /// 카메라 쪽(화면 왼쪽 아래 · 오른쪽 아래) 맨 바깥 변은 낮은 벽, 나머지는 높은 벽. 하차 · 상차장 모듈의 주차장 쪽(모듈 로컬 −x) 변은 비운다 (트럭 출입) — 양 끝 조각 1개씩만 높은 벽 (2026-12-01).
     /// 해금(SiteGrid.OnUnlocked)마다 다시 세운다 — 칸 사이 벽이 사라지고 새 바깥 테두리에 생긴다. 허물어지는 연출은 나중에.
     /// 충돌체는 없다 (걷는 범위는 SiteGrid.IsWalkable · 네비메시가 정함).
     /// </summary>
@@ -104,14 +104,16 @@ namespace APC.Site
                     var ends = new[] { middle - along * (cellSize * 0.5f), middle + along * (cellSize * 0.5f) };
                     if (d != Vector2Int.up && d != Vector2Int.right) // 카메라 반대쪽(북 · 서)을 보는 변
                         foreach (var end in ends) backCorners.Add(PillarKey(end));
-                    if (IsTruckSide(grid.ModuleAt(cell), outward)) continue;
+                    // 트럭 쪽 변: 주차장 모델(가운데 10m)이 못 덮는 양 끝 조각만 높은 벽으로 메운다 (2026-12-01 사용자 — 틈이 보였음)
+                    var truck = IsTruckSide(grid.ModuleAt(cell), outward);
 
-                    var high = !IsFrontEdge(cell, d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01)
+                    var high = truck || !IsFrontEdge(cell, d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01)
                     var prefab = high ? highWall : lowWall;
                     var yaw = Quaternion.LookRotation(outward);
-                    var office = windowPrefab != null && IsOffice(grid.ModuleAt(cell));
+                    var office = !truck && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
                     for (var i = 0; i < pieces; i++)
                     {
+                        if (truck && i != 0 && i != pieces - 1) continue;
                         // 사무실 바깥 벽: 조각 2개 자리마다 창문 하나 (windowStarts, 2026-11-19)
                         if (office && i + 1 < pieces && System.Array.IndexOf(windowStarts, i) >= 0)
                         {

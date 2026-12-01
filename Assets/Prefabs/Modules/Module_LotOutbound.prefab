@@ -1746,11 +1746,6 @@ MonoBehaviour:
   overflowLabel: {fileID: 69952239481306932}
   useModuleArea: 1
   tileSize: {x: 2.4, y: 2.9}
-  glowInset: 0.2
-  glowMaterial: {fileID: 2100000, guid: f9a56d69f3fd4f508037ada0decb467d, type: 2}
-  glowInner: 0.6
-  glowOuter: 0.15
-  glowHeight: 0.08
 --- !u!1 &7812407701241218461
 GameObject:
   m_ObjectHideFlags: 0

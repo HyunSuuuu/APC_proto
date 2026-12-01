@@ -13,8 +13,8 @@ namespace APC.Visuals
 
         static Material material;
 
-        /// <summary>디버그: 블롭 · 구운 그림자를 모두 숨긴다 (2026-11-30). 새로 붙는 그림자도 따른다.</summary>
-        public static bool Hidden { get; private set; }
+        /// <summary>디버그: 블롭 · 구운 그림자를 모두 숨긴다 (2026-11-30). 새로 붙는 그림자도 따른다. 기본 숨김 (2026-12-01 — 라이트 베이킹 전까지, 숨긴 동안 구운 그림자도 안 굽는다).</summary>
+        public static bool Hidden { get; private set; } = true;
 
         public static void SetHidden(bool hidden)
         {

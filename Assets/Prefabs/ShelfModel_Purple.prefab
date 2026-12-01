@@ -64,12 +64,19 @@ PrefabInstance:
       propertyPath: m_Mesh
       value: 
       objectReference: {fileID: -6354173539132882765, guid: b32e19f1061c12d4288184d63ecc24db, type: 3}
+    - target: {fileID: 7593828182503314088, guid: a888a28c1e0981a4f86b5b56e164d441, type: 3}
+      propertyPath: boxRoot
+      value: 
+      objectReference: {fileID: 0}
     - target: {fileID: 8566589446931203756, guid: a888a28c1e0981a4f86b5b56e164d441, type: 3}
       propertyPath: m_Name
       value: ShelfModel_Purple
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 2425791351342790969, guid: a888a28c1e0981a4f86b5b56e164d441, type: 3}
+    - {fileID: 4456191412533514641, guid: a888a28c1e0981a4f86b5b56e164d441, type: 3}
+    - {fileID: 127761543334813796, guid: a888a28c1e0981a4f86b5b56e164d441, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a888a28c1e0981a4f86b5b56e164d441, type: 3}

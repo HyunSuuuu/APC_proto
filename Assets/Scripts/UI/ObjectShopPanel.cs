@@ -78,7 +78,7 @@ namespace APC.UI
                 var id = definition.id;
                 card.Find("Buy").GetComponent<Button>().onClick.AddListener(() => Buy(id));
                 card.Find("Name").GetComponent<TMP_Text>().text = definition.displayName;
-                card.Find("Info").GetComponent<TMP_Text>().text = $"{definition.size.x}×{definition.size.y}칸 · {ZoneText(definition.zones)}";
+                card.Find("Info").GetComponent<TMP_Text>().text = $"{definition.size.x}×{definition.size.y - definition.workRows}칸 · {ZoneText(definition.zones)}";
                 var icon = card.Find("Icon").GetComponent<Image>();
                 icon.sprite = definition.icon;
                 icon.enabled = definition.icon != null;
