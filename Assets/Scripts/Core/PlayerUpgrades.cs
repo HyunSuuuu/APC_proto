@@ -7,8 +7,10 @@ namespace APC.Core
     /// <summary>업그레이드 종류 (GDD 5.1 · 14.2).</summary>
     public enum PlayerUpgradeKind
     {
-        /// <summary>적재 도구: 손 → 구루마 → 롤테이너 (지게차는 나중).</summary>
+        /// <summary>적재량 1~5단계 (손으로 드는 상자 수, M33-2). 옛: 적재 도구(구루마 · 롤테이너, M32-1에서 카트 삭제).</summary>
         Carry,
+
+        /// <summary>이동 속도 1~5단계 (M33-2).</summary>
         MoveSpeed,
 
         /// <summary>하차 트럭 단계 (B책상, GDD 7.1). 단계 0 = 1단계(10개).</summary>
@@ -52,7 +54,7 @@ namespace APC.Core
         {
             var step = Step(kind).Value;
             if (step > 0) return Steps(kind)[step - 1].name;
-            return kind switch { PlayerUpgradeKind.Carry => "손으로 들기", PlayerUpgradeKind.Truck => "1단계", _ => "기본 속도" };
+            return kind switch { PlayerUpgradeKind.Carry => "기본", PlayerUpgradeKind.Truck => "1단계", _ => "기본 속도" };
         }
 
         /// <summary>다음 단계. 없으면(최대) false.</summary>

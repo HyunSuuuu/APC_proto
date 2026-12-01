@@ -108,10 +108,11 @@ namespace APC.Site
                     // 트럭 쪽 변: 주차장 모델(가운데 10m)이 못 덮는 양 끝 조각만 높은 벽으로 메운다 (2026-12-01 사용자 — 틈이 보였음)
                     var truck = IsTruckSide(grid.ModuleAt(cell), outward);
 
-                    var high = truck || !IsFrontEdge(cell, d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01)
+                    var high = truck || !IsFrontSide(d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01, 모든 단계)
                     var prefab = high ? highWall : lowWall;
                     var yaw = Quaternion.LookRotation(outward);
-                    var office = !truck && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
+                    // 창문(window_outside)은 8m짜리라 낮은 벽(남 · 동)에는 넣지 않는다 — wall_outside_S 조각으로 (2026-12-01 사용자)
+                    var office = !truck && high && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
                     for (var i = 0; i < pieces; i++)
                     {
                         if (truck && i != 0 && i != pieces - 1) continue;
@@ -145,22 +146,11 @@ namespace APC.Site
         static Vector2Int PillarKey(Vector3 end) => new(Mathf.RoundToInt(end.x * 10f), Mathf.RoundToInt(end.z * 10f));
 
         /// <summary>
-        /// 카메라 쪽 변(카메라 yaw −45° → 화면 왼쪽 아래 = 남쪽 행 +1, 오른쪽 아래 = 동쪽 열 +1)이고,
-        /// 그 방향으로 더 나가면 **부지 칸**(잠긴 칸 포함, SiteLayout 배치)이 없는가 = 부지 맨 앞 벽.
-        /// 열린 칸만 보면 앞 칸이 잠겨 있을 때 중간 벽이 낮은 벽이 된다 (2026-11-26 사용자 피드백: 하차장 열기 전 사무실 아래 벽).
+        /// 카메라 쪽 변인가 (카메라 yaw −45° → 화면 왼쪽 아래 = 남쪽 행 +1, 오른쪽 아래 = 동쪽 열 +1. 칸 좌표 y = 행, x = 열).
+        /// **바뀜** (2026-12-01 사용자): 지금 열린 구역의 남 · 동쪽 바깥 벽은 단계와 상관없이 낮은 벽 — 옛 규칙(더 나가면 잠긴 부지 칸이 없을 때만)은
+        /// 1단계부터 캐릭터를 가렸다 (옛 2026-11-26 피드백 '하차장 열기 전 사무실 아래 벽은 높게'를 대체).
         /// </summary>
-        static bool IsFrontEdge(Vector2Int cell, Vector2Int d)
-        {
-            if (d != Vector2Int.up && d != Vector2Int.right) return false; // 칸 좌표 y = 행(+1 = 남), x = 열(+1 = 동)
-            foreach (var placement in GameManager.Instance.Database.Site.Modules)
-            {
-                foreach (var other in Data.SiteLayout.GetCells(placement))
-                {
-                    if (d == Vector2Int.up ? other.x == cell.x && other.y > cell.y : other.y == cell.y && other.x > cell.x) return false;
-                }
-            }
-            return true;
-        }
+        static bool IsFrontSide(Vector2Int d) => d == Vector2Int.up || d == Vector2Int.right;
 
         /// <summary>사무실 모듈인가 (계약 PC = 책상이 있는 모듈).</summary>
         static bool IsOffice(SiteModule module) => module != null && module.GetComponentInChildren<Contracts.ContractPC>(true) != null;

@@ -47,10 +47,8 @@ namespace APC.Core
             public List<Vector3> points;
             public Vector3 start; // 하차 팔레트 자리 (불러올 때 가장 가까운 것)
             public Vector3 end;   // 스캔 작업대 자리
-            public int cost;      // 게이트 · 테이블 값 포함
+            public int cost;      // 게이트 값 포함
             public List<float> gates;
-            public List<float> tables;
-            public List<int> tableSides;
         }
 
         [Serializable]
@@ -213,14 +211,9 @@ namespace APC.Core
                 var save = new BeltSave
                 {
                     points = new List<Vector3>(belt.Points), start = start.transform.position, end = end.transform.position, cost = belt.Cost,
-                    gates = new List<float>(), tables = new List<float>(), tableSides = new List<int>(),
+                    gates = new List<float>(),
                 };
                 foreach (var gate in belt.Gates) save.gates.Add(gate.Distance);
-                foreach (var table in belt.ScanZones)
-                {
-                    save.tables.Add(table.Distance);
-                    save.tableSides.Add(table.Side);
-                }
                 data.belts.Add(save);
             }
         }
@@ -284,7 +277,7 @@ namespace APC.Core
             return best;
         }
 
-        /// <summary>벨트 · 게이트 · 테이블을 다시 깐다. 시작 · 끝을 못 찾으면 빼고 설치비를 돌려준다 (GDD 19b).</summary>
+        /// <summary>벨트 · 게이트를 다시 깐다. 시작 · 끝을 못 찾으면 빼고 설치비를 돌려준다 (GDD 19b).</summary>
         static void LoadBelts(List<BeltSave> belts)
         {
             if (belts == null) return;
@@ -301,8 +294,6 @@ namespace APC.Core
                 var belt = Logistics.ConveyorBelt.Create(start, end, b.points);
                 belt.Cost = b.cost;
                 if (b.gates != null) foreach (var d in b.gates) Logistics.BeltGate.Create(belt, d);
-                if (b.tables != null)
-                    for (var i = 0; i < b.tables.Count; i++) Logistics.BeltScanZone.Create(belt, b.tables[i], b.tableSides != null && i < b.tableSides.Count ? b.tableSides[i] : 1);
             }
         }
 

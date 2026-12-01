@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2feb9b6c430e29a4c945e6290203184b, type: 3}
   m_Name: EconomyConfig
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.EconomyConfig
-  startingCash: 60
+  startingCash: 550
   startBuildCosts: 140000000a0000000a0000000a0000000a00000064000000
   padFillDuration: 1.5
   playerCarryUpgradeCosts: 64000000c80000005e010000

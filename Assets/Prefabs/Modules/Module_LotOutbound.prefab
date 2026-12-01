@@ -559,7 +559,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 1.4, y: 2.2}
+  m_AnchoredPosition: {x: 0, y: 2.2}
   m_SizeDelta: {x: 4, y: 1.2}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &485912044117584604
@@ -912,7 +912,7 @@ Transform:
   m_GameObject: {fileID: 3460262444108644048}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.96000004, y: 0, z: 3.1200001}
+  m_LocalPosition: {x: 2.5, y: 0, z: 2.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1746,6 +1746,10 @@ MonoBehaviour:
   overflowLabel: {fileID: 69952239481306932}
   useModuleArea: 1
   tileSize: {x: 2.4, y: 2.9}
+  alertHeight: 4.5
+  alertScale: 3.2
+  alertColor: {r: 1, g: 0.85, b: 0.15, a: 1}
+  alertBob: 0.25
 --- !u!1 &7812407701241218461
 GameObject:
   m_ObjectHideFlags: 0
@@ -9146,7 +9150,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 08ea7faaa48b0994ead804a5ff0d7a81, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 4.2120004
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 08ea7faaa48b0994ead804a5ff0d7a81, type: 3}
       propertyPath: m_LocalPosition.y
@@ -9154,7 +9158,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 08ea7faaa48b0994ead804a5ff0d7a81, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 3.924
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 08ea7faaa48b0994ead804a5ff0d7a81, type: 3}
       propertyPath: m_LocalRotation.w

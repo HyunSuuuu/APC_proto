@@ -87,10 +87,7 @@ namespace APC.UI
         [SerializeField] ScrollRect scroll, invScroll;
         [SerializeField] Image gridPattern, fadeLeft, fadeRight, cardBadge;
         [SerializeField] Button scrollLeft, scrollRight, scrollUp, scrollDown, invScrollPrev, invScrollNext, cancelButton, cardRotate, cardReturn;
-        [SerializeField] Button inventoryToggleButton;
-        [SerializeField] GameObject inventoryToggleIcon;
         [SerializeField] TMP_Text warningLabel, refundLabel, badgeLabel, cardTitle, cardTag, cardDesc;
-        [SerializeField] TMP_Text inventoryToggleLabel;
         [SerializeField] TMP_Text invTitle, invCount, invEmpty, invScrollPrevLabel, invScrollNextLabel;
         readonly List<(TMP_Text text, float size)> designFonts = new(); // 세로 팝업이 작은 글씨를 키워도(ContractPopup) 시안 크기로
         RectTransform layoutHeader;
@@ -695,7 +692,6 @@ namespace APC.UI
             if (scrollDown != null) scrollDown.onClick.AddListener(() => ScrollByRow(-1));
             if (invScrollPrev != null) invScrollPrev.onClick.AddListener(() => ScrollInventory(-1));
             if (invScrollNext != null) invScrollNext.onClick.AddListener(() => ScrollInventory(1));
-            if (inventoryToggleButton != null) inventoryToggleButton.onClick.AddListener(ToggleInventory);
             if (cancelButton != null) cancelButton.onClick.AddListener(ClearSelection);
             if (cardRotate != null) cardRotate.onClick.AddListener(Rotate);
             if (cardReturn != null) cardReturn.onClick.AddListener(ReturnToInventory);
@@ -710,29 +706,11 @@ namespace APC.UI
             sheetUi.SetActive(false);
         }
 
-        void UpdateToolbarLabels()
-        {
-            if (inventoryToggleIcon != null) inventoryToggleIcon.SetActive(!inventoryOpen);
-            if (inventoryToggleButton != null)
-            {
-                if (inventoryOpen)
-                {
-                    Style(inventoryToggleButton, ApplyFill, Color.white, ApplyLine);
-                    if (inventoryToggleLabel != null) inventoryToggleLabel.text = "설명창";
-                }
-                else
-                {
-                    Style(inventoryToggleButton, Amber100, Amber900, Amber400);
-                    if (inventoryToggleLabel != null) inventoryToggleLabel.text = $"보관함 ({stagedInventory.Count})";
-                }
-            }
-        }
-
         void UpdateCardInventoryView()
         {
             if (card != null) card.gameObject.SetActive(!inventoryOpen);
             if (inventoryPanel != null) inventoryPanel.gameObject.SetActive(inventoryOpen);
-            UpdateToolbarLabels();
+            if (inventoryOpen) UpdateInvScrollButtons();
         }
 
         void SetZoom(float target)
@@ -742,13 +720,6 @@ namespace APC.UI
             zoomScale = next;
             if (hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
             else Render();
-        }
-
-        void ToggleInventory()
-        {
-            inventoryOpen = !inventoryOpen;
-            UpdateCardInventoryView();
-            if (inventoryOpen) UpdateInvScrollButtons();
         }
 
         static Sprite GridSprite()

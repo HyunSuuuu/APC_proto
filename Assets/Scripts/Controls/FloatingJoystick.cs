@@ -66,7 +66,8 @@ namespace APC.Controls
 
         void Track()
         {
-            if (!PointerInput.TryGet(pointerId, out var pointer) || pointer.IsEnding)
+            // 알바 꾹 누르기가 다 차서 이 손가락을 가져가면 놓는다 (2026-12-01 — 누르는 동안은 조이스틱이 같이 잡고 있음)
+            if (!PointerInput.TryGet(pointerId, out var pointer) || pointer.IsEnding || StaffDragger.ClaimsPointer(pointerId))
             {
                 Release();
                 return;

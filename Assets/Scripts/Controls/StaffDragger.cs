@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace APC.Controls
 {
     /// <summary>
-    /// 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 누르면 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
+    /// 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 꾹 누르면(0.35초, 머리 위 링이 참 — 2026-12-01) 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
     /// 하차 팔레트 · 트럭 옆 = 하차, 스캔 작업대 · 벨트 스캔 구역 = 스캔, 분류대 = 운반, 선반 = 검수 (M25-2), 중간 공간 · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
     /// 작업 존이 아닌 곳에 놓으면 원래 자리로 돌아가고 직무는 그대로. 알바를 잡은 손가락은 조이스틱이 쓰지 않는다 (`ClaimsPointer`).
     /// GameManager가 있는 씬이 열리면 스스로 생긴다.
@@ -19,6 +19,9 @@ namespace APC.Controls
     {
         const int NoPointer = int.MinValue;
         const float PickRadiusPx = 60f; // 알바 화면 위치(가슴 높이)에서 이 반경 안을 누르면 잡는다 `임시`
+        const float HoldSeconds = 0.35f; // 꾹 누르기 (2026-12-01 — 화면 이동 · 조이스틱과 겹치지 않게) `임시`
+        const float HoldSlopPx = 20f;    // 누르는 동안 이만큼 넘게 움직이면 잡기 취소 (화면 이동 · 조이스틱으로) `임시`
+        const float RingSizePx = 96f;    // 1920 높이 기준 버퍼링 링 지름
 
         static StaffDragger instance;
         int pointerId = NoPointer;
@@ -26,11 +29,25 @@ namespace APC.Controls
         Vector3 startPosition;
         Vector3 lastGround;
 
+        // 꾹 누르는 중 (아직 안 잡음 — 손가락을 차지하지 않아 움직이면 화면 이동 · 조이스틱이 쓴다)
+        int holdPointer = NoPointer;
+        StaffWorker holdWorker;
+        Vector2 holdStart;
+        float holdTime;
+        UnityEngine.UI.Image ring;
+
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
         public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
 
+        /// <summary>끌어서 작업 자리에 놓은 횟수 (튜토리얼 끝 단계가 본다, M29-1).</summary>
+        public static int Assigned { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => instance = null;
+        static void ResetStatics()
+        {
+            instance = null;
+            Assigned = 0;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -49,11 +66,93 @@ namespace APC.Controls
             var gm = GameManager.Instance;
             if (gm == null || gm.IsGameplayInputBlocked || Camera.main == null)
             {
+                CancelHold();
                 Cancel();
                 return;
             }
-            if (dragged == null) TryBegin();
-            else Track();
+            if (dragged != null) Track();
+            else if (holdWorker != null) TrackHold();
+            else TryBegin();
+        }
+
+        /// <summary>누른 채 버티면 링이 차고, 다 차면 잡는다. 움직이거나 떼면 취소.</summary>
+        void TrackHold()
+        {
+            if (!PointerInput.TryGet(holdPointer, out var pointer) || pointer.IsEnding || holdWorker == null || holdWorker.Fired || holdWorker.OffDuty
+                || Vector2.Distance(pointer.Position, holdStart) > HoldSlopPx)
+            {
+                CancelHold();
+                return;
+            }
+            holdTime += Time.unscaledDeltaTime;
+            ShowRing(holdWorker, holdTime / HoldSeconds);
+            if (holdTime < HoldSeconds) return;
+
+            var worker = holdWorker;
+            CancelHold();
+            pointerId = pointer.Id; // 이제부터 이 손가락은 알바 끌기 차지 (조이스틱 · 카메라가 놓는다)
+            dragged = worker;
+            startPosition = worker.transform.position;
+            lastGround = startPosition;
+            worker.BeginDrag();
+        }
+
+        void CancelHold()
+        {
+            holdPointer = NoPointer;
+            holdWorker = null;
+            holdTime = 0f;
+            if (ring != null) ring.gameObject.SetActive(false);
+        }
+
+        /// <summary>알바 머리 위 화면 위치에 채워지는 링 (처음 쓸 때 만든다 — 텍스처는 코드로 그린 고리).</summary>
+        void ShowRing(StaffWorker worker, float progress)
+        {
+            if (ring == null)
+            {
+                var canvasGo = new GameObject("StaffHoldRing", typeof(Canvas));
+                canvasGo.transform.SetParent(transform, false);
+                var canvas = canvasGo.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 500;
+                var imageGo = new GameObject("Ring", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                imageGo.transform.SetParent(canvasGo.transform, false);
+                ring = imageGo.GetComponent<UnityEngine.UI.Image>();
+                ring.sprite = RingSprite();
+                ring.type = UnityEngine.UI.Image.Type.Filled;
+                ring.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+                ring.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+                ring.fillClockwise = true;
+                ring.raycastTarget = false;
+                ring.color = new Color(1f, 0.85f, 0.2f, 0.95f);
+            }
+            var screen = Camera.main.WorldToScreenPoint(worker.transform.position + Vector3.up * 2.4f);
+            var rect = ring.rectTransform;
+            rect.position = screen;
+            var size = RingSizePx * Screen.height / 1920f;
+            rect.sizeDelta = new Vector2(size, size);
+            ring.fillAmount = Mathf.Clamp01(progress);
+            ring.gameObject.SetActive(true);
+        }
+
+        static Sprite RingSprite()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "StaffHoldRing", wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[size * size];
+            var center = (size - 1) * 0.5f;
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var d = Vector2.Distance(new Vector2(x, y), new Vector2(center, center)) / center; // 0 가운데 · 1 가장자리
+                    var a = Mathf.Clamp01((1f - d) * size * 0.5f) * Mathf.Clamp01((d - 0.62f) * size * 0.5f); // 바깥 · 안쪽 가장자리를 1px 부드럽게
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
         }
 
         void TryBegin()
@@ -77,11 +176,12 @@ namespace APC.Controls
                     bestDistance = distance;
                 }
                 if (best == null) continue;
-                pointerId = pointer.Id;
-                dragged = best;
-                startPosition = best.transform.position;
-                lastGround = startPosition;
-                best.BeginDrag();
+                // 바로 잡지 않고 꾹 누르기 시작 (손가락은 아직 차지하지 않음)
+                holdPointer = pointer.Id;
+                holdWorker = best;
+                holdStart = pointer.Position;
+                holdTime = 0f;
+                ShowRing(best, 0f);
                 return;
             }
         }
@@ -109,6 +209,7 @@ namespace APC.Controls
             {
                 if (!role.HasValue) worker.DragTo(startPosition); // 작업 자리가 아니면 제자리로
                 worker.EndDrag(role);
+                if (role.HasValue) Assigned++;
             }
             dragged = null;
             pointerId = NoPointer;
@@ -157,8 +258,6 @@ namespace APC.Controls
                     return StaffRole.Pick;
                 case TruckPickupZone:
                     return StaffRole.Unload;
-                case BeltScanZone:
-                    return StaffRole.Scan;
                 default:
                     return null;
             }
