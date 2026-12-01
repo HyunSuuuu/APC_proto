@@ -13,7 +13,6 @@ namespace APC.Logistics
     /// 10원당 지폐 다발 1개로 보여 주되 **최대 40개**까지만 보이고, 넘으면 위에 `+금액`을 띄운다.
     /// 플레이어가 **이 존이 있는 상차장 모듈 칸 안에 들어서면** 멈추지 않아도 다발이 하나씩 플레이어에게 날아가고, 닿으면 달러 아이콘이
     /// HUD 저금통으로 날아가 도착할 때 **저금통**에 들어간다 (CashFlyEffect, 알바는 줍지 않음). 2026-11-19 반경 → 모듈 칸.
-    /// 먹을 돈이 있는 동안 모듈 외곽에 초록 글로우(TileGlow, 정적). 모듈이 없으면 존 바닥 타일(`tileSize`)로.
     /// 상차 존도 같은 모듈 안이라 상차하는 동안에도 돈이 들어온다 (2026-11-19 사용자 확정). 돈 때문에 벽을 반투명하게 하지는 않는다 (2026-11-19 삭제).
     /// 줍지 않은 돈은 사라지지 않는다 (다음 파트로 넘어감).
     /// </summary>
@@ -23,19 +22,13 @@ namespace APC.Logistics
         [SerializeField, Tooltip("지폐 다발 1개 (외형만)")] Transform bundlePrefab;
         [SerializeField, Tooltip("다발 0.65 × 0.18 × 0.36 (×1.3, 2026-11-19)에 맞춰 빈틈없이")] CargoGridLayout layout = new(4, 5, 0.66f, 0.185f, 0.37f);
         [SerializeField, Tooltip("다발이 최대 수를 넘으면 쌓인 총액을 보여 주는 글자 (없어도 됨)")] TMP_Text overflowLabel;
-        [Header("줍는 구역 · 글로우 (2026-11-19)")]
-        [SerializeField, Tooltip("켜면 이 존이 있는 모듈(SiteModule) 칸 전체가 줍는 구역 · 글로우 테두리")] bool useModuleArea = true;
+        [Header("줍는 구역 (2026-11-19)")]
+        [SerializeField, Tooltip("켜면 이 존이 있는 모듈(SiteModule) 칸 전체가 줍는 구역")] bool useModuleArea = true;
         [SerializeField, Tooltip("모듈이 없거나 끈 경우 줍는 바닥 타일 크기 (존 로컬 X × Z, m)")] Vector2 tileSize = new(2.4f, 2.9f);
-        [SerializeField, Min(0f), Tooltip("글로우 테두리를 구역 가장자리에서 안으로 들이는 거리 (m, 벽 밑에 묻히지 않게)")] float glowInset = 0.2f;
-        [SerializeField, Tooltip("테두리 글로우 재질 (M_CashGlow). 비우면 글로우 없음")] Material glowMaterial;
-        [SerializeField, Min(0f), Tooltip("글로우가 테두리 안쪽으로 퍼지는 폭 (m)")] float glowInner = 0.6f;
-        [SerializeField, Min(0f), Tooltip("글로우가 테두리 바깥쪽으로 퍼지는 폭 (m)")] float glowOuter = 0.15f;
-        [SerializeField, Min(0f), Tooltip("글로우 높이 (구역 기준, m). 바닥 아트 타일 윗면보다 위")] float glowHeight = 0.08f;
 
         readonly List<Transform> bundles = new();
         readonly Stack<Transform> spare = new();
         EconomyConfig economy;
-        GameObject glow;
         Transform area;     // 줍는 구역 기준 (모듈 루트 또는 이 존)
         Vector2 areaSize;   // 구역 로컬 X × Z
         int amount;
@@ -50,11 +43,6 @@ namespace APC.Logistics
             var module = useModuleArea ? GetComponentInParent<Site.SiteModule>() : null;
             area = module != null ? module.transform : transform;
             areaSize = module != null ? (Vector2)module.Size * module.CellSize : tileSize;
-            if (glowMaterial != null)
-            {
-                var glowSize = areaSize - Vector2.one * (glowInset * 2f);
-                glow = Visuals.TileGlow.Create(area, glowSize, glowInner, glowOuter, glowHeight, glowMaterial);
-            }
             RefreshOverflow();
         }
         /// <summary>출고 현금을 쌓는다. 보이는 다발 = min(최대 수, 올림(금액 ÷ 다발 금액)).</summary>
@@ -158,7 +146,6 @@ namespace APC.Logistics
 
         void RefreshOverflow()
         {
-            if (glow != null && glow.activeSelf != amount > 0) glow.SetActive(amount > 0);
             if (overflowLabel == null || economy == null) return;
             var overflow = amount > bundles.Count * economy.CashPerBundle && bundles.Count >= economy.CashMaxVisibleBundles;
             overflowLabel.gameObject.SetActive(overflow);

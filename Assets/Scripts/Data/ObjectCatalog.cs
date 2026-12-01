@@ -30,7 +30,7 @@ namespace APC.Data
         [Tooltip("저장 · 보관함 키. 바꾸면 세이브가 깨진다")] public string id;
         public string displayName;
         public ObjectKind kind;
-        [Tooltip("차지하는 1m 칸 수 (x = 가로, y = 앞뒤). 회전 0° 기준, 작업 자리 포함")] public Vector2Int size = Vector2Int.one;
+        [Tooltip("1m 칸 수 (x = 가로, y = 앞뒤). 회전 0° 기준, 작업 줄 포함 — 프리팹 원점 = 이 칸의 가운데. 배치 겹침은 작업 줄 뺀 몸체만 본다 (2026-12-01)")] public Vector2Int size = Vector2Int.one;
         [Tooltip("size.y 중 앞(로컬 −z) 몇 줄이 작업 자리인가 — 배치 화면에서 연한 색")] public int workRows;
         [Tooltip("놓을 수 있는 구역. 꾸미기는 All")] public ObjectZone zones = ObjectZone.All;
         [Tooltip("배치에서 뺄 수 없음 (옮기기 · 돌리기는 됨). 빠져 있으면 [적용] 불가")] public bool required;

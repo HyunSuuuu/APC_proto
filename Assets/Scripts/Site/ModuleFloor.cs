@@ -24,50 +24,65 @@ namespace APC.Site
             var art = transform.Find(ArtName);
             if (art == null) return;
             foreach (var r in art.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            CombineTiles(art);
+            Combine(art, ArtName, null, made);
+        }
+
+        readonly System.Collections.Generic.List<Mesh> made = new();
+
+        void OnDestroy()
+        {
+            foreach (var mesh in made) Destroy(mesh); // 런타임 메시는 GameObject와 함께 안 지워진다 (배경 다시 깔기 때 쌓임)
         }
 
         /// <summary>
-        /// 타일(머티리얼 하나짜리)을 머티리얼별로 한 메시로 합친다 (2026-11-26). TycoonTest 모듈 64개 = 타일 렌더러 약 3000개 → 배치 1000+.
-        /// 합친 메시는 FloorArt 자식(로컬 좌표)이라 모듈 재배치 · 팝 연출을 그대로 따라간다. 읽을 수 없는 메시(fbx Read/Write 꺼짐)는 그대로 둔다.
+        /// `root` 아래 머티리얼 하나짜리 메시를 머티리얼별로 한 메시로 합친다 (2026-11-26 바닥 타일, 2026-12-01 배경 장식). TycoonTest 모듈 64개 = 타일 렌더러 약 3000개 → 배치 1000+.
+        /// 합친 메시는 `root` 자식(로컬 좌표)이라 모듈 재배치 · 팝 연출을 그대로 따라간다. 읽을 수 없는 메시(fbx Read/Write 꺼짐)는 그대로 둔다.
+        /// `keepApart`가 참인 렌더러(벽 컷아웃 대상 등)는 그것끼리만 합치고, 합친 오브젝트 이름을 첫 원본 이름으로 둬 이름 검사(WallCutout)에 그대로 걸린다.
+        /// 만든 메시는 `made`에, 합친 렌더러 · 끈 원본은 `mergedOut` · `sourcesOut`에 담는다 (둘 다 생략 가능).
         /// </summary>
-        static void CombineTiles(Transform art)
+        public static void Combine(Transform root, string prefix, System.Func<Transform, bool> keepApart, System.Collections.Generic.List<Mesh> made,
+            System.Collections.Generic.List<Renderer> mergedOut = null, System.Collections.Generic.List<Renderer> sourcesOut = null)
         {
-            var groups = new System.Collections.Generic.Dictionary<Material, System.Collections.Generic.List<CombineInstance>>();
-            var sources = new System.Collections.Generic.Dictionary<Material, System.Collections.Generic.List<Renderer>>();
-            var toArt = art.worldToLocalMatrix;
-            foreach (var filter in art.GetComponentsInChildren<MeshFilter>())
+            var groups = new System.Collections.Generic.Dictionary<(Material, bool), System.Collections.Generic.List<CombineInstance>>();
+            var sources = new System.Collections.Generic.Dictionary<(Material, bool), System.Collections.Generic.List<Renderer>>();
+            var toRoot = root.worldToLocalMatrix;
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
             {
                 var mesh = filter.sharedMesh;
                 if (mesh == null || !mesh.isReadable || mesh.subMeshCount != 1 || !filter.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled) continue;
                 var material = renderer.sharedMaterial;
                 if (material == null) continue;
-                if (!groups.TryGetValue(material, out var list))
+                var key = (material, keepApart != null && keepApart(filter.transform));
+                if (!groups.TryGetValue(key, out var list))
                 {
-                    groups[material] = list = new();
-                    sources[material] = new();
+                    groups[key] = list = new();
+                    sources[key] = new();
                 }
-                list.Add(new CombineInstance { mesh = mesh, transform = toArt * filter.transform.localToWorldMatrix });
-                sources[material].Add(renderer);
+                list.Add(new CombineInstance { mesh = mesh, transform = toRoot * filter.transform.localToWorldMatrix });
+                sources[key].Add(renderer);
             }
             foreach (var pair in groups)
             {
                 if (pair.Value.Count < 2) continue;
-                var combined = new Mesh { name = $"{ArtName}_{pair.Key.name}" };
+                var first = sources[pair.Key][0];
+                var combined = new Mesh { name = pair.Key.Item2 ? first.name : $"{prefix}_{pair.Key.Item1.name}" };
                 var vertices = 0;
                 foreach (var instance in pair.Value) vertices += instance.mesh.vertexCount;
                 if (vertices > 65000) combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 combined.CombineMeshes(pair.Value.ToArray(), true, true);
-                var first = sources[pair.Key][0];
+                made?.Add(combined);
                 var go = new GameObject(combined.name);
                 go.layer = first.gameObject.layer;
-                go.transform.SetParent(art, false);
+                go.transform.SetParent(root, false);
+                if (pair.Key.Item2 && !keepApart(go.transform) && first.transform.parent != null) go.name = first.transform.parent.name; // 부모 이름으로 걸렸던 것
                 go.AddComponent<MeshFilter>().sharedMesh = combined;
                 var merged = go.AddComponent<MeshRenderer>();
-                merged.sharedMaterial = pair.Key;
-                merged.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                merged.sharedMaterial = pair.Key.Item1;
+                merged.shadowCastingMode = first.shadowCastingMode; // 바닥 타일은 Awake에서 이미 Off
                 merged.receiveShadows = first.receiveShadows;
                 foreach (var r in sources[pair.Key]) r.enabled = false;
+                mergedOut?.Add(merged);
+                sourcesOut?.AddRange(sources[pair.Key]);
             }
         }
 

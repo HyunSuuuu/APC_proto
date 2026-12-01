@@ -8,7 +8,7 @@ namespace APC.Site
 {
     /// <summary>
     /// 부지 바깥 벽 (M14-2). 열린 칸과 열리지 않은 칸 · 부지 밖 사이 변에만 1m 조각을 이어 붙여 세우고, 꼭짓점에 기둥을 둔다.
-    /// 카메라 쪽(앞) 변은 낮은 벽, 뒤쪽 변은 높은 벽. 하차 · 상차장 모듈의 주차장 쪽(모듈 로컬 −x) 변은 비운다 (트럭 출입).
+    /// 카메라 쪽(화면 왼쪽 아래 · 오른쪽 아래) 맨 바깥 변은 낮은 벽, 나머지는 높은 벽. 하차 · 상차장 모듈의 주차장 쪽(모듈 로컬 −x) 변은 비운다 (트럭 출입) — 양 끝 조각 1개씩만 높은 벽 (2026-12-01).
     /// 해금(SiteGrid.OnUnlocked)마다 다시 세운다 — 칸 사이 벽이 사라지고 새 바깥 테두리에 생긴다. 허물어지는 연출은 나중에.
     /// 충돌체는 없다 (걷는 범위는 SiteGrid.IsWalkable · 네비메시가 정함).
     /// </summary>
@@ -90,6 +90,7 @@ namespace APC.Site
             var cellSize = GameManager.Instance.Database.Site.CellSize;
             var pieces = Mathf.Max(1, Mathf.RoundToInt(cellSize / pieceLength));
             var pillars = new Dictionary<Vector2Int, (Vector3 position, bool high)>();
+            var backCorners = new HashSet<Vector2Int>(); // 북 · 서쪽 변(트럭 쪽 빈 변 포함)의 양 끝 — 이 자리 기둥은 컷아웃 제외
 
             foreach (var cell in grid.OpenedCells)
             {
@@ -98,16 +99,21 @@ namespace APC.Site
                 {
                     if (grid.IsCellOpen(cell + d)) continue;
                     var outward = (grid.CellCenter(cell + d) - center).normalized;
-                    if (IsTruckSide(grid.ModuleAt(cell), outward)) continue;
-
-                    var high = !IsBottomEdge(cell, d); // 맨 아래(남쪽) 바깥 벽만 낮은 벽 (2026-11-26, M22 — 옛 규칙: 카메라 쪽 = 낮은 벽)
-                    var prefab = high ? highWall : lowWall;
                     var middle = center + outward * (cellSize * 0.5f);
                     var along = new Vector3(-outward.z, 0f, outward.x);
+                    var ends = new[] { middle - along * (cellSize * 0.5f), middle + along * (cellSize * 0.5f) };
+                    if (d != Vector2Int.up && d != Vector2Int.right) // 카메라 반대쪽(북 · 서)을 보는 변
+                        foreach (var end in ends) backCorners.Add(PillarKey(end));
+                    // 트럭 쪽 변: 주차장 모델(가운데 10m)이 못 덮는 양 끝 조각만 높은 벽으로 메운다 (2026-12-01 사용자 — 틈이 보였음)
+                    var truck = IsTruckSide(grid.ModuleAt(cell), outward);
+
+                    var high = truck || !IsFrontEdge(cell, d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01)
+                    var prefab = high ? highWall : lowWall;
                     var yaw = Quaternion.LookRotation(outward);
-                    var office = windowPrefab != null && IsOffice(grid.ModuleAt(cell));
+                    var office = !truck && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
                     for (var i = 0; i < pieces; i++)
                     {
+                        if (truck && i != 0 && i != pieces - 1) continue;
                         // 사무실 바깥 벽: 조각 2개 자리마다 창문 하나 (windowStarts, 2026-11-19)
                         if (office && i + 1 < pieces && System.Array.IndexOf(windowStarts, i) >= 0)
                         {
@@ -119,33 +125,37 @@ namespace APC.Site
                         Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material);
                     }
 
-                    foreach (var end in new[] { middle - along * (cellSize * 0.5f), middle + along * (cellSize * 0.5f) })
+                    foreach (var end in ends)
                     {
-                        var key = new Vector2Int(Mathf.RoundToInt(end.x * 10f), Mathf.RoundToInt(end.z * 10f));
+                        var key = PillarKey(end);
                         pillars[key] = (end, high || (pillars.TryGetValue(key, out var old) && old.high));
                     }
                 }
             }
 
-            foreach (var pillar in pillars.Values)
+            foreach (var (key, pillar) in pillars)
             {
                 var prefab = pillar.high ? highPillar : lowPillar;
-                if (prefab != null) Place(prefab, pillar.position, Quaternion.identity);
+                // 북 · 서쪽 변에 붙은 기둥(남서 · 북동 모서리 포함)은 플레이어를 안 가림 → 컷아웃 제외 (2026-12-01 사용자)
+                if (prefab != null) Place(prefab, pillar.position, Quaternion.identity, material, !backCorners.Contains(key));
             }
         }
 
+        static Vector2Int PillarKey(Vector3 end) => new(Mathf.RoundToInt(end.x * 10f), Mathf.RoundToInt(end.z * 10f));
+
         /// <summary>
-        /// 남쪽(행 +1)을 보는 변이고, 그 열에서 더 아래 **부지 칸**(잠긴 칸 포함, SiteLayout 배치)이 없는가 = 부지 맨 아래 벽.
-        /// 열린 칸만 보면 아래 칸이 잠겨 있을 때 중간 벽이 낮은 벽이 된다 (2026-11-26 사용자 피드백: 하차장 열기 전 사무실 아래 벽).
+        /// 카메라 쪽 변(카메라 yaw −45° → 화면 왼쪽 아래 = 남쪽 행 +1, 오른쪽 아래 = 동쪽 열 +1)이고,
+        /// 그 방향으로 더 나가면 **부지 칸**(잠긴 칸 포함, SiteLayout 배치)이 없는가 = 부지 맨 앞 벽.
+        /// 열린 칸만 보면 앞 칸이 잠겨 있을 때 중간 벽이 낮은 벽이 된다 (2026-11-26 사용자 피드백: 하차장 열기 전 사무실 아래 벽).
         /// </summary>
-        static bool IsBottomEdge(Vector2Int cell, Vector2Int d)
+        static bool IsFrontEdge(Vector2Int cell, Vector2Int d)
         {
-            if (d != Vector2Int.up) return false; // 칸 좌표 y = 행, 행 +1 = 남쪽
+            if (d != Vector2Int.up && d != Vector2Int.right) return false; // 칸 좌표 y = 행(+1 = 남), x = 열(+1 = 동)
             foreach (var placement in GameManager.Instance.Database.Site.Modules)
             {
                 foreach (var other in Data.SiteLayout.GetCells(placement))
                 {
-                    if (other.x == cell.x && other.y > cell.y) return false;
+                    if (d == Vector2Int.up ? other.x == cell.x && other.y > cell.y : other.y == cell.y && other.x > cell.x) return false;
                 }
             }
             return true;
@@ -164,9 +174,10 @@ namespace APC.Site
 
         void Place(GameObject prefab, Vector3 position, Quaternion yaw) => Place(prefab, position, yaw, material);
 
-        void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial)
+        void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true)
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
+            if (!cutout) piece.name = "BackPillar"; // WallCutout은 이름(pillar_)으로 찾는다 — 바꿔서 스캔에서도 빠지게
             foreach (var r in piece.GetComponentsInChildren<Renderer>())
             {
                 if (pieceMaterial != null)
@@ -176,7 +187,7 @@ namespace APC.Site
                     r.sharedMaterials = shared;
                 }
                 fades[r] = new Fade { original = r.sharedMaterials };
-                Visuals.WallCutout.Adopt(r); // 바로 컷아웃 재질로 — 해금 프레임 스캔이 벽을 다시 찾지 않게 (2026-11-30)
+                if (cutout) Visuals.WallCutout.Adopt(r); // 바로 컷아웃 재질로 — 해금 프레임 스캔이 벽을 다시 찾지 않게 (2026-11-30)
             }
         }
 

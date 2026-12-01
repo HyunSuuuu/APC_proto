@@ -67,6 +67,7 @@ namespace APC.Visuals
 
         void LateUpdate()
         {
+            if (BlobShadow.Hidden) return; // 숨긴 동안은 굽지 않고 예약만 남긴다 — 켜면 남은 예약(최소 RebakeWindow)이 굽는다
             var now = Time.unscaledTime;
             var scan = scanFrame >= 0 && Time.frameCount >= scanFrame;
             var bake = scan;
@@ -126,8 +127,15 @@ namespace APC.Visuals
             if (any) Render(sun, bounds);
         }
 
+        /// <summary>그림자에서 뺄 오브젝트 (배치 화면에서 고른 것, 2026-12-01). 바꾼 뒤 `BakeNextFrame`.</summary>
+        public static Transform Excluded { get; set; }
+
         static bool IsCasting(Renderer r)
-            => r != null && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy && r.bounds.size.y >= MinHeight;
+            => r != null && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy && r.bounds.size.y >= MinHeight
+               && (Excluded == null || !r.transform.IsChildOf(Excluded));
+
+        /// <summary>다음 프레임에 한 번만 찾고 굽는다 (팝 · 2초 뒤 재굽기 없음 — 배치 화면 편집용, 2026-12-01).</summary>
+        public void BakeNextFrame() => scanFrame = Time.frameCount + 1;
 
         void Render(Light sun, Bounds casterBounds)
         {

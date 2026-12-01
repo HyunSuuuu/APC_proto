@@ -349,10 +349,7 @@ namespace APC.Debugging
             if (start != null && start.Running && GUILayout.Button("Skip start", buttonStyle)) start.Skip();
             // 임시: 고저차 모듈 사이 벽에 비비면 칸 밖으로 빠지는 문제(2026-11-19) — 가장 가까운 열린 칸 가운데로
             if (GUILayout.Button("Return to site", buttonStyle)) ReturnToSite(grid);
-            GUILayout.BeginHorizontal();
             if (GUILayout.Button(APC.Visuals.BlobShadow.Hidden ? "[Shadows off]" : "Shadows on", buttonStyle)) APC.Visuals.BlobShadow.SetHidden(!APC.Visuals.BlobShadow.Hidden);
-            if (GUILayout.Button(APC.Visuals.WallCutout.FineDither ? "[Dither fine]" : "Dither noise", buttonStyle)) APC.Visuals.WallCutout.FineDither = !APC.Visuals.WallCutout.FineDither;
-            GUILayout.EndHorizontal();
             // 시간대 조명 (DayLighting): 고정 시간대 · 파산 불 꺼짐 확인
             GUILayout.BeginHorizontal();
             string[] times = { "Auto", "AM", "PM", "Night" };
