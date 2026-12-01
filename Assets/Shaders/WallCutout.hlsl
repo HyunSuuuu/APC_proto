@@ -10,7 +10,7 @@
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
-float4 _WallCutoutParams;                   // y: 가장자리 폭(m), z: 대상보다 이만큼(m) 앞부터 버림
+float4 _WallCutoutParams;                   // x: 1 = 4x4 바이어 디더(촘촘), y: 가장자리 폭(m), z: 대상보다 이만큼(m) 앞부터 버림, w: 앞뒤 경계 디더 폭(m)
 
 void WallCutoutClip(float4 positionCS)
 {
@@ -38,13 +38,24 @@ void WallCutoutClip(float4 positionCS)
         // 축과 거의 나란한 면(옆 벽 · 기둥 옆면)은 평면 교점이 멀리 튀어 가리지 않는 면까지 지웠다 → 픽셀 자신의 앞뒤로 (2026-11-27)
         float facing = dot(axis, normal) * rsqrt(max(dot(normal, normal), 1e-12));
         float hit = abs(facing) > 0.25 ? dot(offset, normal) / dot(axis, normal) : along;
-        if (hit > -_WallCutoutParams.z) continue; // 대상보다 뒤에 있는 면은 그대로
+        // 대상보다 뒤에 있는 면은 그대로. 앞뒤 경계도 w(m)만큼 디더로 이어 준다 — 끊으면 대상 옆 기둥이 경계를 넘는 순간 통째로 사라졌다 (2026-11-30)
+        float depth = saturate((-_WallCutoutParams.z - hit) / max(_WallCutoutParams.w, 1e-4));
+        if (depth <= 0) continue;
 
         float distance = length(offset - axis * along);
-        inside = max(inside, saturate((center.w - distance) / max(_WallCutoutParams.y, 1e-4)));
+        inside = max(inside, depth * saturate((center.w - distance) / max(_WallCutoutParams.y, 1e-4)));
     }
     // 가장자리는 디더로 점점 비운다 (inside 1 = 전부 버림, 0 = 전부 남김)
-    clip(InterleavedGradientNoise(positionCS.xy, 0) - inside);
+    // x 1 = 4x4 바이어: 규칙적이라 노이즈보다 빈칸이 고르게 촘촘하다 (2026-11-30)
+    float threshold;
+    if (_WallCutoutParams.x > 0.5)
+    {
+        uint2 p = uint2(positionCS.xy) & 3;
+        const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+        threshold = (bayer[p.y * 4 + p.x] + 0.5) / 16.0;
+    }
+    else threshold = InterleavedGradientNoise(positionCS.xy, 0);
+    clip(threshold - inside);
 }
 
 #if defined(WALL_CUTOUT_FORWARD)

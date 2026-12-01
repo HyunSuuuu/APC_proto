@@ -191,6 +191,7 @@ namespace APC.Visuals
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
+                renderer.enabled = !BlobShadow.Hidden;
             }
             overlay.SetPositionAndRotation(new Vector3(ground.center.x, FloorHeight, ground.center.z), Quaternion.Euler(90f, 0f, 0f));
             overlay.localScale = new Vector3(ground.size.x, ground.size.z, 1f);

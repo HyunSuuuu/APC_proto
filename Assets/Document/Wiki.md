@@ -1694,7 +1694,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **스트레스 도망** (M27-3): `ReportRunaway()`(StaffWorker) → 그날 `dayStressRunaways` → 영수증 `StressRunaways`, 벌금 · 딱지는 탈주와 같음.
 
-- **파산** (M26-6): `Misses`가 `bankruptMisses`(3)이면 밀린 금액만큼 재화 음수 · 알바 모두 `Quit` · 방향광 · 주변광 × `bankruptLight`(0.3). 파산 중엔 공과금 청구 없음. `Wallet.Cash` ≥ 0이 되면(구독) 불 복구. `Bankrupt` · `Arrears`.
+- **파산** (M26-6): `Misses`가 `bankruptMisses`(3)이면 밀린 금액만큼 재화 음수 · 알바 모두 `Quit` · 불 꺼짐은 `DayLighting`이 `Bankrupt`를 보고 실내만 한 번에 (2026-11-30 옮김, `SetBankrupt`는 상태만 · 디버그 public). 파산 중엔 공과금 청구 없음. `Wallet.Cash` ≥ 0이 되면(구독) 불 복구. `Bankrupt` · `Arrears`.
 
 - **튜토리얼 파트** (2026-11-20): `BeginTutorialPart()`(파트 0 → 1, `Tutorial`, 시계 안 흐름) · `ShiftTutorial()`(1 → 2 + `OnShift`). 1파트 `EndPart()` = 교대만, 2파트 `EndPart()` = 튜토리얼 영수증(`Day` · 공과금에 안 셈) → [확인] → 1일 오전. `TutorialBoxes` 5(`임시`), 정적 `TutorialPhase`.
 
@@ -2537,9 +2537,26 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **바뀜 (2026-11-27)**: ① 구멍 대상 [2..7] = 켜진 해금 발판(`ExpansionPad`, `InteractionZone.Active`에서 매 프레임) 위 `padHeight` 0.3m · `padRadius` 1.6m `임시` — 벽이 발판을 가려 진행이 막히던 것(어떻게 할지는 나중에 정함). ② fbx 내장 재질(M22 `Shader Graphs/PhysicalMaterial3DsMax`, `_BASE_COLOR_MAP` = 팔레트)도 바꾼다 — `M_WallCutout` 사본에 `_BaseMap` · `_BaseColor`만 옮김. 하차 · 상차 주차장 `pillar_L` · `truck_parking1` · `truck_exit`가 안 뚫리던 것. ④ [1] = 플레이어 발(발밑 + `feetHeight` 0.15m, `feetRadius` 0.9m) — 몸 가운데(1m) 기준으론 발 높이의 낮은 면(기둥 밑단 윗면)이 '뒤'로 판정돼 안 지워지던 것. ③ hlsl: 원기둥 축과 거의 나란한 면(정규화 `|facing|` ≤ 0.25)은 평면 교점 대신 픽셀 자신의 앞뒤(`along`)로 판정 — 옆 벽 · 기둥 옆면이 가리지 않는데도 지워지던 것.
 
+- **바뀜 (2026-11-30, 기둥이 한 번에 뚝 사라짐)**: 앞뒤 판정(`hit > -depthBias`)이 딱 끊겨 플레이어 바로 옆 기둥(이미 반지름 안)이 경계를 넘는 순간 통째로 사라졌음 → `depthSoftness`(기본 0.8m, `_WallCutoutParams.w`)만큼 앞뒤 경계도 디더로 이어 줌. 구멍 세기 = 앞뒤 값 × 반지름 값.
+
 - **주의**: `SiteWalls` 반투명(`WallFadeConfig.enabled`)과 같이 켜면 같은 재질을 둘이 바꿔 충돌 — 하나만 켠다. 해금 · 레벨업 신호 없이 구조물을 새로 만드는 코드를 추가하면 그 벽에는 구멍이 안 난다 → 그 코드에서도 신호를 내거나 여기 구독을 더한다.
 
 - **해금 → 사무실 타일 구매 · 직접 배치로 바뀔 때 (예정, 2026-11-20 사용자)**: ① 권장 — 배치 순간 기존 `SiteGrid` 이벤트를 낸다(새 칸 `OnUnlocked`, 옮김 `OnMoved`). `SiteWalls` · `SiteUnlocker`도 같은 이벤트를 구독하므로 WallCutout은 고칠 것 없음. ② 새 이벤트(예: `OnTilePlaced`)를 만들면 `WallCutout.Start`에 `grid.OnTilePlaced.Subscribe(_ => dirty = true).AddTo(this);` 한 줄 추가(+ `SiteWalls` · `SiteUnlocker`에도). 신호는 배치 연출이 끝나 구조물이 **다 생긴 뒤** 낸다 — 벽 찾기는 신호가 온 프레임 끝에 한 번만 돈다. 드래그 미리보기(고스트)는 훑지 않아 구멍이 안 남(의도). 훑는 시간 · 바꾼 렌더러 수를 정적 `LastScanMs` · `MaxScanMs` · `ScanCount` · `TotalScanMs` · `SwappedCount`로 남김 → `PerformanceHUD`가 표시. 예전 0.5초 방식은 실기기 비교(1회 12.7ms, GC의 절반) 뒤 지움.
+
+
+
+#### DayLighting (2026-11-30)
+
+[Visuals/DayLighting.cs](../Scripts/Visuals/DayLighting.cs) · 셰이더 `Shaders/DayTint.shader`(`Hidden/APC/DayTint`) · 재질 `Settings/M_DayTint` (렌더러 Full Screen Pass 피처 `DayTint`)
+
+- **역할**: 시간대 조명 — 건물(열린 칸) 밖은 파트(오전 · 오후 · 새벽) 색, 안은 늘 낮. 파산이면 안만 어둡게. 새벽엔 하차 · 상차장 문 밖으로 실내 빛이 샌다 (2026-12-01).
+
+- **동작**: 방향광 · 주변광은 건드리지 않는다. `SiteGrid.OpenedCells`로 칸 마스크(R8, 칸 1개 = 텍셀 1개, 둘레 여백 0, 점 샘플링)를 만들어 전역 `_DayInteriorMask` · `_DayInteriorMaskST`, 해금(`OnUnlocked`) 때 다시. 매 프레임 `_DayExteriorShade` · `_DayInteriorShade`(= 1 − 색) — 실외는 `transitionSeconds`(4초) 동안 `MoveTowards`, 실내 파산(`BankruptLight` 0.3)은 페이드 없이 한 번에. 후처리가 깊이로 월드 위치를 되돌려 마스크 안이면 실내, 밖(하늘 포함)이면 실외를 곱한다.
+  - **문 빛** (2026-12-01): 새벽 정도 `night`(실외와 같은 속도로 0 ↔ 1) × 실내 밝기 → `_DoorLightStrength`. 0보다 크면 매 프레임 `InboundBay.All` · `OutboundBay.All`마다 문 자리(베이 칸 가운데에서 `ParkPoint` 바깥 방향으로 반 칸 = 주차장 쪽 칸 경계, 옆 위치는 주차 줄)를 `_DoorLights`(최대 8) · `_DoorLightShape`로. 후처리가 픽셀마다 문 안쪽 가상 광원(문 안 8m · 높이 13m `임시`)에서 그 점까지 선이 문 구멍(셔터 `truck_exit` 크기 = 반폭 2.6 · 높이 5.74m)을 지나는지 보고, 지나면 그 픽셀에 **실내(낮) 색**을 곱한다 — 툰 빛기둥, 경계 1픽셀만 부드럽게, 2단(문 가까이 낮 색 그대로 · 멀리 밤과 반쯤 섞음). 끝(문 위쪽 경계 쪽 35% `임시`)은 제곱 감쇠로 흐리게 사라진다 — 옆 경계만 또렷. 바닥 빛은 문에서 약 6.3m (= 거리 × 문 높이 / (광원 높이 − 문 높이)). 빛을 더하지 않고 곱하는 색만 바꾸므로 모바일(HDR 꺼짐)에서도 그대로.
+
+- **연결**: `PartService.Awake`가 씬에 없으면 붙인다. 디버그 Site 줄 `Auto/AM/PM/Night`(`ForcePart`) · `Bankrupt`.
+
+- **주의**: 전역 값이 0이면 후처리는 아무것도 안 바꾼다(DayLighting 없는 씬). 벽은 경계에 걸쳐 있어 바깥 면 = 실외 색, 안쪽 면 = 실내 색. 하차 · 상차장 모듈도 열린 칸이라 실내.
 
 
 
@@ -2552,6 +2569,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 정적 `Attach(대상, 지름)` — 자식 `BlobShadow` 쿼드(내장 Quad, 바닥에 눕힘, 발 위 0.14m — 바닥 타일 윗면 0.117 위)를 만들거나 지름만 바꾼다. 셰이더는 곱하기 합성 + UV 가운데에서 멀수록 옅게(텍스처 없음), SRP Batcher.
 
 - **연결**: `PlayerSetup.Start`(1.1m), `StaffWorker.SetRole`(1.1m, 지게차 2.4m), `PlayerSetup.ToolShadow`(도구 구루마 · 롤테이너 — 플레이어 자식 `ToolShadow`, 도구 발자국 × 1.5 타원, 도구 없으면 끔, 2026-11-27). 겹이름 `Attach(대상, 이름, 가로·세로 지름, 로컬 중심)`. 도구 아래가 아니라 플레이어 자식인 이유: `ToolRenderers`(PlayerMover 벽 거리)에 섞이지 않게.
+
+- **디버그** (2026-11-30): `SetHidden(bool)` — 블롭 · 구운 그림자(`M_BakedShadow`) 렌더러를 모두 끄고 켠다. 새로 붙는 그림자도 `Hidden`을 따른다. DebugMenu Site 줄 `Shadows`. 같은 줄 `Dither` = `WallCutout.FineDither`(4x4 바이어 디더 ↔ 노이즈, `_WallCutoutParams.x`).
 
 - **주의**: 그림자 하나 = 드로 하나. GPU 인스턴싱(`Graphics.RenderMeshInstanced` · 재질 인스턴싱)으로는 이 프로젝트에서 그려지지 않아 뺐다(원인 미확인). 트럭(움직임)은 그림자가 없다. 정적 물체는 `BakedShadows`.
 

@@ -45,7 +45,11 @@ namespace APC.Visuals
         [SerializeField, Tooltip("구멍 중심 높이 (발밑에서 m)")] float height = 1f;
         [SerializeField, Tooltip("발 구멍 중심 높이 (발밑에서 m). 몸 가운데 기준으론 발 높이의 낮은 면(기둥 밑단 윗면)이 '뒤'로 판정돼 안 지워져서 하나 더 둔다 (2026-11-27)")] float feetHeight = 0.15f;
         [SerializeField, Min(0f), Tooltip("발 구멍 반지름 (m)")] float feetRadius = 0.9f;
+        /// <summary>true = 4x4 바이어 디더(규칙적 · 촘촘), false = 노이즈 디더 (2026-11-30 임시, 디버그 토글)</summary>
+        public static bool FineDither = false;
+        [SerializeField, Tooltip("시작 때 바이어 디더(촘촘) 사용")] bool fineDither;
         [SerializeField, Min(0f), Tooltip("플레이어보다 이만큼(m) 카메라 쪽에 있는 벽부터 뚫는다")] float depthBias = 0.3f;
+        [SerializeField, Min(0f), Tooltip("앞뒤 경계 디더 폭 (m). 카메라 쪽으로 이만큼 갈수록 점점 비운다 — 플레이어 옆 기둥이 한 번에 뚝 사라지지 않게 (2026-11-30 임시)")] float depthSoftness = 0.8f;
         [SerializeField, Min(0f), Tooltip("해금 발판(ExpansionPad) 구멍 반지름 (m). 0이면 발판은 뚫지 않는다 (2026-11-27 임시 — 발판을 벽이 가림)")] float padRadius = 1.6f;
         [SerializeField, Tooltip("해금 발판 구멍 중심 높이 (발판에서 m)")] float padHeight = 0.3f;
 
@@ -94,6 +98,7 @@ namespace APC.Visuals
 
         void Start()
         {
+            if (fineDither) FineDither = true;
             // 구조물은 해금(벽 다시 세움 · 모듈) · 모듈 이동 · 레벨업(공사 울타리) 때만 생긴다 — 모두 그 프레임 안에서 만들어지므로 LateUpdate에서 찾으면 된다
             var grid = SiteGrid.Instance;
             if (grid != null)
@@ -124,7 +129,7 @@ namespace APC.Visuals
             }
             Shader.SetGlobalVectorArray(CentersId, centers);
             Shader.SetGlobalFloat(CountId, count);
-            Shader.SetGlobalVector(ParamsId, new Vector4(0f, softness, depthBias, 0f));
+            Shader.SetGlobalVector(ParamsId, new Vector4(FineDither ? 1f : 0f, softness, depthBias, depthSoftness));
 
             // 예전엔 0.5초마다 훑었다 — 실기기 TycoonTest에서 1회 12.7ms · GC 절반이라 바꿈 (2026-11-20)
             if (!dirty || cutoutMaterial == null) return;
