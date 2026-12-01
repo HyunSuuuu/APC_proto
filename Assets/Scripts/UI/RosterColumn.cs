@@ -1,15 +1,17 @@
 using APC.Data;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace APC.UI
 {
     /// <summary>
-    /// 배치 탭(알바 명부)의 직군 칸 1개 (GDD 11.3): 하차 · 보관 · 상차 · 반품 · 지게차. 둥근 상자 안에 제목 `하차 (2)` + 그 직군 알바 줄(RosterCard).
-    /// 열리지 않은 직군(반품 · 지게차, 그 구역 전)은 어둡게 · `잠김`.
+    /// 배치 탭(알바 명부)의 직군 · 보관함 칸 1개. 클릭 또는 드롭으로 알바를 배치한다.
+    /// 열리지 않은 직군(지게차 등)은 어둡게 · `잠김`.
     /// </summary>
-    public sealed class RosterColumn : MonoBehaviour
+    public sealed class RosterColumn : MonoBehaviour, IPointerClickHandler
     {
+        [SerializeField] bool isReserve;
         [SerializeField] StaffRole role;
         [SerializeField, Tooltip("칸 제목 (`하차 (2)`)")] TMP_Text titleLabel;
         [SerializeField] string displayName;
@@ -17,17 +19,23 @@ namespace APC.UI
 
         Color? baseColor;
 
+        public bool IsReserve => isReserve;
         public StaffRole Role => role;
         public RectTransform Content => content;
 
         public void SetCount(int count, bool open = true)
         {
-            if (titleLabel != null) titleLabel.text = open ? $"{displayName} <color=#8C6747>({count})</color>" : $"{displayName} <size=70%>(잠김)</size>";
+            if (isReserve) open = true;
+            var title = isReserve ? (string.IsNullOrEmpty(displayName) ? "알바 보관함" : displayName) : displayName;
+            if (titleLabel != null) titleLabel.text = open ? $"{title} <color=#8C6747>({count})</color>" : $"{title} <size=70%>(잠김)</size>";
             if (TryGetComponent<UnityEngine.UI.Graphic>(out var background))
             {
+                background.raycastTarget = true;
                 baseColor ??= background.color;
                 background.color = open ? baseColor.Value : baseColor.Value * new Color(0.85f, 0.85f, 0.85f);
             }
         }
+
+        public void OnPointerClick(PointerEventData eventData) => GetComponentInParent<RosterPanel>()?.SelectColumn(this);
     }
 }

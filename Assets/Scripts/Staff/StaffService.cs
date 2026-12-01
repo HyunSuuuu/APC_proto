@@ -102,21 +102,54 @@ namespace APC.Staff
             if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
         }
 
-        /// <summary>파트가 바뀌면: 그 파트 근무가 아닌 알바는 퇴근, 근무인 알바는 출근 (M26-2). 파트 0(사무실 전)은 모두 근무.</summary>
+        /// <summary>파트가 바뀌면: 그 파트 직무(null이면 보관함/퇴근)로 전환한다. 파트 0(사무실 전)은 모두 근무.</summary>
         void ApplyDuty(int part)
         {
-            foreach (var worker in workers) SetDuty(worker, worker.WorksPart(part));
-            workersChanged.OnNext(Unit.Default); // 명부 '퇴근' 표시
+            foreach (var worker in workers)
+            {
+                if (part <= 0)
+                {
+                    SetDuty(worker, true);
+                    continue;
+                }
+                var role = worker.GetRoleForPart(part);
+                if (role == null) SetDuty(worker, false);
+                else
+                {
+                    worker.ApplyRole(role.Value);
+                    SetDuty(worker, true);
+                }
+            }
+            workersChanged.OnNext(Unit.Default); // 명부 상태 갱신
         }
 
-        /// <summary>근무 파트 토글 (명부 카드, M26-2). 지금 파트를 바꾸면 바로 출근 · 퇴근.</summary>
+        /// <summary>명부에서 특정 파트(1~3)의 직무(또는 null = 보관함)를 변경한다.</summary>
+        public bool AssignRole(StaffWorker worker, int part, StaffRole? role)
+        {
+            if (worker == null || worker.Fired || part < 1 || part > PartService.PartsPerDay) return false;
+            if (role != null && !IsRoleOpen(role.Value)) return false;
+            if (role == StaffRole.Forklift && worker.GetRoleForPart(part) != StaffRole.Forklift && !HasFreeForkliftForPart(part)) return false;
+
+            worker.SetRoleForPart(part, role);
+            var currentPart = PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
+            if (part == currentPart || (currentPart <= 0 && part == 1))
+            {
+                if (role == null) SetDuty(worker, false);
+                else
+                {
+                    worker.ApplyRole(role.Value);
+                    SetDuty(worker, true);
+                }
+            }
+            workersChanged.OnNext(Unit.Default);
+            return true;
+        }
+
+        /// <summary>근무 파트 토글 (레거시 호환).</summary>
         public void SetShift(StaffWorker worker, int part, bool on)
         {
             if (worker == null || part < 1 || part > PartService.PartsPerDay) return;
-            var bit = 1 << (part - 1);
-            worker.Shifts = on ? worker.Shifts | bit : worker.Shifts & ~bit;
-            if (PartService.Instance != null) SetDuty(worker, worker.WorksPart(PartService.Instance.Part.CurrentValue));
-            workersChanged.OnNext(Unit.Default);
+            AssignRole(worker, part, on ? worker.Role : null);
         }
 
         void SetDuty(StaffWorker worker, bool onDuty)
@@ -192,12 +225,11 @@ namespace APC.Staff
         {
             if (candidate.Hired) return HireBlock.Hired;
             if (workers.Count >= MaxStaff) return HireBlock.MaxStaff;
-            if (candidate.Role == StaffRole.Forklift && !HasFreeForklift) return HireBlock.NoForklift; // 지게차 대수만큼 (M28-5)
             return GameManager.Instance.Wallet.Cash.CurrentValue < GetHireCost(candidate) ? HireBlock.Cash : HireBlock.None;
         }
 
         /// <summary>
-        /// 후보를 고용한다: 고용금(지갑) → 후보 직무로 사무실 생성 지점에 생성. 실패하면 이유를 돌려준다.
+        /// 후보를 고용한다: 고용금(지갑) → 초기 직무 없이 알바 보관함(전 파트 미배치)으로 들어간다.
         /// </summary>
         public bool TryHire(StaffCandidate candidate, out HireBlock block)
         {
@@ -205,7 +237,7 @@ namespace APC.Staff
             if (block != HireBlock.None) return false;
 
             var gm = GameManager.Instance;
-            var worker = Spawn(candidate.Role, candidate.Stats, candidate.Costume);
+            var worker = Spawn(candidate.Role, candidate.Stats, candidate.Costume, startInReserve: true);
             if (worker == null) return false;
 
             gm.Wallet.TrySpend(GetHireCost(candidate));
@@ -226,12 +258,34 @@ namespace APC.Staff
         /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>
         public bool HasFreeForklift => SiteExpansion.Instance == null || CountRole(StaffRole.Forklift) < SiteExpansion.Instance.Forklifts;
 
+        public bool HasFreeForkliftForPart(int part) => SiteExpansion.Instance == null || CountRoleForPart(StaffRole.Forklift, part) < SiteExpansion.Instance.Forklifts;
+
         public int CountRole(StaffRole role)
         {
             var n = 0;
             foreach (var worker in workers)
             {
                 if (worker.Role == role) n++;
+            }
+            return n;
+        }
+
+        public int CountRoleForPart(StaffRole role, int part)
+        {
+            var n = 0;
+            foreach (var worker in workers)
+            {
+                if (worker.GetRoleForPart(part) == role) n++;
+            }
+            return n;
+        }
+
+        public int CountReserveForPart(int part)
+        {
+            var n = 0;
+            foreach (var worker in workers)
+            {
+                if (worker.GetRoleForPart(part) == null) n++;
             }
             return n;
         }
@@ -251,8 +305,10 @@ namespace APC.Staff
             return Spawn(role, rules.RollStats(), rules.RollCostume());
         }
 
-        /// <summary>사무실 생성 지점(PC 책상 건너편)에 알바 1명을 만든다. 근처에 걸을 수 있는 A* 격자 칸이 없으면 null (2026-11-26, 예전 네비메시).</summary>
-        public StaffWorker Spawn(StaffRole role, StaffStats stats, bool costume)
+        public StaffWorker Spawn(StaffRole role, StaffStats stats, bool costume) => Spawn(role, stats, costume, false);
+
+        /// <summary>사무실 생성 지점(PC 책상 건너편)에 알바 1명을 만든다. startInReserve=true면 보관함(전 파트 미배치 · 비활성) 상태로 시작.</summary>
+        public StaffWorker Spawn(StaffRole role, StaffStats stats, bool costume, bool startInReserve)
         {
             var spawn = StaffSpawnPoint.Current;
             var position = spawn != null ? spawn.transform.position : transform.position;
@@ -268,10 +324,23 @@ namespace APC.Staff
             worker.name = $"Staff_{worker.Number}";
             worker.Setup(role, stats, costume);
             worker.PartShare = CurrentPartShare();
-            var parts = PartService.Instance;
-            if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial) worker.Shifts = 1 << (parts.Part.CurrentValue - 1); // 고용한 파트만 근무 (M26-2, 명부에서 더 켬)
+            if (startInReserve)
+            {
+                for (var p = 1; p <= PartService.PartsPerDay; p++) worker.SetRoleForPart(p, null);
+                worker.SetOffDuty(true);
+                worker.gameObject.SetActive(false);
+            }
+            else
+            {
+                var parts = PartService.Instance;
+                if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial)
+                {
+                    var cur = parts.Part.CurrentValue;
+                    for (var p = 1; p <= PartService.PartsPerDay; p++) worker.SetRoleForPart(p, p == cur ? role : null);
+                }
+            }
             workers.Add(worker);
-            FacilityPop.Play(worker.transform);
+            if (!startInReserve) FacilityPop.Play(worker.transform);
             workersChanged.OnNext(Unit.Default);
             return worker;
         }
@@ -286,12 +355,12 @@ namespace APC.Staff
         public int GetDayWage(StaffWorker worker)
             => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
 
-        /// <summary>파트가 끝날 때 (PartService): 근무 중인 알바는 이 파트 몫을 오늘 근무에 더한다.</summary>
+        /// <summary>파트가 끝날 때 (PartService): 보관함 알바 포함 모든 고용 알바의 시급 몫을 더한다.</summary>
         public void CountPartWorked()
         {
             foreach (var worker in workers)
             {
-                if (!worker.OffDuty) worker.DayShare += worker.PartShare;
+                if (!worker.Fired) worker.DayShare += worker.PartShare;
                 worker.PartShare = 1f;
             }
         }

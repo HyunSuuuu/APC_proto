@@ -62,6 +62,7 @@ namespace APC.Core
             public int shifts;
             public float dayShare;
             public float stress;
+            public int[] partRoles;
         }
 
         [Serializable]
@@ -236,7 +237,9 @@ namespace APC.Core
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress });
+                var pr = new int[3];
+                for (var p = 1; p <= 3; p++) pr[p - 1] = w.GetRoleForPart(p) is { } r ? (int)r : -1;
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = pr });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -261,7 +264,7 @@ namespace APC.Core
             foreach (var s in data.staff)
             {
                 var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
-                if (worker != null) worker.RestoreState(s.shifts, s.dayShare, s.stress, part);
+                if (worker != null) worker.RestoreState(s.shifts, s.dayShare, s.stress, part, s.partRoles);
             }
         }
 

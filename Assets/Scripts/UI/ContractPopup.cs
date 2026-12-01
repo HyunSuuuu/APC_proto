@@ -349,7 +349,7 @@ namespace APC.UI
             maskRestore = DOVirtual.DelayedCall(duration, RestoreShuffleMasks).SetUpdate(true).SetLink(gameObject);
 
             Shuffle(paperFront, duration);
-            if (portrait) Shuffle((RectTransform)stampArea.transform, duration); // 세로: 도장 받침도 앞 종이와 같이 흔들림
+            if (stampArea != null && stampArea.activeInHierarchy) Shuffle((RectTransform)stampArea.transform, duration); // 가로 · 세로 모두 도장 패널도 앞 종이와 같이 흔들림
             paperBack1.DOKill(true);
             paperBack1.DOPunchRotation(new Vector3(0, 0, 0.9f), duration, 4).SetUpdate(true);
             paperBack2.DOKill(true);
@@ -392,17 +392,18 @@ namespace APC.UI
 
         readonly System.Collections.Generic.HashSet<GameObject> stencilShapes = new(); // 마스크 모양용으로 붙인 Image가 있는 오브젝트
 
-        /// <summary>들림(-1.2° · 위 8) → 흔들림(0.8° · 아래 3) → OutBack 착지. 위치는 (·, 0) 기준.</summary>
+        /// <summary>들림(-1.2° · 위 8) → 흔들림(0.8° · 아래 3) → OutBack 착지. 원래 Y 기준.</summary>
         static void Shuffle(RectTransform target, float duration)
         {
             target.DOKill(true);
+            var baseY = target.anchoredPosition.y;
             DOTween.Sequence().SetTarget(target).SetUpdate(true)
                 .Append(target.DOLocalRotate(new Vector3(0, 0, -1.2f), duration * 0.3f).SetEase(Ease.OutQuad))
-                .Join(target.DOAnchorPosY(8f, duration * 0.3f).SetEase(Ease.OutQuad))
+                .Join(target.DOAnchorPosY(baseY + 8f, duration * 0.3f).SetEase(Ease.OutQuad))
                 .Append(target.DOLocalRotate(new Vector3(0, 0, 0.8f), duration * 0.35f).SetEase(Ease.InOutQuad))
-                .Join(target.DOAnchorPosY(-3f, duration * 0.35f).SetEase(Ease.InOutQuad))
+                .Join(target.DOAnchorPosY(baseY - 3f, duration * 0.35f).SetEase(Ease.InOutQuad))
                 .Append(target.DOLocalRotate(Vector3.zero, duration * 0.35f).SetEase(Ease.OutBack, 2f))
-                .Join(target.DOAnchorPosY(0f, duration * 0.35f).SetEase(Ease.OutBack, 2f));
+                .Join(target.DOAnchorPosY(baseY, duration * 0.35f).SetEase(Ease.OutBack, 2f));
         }
     }
 }

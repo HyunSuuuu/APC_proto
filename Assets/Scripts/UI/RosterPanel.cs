@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using APC.Core;
+using APC.Data;
 using APC.Staff;
 using R3;
 using TMPro;
@@ -17,9 +18,14 @@ namespace APC.UI
     /// </summary>
     public sealed class RosterPanel : MonoBehaviour
     {
-        [SerializeField, Tooltip("직군 칸 (하차 · 보관 · 상차 · 반품 · 지게차)")] RosterColumn[] columns;
+        [SerializeField, Tooltip("보관함 · 직군 칸")] RosterColumn[] columns;
         [SerializeField, Tooltip("카드 템플릿 (가로 · 세로 화면이 각자 다른 모양으로 씬에 둔다)")] RosterCard cardTemplate;
         [SerializeField, Tooltip("알바 n/최대")] TMP_Text headerLabel;
+
+        [Header("파트 탭 (오전 · 오후 · 새벽)")]
+        [SerializeField] Button[] partButtons;
+        [SerializeField] Color partOnColor = new(0.31f, 0.62f, 0.45f);
+        [SerializeField] Color partOffColor = new(0.93f, 0.88f, 0.80f);
 
         [Header("해고 확인")]
         [SerializeField] GameObject confirm;
@@ -29,13 +35,24 @@ namespace APC.UI
 
         readonly List<RosterCard> cards = new();
         StaffWorker pendingFire;
+        StaffWorker selectedWorker;
+        int selectedPart = 1;
 
         void Awake()
         {
+            if (headerLabel != null) headerLabel.gameObject.SetActive(false);
             cardTemplate.gameObject.SetActive(false);
             confirm.SetActive(false);
             confirmButton.onClick.AddListener(ConfirmFire);
             cancelButton.onClick.AddListener(CloseConfirm);
+            if (partButtons != null)
+            {
+                for (var i = 0; i < partButtons.Length; i++)
+                {
+                    var part = i + 1;
+                    if (partButtons[i] != null) partButtons[i].onClick.AddListener(() => SelectPart(part));
+                }
+            }
         }
 
         void Start()
@@ -43,9 +60,63 @@ namespace APC.UI
             if (StaffService.Instance != null) StaffService.Instance.OnWorkersChanged.Subscribe(_ => Refresh()).AddTo(this);
         }
 
-        void OnEnable() => Refresh();
+        void OnEnable()
+        {
+            var cur = Economy.PartService.Instance != null ? Economy.PartService.Instance.Part.CurrentValue : 1;
+            selectedPart = cur >= 1 && cur <= 3 ? cur : 1;
+            selectedWorker = null;
+            Refresh();
+        }
 
-        void OnDisable() => CloseConfirm();
+        void OnDisable()
+        {
+            selectedWorker = null;
+            CloseConfirm();
+        }
+
+        void SelectPart(int part)
+        {
+            if (selectedPart == part) return;
+            selectedPart = part;
+            selectedWorker = null;
+            Refresh();
+        }
+
+        internal void SelectCard(RosterCard card, bool forceSelect = false)
+        {
+            if (card == null || card.Worker == null) return;
+            selectedWorker = !forceSelect && selectedWorker == card.Worker ? null : card.Worker;
+            Refresh();
+        }
+
+        internal void SelectColumn(RosterColumn column)
+        {
+            if (column == null || selectedWorker == null) return;
+            Assign(selectedWorker, column);
+        }
+
+        internal void DropCard(RosterCard card, RosterColumn column)
+        {
+            if (card == null || card.Worker == null || column == null) return;
+            Assign(card.Worker, column);
+        }
+
+        internal void RefreshNow() => Refresh();
+
+        void Assign(StaffWorker worker, RosterColumn column)
+        {
+            var staff = StaffService.Instance;
+            if (staff == null) return;
+            StaffRole? role = column.IsReserve ? null : column.Role;
+            if (staff.AssignRole(worker, selectedPart, role))
+            {
+                selectedWorker = null;
+            }
+            else
+            {
+                Refresh();
+            }
+        }
 
         /// <summary>줄의 [해고]를 눌렀다.</summary>
         internal void AskFire(StaffWorker worker)
@@ -74,8 +145,19 @@ namespace APC.UI
             var gm = GameManager.Instance;
             if (staff == null || gm == null) return;
 
+            if (partButtons != null)
+            {
+                for (var i = 0; i < partButtons.Length; i++)
+                {
+                    if (partButtons[i] == null) continue;
+                    var active = selectedPart == i + 1;
+                    partButtons[i].image.color = active ? partOnColor : partOffColor;
+                    if (partButtons[i].GetComponentInChildren<TMP_Text>(true) is { } t)
+                        t.color = active ? Color.white : new Color(0.33f, 0.22f, 0.11f);
+                }
+            }
+
             var workers = staff.Workers;
-            headerLabel.text = $"알바 {workers.Count}/{staff.MaxStaff}";
             while (cards.Count < workers.Count) cards.Add(Instantiate(cardTemplate, cardTemplate.transform.parent));
 
             for (var i = 0; i < cards.Count; i++)
@@ -85,19 +167,25 @@ namespace APC.UI
                 card.gameObject.SetActive(visible);
                 if (!visible) continue;
                 var worker = workers[i];
-                card.Bind(worker, gm.Database.Staff);
+                card.Bind(worker, gm.Database.Staff, selectedPart, selectedWorker == worker);
                 card.transform.SetParent(ColumnFor(worker).Content, worldPositionStays: false);
                 card.transform.SetAsLastSibling();
             }
 
-            foreach (var column in columns) column.SetCount(staff.CountRole(column.Role), staff.IsRoleOpen(column.Role));
+            foreach (var column in columns)
+            {
+                if (column.IsReserve) column.SetCount(staff.CountReserveForPart(selectedPart), true);
+                else column.SetCount(staff.CountRoleForPart(column.Role, selectedPart), staff.IsRoleOpen(column.Role));
+            }
         }
 
         RosterColumn ColumnFor(StaffWorker worker)
         {
+            var role = worker.GetRoleForPart(selectedPart);
             foreach (var column in columns)
             {
-                if (column.Role == worker.Role) return column;
+                if (role == null && column.IsReserve) return column;
+                if (role != null && !column.IsReserve && column.Role == role.Value) return column;
             }
             return columns[0];
         }

@@ -16,6 +16,7 @@ namespace APC.UI
         [SerializeField] TMP_Text titleLabel;
         [SerializeField] TMP_Text speedLabel;
         [SerializeField] TMP_Text carryLabel;
+        [SerializeField] TMP_Text accuracyLabel;
         [SerializeField] TMP_Text costLabel;
         [SerializeField] TMP_Text wageLabel;
         [SerializeField, Tooltip("지게차 후보일 때만 켜는 아이콘 (Art/Temp/forklift). 비워도 됨")] Image roleIcon;
@@ -23,6 +24,7 @@ namespace APC.UI
         [SerializeField] TMP_Text avatarLabel;
         [SerializeField, Tooltip("게이지 채움 (가로 늘림, anchorMax.x = 비율)")] Image speedBar;
         [SerializeField] Image carryBar;
+        [SerializeField] Image accuracyBar;
         [SerializeField, Tooltip("도장 대기중 / 채용 확정")] TMP_Text statusLabel;
         [SerializeField] Color costColor = new(0.25f, 0.22f, 0.2f);
         [SerializeField] Color costShortColor = new(0.85f, 0.2f, 0.2f);
@@ -38,26 +40,24 @@ namespace APC.UI
             var changed = Candidate != candidate;
             Candidate = candidate;
             var stats = candidate.Stats;
-            var role = $"<color=#{ColorUtility.ToHtmlStringRGB(rules.GetRoleColor(candidate.Role) * 0.8f)}>{RoleName(candidate.Role)}</color>";
-            titleLabel.text = candidate.Costume ? $"후보 {number} · {role}  <size=70%><color=#D9662B>코스튬</color></size>" : $"후보 {number} · {role}";
-            if (roleIcon != null) roleIcon.gameObject.SetActive(candidate.Role == StaffRole.Forklift); // 지게차 아이콘 (Art/Temp/forklift)
-            avatar.color = rules.GetRoleColor(candidate.Role);
-            avatarLabel.text = RoleName(candidate.Role).Substring(0, 1);
-            avatarLabel.gameObject.SetActive(candidate.Role != StaffRole.Forklift);
-            var fixedCarry = candidate.Role == StaffRole.Forklift; // 지게차는 스탯 무관
-            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}  <size=75%>({rules.GetMoveSpeed(stats.moveSpeed):0.0} m/s · 정확도 {stats.accuracy}%)</size>";
-            carryLabel.text = fixedCarry
-                ? $"적재  <size=75%>({rules.GetCarry(candidate.Role, stats.carry)}개 고정)</size>"
-                : $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개 · 스트레스 {stats.stressMax})</size>";
+            titleLabel.text = candidate.Costume ? $"후보 {number}  <size=70%><color=#D9662B>코스튬</color></size>" : $"후보 {number}";
+            if (roleIcon != null) roleIcon.gameObject.SetActive(false);
+            avatar.color = new Color(0.55f, 0.45f, 0.35f);
+            avatarLabel.text = "알";
+            avatarLabel.gameObject.SetActive(true);
+            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
+            carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개 · 스트레스 {stats.stressMax})</size>";
+            if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
-            SetBar(carryBar, fixedCarry ? 1f : (float)stats.carry / rules.StatMax);
+            SetBar(carryBar, (float)stats.carry / rules.StatMax);
+            if (accuracyBar != null) SetBar(accuracyBar, stats.accuracy / 100f);
             statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
             statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : canAfford ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
             costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
             costLabel.color = canAfford || candidate.Hired ? costColor : costShortColor;
             if (background == null && TryGetComponent(out background)) backgroundColor = background.color;
             if (background != null) background.color = canAfford || candidate.Hired ? backgroundColor : backgroundColor * shortTint;
-            wageLabel.text = $"시급 {rules.GetWage(stats.Total):N0} / 파트";
+            wageLabel.text = $"시급 {rules.GetWage(stats.Total):N0}";
             if (changed || !candidate.Hired) SetStamped(candidate.Hired); // 방금 찍은 자국 연출은 끊지 않는다
         }
 
