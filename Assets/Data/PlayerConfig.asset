@@ -22,54 +22,52 @@ MonoBehaviour:
   transferSwitchCooldown: 0.5
   carrySteps:
   - name: "1\uB2E8\uACC4"
-    value: 4
+    value: 6
     unlockLevel: 1
     cost: 100
-    speed: 4.4
   - name: "2\uB2E8\uACC4"
-    value: 5
+    value: 9
     unlockLevel: 3
     cost: 200
-    speed: 4.8
   - name: "3\uB2E8\uACC4"
-    value: 6
+    value: 12
     unlockLevel: 6
     cost: 400
-    speed: 5.2
   - name: "4\uB2E8\uACC4"
-    value: 7
+    value: 15
     unlockLevel: 10
     cost: 700
-    speed: 5.6
   - name: "5\uB2E8\uACC4"
-    value: 8
+    value: 18
     unlockLevel: 15
     cost: 1100
-    speed: 6
   speedSteps:
-  - name: "\uC774\uB3D9 \uC18D\uB3C4 1"
-    value: 4.5
-    unlockLevel: 2
+  - name: "1\uB2E8\uACC4"
+    value: 4.4
+    unlockLevel: 1
     cost: 100
-    speed: 0
-  - name: "\uC774\uB3D9 \uC18D\uB3C4 2"
-    value: 5
+  - name: "2\uB2E8\uACC4"
+    value: 4.8
     unlockLevel: 3
     cost: 200
-    speed: 0
-  - name: "\uC774\uB3D9 \uC18D\uB3C4 3"
-    value: 5.5
-    unlockLevel: 5
-    cost: 350
-    speed: 0
+  - name: "3\uB2E8\uACC4"
+    value: 5.2
+    unlockLevel: 6
+    cost: 400
+  - name: "4\uB2E8\uACC4"
+    value: 5.6
+    unlockLevel: 10
+    cost: 700
+  - name: "5\uB2E8\uACC4"
+    value: 6
+    unlockLevel: 15
+    cost: 1100
   truckSteps:
   - name: "2\uB2E8\uACC4"
     value: 15
     unlockLevel: 4
     cost: 400
-    speed: 0
   - name: "3\uB2E8\uACC4"
     value: 20
     unlockLevel: 5
     cost: 800
-    speed: 0

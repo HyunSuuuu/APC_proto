@@ -56,7 +56,7 @@ namespace APC.Characters
             var handAnchor = stack.Anchor;
             var upgrades = GameManager.Instance.Upgrades;
             var animator = GetComponent<CharacterAnimator>();
-            // 플레이어 강화 (M32-1): 단계마다 손에 드는 수만 늘고, 구루마 · 롤테이너를 밀고 다니는 것은 삭제 — 도구 모델은 늘 끄고 손에 쌓는다
+            // 적재량 강화 (M32-1 · M33-2): 단계마다 손에 드는 수만 늘고, 구루마 · 롤테이너를 밀고 다니는 것은 삭제 — 도구 모델은 늘 끄고 손에 쌓는다
             foreach (var tool in tools)
             {
                 if (tool != null) tool.SetActive(false);

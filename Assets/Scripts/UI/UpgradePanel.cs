@@ -31,9 +31,7 @@ namespace APC.UI
         void Awake()
         {
             carryRow.buyButton.onClick.AddListener(() => Buy(FirstKind));
-            // 플레이어 강화 하나가 상자 수 · 속도를 같이 올린다 (M32-1) — 옛 이동 속도 줄은 숨김
-            if (speedRow.valueLabel != null) speedRow.valueLabel.gameObject.SetActive(false);
-            if (speedRow.buyButton != null) speedRow.buyButton.gameObject.SetActive(false);
+            speedRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.MoveSpeed));
         }
 
         void Start()
@@ -64,25 +62,9 @@ namespace APC.UI
                 Fill(carryRow, PlayerUpgradeKind.Truck, gm, gm.Database.Companies[0].GetInboundCapacity(gm.Upgrades.TruckStep.CurrentValue).ToString(), "개");
                 return;
             }
-            FillPlayer(carryRow, gm);
-        }
-
-        /// <summary>플레이어 강화 줄 (M32-1): `N단계  상자 4 · 4.4m/s  →  N+1단계  상자 5 · 4.8m/s`.</summary>
-        static void FillPlayer(Row row, GameManager gm)
-        {
-            var upgrades = gm.Upgrades;
-            var current = $"{upgrades.CurrentName(PlayerUpgradeKind.Carry)}  상자 {upgrades.Capacity} · {upgrades.MoveSpeed:0.0}m/s";
-            if (!upgrades.TryGetNext(PlayerUpgradeKind.Carry, out var next))
-            {
-                row.valueLabel.text = current;
-                row.buyLabel.text = "최대";
-                row.buyButton.interactable = false;
-                return;
-            }
-            row.valueLabel.text = $"{current}  →  {next.name}  상자 {next.value:0} · {next.speed:0.0}m/s";
-            var locked = gm.Level.Level.CurrentValue < next.unlockLevel;
-            row.buyLabel.text = locked ? $"Lv.{next.unlockLevel} 해금" : $"₩{next.cost:N0}";
-            row.buyButton.interactable = upgrades.CanBuy(PlayerUpgradeKind.Carry);
+            // 적재량 · 이동 속도 따로 (M33-2, 2026-12-01 — M32-1의 한 줄 합침을 되돌림)
+            Fill(carryRow, PlayerUpgradeKind.Carry, gm, gm.Upgrades.Capacity.ToString(), "개");
+            Fill(speedRow, PlayerUpgradeKind.MoveSpeed, gm, gm.Upgrades.MoveSpeed.ToString("0.0"), " m/s");
         }
 
         static void Fill(Row row, PlayerUpgradeKind kind, GameManager gm, string current, string unit)
