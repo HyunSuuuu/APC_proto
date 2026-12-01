@@ -57,17 +57,6 @@ namespace APC.UI
 
         // 순서 = Tab
         static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 구매", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매" };
-        static readonly string[] Descs =
-        {
-            "도장을 끌어 이력서 카드에 찍으면 고용됩니다.",
-            "직군별로 알바 상태를 확인하고, 필요하면 해고합니다.",
-            "적재 도구와 이동 속도를 올립니다.",
-            "구역을 사면 보관함에 들어갑니다. 화면의 [배치] 버튼에서 빈 칸에 놓으세요.",
-            "선반을 하나씩 강화해 상자 칸을 늘립니다 (흰 → 동 → 은 → 금).",
-            "하차 트럭 단계를 올립니다.",
-            "물건을 옮길 곳을 벨트로 잇습니다. 1m당 ₩{0}, 철거하면 절반을 돌려받습니다.",
-            "오브젝트를 사면 보관함에 들어갑니다. 화면의 [배치] 버튼에서 놓으세요.",
-        };
 
         Sequence transition;
         RectMask2D[] shuffleMasks; // 셔플 동안 끈 마스크 (명부 목록 등)
@@ -299,7 +288,7 @@ namespace APC.UI
             }
             stampArea.SetActive(tab == Tab.Hire);
             sheetTitle.text = placementMode ? "구역 배치" : Titles[index];
-            sheetDesc.text = placementMode ? "보관함 구역을 빈 칸에 놓거나, 칸을 끌어 자리를 바꾸고 [적용]을 누르세요." : string.Format(Descs[index], GameManager.Instance.Database.Logistics.BeltCostPerMeter);
+            if (sheetDesc != null) sheetDesc.gameObject.SetActive(false);
 
             // 새 페이지: 아래 16에서 떠오르며 나타남
             var page = Rect(pages[index].transform);

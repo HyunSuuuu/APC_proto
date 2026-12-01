@@ -3,6 +3,7 @@ using APC.Site;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace APC.UI
@@ -70,27 +71,26 @@ namespace APC.UI
         static readonly Color ToastFill = new(0.165f, 0.102f, 0.063f, 0.95f); // #2a1a10
 
         const float LegendHeight = 34f, ToolbarHeight = 44f, ToolbarGap = 10f, SectionGap = 16f, MapGap = 10f, IndicatorHeight = 44f; // 위치 바 = 끄는 터치 높이
-        const float WarnHeight = 72f, CardHeight = 220f, BarHeight = 68f, HeaderHeight = 26f, HeaderGap = 12f;
+        const float WarnHeight = 72f, CardHeight = 220f, BarHeight = 68f;
         const float PortraitBarDrop = 18f; // 세로: 버튼 줄을 아래 여백 쪽으로 이만큼 내려 카드 자리를 늘림 (탭 피하는 선은 그대로 넘지 않음)
         const float HeaderClearance = 24f; // 종이 머리 구분선 ↔ 범례
         const float CardPad = 24f, BadgeSize = 86f, CardButton = 110f;
         const float InvPad = 18f, InvPadTop = 14f, InvPadBottom = 14f, InvHeaderHeight = 32f, InvHeaderGap = 10f, InvRingMargin = 8f;
         const float InvScrollBtnHeight = 36f, InvScrollBtnWidth = 44f, InvScrollBtnGap = 4f;
         const float ColGap = 22f, MinLandscapeSideWidth = 360f;
-        const float ZoomMin = 0.6f, ZoomMax = 2.0f, ZoomStep = 0.2f;
+        const float ZoomMin = 0.6f, ZoomMax = 2.0f;
 
         [Header("하이어라키 참조 — 시트 UI")]
         [SerializeField] GameObject sheetUi;
-        [SerializeField] RectTransform legend, toolbar, board, content, columnHeaders, indicator, thumb, warning, card, tagPill, toastBack;
+        [SerializeField] RectTransform board, content, indicator, thumb, warning, card, tagPill, toastBack;
         [SerializeField] RectTransform inventoryPanel, invHeader, invViewport, invContent, invCountPill;
         [SerializeField] ScrollRect scroll, invScroll;
         [SerializeField] Image gridPattern, fadeLeft, fadeRight, cardBadge;
         [SerializeField] Button scrollLeft, scrollRight, scrollUp, scrollDown, invScrollPrev, invScrollNext, cancelButton, cardRotate, cardReturn;
-        [SerializeField] Button filterButton, zoomOutButton, zoomInButton, inventoryToggleButton;
-        [SerializeField] Slider zoomSlider;
+        [SerializeField] Button inventoryToggleButton;
         [SerializeField] GameObject inventoryToggleIcon;
-        [SerializeField] TMP_Text visibleColumns, warningLabel, refundLabel, badgeLabel, cardTitle, cardTag, cardDesc;
-        [SerializeField] TMP_Text filterLabel, zoomLabel, inventoryToggleLabel;
+        [SerializeField] TMP_Text warningLabel, refundLabel, badgeLabel, cardTitle, cardTag, cardDesc;
+        [SerializeField] TMP_Text inventoryToggleLabel;
         [SerializeField] TMP_Text invTitle, invCount, invEmpty, invScrollPrevLabel, invScrollNextLabel;
         readonly List<(TMP_Text text, float size)> designFonts = new(); // 세로 팝업이 작은 글씨를 키워도(ContractPopup) 시안 크기로
         RectTransform layoutHeader;
@@ -98,6 +98,8 @@ namespace APC.UI
         bool hasLayout, warningShown;
         float toastMaxWidth = 600f;
         float zoomScale = 1f;
+        float prevPinchDist;
+        bool pinching;
         Vector2 invCellSize, invViewportSize;
         Vector2? dragPoint;
         Tween toastTween;
@@ -107,7 +109,11 @@ namespace APC.UI
 
         void Update()
         {
-            if (dragPoint is not { } point || board == null) return;
+            if (board == null || !board.gameObject.activeInHierarchy) return;
+
+            UpdateZoomInput();
+
+            if (dragPoint is not { } point) return;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(board, point, null, out var local)) return; // Screen Space Overlay
             var area = board.rect;
             var dirX = local.x < area.xMin + autoScrollEdge ? -1f : local.x > area.xMax - autoScrollEdge ? 1f : 0f;
@@ -118,6 +124,55 @@ namespace APC.UI
                 scroll.horizontalNormalizedPosition = Mathf.Clamp01(scroll.horizontalNormalizedPosition + dirX * autoScrollSpeed * Time.unscaledDeltaTime / rangeX);
             if (dirY != 0f && rangeY > 1f)
                 scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition + dirY * autoScrollSpeed * Time.unscaledDeltaTime / rangeY);
+        }
+
+        void UpdateZoomInput()
+        {
+            // 모바일: 두 손가락 핀치 줌
+            var ts = Touchscreen.current;
+            if (ts != null)
+            {
+                var count = 0;
+                Vector2 p0 = default, p1 = default;
+                foreach (var t in ts.touches)
+                {
+                    if (!t.press.isPressed) continue;
+                    if (count == 0) p0 = t.position.ReadValue();
+                    else if (count == 1) p1 = t.position.ReadValue();
+                    count++;
+                    if (count >= 2) break;
+                }
+                if (count >= 2 && (RectTransformUtility.RectangleContainsScreenPoint(board, p0, null) || RectTransformUtility.RectangleContainsScreenPoint(board, p1, null)))
+                {
+                    var dist = Vector2.Distance(p0, p1);
+                    if (!pinching)
+                    {
+                        pinching = true;
+                        prevPinchDist = dist;
+                        if (scroll != null) { scroll.StopMovement(); scroll.enabled = false; }
+                    }
+                    else if (prevPinchDist > 1f && dist > 1f)
+                    {
+                        SetZoom(zoomScale * (dist / prevPinchDist));
+                        prevPinchDist = dist;
+                    }
+                    return;
+                }
+            }
+            if (pinching)
+            {
+                pinching = false;
+                prevPinchDist = 0f;
+                if (scroll != null) scroll.enabled = true;
+            }
+
+            // PC: 마우스 휠 줌
+            var mouse = Mouse.current;
+            if (mouse != null && RectTransformUtility.RectangleContainsScreenPoint(board, mouse.position.ReadValue(), null))
+            {
+                var scrollY = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.01f) SetZoom(zoomScale + Mathf.Sign(scrollY) * 0.1f);
+            }
         }
 
         void ScrollToStart()
@@ -158,7 +213,7 @@ namespace APC.UI
             if (boardSize.x <= 1f && board != null) boardSize = board.sizeDelta;
             LayoutGrid(boardSize.x, boardSize.y);
 
-            if (indicator != null) indicator.gameObject.SetActive(scroll != null && scroll.horizontal);
+            if (indicator != null) indicator.gameObject.SetActive(!portrait && scroll != null && scroll.horizontal);
 
             if (invViewport != null)
             {
@@ -228,7 +283,7 @@ namespace APC.UI
             GetVisibleBounds(out var minCol, out var maxCol, out var minRow, out var maxRow);
             var dispCols = maxCol - minCol + 1;
             var dispRows = maxRow - minRow + 1;
-            var gridRoomH = boardHeight - boardPadding * 2f - HeaderHeight - HeaderGap;
+            var gridRoomH = boardHeight - boardPadding * 2f;
             var maxCellH = (gridRoomH - cellGap * (dispRows - 1)) / dispRows;
             var minCell = dispRows > 4 ? 40f : cellHeightRange.x;
             var cellHeight = Mathf.Clamp(maxCellH, minCell, cellHeightRange.y);
@@ -263,11 +318,11 @@ namespace APC.UI
             var gridHeight = cellHeight * dispRows + cellGap * (dispRows - 1);
             var gridWidth = cellWidth * dispCols + cellGap * (dispCols - 1);
             var contentWidth = Mathf.Max(boardWidth, gridWidth + boardPadding * 2f);
-            var contentHeight = Mathf.Max(boardHeight, gridHeight + HeaderHeight + HeaderGap + boardPadding * 2f);
+            var contentHeight = Mathf.Max(boardHeight, gridHeight + boardPadding * 2f);
             var leftOffset = (contentWidth - gridWidth) * 0.5f;
             var gridTop = contentHeight > boardHeight + 1f
-                ? boardPadding + HeaderHeight + HeaderGap
-                : (boardHeight - gridHeight - HeaderHeight - HeaderGap) * 0.5f + HeaderHeight + HeaderGap;
+                ? boardPadding
+                : (boardHeight - gridHeight) * 0.5f;
             content.sizeDelta = new Vector2(contentWidth, contentHeight);
             if (scroll != null)
             {
@@ -280,17 +335,6 @@ namespace APC.UI
             gridSize = new Vector2(cellWidth, cellHeight);
             gridStep = gridSize + Vector2.one * cellGap;
             gridOrigin = new Vector2(leftOffset + cellWidth * 0.5f, -gridTop - cellHeight * 0.5f);
-            for (var i = 0; i < columnHeaders.childCount; i++)
-            {
-                var col = i + 1;
-                var header = (RectTransform)columnHeaders.GetChild(i);
-                var visible = col >= minCol && col <= maxCol;
-                header.gameObject.SetActive(visible);
-                if (!visible) continue;
-                header.anchorMin = header.anchorMax = new Vector2(0f, 1f);
-                header.anchoredPosition = new Vector2(gridOrigin.x + (col - minCol) * gridStep.x, -gridTop + HeaderGap + HeaderHeight * 0.5f);
-                header.sizeDelta = new Vector2(cellWidth, HeaderHeight);
-            }
         }
 
         // 보관함 크기 · 위치는 씬 하이어라키(InventoryPanel · InvViewport)에서 직접 조절한다.
@@ -446,7 +490,7 @@ namespace APC.UI
             }
             else if (selected is not { } cell)
             {
-                (title, tag, desc, letter) = ("도면이나 보관함을 선택하세요", "대기", "모듈을 탭해 고르고, 다른 칸을 탭하거나 끌어 놓아 배치 · 이동해요.", "< >");
+                (title, tag, desc, letter) = ("도면을 선택하세요", "대기", "모듈을 탭해 고르고, 다른 칸을 탭하거나 끌어 놓아 배치 · 이동해요.", "< >");
                 (badge, badgeText, tagFill, tagText) = (BadgeIdle, ResetText, new Color(0.906f, 0.898f, 0.894f), CancelText);
             }
             else if (placing.TryGetValue(cell, out var pending))
@@ -522,14 +566,6 @@ namespace APC.UI
             scrollRight.gameObject.SetActive(canRight);
             if (scrollUp != null) scrollUp.gameObject.SetActive(canUp);
             if (scrollDown != null) scrollDown.gameObject.SetActive(canDown);
-
-            if (gridStep.x <= 0f) return; // 손잡이는 Scrollbar가 움직인다
-            GetVisibleBounds(out var minCol, out var maxCol, out _, out _);
-            var gridStart = gridOrigin.x - gridSize.x * 0.5f;
-            var offset = posX * Mathf.Max(0f, rangeX) - gridStart;
-            var first = Mathf.Clamp(minCol + Mathf.FloorToInt((offset + cellGap) / gridStep.x), minCol, maxCol);
-            var last = Mathf.Clamp(minCol + Mathf.CeilToInt((offset + viewW - gridStart) / gridStep.x) - 1, first, maxCol);
-            visibleColumns.text = $"{first}~{last}열 보기";
         }
 
         /// <summary>화살표: 한 열만큼 부드럽게 밀기.</summary>
@@ -659,16 +695,6 @@ namespace APC.UI
             if (scrollDown != null) scrollDown.onClick.AddListener(() => ScrollByRow(-1));
             if (invScrollPrev != null) invScrollPrev.onClick.AddListener(() => ScrollInventory(-1));
             if (invScrollNext != null) invScrollNext.onClick.AddListener(() => ScrollInventory(1));
-            if (filterButton != null) filterButton.onClick.AddListener(ToggleFilter);
-            if (zoomOutButton != null) zoomOutButton.onClick.AddListener(() => ChangeZoom(-ZoomStep));
-            if (zoomInButton != null) zoomInButton.onClick.AddListener(() => ChangeZoom(ZoomStep));
-            if (zoomSlider != null)
-            {
-                zoomSlider.minValue = ZoomMin;
-                zoomSlider.maxValue = ZoomMax;
-                zoomSlider.SetValueWithoutNotify(zoomScale);
-                zoomSlider.onValueChanged.AddListener(OnZoomSliderChanged);
-            }
             if (inventoryToggleButton != null) inventoryToggleButton.onClick.AddListener(ToggleInventory);
             if (cancelButton != null) cancelButton.onClick.AddListener(ClearSelection);
             if (cardRotate != null) cardRotate.onClick.AddListener(Rotate);
@@ -686,11 +712,6 @@ namespace APC.UI
 
         void UpdateToolbarLabels()
         {
-            if (filterLabel != null) filterLabel.text = showUnlockedOnly ? "전체보기" : "해금보기";
-            if (zoomLabel != null) zoomLabel.text = $"{Mathf.RoundToInt(zoomScale * 100f)}%";
-            if (zoomOutButton != null) zoomOutButton.interactable = zoomScale > ZoomMin + 0.01f;
-            if (zoomInButton != null) zoomInButton.interactable = zoomScale < ZoomMax - 0.01f;
-            if (zoomSlider != null) zoomSlider.SetValueWithoutNotify(zoomScale);
             if (inventoryToggleIcon != null) inventoryToggleIcon.SetActive(!inventoryOpen);
             if (inventoryToggleButton != null)
             {
@@ -714,25 +735,11 @@ namespace APC.UI
             UpdateToolbarLabels();
         }
 
-        void ToggleFilter()
-        {
-            showUnlockedOnly = !showUnlockedOnly;
-            if (showUnlockedOnly && selected is { } c && (!siteCells.Contains(c) || IsLockedAt(c))) selected = null;
-            if (hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
-            else Render();
-            ScrollToStart();
-        }
-
-        void ChangeZoom(float delta) => SetZoom(zoomScale + delta);
-
-        void OnZoomSliderChanged(float value) => SetZoom(Mathf.Round(value * 20f) / 20f);
-
         void SetZoom(float target)
         {
             var next = Mathf.Clamp(Mathf.Round(target * 100f) / 100f, ZoomMin, ZoomMax);
             if (Mathf.Approximately(next, zoomScale)) return;
             zoomScale = next;
-            if (zoomSlider != null) zoomSlider.SetValueWithoutNotify(zoomScale);
             if (hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
             else Render();
         }
