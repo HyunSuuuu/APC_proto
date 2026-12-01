@@ -22,7 +22,7 @@ MonoBehaviour:
     price: 100
     unlockLevel: 1
     maxCount: 16
-    startCount: 4
+    startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
@@ -34,7 +34,7 @@ MonoBehaviour:
     zones: 8
     required: 0
     price: 150
-    unlockLevel: 6
+    unlockLevel: 1
     maxCount: 16
     startCount: 0
     capacity: 6
@@ -48,7 +48,7 @@ MonoBehaviour:
     zones: 8
     required: 0
     price: 200
-    unlockLevel: 13
+    unlockLevel: 1
     maxCount: 16
     startCount: 0
     capacity: 6
@@ -90,7 +90,7 @@ MonoBehaviour:
     zones: 4
     required: 0
     price: 100
-    unlockLevel: 6
+    unlockLevel: 1
     maxCount: 4
     startCount: 0
     capacity: 0
@@ -104,7 +104,7 @@ MonoBehaviour:
     zones: 4
     required: 0
     price: 120
-    unlockLevel: 13
+    unlockLevel: 1
     maxCount: 4
     startCount: 0
     capacity: 0

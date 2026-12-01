@@ -777,7 +777,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
-- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`.
+- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag(role)`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
 
@@ -1934,6 +1934,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StartSequence
 
 - **M28-1 (2026-11-29)**: Game 씬에서 **뺌** — 시작 세트(사무실 · 하차 1 · 스캔 · 보관 · 상차 1)가 깔린 채 시작. 컴포넌트가 없으면 `OfficeBuilt` · `TrucksOpen`이 처음부터 true. 스크립트는 남김(시험 씬). 아래는 옛 설명.
+- **M29-1 (2026-12-01)**: 정적 `HoldForTutorial`(`OfficeBuilt` · `TrucksOpen` false — 튜토리얼 구간 규칙을 빌려 씀: 첫 트럭만 · 튜토리얼 트럭 상자 5 · 파트 0) · `OpenTrucks` · `ReleaseTutorial`(true + `PartService.BeginFirstPart`). `TutorialGuide`가 부른다. 이제 Game 씬은 사무실 3방만 깔림 — 하차 1 · 스캔 · 보관 1 · 상차 1은 구역 상점 항목(Lv.1 ₩10 `임시`), 그 칸은 `Empty_R1C2 · R2C2 · R2C3 · R3C2`.
 
 [Site/StartSequence.cs](../Scripts/Site/StartSequence.cs)
 
@@ -2181,7 +2182,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터.
 
-- **M33-3 (2026-12-01)**: 보관 구역(`Store1`) 발판 다음에 **선반 놓기** 단계 — `사장실 컴퓨터 [배치] → [오브젝트 배치]에서 선반을 놓고 [적용]하세요`, 대상 = 사장실 `ContractPC`(배치 화면 동안은 없음), 끝 = `PlacedObject.CountPlaced("ShelfBrown") > 0` · 배치 화면 닫힘. 마지막 단계 `B보관` → `Store2` `보관 구역 건설 타일…`.
+- **M29-1 (2026-12-01) 다시 쓰기**: 사무실 3방만 지은 채 시작. Awake에서 `StartSequence.HoldForTutorial`(파트 0 · 트럭 멈춤), 세이브를 이어 하면 Start에서 `ReleaseTutorial`. 단계 18개 — 하차 구역 사기(사무실 PC `구역`) → 놓기(사장실 PC `배치`) → `ZoneStep` 스캔 · 보관 · 상차(사기 전 사무실 PC, 산 뒤 사장실 PC를 가리킴) → 선반 갈 · 초 · 파 사기(`ObjectInventory.Owned`) → 놓기(`CountPlaced` 3종 · 배치 화면 닫힘 → `StartSequence.OpenTrucks`) → 상자 집기(`BeginTutorialPart`) → 작업대 → 스캔 → 선반 5개(`ShiftTutorial`) → **검수**(`Shelf.Count − CountUninspected` > 0) → 상차 → 돈 → 영수증(확인 뒤 `ReleaseTutorial`) → 무료 하차 알바 → 한 명 더 → **끌어 배치**(`StaffDragger.Assigned` 증가). 대상은 0.2초마다 다시 구해 단계 안에서 바뀔 수 있음(`Target() ?? target`). `Finish`도 `ReleaseTutorial`. 옛 시작 발판 · 사무실 발판 · Store2 단계 삭제.
 
 - **튜토리얼 파트** (2026-11-20): 트럭 꺼내기 단계에서 `PartService.BeginTutorialPart()`(시계 없는 1파트), 선반 단계 = 선반 위 상자 합계가 `PartService.TutorialBoxes`(5)가 되면 `ShiftTutorial()`(2파트 + 교대 배너). 돈 줍기 다음 단계 `2파트(상차)가 끝났어요. 정산을 확인하세요`가 `EndPart()` → 튜토리얼 정산 → [확인] 뒤 진짜 1파트면 끝.
 

@@ -56,6 +56,28 @@ namespace APC.Site
 
         public bool Running => Instance == this && !OfficeBuilt;
 
+        /// <summary>
+        /// 튜토리얼(M29-1, 시작 발판 없이 사무실만 지은 채 시작): 구역 · 선반을 다 놓을 때까지 파트 시계 · 트럭을 멈춘다.
+        /// `OfficeBuilt` false = 튜토리얼 구간(첫 트럭만 · 튜토리얼 트럭 상자 5 · 레벨 건설 타일 없음), 같은 규칙을 빌려 쓴다.
+        /// </summary>
+        public static void HoldForTutorial()
+        {
+            OfficeBuilt = false;
+            TrucksOpen = false;
+        }
+
+        /// <summary>튜토리얼: 구역 · 선반을 다 놓음 → 하차 트럭이 온다.</summary>
+        public static void OpenTrucks() => TrucksOpen = true;
+
+        /// <summary>튜토리얼 영수증을 확인했거나 튜토리얼이 끝남 → 보통 게임 (파트가 안 돌고 있으면 1파트).</summary>
+        public static void ReleaseTutorial()
+        {
+            if (OfficeBuilt) return;
+            OfficeBuilt = true;
+            TrucksOpen = true;
+            if (PartService.Instance != null) PartService.Instance.BeginFirstPart();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
