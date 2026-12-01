@@ -126,6 +126,8 @@
 
 | `Editor` | 씬 · 프리팹 · 데이터 자동 생성 메뉴 (빌드에 포함 안 됨) |
 
+| `Assets/Lab/LightBaking` (실험, `APC.Lab`) | 라이트 베이킹 실험실 — 부지 굽기 실험 씬 · 프리팹 라이트맵. 게임 흐름에 연결 안 됨 (4.12) |
+
 
 
 **의존 방향** (화살표 = "참조한다")
@@ -2922,6 +2924,35 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   | `SetRef` · `SetInt` · `SetList` | `[SerializeField]` private 필드에 값 넣기 (SerializedObject) |
 
   | `Database`, `TitleFont`, `BodyFont`, `DestroyIfExists` | 에셋 · 씬 정리 |
+
+
+
+### 4.12 Lab — 라이트 베이킹 실험 (2026-12-01, 브랜치 `light-baking-lab`)
+
+원리 · 실험 결과 · 적용 방법은 [LightBaking.md](LightBaking.md). 게임 코드는 이 폴더를 참조하지 않는다.
+
+#### PrefabLightmap
+
+[Lab/LightBaking/Scripts/PrefabLightmap.cs](../Lab/LightBaking/Scripts/PrefabLightmap.cs)
+
+- **역할**: 프리팹에 구워 둔 라이트맵을 실행 중 생성된 인스턴스에 붙인다 (씬 굽기는 미리 놓인 정적 물체만 굽기 때문).
+- **동작**: `OnEnable` → 저장된 텍스처를 `LightmapSettings.lightmaps`에 없으면 붙이고(텍스처 → 전역 번호 사전, 씬이 바뀌면 번호를 다시 확인), 렌더러마다 `lightmapIndex` · `lightmapScaleOffset`. `sunBaked`면 렌더링 레이어 비트 0을 빼고 비트 6(`BakedLayerBit`)을 켜 실시간 해에서 뺀다. `Remove()` = 비교용으로 떼기.
+- **주의**: 해까지 구운 것은 `bakedYaw`와 다른 회전으로 놓이면 경고(그림자 방향 틀어짐). 텍스처는 한 번 올리면 해제 안 함. 빌드에서 보이려면 Graphics `Lightmap Stripping` = Custom.
+
+#### PrefabLightmapBaker (Editor)
+
+[Lab/LightBaking/Editor/PrefabLightmapBaker.cs](../Lab/LightBaking/Editor/PrefabLightmapBaker.cs) · 메뉴 `APC/Lab/Light Baking/Bake Selected Prefab (…)`
+
+- **역할**: 프리팹 하나를 빈 씬(바닥판 · 해)에서 따로 구워 사본 `Lab/LightBaking/Prefabs/이름_LM.prefab`에 `PrefabLightmap`으로 저장. 원본 프리팹 · fbx는 안 건드림.
+- **동작**: `FloorArt` 타일은 머티리얼별로 한 메시로 합치고 평면 UV2, UV2 없는 메시는 실험용 사본 메시(자동 펼침). AO 모드 = 해 Mixed + `IndirectOnly`(간접광 · AO만), 해까지 = 해 Baked + `placementYaw`만큼 해를 거꾸로 돌려 굽기. `Bake(path, sunBaked, resolution, placementYaw)`.
+
+#### LightLabTools (Editor)
+
+[Lab/LightBaking/Editor/LightLabTools.cs](../Lab/LightBaking/Editor/LightLabTools.cs) · 메뉴 `APC/Lab/Light Baking/1~4`
+
+- **역할**: Play 중 부지를 정적 실험 씬으로 옮겨 기본 굽기를 프리셋별로 돌리고 화면 · 라이트맵 · 섀도마스크를 PNG로.
+- **동작**: 1 스냅샷(보이는 MeshRenderer, 런타임 메시 · 재질은 `Snap/`에 에셋) → 2 실험 씬(UV2 사본, 납작한 바닥은 평면 UV2, Game 카메라 · 해) → 3 굽기 A~D(`BakeAsync`, 끝나면 `LightLabShots/`) → 4 찍기.
+- **주의**: `Snap/` · `Scenes/` · `LS_*` · `LightLabShots/`는 `.gitignore` (약 160MB, 메뉴로 다시 만듦).
 
 
 
