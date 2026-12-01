@@ -128,7 +128,6 @@ namespace APC.UI
             var module = ModuleAt(t.position);
             if (module != null) t.SetParent(ContentOf(module), true); // 모듈을 옮기면 같이 감
             Hint(ok ? "[적용]을 누르면 반영돼요" : $"{why} — 원래 자리로 돌렸어요");
-            Reshadow();
         }
 
         /// <summary>끄는 손가락이 화면 가장자리면 그쪽으로 카메라를 민다.</summary>
@@ -163,6 +162,12 @@ namespace APC.UI
 
         void Select(PlacedObject obj)
         {
+            // 고른(옮기는) 오브젝트는 그림자를 빼고 굽는다 — 바닥에 남은 그림자를 바로 지우고, 놓고 고르기를 풀면 다시 그린다 (2026-12-01)
+            if (obj != selected)
+            {
+                Visuals.BakedShadows.Excluded = obj != null ? obj.transform : null;
+                Reshadow();
+            }
             selected = obj;
             if (selectPanel == null) return;
             selectPanel.SetActive(obj != null);
@@ -215,7 +220,6 @@ namespace APC.UI
             Remember(placed, true, stage);
             if (stage > 1 && go.TryGetComponent<Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, stage));
             Select(placed);
-            Reshadow();
             Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
         }
 
@@ -263,7 +267,6 @@ namespace APC.UI
             }
             Remember(selected);
             t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            Reshadow();
             Hint("돌렸어요");
         }
 
@@ -289,15 +292,14 @@ namespace APC.UI
                 selected.gameObject.SetActive(false);
             }
             Select(null);
-            Reshadow();
             Hint(boxes > 0 ? $"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요" : "보관함에 넣었어요");
         }
 
-        /// <summary>구운 그림자를 지금 자리로 다시 굽는다 (옮김 · 돌림 · 꺼냄 · 뺌 · 되돌림 · 적용, 2026-12-01). 끄는 중에는 안 구움 — 놓을 때.</summary>
+        /// <summary>구운 그림자를 다음 프레임에 한 번 다시 굽는다 (고르기 바뀜 · 되돌림 · 적용, 2026-12-01). 고른 오브젝트는 `BakedShadows.Excluded`로 빠진다.</summary>
         static void Reshadow()
         {
             var grid = SiteGrid.Instance;
-            if (grid != null && grid.TryGetComponent<Visuals.BakedShadows>(out var shadows)) shadows.Schedule();
+            if (grid != null && grid.TryGetComponent<Visuals.BakedShadows>(out var shadows)) shadows.BakeNextFrame();
         }
 
         // ── 칸 · 판정 ─────────────────────────────────────────
