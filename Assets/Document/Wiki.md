@@ -1809,7 +1809,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
 
-- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정).
+- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정).
 
 - **동작**: `Start`와 `SiteGrid.OnUnlocked` · `OnMoved`(하차장 이동 · 회전, M20-3)마다 `Walls` 자식을 지우고 다시 세운다 → 해금되면 칸 사이 벽이 사라지고 새 테두리에 생긴다. 하차 · 상차장 모듈(`InboundBay` · `OutboundBay`)의 주차장 쪽(모듈 로컬 −x) 변은 비운다.
 
@@ -1822,6 +1822,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 색은 `.linear`로 바꿔 넘긴다 — `Shader.SetGlobalColor`는 `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해서, 그냥 넘기면 밝고 흐리게 나온다 (2026-11-24 측정으로 확인). 화면 색은 조명을 받아 바뀐다: 해가 비치는 북쪽 벽은 넣은 색과 거의 같고(파랑만 약 8 낮음), 동쪽 벽처럼 해 반대쪽은 어둡다.
 
 - **창문** (2026-11-19): 사무실 모듈(`ContractPC`가 있는 모듈) 칸의 바깥 벽은 한 변마다 `windowStarts`(2, 6)번째 조각부터 2칸 자리에 `windowPrefab`(`window_outside`, 폭 2m)을 놓는다. 씬 SiteWalls에 MCP로 연결.
+- **기둥 컷아웃 제외** (2026-12-01): 북 · 서쪽을 보는 변(트럭 쪽 빈 변 포함, `backCorners`)의 끝에 있는 기둥은 모서리까지 `WallCutout.Adopt`를 안 부르고 이름을 `BackPillar`로 바꿔 스캔(`pillar_` 이름)에서도 빠진다 — 플레이어를 가리지 않는데 흐려지던 것. 컷아웃 대상은 남 · 동쪽 변에만 붙은 기둥(남동 모서리 포함).
 
 - **반투명** (2026-11-19, 값은 `WallFadeConfig`): 대상 = 벽 조각 + `WallFadeTarget` 렌더러(하차 · 상차 모듈 `Parking`). `CheckInterval`마다 카메라 → 플레이어 확인 높이(`CheckHeights`) 선이 경계(`HorizontalMargin` · `VerticalMargin` 넓힘, 플레이어 `IgnoreNear` 안은 무시)를 지나면 가림. 알파는 매 프레임 목표(`FadedAlpha` / 1)로 `FadeOut` · `FadeInDuration`에 맞춰 움직이고, 1 미만이 되면 재질을 `FadeMaterial`(`M_PropFade`)로 바꿔 MaterialPropertyBlock `_BaseColor` 알파로 칠함, 1이 되면 원래 재질 · 블록 되돌림. 설정이 없거나 꺼지면 모두 되돌림.
 
@@ -1850,6 +1851,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: Build Site가 `SiteGrid` 오브젝트에 붙인다. 지금 표 30칸 = 주차장 바닥 `Module_BgParking` × 3 — (4,1) 회전 0 · (2,5) 180 · (2,6) 90 (그 칸을 쓰는 하차 · 상차 모듈과 같은 회전) + 도로 `Module_BgRoad` × 17 + 잔디 `Module_BgGrass` × 10 (6 × 4 바깥 한 줄 + 안의 빈 칸 (1,4~6)). 프리팹은 `Prefabs/Modules/Background/`, 모두 `SiteModule` + `ModuleFloor`(인스펙터로 칠함). 행 · 열은 0 · 7까지 쓴다(부지 밖). 장식(2026-11-19): 잔디 `Decor`에 화분 2 · `tree_L` · `tree_s` ×2 · `tulip` ×3, 도로 `Decor`에 `street_lamp` — 잔디 칸은 표에서 칸마다 회전이 달라 반복이 덜 보임. 장식에 충돌체 없음.
 
 - **주의**: 하차 · 상차 모듈은 문 · 지붕 · 기둥(`Content/TruckDock/Parking/TruckParking`)만 갖고 바닥은 여기서 깔린다 — 두 모듈이 한 주차 칸을 같이 써도 바닥이 안 겹친다. 충돌체 · 해금 없음.
+- **배치 줄이기 (2026-12-01)**: 모듈은 `Background/Chunk_r_c`(3×3칸 묶음) 아래 놓이고, 묶음마다 머티리얼별로 합친 메시(`BgMerged_*`, 나무 · 가로등은 원본 이름)를 만든다(`ModuleFloor.Combine`). `CameraRig.ZoomedOut`이면 합친 메시, 아니면 원본 렌더러를 켠다(가까이선 원본이 컬링에 유리). 장식 fbx는 Read/Write가 켜져 있어야 합쳐진다. 합친 메시는 `WallCutout.Scan`보다 먼저 만들어져야 컷아웃 재질로 바뀐다(같은 Start/Rebuild 프레임).
 
 
 
@@ -1859,7 +1861,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 모듈 바닥 타일 데이터 (M14-2): 2m 칸마다 타일 fbx + 회전. 모듈 루트에 붙는다. 실행 중엔 `Awake`에서 `FloorArt` 타일 그림자(Cast Shadows)만 끈다 — 평평해서 안 보이는데 그림자 패스 드로우만 수천 개라서 (2026-11-24).
 
-- **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`.
+- **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다.
 
   - 재배치(M12-2, GDD 4.4): `ApplyArrangement(모듈 → 칸)` — 보관 · 반품 · 빈 공간 모듈의 자리 맞바꿈이라 열린 칸은 그대로. 모듈 **통째로** 옮기므로 선반 · 상자 · 작업 지점이 같이 간다. 옮긴 모듈은 팝 연출, `OnMoved`(네비메시 · 알바 · 발판이 구독).
 
@@ -2539,6 +2541,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **바뀜 (2026-11-30, 기둥이 한 번에 뚝 사라짐)**: 앞뒤 판정(`hit > -depthBias`)이 딱 끊겨 플레이어 바로 옆 기둥(이미 반지름 안)이 경계를 넘는 순간 통째로 사라졌음 → `depthSoftness`(기본 0.8m, `_WallCutoutParams.w`)만큼 앞뒤 경계도 디더로 이어 줌. 구멍 세기 = 앞뒤 값 × 반지름 값.
 
+- **바뀜 (2026-12-01, 기둥은 통째로 앞뒤 판정)**: 면마다 재면 기둥 안쪽 옆면 · 밑둥 윗면은 '뒤'(기둥 z를 넘어야 지워짐), 높은 기둥 윗면은 '앞'(가리지 않는 북 · 서쪽 기둥이 흐려짐)으로 갈렸음 → 이름이 `pillar_`인 렌더러(또는 부모)는 `Swap` 때 `renderingLayerMask`에 비트 7(`WholeLayerBit` = hlsl `WALL_CUTOUT_WHOLE_BIT`)을 켜고, 셰이더는 그 물체 피벗(바닥 가운데)의 **수평** 앞뒤 하나로 판정 — 피벗이 대상보다 카메라 쪽이면 반지름 안 픽셀 전부(밑둥 포함) 지움 — 원 밖은 남김(사용자 확정, 기둥 통째로 지우지 않음), 0 ~ `depthSoftness`/2 m 사이 디더. 재질을 나누지 않아 SRP Batcher 그대로. 끄면 비트를 되돌림. `Cutout*Fragment`마다 `UNITY_SETUP_INSTANCE_ID` 추가(`UNITY_MATRIX_M` · `unity_RenderingLayer`를 읽음). 이름 있는 rendering layer(0~3)와 겹치지 않게 7번을 씀 — 레이어를 더 늘려 7번을 쓰게 되면 옮길 것.
+
+- **바뀜 (2026-12-01, 툰 디더)**: 디더는 4x4 바이어 고정(노이즈 · `FineDither` · 디버그 `Dither` 토글 삭제). 구멍 세기 `inside`를 3단계(1/3 · 2/3 · 1)로 반올림하고 단계 경계만 `stepBlend`(기본 0.3 `임시`, 단계 한 칸 비율, `_WallCutoutParams.x`) 폭으로 smoothstep — 0이면 딱 끊긴 계단, 1이면 옛 부드러운 디더와 거의 같음. 씬 `softness` 값은 2.65 (가장자리 띠 폭).
+
 - **주의**: `SiteWalls` 반투명(`WallFadeConfig.enabled`)과 같이 켜면 같은 재질을 둘이 바꿔 충돌 — 하나만 켠다. 해금 · 레벨업 신호 없이 구조물을 새로 만드는 코드를 추가하면 그 벽에는 구멍이 안 난다 → 그 코드에서도 신호를 내거나 여기 구독을 더한다.
 
 - **해금 → 사무실 타일 구매 · 직접 배치로 바뀔 때 (예정, 2026-11-20 사용자)**: ① 권장 — 배치 순간 기존 `SiteGrid` 이벤트를 낸다(새 칸 `OnUnlocked`, 옮김 `OnMoved`). `SiteWalls` · `SiteUnlocker`도 같은 이벤트를 구독하므로 WallCutout은 고칠 것 없음. ② 새 이벤트(예: `OnTilePlaced`)를 만들면 `WallCutout.Start`에 `grid.OnTilePlaced.Subscribe(_ => dirty = true).AddTo(this);` 한 줄 추가(+ `SiteWalls` · `SiteUnlocker`에도). 신호는 배치 연출이 끝나 구조물이 **다 생긴 뒤** 낸다 — 벽 찾기는 신호가 온 프레임 끝에 한 번만 돈다. 드래그 미리보기(고스트)는 훑지 않아 구멍이 안 남(의도). 훑는 시간 · 바꾼 렌더러 수를 정적 `LastScanMs` · `MaxScanMs` · `ScanCount` · `TotalScanMs` · `SwappedCount`로 남김 → `PerformanceHUD`가 표시. 예전 0.5초 방식은 실기기 비교(1회 12.7ms, GC의 절반) 뒤 지움.
@@ -2570,7 +2576,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: `PlayerSetup.Start`(1.1m), `StaffWorker.SetRole`(1.1m, 지게차 2.4m), `PlayerSetup.ToolShadow`(도구 구루마 · 롤테이너 — 플레이어 자식 `ToolShadow`, 도구 발자국 × 1.5 타원, 도구 없으면 끔, 2026-11-27). 겹이름 `Attach(대상, 이름, 가로·세로 지름, 로컬 중심)`. 도구 아래가 아니라 플레이어 자식인 이유: `ToolRenderers`(PlayerMover 벽 거리)에 섞이지 않게.
 
-- **디버그** (2026-11-30): `SetHidden(bool)` — 블롭 · 구운 그림자(`M_BakedShadow`) 렌더러를 모두 끄고 켠다. 새로 붙는 그림자도 `Hidden`을 따른다. DebugMenu Site 줄 `Shadows`. 같은 줄 `Dither` = `WallCutout.FineDither`(4x4 바이어 디더 ↔ 노이즈, `_WallCutoutParams.x`).
+- **디버그** (2026-11-30): `SetHidden(bool)` — 블롭 · 구운 그림자(`M_BakedShadow`) 렌더러를 모두 끄고 켠다. 새로 붙는 그림자도 `Hidden`을 따른다. DebugMenu Site 줄 `Shadows`. (옛 `Dither` 토글 = `WallCutout.FineDither`는 2026-12-01 삭제 — 바이어 고정)
 
 - **주의**: 그림자 하나 = 드로 하나. GPU 인스턴싱(`Graphics.RenderMeshInstanced` · 재질 인스턴싱)으로는 이 프로젝트에서 그려지지 않아 뺐다(원인 미확인). 트럭(움직임)은 그림자가 없다. 정적 물체는 `BakedShadows`.
 

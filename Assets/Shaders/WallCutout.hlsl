@@ -7,10 +7,11 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
 
 #define WALL_CUTOUT_MAX 8 // WallCutout.cs MaxTargets와 같아야 한다
+#define WALL_CUTOUT_WHOLE_BIT (1u << 7) // WallCutout.cs WholeLayerBit와 같아야 한다 — 기둥: 물체 피벗 하나로 앞뒤를 정함
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
-float4 _WallCutoutParams;                   // x: 1 = 4x4 바이어 디더(촘촘), y: 가장자리 폭(m), z: 대상보다 이만큼(m) 앞부터 버림, w: 앞뒤 경계 디더 폭(m)
+float4 _WallCutoutParams;                   // x: 3단계 사이 그라데이션 폭(0~1), y: 가장자리 폭(m), z: 대상보다 이만큼(m) 앞부터 버림, w: 앞뒤 경계 디더 폭(m)
 
 void WallCutoutClip(float4 positionCS)
 {
@@ -21,6 +22,9 @@ void WallCutoutClip(float4 positionCS)
     float3 positionWS = ComputeWorldSpacePosition(uv, positionCS.z, UNITY_MATRIX_I_VP);
     float3 normal = cross(ddy(positionWS), ddx(positionWS));
     bool ortho = unity_OrthoParams.w > 0.5;
+    // 기둥은 면마다 재면 안쪽 옆면 · 밑둥 윗면은 '뒤', 높은 기둥 윗면은 '앞'으로 갈렸다 (2026-12-01) → 피벗(바닥 가운데)의 수평 앞뒤 하나로
+    bool whole = (asuint(unity_RenderingLayer.x) & WALL_CUTOUT_WHOLE_BIT) != 0;
+    float2 pivot = UNITY_MATRIX_M._m03_m23;
 
     float inside = 0;
     [loop] for (int i = 0; i < WALL_CUTOUT_MAX; i++)
@@ -40,22 +44,26 @@ void WallCutoutClip(float4 positionCS)
         float hit = abs(facing) > 0.25 ? dot(offset, normal) / dot(axis, normal) : along;
         // 대상보다 뒤에 있는 면은 그대로. 앞뒤 경계도 w(m)만큼 디더로 이어 준다 — 끊으면 대상 옆 기둥이 경계를 넘는 순간 통째로 사라졌다 (2026-11-30)
         float depth = saturate((-_WallCutoutParams.z - hit) / max(_WallCutoutParams.w, 1e-4));
+        if (whole)
+        {
+            // 피벗이 대상보다 카메라 쪽이면 기둥 전체가 앞. 0 ~ w/2(m) 앞까지 디더로 이음 (붙어 선 대상은 피벗이 약 0.67m 앞 · 뒤)
+            float2 axisH = axis.xz * rsqrt(max(dot(axis.xz, axis.xz), 1e-6)); // 위에서 내려다보면 0 → 안 뚫음
+            depth = saturate(-dot(pivot - center.xz, axisH) * 2 / max(_WallCutoutParams.w, 1e-4));
+        }
         if (depth <= 0) continue;
 
         float distance = length(offset - axis * along);
         inside = max(inside, depth * saturate((center.w - distance) / max(_WallCutoutParams.y, 1e-4)));
     }
     // 가장자리는 디더로 점점 비운다 (inside 1 = 전부 버림, 0 = 전부 남김)
-    // x 1 = 4x4 바이어: 규칙적이라 노이즈보다 빈칸이 고르게 촘촘하다 (2026-11-30)
-    float threshold;
-    if (_WallCutoutParams.x > 0.5)
-    {
-        uint2 p = uint2(positionCS.xy) & 3;
-        const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-        threshold = (bayer[p.y * 4 + p.x] + 0.5) / 16.0;
-    }
-    else threshold = InterleavedGradientNoise(positionCS.xy, 0);
-    clip(threshold - inside);
+    // 툰: 세기를 3단계(1/3 · 2/3 · 1)로 반올림하고, 단계 경계만 x(단계 한 칸 비율) 폭으로 부드럽게 잇는다 (2026-12-01)
+    float steps = inside * 3;
+    float halfBlend = _WallCutoutParams.x * 0.5;
+    inside = (floor(steps) + smoothstep(0.5 - halfBlend - 1e-4, 0.5 + halfBlend + 1e-4, frac(steps))) / 3;
+    // 4x4 바이어 고정: 규칙적이라 노이즈보다 빈칸이 고르게 촘촘하다 (2026-11-30, 2026-12-01 노이즈 삭제)
+    uint2 p = uint2(positionCS.xy) & 3;
+    const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    clip((bayer[p.y * 4 + p.x] + 0.5) / 16.0 - inside);
 }
 
 #if defined(WALL_CUTOUT_FORWARD)
@@ -127,6 +135,7 @@ void CutoutLitFragment(
 #endif
 )
 {
+    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
     WallCutoutClip(input.positionCS);
     WALL_LIT_FRAGMENT(input, outColor
 #ifdef _WRITE_RENDERING_LAYERS
@@ -139,6 +148,7 @@ void CutoutLitFragment(
 #if defined(WALL_CUTOUT_GBUFFER)
 GBufferFragOutput CutoutGBufferFragment(Varyings input)
 {
+    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
     WallCutoutClip(input.positionCS);
     return LitGBufferPassFragment(input);
 }
@@ -147,6 +157,7 @@ GBufferFragOutput CutoutGBufferFragment(Varyings input)
 #if defined(WALL_CUTOUT_DEPTH)
 half CutoutDepthOnlyFragment(Varyings input) : SV_TARGET
 {
+    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
     WallCutoutClip(input.positionCS);
     return DepthOnlyFragment(input);
 }
@@ -161,6 +172,7 @@ void CutoutDepthNormalsFragment(
 #endif
 )
 {
+    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
     WallCutoutClip(input.positionCS);
     DepthNormalsFragment(input, outNormalWS
 #ifdef _WRITE_RENDERING_LAYERS
