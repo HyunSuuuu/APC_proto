@@ -62,6 +62,7 @@ namespace APC.UI
                 Fill(carryRow, PlayerUpgradeKind.Truck, gm, gm.Database.Companies[0].GetInboundCapacity(gm.Upgrades.TruckStep.CurrentValue).ToString(), "개");
                 return;
             }
+            // 적재량 · 이동 속도 따로 (M33-2, 2026-12-01 — M32-1의 한 줄 합침을 되돌림)
             Fill(carryRow, PlayerUpgradeKind.Carry, gm, gm.Upgrades.Capacity.ToString(), "개");
             Fill(speedRow, PlayerUpgradeKind.MoveSpeed, gm, gm.Upgrades.MoveSpeed.ToString("0.0"), " m/s");
         }

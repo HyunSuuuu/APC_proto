@@ -9,7 +9,7 @@ namespace APC.Site
 {
     /// <summary>
     /// 오브젝트 보관함 (M31-3, GDD 19b 2026-11-30): 산 오브젝트 · 배치에서 뺀 오브젝트를 **종류 + 단계별 개수**로 든다. 칸 제한 없음, 판매 · 환불 없음.
-    /// 가진 개수 = 보관함 + 부지에 놓인 것(`PlacedObject`). 처음엔 비어 있다 (시작 구역에 깔린 것은 '놓인 것').
+    /// 가진 개수 = 보관함 + 부지에 놓인 것(`PlacedObject`). 처음엔 카탈로그 `startCount`만 든다 (갈색 선반 4, M33-3 — 시작 구역에 깔린 것은 '놓인 것').
     /// 게임 중 메모리만 — 세이브(M31-9)는 `Export` · `Import`(JSON)를 쓴다. `GameManager.Objects`.
     /// </summary>
     public sealed class ObjectInventory : IDisposable
@@ -28,6 +28,10 @@ namespace APC.Site
             this.catalog = catalog;
             this.wallet = wallet;
             this.level = level;
+            foreach (var definition in catalog.Objects)
+            {
+                if (definition.startCount > 0) counts[(definition.id, 1)] = definition.startCount; // 새 게임 시작 물건 (세이브를 불러오면 Import가 덮음)
+            }
         }
 
         /// <summary>보관함이 바뀔 때 (구매 · 넣기 · 꺼내기 · 불러오기).</summary>

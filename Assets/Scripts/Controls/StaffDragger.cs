@@ -250,8 +250,6 @@ namespace APC.Controls
                     return StaffRole.Pick;
                 case TruckPickupZone:
                     return StaffRole.Unload;
-                case BeltScanZone:
-                    return StaffRole.Scan;
                 default:
                     return null;
             }

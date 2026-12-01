@@ -685,8 +685,8 @@ namespace APC.Staff
         /// </summary>
         bool TryScan()
         {
-            // 벨트 스캔 구역 먼저 (상자가 오는 중 · 기다릴 때만, M20-5), 없으면 스캔 팔레트
-            var best = NearestScanStation(beltOnly: true) ?? NearestScanStation(beltOnly: false);
+            var best = NearestScanStation(); // 벨트 스캔 구역은 M32-2에서 삭제
+
             if (best == null) return false;
             ReleaseAll();
             scanStation = best;
@@ -698,14 +698,14 @@ namespace APC.Staff
             return true;
         }
 
-        InteractionZone NearestScanStation(bool beltOnly)
+        InteractionZone NearestScanStation()
         {
             InteractionZone best = null;
             var bestDistance = float.MaxValue;
             var from = transform.position;
             foreach (var candidate in InteractionZone.Active)
             {
-                if (candidate is not IScanStation station || (beltOnly && candidate is not BeltScanZone) || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
+                if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
                 var inspect = candidate is ShelfZone; // 선반 = 검수 알바만, 여럿이 같이 (M25-2)
                 if (inspect != (Role == StaffRole.Inspect)) continue;
                 if (!station.StaffScanWanted || (station.Scanner != null && station.Scanner != interactor) || (!inspect && ScanTakenByOther(candidate))) continue;

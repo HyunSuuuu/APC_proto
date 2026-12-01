@@ -70,8 +70,8 @@ MonoBehaviour:
     unlockWith: 
     content: "\uC2A4\uCE94 \uAD6C\uC5ED"
     stage: 1
-  - id: StoreA1
-    module: {fileID: 2131418914713283060, guid: 02ad46042664a1148b3e5f3a5e3adcec, type: 3}
+  - id: Store1
+    module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
     column: 3
     rotation: 0
@@ -79,7 +79,8 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uAC08\uC0C9 \uC120\uBC18 4\uAC1C \uAE54\uB9BC)"
+    content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC2DC\uC791 \uC120\uBC18
+      4\uAC1C\uB294 \uBCF4\uAD00\uD568)"
     stage: 1
   - id: Out1
     module: {fileID: 3356708243036896552, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
@@ -312,7 +313,7 @@ MonoBehaviour:
     unlockWith: 
     content: "\uC0C1\uCC28 2 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
-  - id: StoreB
+  - id: Store2
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
     column: 4
@@ -346,7 +347,7 @@ MonoBehaviour:
     unlockWith: 
     content: "\uD734\uAC8C\uC2E4 (\uC18C\uD30C \xB7 \uC790\uD310\uAE30 \xB7 \uC4F0\uB808\uAE30\uD1B5)"
     stage: 0
-  - id: StoreC
+  - id: Store3
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 3
     column: 3
@@ -380,7 +381,7 @@ MonoBehaviour:
     unlockWith: 
     content: "\uC0C1\uCC28 3 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
-  - id: StoreD
+  - id: Store4
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
     column: 5
@@ -425,7 +426,7 @@ MonoBehaviour:
     unlockWith: 
     content: "\uD734\uAC8C\uC2E4 \u2461"
     stage: 0
-  - id: StoreA2
+  - id: Store5
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 3
     column: 4
@@ -437,7 +438,7 @@ MonoBehaviour:
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
     stage: 0
-  - id: StoreB2
+  - id: Store6
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 4
     column: 2
