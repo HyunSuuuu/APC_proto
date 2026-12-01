@@ -502,7 +502,7 @@ namespace APC.UI
                 ConfigureAutoSize(nameTxt, 18f, 30f, true);
 
                 var infoTxt = card.Find("Info").GetComponent<TMP_Text>();
-                infoTxt.text = $"{definition.size.x}×{definition.size.y}칸 · {group.Title}";
+                infoTxt.text = $"{definition.size.x}×{definition.size.y - definition.workRows}칸 · {group.Title}"; // 몸체 칸 (작업 자리 제외, 2026-12-01)
                 ConfigureAutoSize(infoTxt, 15f, 22f, true);
 
                 var ownedTxt = card.Find("Owned").GetComponent<TMP_Text>();

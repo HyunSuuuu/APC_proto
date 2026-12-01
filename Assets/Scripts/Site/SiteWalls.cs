@@ -27,6 +27,7 @@ namespace APC.Site
         [SerializeField, Min(0f), Tooltip("이 높이(m, 조각 바닥부터) 아래는 전부 아래 색")] float gradientStart = 0f;
         [SerializeField, Min(0f), Tooltip("이 높이(m) 위는 전부 위 색, Start ~ End 사이는 높이에 비례해 섞음 (벽 면은 3.6955m까지)")] float gradientEnd = 3.4f;
         [SerializeField, Min(0.1f), Tooltip("벽 조각 길이 (m)")] float pieceLength = 1f;
+        [SerializeField, Range(0.2f, 1f), Tooltip("앞(남 · 동) 낮은 벽 · 기둥 높이 배율 — 벽에 붙은 캐릭터 얼굴이 보이게 (wall_s 3.6m → 약 2m, 2026-12-01 `임시`)")] float lowHeightScale = 0.55f;
         [SerializeField, Tooltip("사무실 바깥 벽 창문 (window_outside, 폭 2m = 조각 2개). 비우면 창문 없음")] GameObject windowPrefab;
         [SerializeField, Tooltip("사무실 벽 한 변에서 창문이 시작하는 조각 번호 (0부터, 창문은 그 조각과 다음 조각 자리)")] int[] windowStarts = { 2, 6 };
         /// <summary>반투명 대상 하나 (벽 조각 렌더러 · WallFadeTarget 렌더러).</summary>
@@ -178,6 +179,7 @@ namespace APC.Site
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
             if (!cutout) piece.name = "BackPillar"; // WallCutout은 이름(pillar_)으로 찾는다 — 바꿔서 스캔에서도 빠지게
+            if (prefab == lowWall || prefab == lowPillar) ScaleHeight(piece.transform, lowHeightScale);
             foreach (var r in piece.GetComponentsInChildren<Renderer>())
             {
                 if (pieceMaterial != null)
@@ -189,6 +191,20 @@ namespace APC.Site
                 fades[r] = new Fade { original = r.sharedMaterials };
                 if (cutout) Visuals.WallCutout.Adopt(r); // 바로 컷아웃 재질로 — 해금 프레임 스캔이 벽을 다시 찾지 않게 (2026-11-30)
             }
+        }
+
+        /// <summary>월드 위쪽을 가리키는 로컬 축만 늘이거나 줄인다 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
+        static void ScaleHeight(Transform t, float factor)
+        {
+            var up = t.InverseTransformDirection(Vector3.up);
+            var scale = t.localScale;
+            var ax = Mathf.Abs(up.x);
+            var ay = Mathf.Abs(up.y);
+            var az = Mathf.Abs(up.z);
+            if (ax >= ay && ax >= az) scale.x *= factor;
+            else if (ay >= az) scale.y *= factor;
+            else scale.z *= factor;
+            t.localScale = scale;
         }
 
         /// <summary>
