@@ -25,10 +25,16 @@ namespace APC.Logistics
         [Header("줍는 구역 (2026-11-19)")]
         [SerializeField, Tooltip("켜면 이 존이 있는 모듈(SiteModule) 칸 전체가 줍는 구역")] bool useModuleArea = true;
         [SerializeField, Tooltip("모듈이 없거나 끈 경우 줍는 바닥 타일 크기 (존 로컬 X × Z, m)")] Vector2 tileSize = new(2.4f, 2.9f);
+        [Header("돈 있음 알림 (2026-12-01, 바닥 글로우 대신)")]
+        [SerializeField, Tooltip("다발 위 느낌표 높이 (존 기준, m)")] float alertHeight = 4.5f; // 트럭 문 간판(약 3m) 위
+        [SerializeField, Tooltip("느낌표 글자 크기 (넘침 글자 대비 배율)")] float alertScale = 3.2f;
+        [SerializeField] Color alertColor = new(1f, 0.85f, 0.15f, 1f);
+        [SerializeField, Min(0f), Tooltip("위아래로 통통 튀는 높이 (m)")] float alertBob = 0.25f;
 
         readonly List<Transform> bundles = new();
         readonly Stack<Transform> spare = new();
         EconomyConfig economy;
+        GameObject alert;   // 돈 있음 '!' (넘침 글자 사본)
         Transform area;     // 줍는 구역 기준 (모듈 루트 또는 이 존)
         Vector2 areaSize;   // 구역 로컬 X × Z
         int amount;
@@ -43,7 +49,27 @@ namespace APC.Logistics
             var module = useModuleArea ? GetComponentInParent<Site.SiteModule>() : null;
             area = module != null ? module.transform : transform;
             areaSize = module != null ? (Vector2)module.Size * module.CellSize : tileSize;
+            CreateAlert();
             RefreshOverflow();
+        }
+
+        /// <summary>넘침 글자(빌보드 TMP)를 본떠 다발 위에 '!'를 만든다. 돈이 있는 동안만 켜지고 통통 튄다.</summary>
+        void CreateAlert()
+        {
+            if (overflowLabel == null) return;
+            var label = Instantiate(overflowLabel, overflowLabel.transform.parent);
+            label.name = "MoneyAlert";
+            label.text = "!";
+            label.fontSize = overflowLabel.fontSize * alertScale;
+            label.color = alertColor;
+            // 상차 타일은 트럭 쪽 높은 벽 · 문 바로 안쪽이라 카메라에서 가려진다 → 벽 위에 그린다 (사본 재질만)
+            label.fontMaterial.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+            label.fontMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Overlay; // 투명(트럭 문 간판 등)보다도 나중에 — 벽을 뚫고 보이게
+            alert = label.gameObject;
+            var t = alert.transform;
+            t.localPosition = new Vector3(overflowLabel.transform.localPosition.x, alertHeight, overflowLabel.transform.localPosition.z);
+            if (alertBob > 0f) t.DOLocalMoveY(alertHeight + alertBob, 0.45f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true).SetLink(alert);
+            alert.SetActive(false);
         }
         /// <summary>출고 현금을 쌓는다. 보이는 다발 = min(최대 수, 올림(금액 ÷ 다발 금액)).</summary>
         public void AddCash(int value)
@@ -146,6 +172,7 @@ namespace APC.Logistics
 
         void RefreshOverflow()
         {
+            if (alert != null && alert.activeSelf != amount > 0) alert.SetActive(amount > 0);
             if (overflowLabel == null || economy == null) return;
             var overflow = amount > bundles.Count * economy.CashPerBundle && bundles.Count >= economy.CashMaxVisibleBundles;
             overflowLabel.gameObject.SetActive(overflow);
