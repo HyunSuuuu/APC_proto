@@ -211,7 +211,14 @@ namespace APC.UI
                 },
                 StartPadStep("발판에 돈을 넣어 하차 구역을 지으세요", "In1"),
                 StartPadStep("스캔 구역을 지으세요", "Scan"),
-                StartPadStep("보관 구역 A를 지으세요", "StoreA1"),
+                StartPadStep("보관 구역을 지으세요", "Store1"),
+                new()
+                {
+                    // 보관 구역은 빈 모듈 — 보관함의 시작 선반을 직접 놓는다 (M33-3)
+                    Message = "사장실 컴퓨터 [배치] → [오브젝트 배치]에서 선반을 놓고 [적용]하세요",
+                    Target = () => ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive ? null : Find<ContractPC>(pc => pc.Room == ContractPopup.Desk.Boss),
+                    Done = () => PlacedObject.CountPlaced("ShelfBrown") > 0 && (ObjectPlacer.Instance == null || !ObjectPlacer.Instance.IsActive),
+                },
                 StartPadStep("상차 구역을 지으세요", "Out1"),
                 new()
                 {
@@ -302,9 +309,9 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Message = "B보관 건설 타일에 돈을 채워 지으세요",
-                    Target = () => Find<ExpansionPad>(p => p.PlacementId == "StoreB"),
-                    Done = () => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked("StoreB"),
+                    Message = "보관 구역 건설 타일에 돈을 채워 지으세요",
+                    Target = () => Find<ExpansionPad>(p => p.PlacementId == "Store2"),
+                    Done = () => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked("Store2"),
                 },
             };
         }

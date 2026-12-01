@@ -36,6 +36,7 @@ namespace APC.Data
         [Min(0)] public int price;
         [Min(1)] public int unlockLevel = 1;
         [Tooltip("종류별 최대 개수 (보관함 + 놓인 것)"), Min(1)] public int maxCount = 1;
+        [Tooltip("새 게임 보관함에 처음 들어 있는 수 (갈색 선반 4 — 시작 보관 구역도 빈 모듈, 2026-12-01 M33-3)"), Min(0)] public int startCount;
         [Tooltip("선반 · 팔레트가 담는 상자 수. 0 = 상자 없음")] public int capacity;
         [Tooltip("선반 색 = 받는 회사 (M30-1). 비우면 색 없음")] public CompanyDefinition company;
         [Tooltip("놓을 프리팹 (M31-2에서 채움)")] public GameObject prefab;
