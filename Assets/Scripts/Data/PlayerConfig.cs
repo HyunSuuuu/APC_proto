@@ -10,13 +10,15 @@ namespace APC.Data
         public float value;
         [Min(1)] public int unlockLevel;
         [Min(0)] public int cost;
+        [Min(0f), Tooltip("플레이어 강화만: 이 단계 이동 속도 (m/s, M32-1). 0 = 기본 속도")] public float speed;
 
-        public PlayerUpgradeStep(string name, float value, int unlockLevel, int cost)
+        public PlayerUpgradeStep(string name, float value, int unlockLevel, int cost, float speed = 0f)
         {
             this.name = name;
             this.value = value;
             this.unlockLevel = unlockLevel;
             this.cost = cost;
+            this.speed = speed;
         }
     }
 
@@ -39,9 +41,12 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("내려놓기 ↔ 집기를 바꿀 때 쉬는 시간 (초, GDD 5.3). 플레이어만")] float transferSwitchCooldown = 0.5f;
 
         [Header("업그레이드 (사무실 책상, 기본값 다음 단계부터)")]
-        [SerializeField, Tooltip("적재 도구: value = 최대 적재 수")]
-        PlayerUpgradeStep[] carrySteps = { new("구루마", 8, 3, 150), new("롤테이너", 12, 5, 400) };
-        [SerializeField, Tooltip("이동 속도: value = m/s")]
+        [SerializeField, Tooltip("플레이어 강화 5단계 (M32-1, 옛 적재 도구 · 이동 속도 대체): value = 최대 적재 수, speed = 이동 속도 m/s `임시`")]
+        PlayerUpgradeStep[] carrySteps =
+        {
+            new("1단계", 4, 1, 100, 4.4f), new("2단계", 5, 3, 200, 4.8f), new("3단계", 6, 6, 400, 5.2f), new("4단계", 7, 10, 700, 5.6f), new("5단계", 8, 15, 1100, 6f),
+        };
+        [SerializeField, Tooltip("옛 이동 속도 강화 — M32-1부터 안 씀 (플레이어 강화 speed로 대체)")]
         PlayerUpgradeStep[] speedSteps = { new("이동 속도 1", 4.5f, 2, 100), new("이동 속도 2", 5f, 3, 200), new("이동 속도 3", 5.5f, 5, 350) };
         [SerializeField, Tooltip("하차 트럭 단계 (B책상 `트럭` 탭, GDD 7.1). value = 표시용 상자 수 — 실제 수는 색마다 CompanyDefinition")]
         PlayerUpgradeStep[] truckSteps = { new("2단계", 15, 4, 400), new("3단계", 20, 5, 800) };

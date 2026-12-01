@@ -15,29 +15,61 @@ MonoBehaviour:
   moveSpeed: 4
   turnSpeed: 720
   runThreshold: 0.5
+  wallClearance: 0.25
   maxCarry: 3
   pickInterval: 0.15
   interactionDelay: 0.5
   transferSwitchCooldown: 0.5
   carrySteps:
-  - name: "\uAD6C\uB8E8\uB9C8"
-    value: 8
+  - name: "1\uB2E8\uACC4"
+    value: 4
+    unlockLevel: 1
+    cost: 100
+    speed: 4.4
+  - name: "2\uB2E8\uACC4"
+    value: 5
     unlockLevel: 3
-    cost: 150
-  - name: "\uB864\uD14C\uC774\uB108"
-    value: 12
-    unlockLevel: 5
+    cost: 200
+    speed: 4.8
+  - name: "3\uB2E8\uACC4"
+    value: 6
+    unlockLevel: 6
     cost: 400
+    speed: 5.2
+  - name: "4\uB2E8\uACC4"
+    value: 7
+    unlockLevel: 10
+    cost: 700
+    speed: 5.6
+  - name: "5\uB2E8\uACC4"
+    value: 8
+    unlockLevel: 15
+    cost: 1100
+    speed: 6
   speedSteps:
   - name: "\uC774\uB3D9 \uC18D\uB3C4 1"
     value: 4.5
     unlockLevel: 2
     cost: 100
+    speed: 0
   - name: "\uC774\uB3D9 \uC18D\uB3C4 2"
     value: 5
     unlockLevel: 3
     cost: 200
+    speed: 0
   - name: "\uC774\uB3D9 \uC18D\uB3C4 3"
     value: 5.5
     unlockLevel: 5
     cost: 350
+    speed: 0
+  truckSteps:
+  - name: "2\uB2E8\uACC4"
+    value: 15
+    unlockLevel: 4
+    cost: 400
+    speed: 0
+  - name: "3\uB2E8\uACC4"
+    value: 20
+    unlockLevel: 5
+    cost: 800
+    speed: 0

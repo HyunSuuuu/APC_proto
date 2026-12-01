@@ -16,8 +16,7 @@ MonoBehaviour:
   - id: ShelfBrown
     displayName: "\uAC08\uC0C9 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
-    size: {x: 3, y: 3}
-    workRows: 1
+    size: {x: 3, y: 2}
     zones: 8
     required: 0
     price: 100
@@ -30,8 +29,7 @@ MonoBehaviour:
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
     kind: 0
-    size: {x: 3, y: 3}
-    workRows: 1
+    size: {x: 3, y: 2}
     zones: 8
     required: 0
     price: 150
@@ -44,8 +42,7 @@ MonoBehaviour:
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
     kind: 0
-    size: {x: 3, y: 3}
-    workRows: 1
+    size: {x: 3, y: 2}
     zones: 8
     required: 0
     price: 200
@@ -58,8 +55,7 @@ MonoBehaviour:
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
-    size: {x: 3, y: 3}
-    workRows: 1
+    size: {x: 3, y: 2}
     zones: 8
     required: 0
     price: 250
@@ -72,8 +68,7 @@ MonoBehaviour:
   - id: SortPalletBrown
     displayName: "\uAC08\uC0C9 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 4}
-    workRows: 1
+    size: {x: 3, y: 3}
     zones: 4
     required: 0
     price: 80
@@ -86,8 +81,7 @@ MonoBehaviour:
   - id: SortPalletGreen
     displayName: "\uCD08\uB85D \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 4}
-    workRows: 1
+    size: {x: 3, y: 3}
     zones: 4
     required: 0
     price: 100
@@ -100,8 +94,7 @@ MonoBehaviour:
   - id: SortPalletBlue
     displayName: "\uD30C\uB791 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 4}
-    workRows: 1
+    size: {x: 3, y: 3}
     zones: 4
     required: 0
     price: 120
@@ -114,8 +107,7 @@ MonoBehaviour:
   - id: SortPalletPurple
     displayName: "\uBCF4\uB77C \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 4}
-    workRows: 1
+    size: {x: 3, y: 3}
     zones: 4
     required: 0
     price: 140
@@ -128,8 +120,7 @@ MonoBehaviour:
   - id: ScanTable
     displayName: "\uC2A4\uCE94 \uC791\uC5C5\uB300"
     kind: 0
-    size: {x: 3, y: 4}
-    workRows: 1
+    size: {x: 3, y: 3}
     zones: 4
     required: 0
     price: 120
@@ -142,8 +133,7 @@ MonoBehaviour:
   - id: BossComputer
     displayName: "\uC0AC\uC7A5\uC2E4 \uCEF4\uD4E8\uD130"
     kind: 0
-    size: {x: 2, y: 4}
-    workRows: 1
+    size: {x: 2, y: 3}
     zones: 16
     required: 1
     price: 0
@@ -156,8 +146,7 @@ MonoBehaviour:
   - id: OfficeComputer
     displayName: "\uC0AC\uBB34\uC2E4 \uCEF4\uD4E8\uD130"
     kind: 0
-    size: {x: 2, y: 4}
-    workRows: 1
+    size: {x: 2, y: 3}
     zones: 16
     required: 1
     price: 0
@@ -170,8 +159,7 @@ MonoBehaviour:
   - id: HrDesk
     displayName: "\uC778\uC0AC \uB2F4\uB2F9 \uCC45\uC0C1"
     kind: 0
-    size: {x: 3, y: 4}
-    workRows: 1
+    size: {x: 3, y: 3}
     zones: 16
     required: 1
     price: 0
@@ -184,8 +172,7 @@ MonoBehaviour:
   - id: PiggyBank
     displayName: "\uD655\uC7A5 \uC800\uAE08\uD1B5"
     kind: 0
-    size: {x: 2, y: 4}
-    workRows: 2
+    size: {x: 2, y: 2}
     zones: 16
     required: 1
     price: 0
@@ -198,8 +185,7 @@ MonoBehaviour:
   - id: Sofa
     displayName: "\uD734\uAC8C\uC2E4 \uC758\uC790 (2\uC790\uB9AC)"
     kind: 0
-    size: {x: 3, y: 2}
-    workRows: 1
+    size: {x: 3, y: 1}
     zones: 32
     required: 0
     price: 150
@@ -212,8 +198,7 @@ MonoBehaviour:
   - id: VendingMachine
     displayName: "\uC790\uD310\uAE30 (1\uC790\uB9AC)"
     kind: 0
-    size: {x: 1, y: 2}
-    workRows: 1
+    size: {x: 1, y: 1}
     zones: 32
     required: 0
     price: 200
@@ -226,8 +211,7 @@ MonoBehaviour:
   - id: TrashBin
     displayName: "\uC4F0\uB808\uAE30\uD1B5"
     kind: 0
-    size: {x: 1, y: 2}
-    workRows: 1
+    size: {x: 1, y: 1}
     zones: 32
     required: 0
     price: 60
@@ -241,7 +225,6 @@ MonoBehaviour:
     displayName: "\uC18C\uD30C"
     kind: 1
     size: {x: 3, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 60
@@ -255,7 +238,6 @@ MonoBehaviour:
     displayName: "\uC18C\uD30C \uD0C1\uC790"
     kind: 1
     size: {x: 2, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 30
@@ -269,7 +251,6 @@ MonoBehaviour:
     displayName: "\uC815\uC218\uAE30"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 40
@@ -283,7 +264,6 @@ MonoBehaviour:
     displayName: "\uC4F0\uB808\uAE30\uD1B5 (\uAFB8\uBBF8\uAE30)"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 20
@@ -297,7 +277,6 @@ MonoBehaviour:
     displayName: "\uC790\uD310\uAE30 (\uAFB8\uBBF8\uAE30)"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 50
@@ -311,7 +290,6 @@ MonoBehaviour:
     displayName: "\uC0AC\uBB34\uC2E4 \uCC45\uC7A5 (\uC0C1\uC790)"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 40
@@ -325,7 +303,6 @@ MonoBehaviour:
     displayName: "\uC0AC\uBB34\uC2E4 \uCC45\uC7A5 (\uC11C\uB958)"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 40
@@ -339,7 +316,6 @@ MonoBehaviour:
     displayName: "\uD654\uBD84"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 20
@@ -353,7 +329,6 @@ MonoBehaviour:
     displayName: "\uD2A4\uB9BD"
     kind: 1
     size: {x: 1, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 30
@@ -367,7 +342,6 @@ MonoBehaviour:
     displayName: "\uC791\uC740 \uB098\uBB34"
     kind: 1
     size: {x: 2, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 60
@@ -381,7 +355,6 @@ MonoBehaviour:
     displayName: "\uD070 \uB098\uBB34"
     kind: 1
     size: {x: 2, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 90
@@ -395,7 +368,6 @@ MonoBehaviour:
     displayName: "\uC57C\uC790\uC218"
     kind: 1
     size: {x: 3, y: 3}
-    workRows: 0
     zones: -1
     required: 0
     price: 150
@@ -409,7 +381,6 @@ MonoBehaviour:
     displayName: "\uD578\uB4DC \uD30C\uB81B\uD2B8 \uD2B8\uB7ED"
     kind: 1
     size: {x: 1, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 50
@@ -423,7 +394,6 @@ MonoBehaviour:
     displayName: "\uB864\uD14C\uC774\uB108"
     kind: 1
     size: {x: 1, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 60
@@ -437,7 +407,6 @@ MonoBehaviour:
     displayName: "\uC65C\uAC74"
     kind: 1
     size: {x: 2, y: 1}
-    workRows: 0
     zones: -1
     required: 0
     price: 40
@@ -451,7 +420,6 @@ MonoBehaviour:
     displayName: "\uBE48 \uD314\uB808\uD2B8 (\uD30C\uB791)"
     kind: 1
     size: {x: 2, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 30
@@ -465,7 +433,6 @@ MonoBehaviour:
     displayName: "\uBE48 \uD314\uB808\uD2B8 (\uBCF4\uB77C)"
     kind: 1
     size: {x: 2, y: 2}
-    workRows: 0
     zones: -1
     required: 0
     price: 30

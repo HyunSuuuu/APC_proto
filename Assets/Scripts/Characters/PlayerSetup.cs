@@ -56,23 +56,15 @@ namespace APC.Characters
             var handAnchor = stack.Anchor;
             var upgrades = GameManager.Instance.Upgrades;
             var animator = GetComponent<CharacterAnimator>();
-            upgrades.CarryStep.Subscribe(step =>
+            // 플레이어 강화 (M32-1): 단계마다 손에 드는 수만 늘고, 구루마 · 롤테이너를 밀고 다니는 것은 삭제 — 도구 모델은 늘 끄고 손에 쌓는다
+            foreach (var tool in tools)
             {
-                stack.SetCapacity(upgrades.Capacity); // 업그레이드 탭 (GDD 5.1)
-                if (animator != null) animator.PushTool = step; // 1 구루마 · 2 롤테이너 — 앞에 두고 민다
-                Transform toolAnchor = null;
-                ToolRenderers = new Renderer[0];
-                for (var i = 0; i < tools.Length; i++)
-                {
-                    if (tools[i] == null) continue;
-                    tools[i].SetActive(i == step - 1);
-                    if (i != step - 1) continue;
-                    toolAnchor = tools[i].transform.Find("StackAnchor");
-                    ToolRenderers = tools[i].GetComponentsInChildren<Renderer>();
-                }
-                stack.UseAnchor(toolAnchor != null ? toolAnchor : handAnchor);
-                ToolShadow();
-            }).AddTo(this);
+                if (tool != null) tool.SetActive(false);
+            }
+            ToolRenderers = new Renderer[0];
+            if (animator != null) animator.PushTool = 0;
+            stack.UseAnchor(handAnchor);
+            upgrades.CarryStep.Subscribe(_ => stack.SetCapacity(upgrades.Capacity)).AddTo(this); // 업그레이드 탭 (GDD 5.1)
             var interactor = GetComponent<Interactor>();
             interactor.Configure(config.PickInterval, config.InteractionDelay);
             interactor.ConfigureRules(taskLock: true, config.TransferSwitchCooldown); // GDD 5.3 — 플레이어만
