@@ -31,21 +31,31 @@ namespace APC.UI
         [SerializeField, Tooltip("캐릭터 이미지 자리: 직무 색 사각형")] Image avatar;
         [SerializeField, Tooltip("캐릭터 이미지 자리: 직무 첫 글자")] TMP_Text avatarLabel;
         [SerializeField, Tooltip("켜면 이동 속도 · 적재 글자에 수치만 (아이콘 옆)")] bool valuesOnly;
+        [SerializeField, Tooltip("켜면 시급 패널 안에 숫자만 표시")] bool wageValueOnly;
 
         static readonly Color ReserveColor = new(0.62f, 0.54f, 0.45f);
         static readonly Color SelectedTint = new(1f, 0.94f, 0.76f);
         static readonly List<RaycastResult> Hits = new();
+        const float DragThreshold = 12f;
 
         CanvasGroup group;
         Graphic bg;
         Color bgColor;
         Transform originalParent;
         int originalSibling;
+        Vector2 pressPos;
         Vector2 grabOffset;
         bool dragging;
+        bool draggable = true;
         ScrollRect forwardTo;
+        RosterRoleTab hoveredTab;
+        RosterPanel ownerPanel;
 
         public StaffWorker Worker { get; private set; }
+
+        public void SetDraggable(bool value) => draggable = value;
+        internal void SetOwner(RosterPanel panel) => ownerPanel = panel;
+        RosterPanel Panel => ownerPanel != null ? ownerPanel : GetComponentInParent<RosterPanel>();
 
         void Awake()
         {
@@ -53,7 +63,7 @@ namespace APC.UI
             if (group == null) group = gameObject.AddComponent<CanvasGroup>();
             bg = GetComponent<Graphic>();
             if (bg != null) bgColor = bg.color;
-            fireButton.onClick.AddListener(() => GetComponentInParent<RosterPanel>()?.AskFire(Worker));
+            fireButton.onClick.AddListener(() => Panel?.AskFire(Worker));
             if (shiftButtons != null)
             {
                 for (var i = 0; i < shiftButtons.Length; i++)
@@ -92,7 +102,9 @@ namespace APC.UI
             if (speedBar != null) speedBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.moveSpeed / rules.StatMax), 1f);
             if (accuracyBar != null) accuracyBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(stats.accuracy / 100f), 1f);
             if (carryBar != null) carryBar.rectTransform.anchorMax = new Vector2(fixedCarry ? 1f : Mathf.Clamp01((float)stats.carry / rules.StatMax), 1f);
-            statsLabel.text = $"<size=70%>시급</size>\n{rules.GetWage(stats.Total):N0}";
+            statsLabel.text = wageValueOnly
+                ? $"{rules.GetWage(stats.Total):N0}"
+                : $"<size=70%>시급</size>\n{rules.GetWage(stats.Total):N0}";
 
             transform.localScale = Vector3.one * (selected ? 1.03f : 1f);
             if (bg != null) bg.color = selected ? bgColor * SelectedTint : bgColor;
@@ -105,48 +117,96 @@ namespace APC.UI
 
         public void OnBeginDrag(PointerEventData eventData)
         {
+            if (!draggable) return;
             var panel = GetComponentInParent<RosterPanel>();
             if (panel == null || Worker == null) return;
-            dragging = true;
-            originalParent = transform.parent;
-            originalSibling = transform.GetSiblingIndex();
-            group.blocksRaycasts = false;
-            group.alpha = 0.85f;
-            transform.SetParent(panel.transform, true);
-            transform.SetAsLastSibling();
-            grabOffset = (Vector2)transform.position - eventData.position;
-            panel.SelectCard(this, true);
+            pressPos = eventData.position;
+            dragging = false;
         }
 
         public void OnDrag(PointerEventData eventData)
         {
             if (forwardTo != null) { forwardTo.OnDrag(eventData); return; }
-            if (!dragging) return;
+            if (!draggable) return;
+            var panel = GetComponentInParent<RosterPanel>();
+            if (panel == null || Worker == null) return;
+            if (!dragging)
+            {
+                if (Vector2.Distance(pressPos, eventData.position) < DragThreshold) return;
+                dragging = true;
+                originalParent = transform.parent;
+                originalSibling = transform.GetSiblingIndex();
+                group.blocksRaycasts = false;
+                group.alpha = 0.85f;
+                transform.SetParent(panel.transform, true);
+                transform.SetAsLastSibling();
+                grabOffset = (Vector2)transform.position - eventData.position;
+                panel.SelectCard(this, true);
+            }
             transform.position = eventData.position + grabOffset;
+            UpdateHover(eventData);
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
             if (forwardTo != null) { forwardTo.OnEndDrag(eventData); forwardTo = null; return; }
             if (!dragging) return;
-            var target = FindColumn(eventData);
+            var tab = FindRoleTab(eventData);
+            var target = tab == null ? FindColumn(eventData) : null;
             var panel = GetComponentInParent<RosterPanel>();
             EndDragState();
-            if (panel != null && target != null) panel.DropCard(this, target);
-            else panel?.RefreshNow();
+            if (panel == null) return;
+            if (tab != null) panel.DropWorkerToRole(Worker, tab.Role);
+            else if (target != null) panel.DropCard(this, target);
+            else panel.RefreshNow();
         }
 
         void EndDragState()
         {
             dragging = false;
             forwardTo = null;
+            ClearHover();
             if (group != null) { group.blocksRaycasts = true; group.alpha = 1f; }
-            if (originalParent != null && transform.parent != originalParent)
+            if (originalParent != null)
             {
-                transform.SetParent(originalParent, false);
-                transform.SetSiblingIndex(originalSibling);
+                if (transform.parent != originalParent)
+                {
+                    transform.SetParent(originalParent, false);
+                    transform.SetSiblingIndex(originalSibling);
+                }
+                if (originalParent is RectTransform rt) LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
             }
             originalParent = null;
+        }
+
+        void UpdateHover(PointerEventData eventData)
+        {
+            var next = FindRoleTab(eventData);
+            if (next == hoveredTab) return;
+            ClearHover();
+            hoveredTab = next;
+            if (hoveredTab != null) hoveredTab.SetDropHover(true);
+        }
+
+        void ClearHover()
+        {
+            if (hoveredTab != null)
+            {
+                hoveredTab.SetDropHover(false);
+                hoveredTab = null;
+            }
+        }
+
+        static RosterRoleTab FindRoleTab(PointerEventData eventData)
+        {
+            Hits.Clear();
+            EventSystem.current.RaycastAll(eventData, Hits);
+            for (var i = 0; i < Hits.Count; i++)
+            {
+                var tab = Hits[i].gameObject.GetComponentInParent<RosterRoleTab>();
+                if (tab != null) return tab;
+            }
+            return null;
         }
 
         static RosterColumn FindColumn(PointerEventData eventData)

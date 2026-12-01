@@ -290,6 +290,47 @@ namespace APC.Staff
             return n;
         }
 
+        /// <summary>파트 구분 없이 어느 파트에도 배치되지 않은 알바인가 (보관함).</summary>
+        public bool IsInReserve(StaffWorker worker)
+        {
+            if (worker == null || worker.Fired) return false;
+            for (var p = 1; p <= PartService.PartsPerDay; p++)
+            {
+                if (worker.GetRoleForPart(p) != null) return false;
+            }
+            return true;
+        }
+
+        /// <summary>보관함(미배치 전체) 인원 수.</summary>
+        public int CountReserve()
+        {
+            var n = 0;
+            foreach (var worker in workers)
+            {
+                if (IsInReserve(worker)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>알바를 모든 파트에서 빼서 보관함(미배치)으로 옮긴다.</summary>
+        public bool MoveToReserve(StaffWorker worker)
+        {
+            if (worker == null || worker.Fired) return false;
+            var changed = false;
+            for (var p = 1; p <= PartService.PartsPerDay; p++)
+            {
+                if (worker.GetRoleForPart(p) != null)
+                {
+                    worker.SetRoleForPart(p, null);
+                    changed = true;
+                }
+            }
+            if (!changed) return false;
+            SetDuty(worker, false);
+            workersChanged.OnNext(Unit.Default);
+            return true;
+        }
+
         /// <summary>디버그용: 무작위 스탯으로 바로 만든다 (고용금 · 최대 인원 없음).</summary>
         /// <summary>세이브 불러오기 (M31-9): 지원자 목록을 저장한 그대로.</summary>
         public void RestoreCandidates(IEnumerable<StaffCandidate> saved)

@@ -29,6 +29,7 @@ namespace APC.UI
         [SerializeField] Color costColor = new(0.25f, 0.22f, 0.2f);
         [SerializeField] Color costShortColor = new(0.85f, 0.2f, 0.2f);
         [SerializeField, Tooltip("돈이 모자랄 때 카드 바탕 색 (바탕 원래 색에 곱함)")] Color shortTint = new(0.7f, 0.7f, 0.7f);
+        [SerializeField, Tooltip("켜면 아이콘 옆 수치만 표시 (고용금/시급 패널 포함)")] bool valuesOnly;
 
         Graphic background;
         Color backgroundColor;
@@ -45,19 +46,47 @@ namespace APC.UI
             avatar.color = new Color(0.55f, 0.45f, 0.35f);
             avatarLabel.text = "알";
             avatarLabel.gameObject.SetActive(true);
-            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
-            carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개 · 스트레스 {stats.stressMax})</size>";
-            if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
+            if (valuesOnly)
+            {
+                speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";
+                carryLabel.text = $"{stats.carry}/{rules.StatMax}";
+                if (accuracyLabel != null) accuracyLabel.text = $"{stats.accuracy}%";
+            }
+            else
+            {
+                speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
+                carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개)</size>";
+                if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
+            }
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
             SetBar(carryBar, (float)stats.carry / rules.StatMax);
             if (accuracyBar != null) SetBar(accuracyBar, stats.accuracy / 100f);
-            statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
-            statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : canAfford ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
-            costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
+            if (statusLabel != null)
+            {
+                if (valuesOnly)
+                {
+                    statusLabel.gameObject.SetActive(false);
+                }
+                else
+                {
+                    statusLabel.gameObject.SetActive(true);
+                    statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
+                    statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : canAfford ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
+                }
+            }
+            if (valuesOnly)
+            {
+                costLabel.text = candidate.Free ? "고용금 무료" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
+                wageLabel.text = $"일급 {rules.GetWage(stats.Total):N0}";
+            }
+            else
+            {
+                costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
+                wageLabel.text = $"시급 {rules.GetWage(stats.Total):N0}";
+            }
             costLabel.color = canAfford || candidate.Hired ? costColor : costShortColor;
             if (background == null && TryGetComponent(out background)) backgroundColor = background.color;
             if (background != null) background.color = canAfford || candidate.Hired ? backgroundColor : backgroundColor * shortTint;
-            wageLabel.text = $"시급 {rules.GetWage(stats.Total):N0}";
             if (changed || !candidate.Hired) SetStamped(candidate.Hired); // 방금 찍은 자국 연출은 끊지 않는다
         }
 

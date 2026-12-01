@@ -2468,13 +2468,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/RosterPanel.cs](../Scripts/UI/RosterPanel.cs)
 
-- **역할**: 클립보드 책상 팝업의 `명부` 탭 (2026-12-01 개편). 전체 알바 수 표시(`Header`)를 제거하고, 상단 `[알바 보관함]`(`Column_Reserve`, 자체 `Viewport/ScrollRect`) + 하단 `PartBox`(상단 `PartTabs` 오전·오후·새벽 + 아래 세로 스크롤 `List`의 직군 칸 6개: 하차 · 운반 · 검수 · 상차 · 스캔 · 지게차) + 해고 확인 창으로 구성된다.
+- **역할**: 클립보드 책상 팝업의 `명부` 탭 (2026-12-01 인덱스 개편). 상단 `PartTabs`(오전·오후·새벽) 아래 직무별 인덱스 `RoleIndexBar`(`RosterRoleTab` × 6: 하차·스캔·운반·상차·검수·지게차)를 두고, 선택된 직무 칸(`PartBox/List`)만 표시한다. 보관함(`Column_Reserve`)은 파트 구분 없이 미배치 알바(`StaffService.IsInReserve`)를 이름 사각형(`RosterReserveChip`)으로 표시하며, 클릭(터치) 시 동일 가로의 스테이터스 팝업(`InspectOverlay` + `InspectCard`)을 연다.
 
-- **동작**: `StaffService.OnWorkersChanged` · `OnEnable`마다 `Refresh` — 현재 선택된 `selectedPart`(1/2/3) 기준으로 각 알바의 `GetRoleForPart(selectedPart)`에 따라 보관함(`null`) 또는 직군 칸으로 배치한다. 카드 클릭(`SelectCard`) 후 칸 클릭(`SelectColumn`) 또는 드래그 앤 드롭(`DropCard`)으로 보관함 ↔ 직군 양방향 이동(`StaffService.AssignRole`)을 지원한다. 줄의 [해고] → `AskFire` → 확인 창 → [해고] `StaffService.Fire` / [취소]. 가로(`Body`) · 세로(`BodyPortrait`) 화면에 하나씩 있고 각자 자기 카드 템플릿을 쓴다.
+- **동작**: `StaffService.OnWorkersChanged` · `OnEnable`마다 `Refresh` — `StaffService.IsInReserve`인 알바는 `RosterReserveChip`으로 보관함에, `GetRoleForPart(selectedPart) == selectedRole`인 알바는 활성 직무 칸에 `RosterCard`로 배치한다. 드래그 앤 드롭으로 보관함 → 직무 인덱스/직무 칸(`DropWorkerToRole`), 직무 카드 → 다른 직무 인덱스(`DropWorkerToRole`) 또는 보관함(`StaffService.MoveToReserve`) 이동을 지원한다.
 
-- **연결**: `RosterColumn` × 6, `RosterCard` 템플릿 `CardTemplate`(하차 칸 `Content` 안, 꺼진 채 — 가로 645×180 · 세로 398×230 2열, 격자 칸 크기 · 열 수는 각 화면의 `GridLayoutGroup` 씬 값). 씬에서 MCP로 바꿈 — `SiteBuilder.BuildRosterPage`는 옛 열 · 해고 칸 · `dragLayer`를 만들어 지금 코드와 안 맞는다 (shortcut: Build Site 금지 중이라 빌더는 안 고침).
+- **연결**: `RosterRoleTab` × 6, `RosterColumn` × 7(`Column_Reserve` + 직무 6개), `CardTemplate` / `InspectCard` (세로 `820 × 218`, 가로 `790 × 218`), `ReserveChipTemplate` (`RosterReserveChip`), `InspectOverlay`, 해고 확인 `Confirm`.
 
-- **주의**: 탭이 꺼지면 확인 창도 닫힌다.
+- **주의**: 탭이 꺼지면 확인 창과 `InspectOverlay`도 닫힌다.
 
 
 
@@ -2482,13 +2482,23 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/RosterCard.cs](../Scripts/UI/RosterCard.cs)
 
-- **역할**: 명부 탭 알바 한 칸 (2026-12-01 개편): 카드 내 `shiftButtons`를 숨기고, 선택된 파트 기준 직무/보관함(`보관중`)을 표시한다. `IPointerClickHandler`(선택) 및 `IBeginDragHandler` · `IDragHandler` · `IEndDragHandler`(열 드롭 대상 `RosterColumn` 탐색) 구현.
-  - **가로 (`645 × 196`)**: 좌측 `Avatar` + 아래 `Name`, 중앙 3행 스탯 게이지(`이동 속도` · `정확도` · `힘/적재`), 우측 상단 `Stats`(시급) + 하단 정사각형 `FireButton`(`110 × 110`).
-  - **세로 (`398 × 230`)**: 좌측 `Avatar` + 아래 `Name`, 중앙 3행 텍스트 전용 수치(아이콘·게이지 없음), 우측 `Stats`(시급), 하단 카드 전체 폭 `FireButton`(`398 × 56`).
+- **역할**: 명부 탭 직무 목록 및 보관함 팝업의 알바 스테이터스 카드. 정사각형 `Avatar`(`150×150`), 이름(`36pt`) + 3행 스탯 게이지(`Speed` · `Accuracy` · `Carry`, `30pt`), 우측 상단 코인 아이콘(`money.png`) 포함 시급 패널(`WagePanel`, `32pt`, `wageValueOnly`), 우측 하단 정사각형 `FireButton`(`96×96`, `32pt`). `InspectCard`로 쓸 때는 `SetDraggable(false)`로 드래그를 끈다.
 
-- **주의**: [해고]는 오른쪽 끝 폭 110 · 위아래 여백 14로 카드 세로를 채움(글자 32), 시급은 그 왼쪽. 글자 · 게이지는 왼쪽 84 ~ 오른쪽 136 앞까지 가로로 늘어나고 [해고] · 시급은 오른쪽 끝 기준.
 
-- **세로 카드** (2026-11-27, `BodyPortrait` 명부의 `CardTemplate`): 398 × 230(한 줄 2장 = 812), 캐릭터 이미지 자리 `Avatar`(직무 색 + 첫 글자 `Initial`, 고용 카드 Avatar 복제), 이름 · 시급, 아이콘 + 수치만(`valuesOnly`) · [해고]. 게이지 · 색 막대 없음(필드 비움 = null 허용). 자식은 카드 왼쪽 아래 기준이라 높이를 줄이면 위가 넘친다. 카드 크기를 바꾸면 그 화면 직군 칸 `Content`의 Grid `cellSize`도 같이 바꾼다.
+
+#### RosterRoleTab
+
+[UI/RosterRoleTab.cs](../Scripts/UI/RosterRoleTab.cs)
+
+- **역할**: `PartTabs` 아래 직무별 인덱스 탭 1개. 직무 이름·인원 수(`(잠김)` 포함)를 표시하고, 클릭 시 `RosterPanel.SelectRole`로 직무를 전환하며 드래그 중 호버 하이라이트(`SetDropHover`)와 드롭 대상 역할을 한다.
+
+
+
+#### RosterReserveChip
+
+[UI/RosterReserveChip.cs](../Scripts/UI/RosterReserveChip.cs)
+
+- **역할**: 보관함 내 이름만 표시되는 직사각형 칩 (`32pt`). 클릭 시 `RosterPanel.ToggleInspect`로 동일 가로 스테이터스 팝업을 열고, 드래그 시 `RosterRoleTab` 또는 활성 직무 칸으로 배치한다.
 
 
 
