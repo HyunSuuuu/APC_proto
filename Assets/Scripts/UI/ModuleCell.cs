@@ -39,8 +39,6 @@ namespace APC.UI
         {
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.enableAutoSizing = true;
-            label.fontSizeMin = 10f;
-            label.fontSizeMax = 28f;
             label.text = string.IsNullOrEmpty(text) ? string.Empty : text.Replace(' ', '\n');
             label.color = textColor;
             background.color = color;
@@ -261,11 +259,13 @@ namespace APC.UI
             rect.anchoredPosition = new Vector2(-d.x * TruckBarInset, d.y * TruckBarInset);
         }
 
-        /// <summary>칸 크기 (세로 배치는 도면 높이에 맞춰 바뀜). 글자 칸은 사방 11 안쪽 (출입구 띠와 겹침 방지).</summary>
+        /// <summary>칸 크기 (세로 배치는 도면 높이에 맞춰 바뀜). 글자 칸은 사방 11 안쪽 (출입구 띠와 겹침 방지). 확대/축소에 맞춰 글자 크기 범위도 비례 조절.</summary>
         public void Resize(Vector2 size)
         {
             Rect.sizeDelta = size;
             label.rectTransform.sizeDelta = size - new Vector2(22f, 22f);
+            label.fontSizeMin = Mathf.Clamp(size.y * 0.08f, 8f, 20f);
+            label.fontSizeMax = Mathf.Clamp(size.y * 0.25f, 16f, 64f);
         }
 
         ScrollRect forwardTo; // 못 끄는 칸을 끌면 도면(ScrollRect)이 대신 받는다

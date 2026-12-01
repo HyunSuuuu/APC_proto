@@ -87,7 +87,7 @@ namespace APC.UI
         readonly HashSet<SiteModule> stagedReturn = new();
         Vector2Int? selected; // 고른 도면 칸 (아무 칸 — 설명 카드). 옮길 수 있는 모듈이면 다음 탭 = 그 칸으로 이동, [회전] 가능
         string selectedInventory; // 고른 보관함 구역 id
-        bool showUnlockedOnly = true; // 해금된 구역만 보기 (기본값 = 해금보기)
+        const bool showUnlockedOnly = true; // 해금된 구역만 보기 고정
         bool inventoryOpen;    // true = 설명창 자리에 보관함 패널 표시
         Tween reasonTween;
         bool built;
@@ -157,7 +157,6 @@ namespace APC.UI
                 if (module != null) originalYaw[module] = SiteGrid.YawOf(module);
             }
             ResetArrangement();
-            showUnlockedOnly = true;
             inventoryOpen = false;
             zoomScale = 1f;
             reasonLabel.gameObject.SetActive(false);
@@ -893,7 +892,7 @@ namespace APC.UI
             if (!cellPlacement.TryGetValue(cell, out var placement)) return "잠김";
             if (layout.TryGetPlacement(layout.GetUnlockRoot(placement.id), out var root)) placement = root;
             var level = GameManager.Instance != null && GameManager.Instance.Level != null ? GameManager.Instance.Level.Level.CurrentValue : 1;
-            if (level < placement.unlockLevel) return $"{placement.unlockLevel}레벨에 해금";
+            if (level < placement.unlockLevel) return $"{placement.unlockLevel}레벨 해금";
             return $"₩{placement.cost:N0} 해금";
         }
 
