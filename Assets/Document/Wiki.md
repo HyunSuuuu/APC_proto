@@ -777,7 +777,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
-- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다.
+- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`.
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag(role)`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
 
@@ -803,7 +803,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
-- **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다.
+- **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다. **바뀜** (2026-12-01): 자유 카메라 화면 이동은 알바를 잡은 손가락(`StaffDragger.ClaimsPointer`)을 쓰지 않는다 — 카메라 모드에서 알바 끌기와 화면 이동이 같이 되던 것.
 
 - **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
 
@@ -1035,7 +1035,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/CarriedIndex.cs](../Scripts/Logistics/CarriedIndex.cs)
 
-- **역할**: 플레이어 · 알바가 손에 든 화물 집계 (정적). 알바 판단마다 `Interactor.All` × 스택을 다시 세던 것을 한 번 세어 둔다.
+- **역할**: 플레이어 · 알바가 손에 든 화물 집계 (정적). 알바 판단마다 `Interactor.All` × 스택을 다시 세던 것을 한 번 세어 둔다. **바뀜** (2026-12-01, 사용자): 플레이어가 든 상자는 세지 않는다(`RestrictToTarget` = 알바만) — 세면 선반 빈자리 · 상차 수요가 그만큼 찬 것으로 잡혀 알바가 멈췄다.
 
 - **동작**: `Count(item, origin)`(→ `Warehouse.CountCarried`), `Unsorted`(→ `SharedStorage.ScanAllowance`), `Returns(origin)`(→ `SharedStorage.Allowance`), `TruckCargoHeadingTo(storage)`(→ `TruckPickupZone.Room`). `CarryStack.Version` 또는 프레임이 바뀌면 다시 센다.
 
@@ -1426,7 +1426,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/CashZone.cs](../Scripts/Logistics/CashZone.cs)
 
-- **역할**: 상차 존 옆 현금 존. 출고 현금이 **10원당 다발 1개**로 보이되 **최대 40개**(4 × 5 × 2층), 넘으면 위에 `+금액`(`overflowLabel`). 플레이어가 **줍는 구역 안에 들어서면** **멈추지 않아도** 흡수 → **저금통**으로 (2026-11-19, 옛 반경 1.5m). 구역 = `useModuleArea`(기본 켬)면 부모 `SiteModule` 칸 전체(`Size × CellSize`, 모듈 루트 기준 · 회전 반영), 모듈이 없거나 끄면 존 바닥 타일 `tileSize`(2.4 × 2.9).
+- **역할**: 상차 존 옆 현금 존. 출고 현금이 **10원당 다발 1개**로 보이되 **최대 40개**(4 × 5 × 2층), 넘으면 위에 `+금액`(`overflowLabel`). 플레이어가 **줍는 구역 안에 들어서면** **멈추지 않아도** 흡수 → **저금통**으로 (2026-11-19, 옛 반경 1.5m). 구역 = `useModuleArea`(기본 켬)면 부모 `SiteModule` 칸 전체(`Size × CellSize`, 모듈 루트 기준 · 회전 반영), 모듈이 없거나 끄면 존 바닥 타일 `tileSize`(2.4 × 2.9). **돈 있음 알림** (2026-12-01, 글로우 대신): 넘침 글자를 본떠 `MoneyAlert` "!"(노랑, 4.5m 위, 위아래 튐)를 만들고 돈이 있는 동안만 켠다. 벽을 뚫고 보이게 그린다(사본 재질 ZTest Always + 렌더 큐 Overlay 4000 — 트럭 문 간판 같은 투명 물체보다도 나중). 값 `alertHeight` · `alertScale` · `alertColor` · `alertBob` (상차 모듈 프리팹 2개).
 
 - **글로우**: 삭제 (2026-12-01, 사용자) — `TileGlow` · 셰이더 `APC_ZoneGlow` · 재질 `M_CashGlow`도 지움. 줍는 구역(모듈 칸 전체)은 그대로.
 
@@ -1809,7 +1809,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
 
-- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleHeight`, fbx는 로컬 z가 위).
+- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleHeight`, fbx는 로컬 z가 위). **바뀜** (2026-12-01, 사용자): 낮은 벽 = 지금 열린 구역의 남 · 동쪽 바깥 벽 전부(`IsFrontSide`, 단계와 상관없음) — 옛 `IsFrontEdge`(더 나가면 잠긴 부지 칸이 없을 때만)는 1단계부터 캐릭터를 가렸다.
 
 - **동작**: `Start`와 `SiteGrid.OnUnlocked` · `OnMoved`(하차장 이동 · 회전, M20-3)마다 `Walls` 자식을 지우고 다시 세운다 → 해금되면 칸 사이 벽이 사라지고 새 테두리에 생긴다. 하차 · 상차장 모듈(`InboundBay` · `OutboundBay`)의 주차장 쪽(모듈 로컬 −x) 변은 비운다.
 
@@ -2611,7 +2611,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/CharacterToon.cs](../Scripts/Visuals/CharacterToon.cs)
 
-- **역할**: 캐릭터 툰 + 검정 외곽선. 켜지면 자식 `SkinnedMeshRenderer`(꺼진 코스튬 포함)의 URP Lit 재질을 "원래 재질 사본 + `M_Toon`(`APC/Toon`, `Shaders/Toon/APC_Toon.shader`) 셰이더"로 바꾼다. 외곽선은 같은 셰이더의 Outline 3패스라 슬롯을 붙이지 않는다(2026-11-24부터. 전엔 마지막 슬롯에 `M_Outline`을 붙여 마지막 서브메시에만 선이 생겼고, 지금은 서브메시마다 생김). Lit에 없는 값(그림자 · 외곽선)은 `M_Toon`에서 복사, 사본은 `OutlineOuter` 끔. `outline` 체크를 끄면 외곽선 패스도 끔. 끄면 되돌림. 들고 있는 상자(MeshRenderer)는 건드리지 않음.
+- **역할**: 캐릭터 툰 + 검정 외곽선. 켜지면 자식 `SkinnedMeshRenderer`(꺼진 코스튬 포함)의 URP Lit 재질을 "원래 재질 사본 + `M_Toon`(`APC/Toon`, `Shaders/Toon/APC_Toon.shader`) 셰이더"로 바꾼다. 외곽선은 같은 셰이더의 Outline 3패스라 슬롯을 붙이지 않는다(2026-11-24부터. 전엔 마지막 슬롯에 `M_Outline`을 붙여 마지막 서브메시에만 선이 생겼고, 지금은 서브메시마다 생김). Lit에 없는 값(그림자 · 외곽선)은 `M_Toon`에서 복사, 사본은 `OutlineOuter` 끔. `outline` 체크를 끄면 외곽선 패스도 끔. 끄면 되돌림. 들고 있는 상자(MeshRenderer)는 건드리지 않음. **바뀜** (2026-12-01, 버그): 툰 사본은 `OnDestroy`에서만 지운다 — 합친 스킨(SkinnedCombine, 아틀라스 없을 때)이 사본을 직접 들고 있어, 퇴근(꺼짐) 때 지우면 다음 파트에 코스튬이 재질 없음(보라색)이 됐다.
 
 - **연결**: 씬 `Player` · `StaffWorker` 프리팹 루트 (MCP).
 

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 플레이어 · 알바가 손에 든 화물 집계 (2026-11-26). 알바 판단마다 `Interactor.All` × 스택을 다시 세던 것
+    /// 알바가 손에 든 화물 집계 (2026-11-26, 2026-12-01부터 플레이어 제외). 알바 판단마다 `Interactor.All` × 스택을 다시 세던 것
     /// (`CountCarried` · `ScanAllowance` · 하차 칸 `CountHeadingTo`)을 한 번 세어 둔다.
     /// 어느 스택이든 바뀌면(`CarryStack.Version`) 또는 프레임이 바뀌면 다시 센다. 벨트 위 화물은 세지 않는다 (부르는 쪽이 더함).
     /// </summary>
@@ -57,6 +57,9 @@ namespace APC.Logistics
             var all = Interactor.All;
             for (var i = 0; i < all.Count; i++)
             {
+                // 플레이어가 든 상자는 세지 않는다 (2026-12-01 사용자): 세면 '갈 곳 있음'으로 잡혀 알바가 그만큼 일을 멈췄다.
+                // 플레이어 상자는 자리가 없으면 다음 트럭 · 빈자리에 넣으면 된다. RestrictToTarget = 알바 (StaffWorker만 켬)
+                if (!all[i].RestrictToTarget) continue;
                 var stack = all[i].Stack;
                 if (stack == null) continue;
                 var items = stack.Items;

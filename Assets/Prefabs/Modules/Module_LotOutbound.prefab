@@ -1746,6 +1746,10 @@ MonoBehaviour:
   overflowLabel: {fileID: 69952239481306932}
   useModuleArea: 1
   tileSize: {x: 2.4, y: 2.9}
+  alertHeight: 4.5
+  alertScale: 3.2
+  alertColor: {r: 1, g: 0.85, b: 0.15, a: 1}
+  alertBob: 0.25
 --- !u!1 &7812407701241218461
 GameObject:
   m_ObjectHideFlags: 0
