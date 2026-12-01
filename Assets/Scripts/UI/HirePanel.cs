@@ -18,10 +18,18 @@ namespace APC.UI
     public sealed class HirePanel : MonoBehaviour
     {
         [SerializeField] HireCard[] cards;
-        [SerializeField, Tooltip("알바 n/최대 · 보유 재화")] TMP_Text headerLabel;
+        [SerializeField, Tooltip("알바 n/최대 · 보유 재화 (분리 패널이 없을 때)")] TMP_Text headerLabel;
+        [SerializeField] TMP_Text staffCountLabel;
+        [SerializeField] TMP_Text cashLabel;
         [SerializeField, Tooltip("다음 후보 자동 교체까지")] TMP_Text timerLabel;
         [SerializeField] Button refreshButton;
         [SerializeField] Button adReliefButton;
+
+        [Header("도움말")]
+        [SerializeField] Button helpButton;
+        [SerializeField] GameObject helpOverlay;
+        [SerializeField] Button helpCloseButton;
+        [SerializeField] Button helpBackdropButton;
 
         TMP_Text refreshLabel;
         TMP_Text adReliefLabel;
@@ -49,6 +57,10 @@ namespace APC.UI
                 adReliefButton.onClick.AddListener(OnAdReliefClicked);
                 adReliefButton.gameObject.SetActive(false);
             }
+            if (helpOverlay != null) helpOverlay.SetActive(false);
+            if (helpButton != null) helpButton.onClick.AddListener(() => { if (helpOverlay != null) helpOverlay.SetActive(!helpOverlay.activeSelf); });
+            if (helpCloseButton != null) helpCloseButton.onClick.AddListener(() => { if (helpOverlay != null) helpOverlay.SetActive(false); });
+            if (helpBackdropButton != null) helpBackdropButton.onClick.AddListener(() => { if (helpOverlay != null) helpOverlay.SetActive(false); });
         }
 
         void Start()
@@ -64,7 +76,16 @@ namespace APC.UI
                 GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
         }
 
-        void OnEnable() => Refresh();
+        void OnEnable()
+        {
+            if (helpOverlay != null) helpOverlay.SetActive(false);
+            Refresh();
+        }
+
+        void OnDisable()
+        {
+            if (helpOverlay != null) helpOverlay.SetActive(false);
+        }
 
         int shownSeconds = int.MinValue; // 글자가 바뀔 때만 넣는다 — 매 프레임 문자열 · TMP 메시 다시 만들기 (2026-11-25)
 
@@ -129,11 +150,23 @@ namespace APC.UI
             var canUseAd = bankrupt && (AdService.Instance == null || AdService.Instance.CanUseReliefToday(parts.Day));
             var showAdRelief = canUseAd && adReliefButton != null;
 
+            if (staffCountLabel != null) staffCountLabel.text = $"{staff.Workers.Count}/{staff.MaxStaff}";
+            if (cashLabel != null) cashLabel.text = bankrupt ? $"<color=#D92626>-₩{Mathf.Max(0, -cash):N0}</color>" : $"{cash:N0}";
+
             if (headerLabel != null)
             {
-                headerLabel.text = bankrupt
-                    ? $"<color=#D92626>파산 중 (부채 ₩{Mathf.Max(0, -cash):N0}) · 빚을 다 갚으면 불이 켜져요</color>"
-                    : $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {cash:N0}";
+                if (staffCountLabel != null && cashLabel != null)
+                {
+                    headerLabel.gameObject.SetActive(bankrupt);
+                    if (bankrupt) headerLabel.text = $"<color=#D92626>파산 중 (부채 ₩{Mathf.Max(0, -cash):N0}) · 빚을 다 갚으면 불이 켜져요</color>";
+                }
+                else
+                {
+                    headerLabel.gameObject.SetActive(true);
+                    headerLabel.text = bankrupt
+                        ? $"<color=#D92626>파산 중 (부채 ₩{Mathf.Max(0, -cash):N0}) · 빚을 다 갚으면 불이 켜져요</color>"
+                        : $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {cash:N0}";
+                }
             }
 
             var refreshCost = staff.ManualRefreshCost;
