@@ -2333,14 +2333,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ModulePanel
 
-- **M28-2 (2026-11-29) — HUD 구역 배치 화면**: 칸 지도 = 마지막 장 부지(5 × 5) + 맨 아래 **보관함 줄**(`stagedInventory`, 끌거나 골라 빈 공간에 놓으면 `placing` → [적용] 때 `SiteGrid.Place`). 아직 안 열린 칸 = `N장에 열림`. **모든 구역 이동**(사무실 칸 포함, `CanMove`), 하차 · 상차(`IsLot`)는 트럭 쪽이 **지금 열린 칸 밖**을 볼 때만(`TruckSideOutside`), 새 구역 방향 = 배치 회전부터 맞는 쪽(`TryFitNew`). 놓을 예정 칸은 옮길 수 없음(되돌리기). 칸 높이 최소 40(6줄). 장이 없는 씬은 옛 6 × 4 규칙.
+- **M28-2 (2026-11-29) — HUD 구역 배치 화면**: 칸 지도 = 마지막 장 부지(5 × 5) + **보관함 전환**(`stagedInventory`, 끌거나 골라 빈 공간에 놓으면 `placing` → [적용] 때 `SiteGrid.Place`). 아직 안 열린 칸 = `N장에 열림`. **모든 구역 이동**(사무실 칸 포함, `CanMove`), 하차 · 상차(`IsLot`)는 트럭 쪽이 **지금 열린 칸 밖**을 볼 때만(`TruckSideOutside`), 새 구역 방향 = 배치 회전부터 맞는 쪽(`TryFitNew`). 놓을 예정 칸은 옮길 수 없음(되돌리기). 칸 높이 최소 40(6줄). 장이 없는 씬은 옛 6 × 4 규칙.
+- **배치구역 UI 개편 (2026-12-01)**: 독립 보관함 패널을 없애고 그 공간만큼 도면을 확대(가로 2단 · 세로 스택). 도면 위 툴바에 [해금보기/전체보기](반대 상태만 표시, 열려있는 칸 바운딩 박스만 노출 · 잠김 칸 숨김), [-/+] 그리드 확대·축소(`0.6~2.0x`), [보관함(N)/설명창] 토글 추가(보관함 누르면 설명창 자리가 보관함 패널로 전환, 도면 칸 선택 시 설명창 복귀). 도면이 뷰포트보다 클 때는 상하좌우 화살표 버튼(`scrollLeft/Right/Up/Down`)과 빈 칸 드래그 스크롤을 함께 지원.
 [UI/ModulePanel.cs](../Scripts/UI/ModulePanel.cs)
 
 - **역할**: 계약 PC 팝업의 `모듈` 탭 페이지 (GDD 4.4, M12-2). 6 × 4 부지 미니맵에서 하차 · 보관 · 반품 칸을 끌어다 놓아 자리를 바꾸고, 칸을 눌러 고른 뒤 [회전]으로 90°씩 돌린다 (M20-3).
 
 - **동작**: `Begin()`(팝업 열 때) = `SiteGrid.ModuleAt`으로 칸마다 모듈을 찍어 `original` · `staged`에 둔다. `Drop(source, target)` = 대상이 빈 공간 · 보관 · 반품이면 `staged`에서 자리 맞바꿈(이동 · 교체), 고정 모듈 · 잠긴 칸 · 바깥이면 실패(칸 흔들림 + 사유 글자 1.5초). [되돌리기] = `staged` ← `original`. [적용](`ApplyNow`) = `SiteGrid.ApplyArrangement`(칸 + `stagedYaw`) 뒤 `Begin()`으로 새 기준 (2026-11-26). `HasChanges` · `ConfirmDiscard(onConfirm)` = 적용 안 한 채 닫을 때 `ContractPopup.CloseThen`이 부르는 확인창(루트 캔버스 맨 위, 처음 쓸 때 생성).
 
-  - `Build()` = [배치 적용](`applyButton` 비면 [되돌리기] 복사) · 화면 구성 UI 생성. `ContractPopup.Awake`가 `CaptureLandscape` 전에 부른다. 씬의 옛 `rotateButton` · `Hint`는 숨김.
+  - `Build()` = 하이어라키에 배치된 `applyButton` · `SheetUi`(`BindSheetUi`) · `ModuleDiscardConfirm`(`BindConfirm`)에 이벤트 리스너와 런타임 스프라이트(`GridSprite`/`FadeSprite`, 비어 있을 때만)를 연결. `ContractPopup.Awake`가 부른다. 씬의 옛 `rotateButton` · `Hint`는 숨김.
 
   - 탭 흐름(시안): `Select` = 옮길 수 있는 모듈을 고른 상태면 같은 칸 → 해제, 다른 칸 → `Drop`. 아니면 그 칸을 고름(아무 칸). `BeginDrag`(끌기 시작) = 고르고 `RenderMarks`만. `RenderMarks` = `ModuleCell.SetMarks`(고른 칸 호박색 굵게, 놓을 수 있는 칸 깜박임, 종류별 얇은 테두리, 바뀐 모듈 초록 점).
 

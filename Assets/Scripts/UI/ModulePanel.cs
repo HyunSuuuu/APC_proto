@@ -27,8 +27,9 @@ namespace APC.UI
         {
             get
             {
-                var stages = GameManager.Instance.Database.Site.Stages;
-                return stages.Count > 0 ? stages[stages.Count - 1].size : new Vector2Int(6, 4);
+                var gm = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>(FindObjectsInactive.Include);
+                var stages = gm != null && gm.Database != null && gm.Database.Site != null ? gm.Database.Site.Stages : null;
+                return stages != null && stages.Count > 0 ? stages[stages.Count - 1].size : new Vector2Int(6, 4);
             }
         }
 
@@ -86,6 +87,8 @@ namespace APC.UI
         readonly HashSet<SiteModule> stagedReturn = new();
         Vector2Int? selected; // 고른 도면 칸 (아무 칸 — 설명 카드). 옮길 수 있는 모듈이면 다음 탭 = 그 칸으로 이동, [회전] 가능
         string selectedInventory; // 고른 보관함 구역 id
+        bool showUnlockedOnly = true; // 해금된 구역만 보기 (기본값 = 해금보기)
+        bool inventoryOpen;    // true = 설명창 자리에 보관함 패널 표시
         Tween reasonTween;
         bool built;
         IDisposable shopSub;
@@ -97,8 +100,11 @@ namespace APC.UI
         Transform hint;
         TMP_Text applyLabel;
 
-        // 확인창 (처음 쓸 때 만듦)
-        GameObject confirm;
+        // 확인창 (하이어라키 배치)
+        [Header("하이어라키 참조 — 확인창")]
+        [SerializeField] GameObject confirm;
+        [SerializeField] Button confirmCancelButton;
+        [SerializeField] Button confirmOkButton;
         Action onDiscard;
         Action onDiscardCancel;
 
@@ -117,14 +123,16 @@ namespace APC.UI
         {
             if (built) return;
             built = true;
-            // shortcut: [되돌리기] 복사 — 씬에서 모양을 정하면 applyButton에 연결 (자리 · 색은 Layout이 정함)
-            if (applyButton == null) applyButton = CloneButton(resetButton, transform, "ApplyButton", "배치 적용", null);
-            applyLabel = applyButton.GetComponentInChildren<TMP_Text>(true);
-            resetButton.onClick.AddListener(ResetArrangement);
-            applyButton.onClick.AddListener(ApplyNow);
+            if (applyButton != null)
+            {
+                applyLabel = applyButton.GetComponentInChildren<TMP_Text>(true);
+                applyButton.onClick.AddListener(ApplyNow);
+            }
+            if (resetButton != null) resetButton.onClick.AddListener(ResetArrangement);
             hint = transform.Find("Hint");
 
-            BuildSheetUi();
+            BindSheetUi();
+            BindConfirm();
             gridParent = transform; // Layout 전 임시
             gridOrigin = cellTemplate.Rect.anchoredPosition;
             gridStep = cellStep;
@@ -149,7 +157,11 @@ namespace APC.UI
                 if (module != null) originalYaw[module] = SiteGrid.YawOf(module);
             }
             ResetArrangement();
+            showUnlockedOnly = true;
+            inventoryOpen = false;
+            zoomScale = 1f;
             reasonLabel.gameObject.SetActive(false);
+            if (sheetUi != null && sheetUi.activeSelf && hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
             ScrollToStart();
         }
 
@@ -183,7 +195,7 @@ namespace APC.UI
         /// </summary>
         public void ConfirmDiscard(System.Action onConfirm, System.Action onCancel = null)
         {
-            if (confirm == null) BuildConfirm();
+            if (confirm == null) { onConfirm?.Invoke(); return; }
             onDiscard = onConfirm;
             onDiscardCancel = onCancel;
             confirm.transform.SetAsLastSibling();
@@ -297,7 +309,7 @@ namespace APC.UI
         {
             for (var i = 0; i < invCells.Count; i++)
             {
-                if (invCells[i].gameObject.activeSelf && invCells[i].InventoryId == id) return invCells[i];
+                if (invCells[i].InventoryId == id) return invCells[i];
             }
             return null;
         }
@@ -486,6 +498,7 @@ namespace APC.UI
             }
             selectedInventory = null;
             selected = cell.Cell;
+            inventoryOpen = false;
             Render();
         }
 
@@ -681,8 +694,11 @@ namespace APC.UI
         void Fail(ModuleCell source, string reason)
         {
             Render(); // 제자리로
-            source.Rect.DOKill(true);
-            source.Rect.DOShakeAnchorPos(0.4f, new Vector2(18f, 0f), 20, 0f).SetUpdate(true).SetLink(gameObject);
+            if (source != null && source.gameObject.activeInHierarchy)
+            {
+                source.Rect.DOKill(true);
+                source.Rect.DOShakeAnchorPos(0.4f, new Vector2(18f, 0f), 20, 0f).SetUpdate(true).SetLink(gameObject);
+            }
 
             ShowReason(reason, 1.5f);
         }
@@ -756,6 +772,7 @@ namespace APC.UI
         {
             var grid = SiteGrid.Instance;
             var layout = GameManager.Instance.Database.Site;
+            GetVisibleBounds(out var minCol, out var maxCol, out var minRow, out var maxRow);
             var barThickness = Mathf.Max(truckBarThickness, Mathf.Round(gridSize.x * 0.06f));
             foreach (var pair in cells)
             {
@@ -763,9 +780,16 @@ namespace APC.UI
                 var cell = pair.Key;
                 if (view.transform.parent != gridParent) view.transform.SetParent(gridParent, false); // 끌던 칸 · 방향 전환 뒤 제자리 부모로
                 var onSite = siteCells.Contains(cell);
+                var inBounds = cell.x >= minCol && cell.x <= maxCol && cell.y >= minRow && cell.y <= maxRow;
+                var hiddenLocked = showUnlockedOnly && (!onSite || IsLockedAt(cell));
+                if (!inBounds || hiddenLocked)
+                {
+                    view.gameObject.SetActive(false);
+                    continue;
+                }
                 view.gameObject.SetActive(true); // 부지 밖도 흐린 `ROAD` 칸 (시안)
                 view.Resize(gridSize);
-                view.Rect.anchoredPosition = gridOrigin + new Vector2((cell.x - 1) * gridStep.x, -(cell.y - 1) * gridStep.y);
+                view.Rect.anchoredPosition = gridOrigin + new Vector2((cell.x - minCol) * gridStep.x, -(cell.y - minRow) * gridStep.y);
                 view.Rect.localScale = Vector3.one * (selected == cell ? selectedScale : 1f);
                 staged.TryGetValue(cell, out var module);
                 view.Draggable = IsMovableAt(cell);
@@ -778,7 +802,7 @@ namespace APC.UI
                 }
                 else if (!onSite) view.Show("<size=60%>ROAD</size>", RoadColor, RoadText);
                 else if (HasShop && !grid.IsCellOpen(cell)) view.Show($"<size=70%>{StageOf(cell)}장에 열림</size>", lockedColor, LockedText);
-                else if (IsLockedAt(cell)) view.Show($"{LockedName(cell, layout)}\n<size=70%>잠김</size>", lockedColor, LockedText);
+                else if (IsLockedAt(cell)) view.Show($"{LockedName(cell, layout)}\n<size=70%>{UnlockText(cell, layout)}</size>", lockedColor, LockedText);
                 else if (module == null) view.Show("빈 공간", emptyColor, EmptyText);
                 else
                 {
@@ -805,6 +829,7 @@ namespace APC.UI
                 var cell = pair.Key;
                 staged.TryGetValue(cell, out var module);
                 var onSite = siteCells.Contains(cell);
+                if (!pair.Value.gameObject.activeSelf) continue;
                 var isPlacingHere = placing.ContainsKey(cell);
                 var isEmpty = IsEmptyAt(cell);
                 var locked = IsLockedAt(cell);
@@ -862,12 +887,14 @@ namespace APC.UI
 
         string LockedName(Vector2Int cell, Data.SiteLayout layout) => cellPlacement.TryGetValue(cell, out var placement) ? layout.GetDisplayName(placement.id) : "잠긴 칸";
 
-        /// <summary>잠긴 칸의 해금 조건 (묶여 해금되는 배치는 대표 배치 조건).</summary>
+        /// <summary>잠긴 칸의 해금 조건: 레벨 미달이면 "n레벨에 해금", 레벨 충족 시 "₩nnn 해금".</summary>
         string UnlockText(Vector2Int cell, Data.SiteLayout layout)
         {
             if (!cellPlacement.TryGetValue(cell, out var placement)) return "잠김";
             if (layout.TryGetPlacement(layout.GetUnlockRoot(placement.id), out var root)) placement = root;
-            return $"Lv.{placement.unlockLevel} / ₩{placement.cost:N0} 해금";
+            var level = GameManager.Instance != null && GameManager.Instance.Level != null ? GameManager.Instance.Level.Level.CurrentValue : 1;
+            if (level < placement.unlockLevel) return $"{placement.unlockLevel}레벨에 해금";
+            return $"₩{placement.cost:N0} 해금";
         }
 
         /// <summary>보관 = 그 회사 품목 띠 색 (id `Store` + 회사 id), 스캔 = 스캔 색, 반품 = 반품 색.</summary>
@@ -883,45 +910,36 @@ namespace APC.UI
             return returnsColor;
         }
 
-        // ── 확인창 ───────────────────────────────────────────
+        // ── 확인창 (하이어라키 참조 리스너 연결) ────────────
 
-        /// <summary>화면 전체를 어둡게 덮는 확인창 (해고 확인창과 같은 모양). 루트 캔버스 맨 위.</summary>
-        void BuildConfirm()
+        void BindConfirm()
         {
-            var canvas = GetComponentInParent<Canvas>(true).rootCanvas;
-            var dim = NewImage("ModuleDiscardConfirm", (RectTransform)canvas.transform, new Color(0f, 0f, 0f, 0.45f), true);
-            dim.sprite = null;
-            Stretch(dim.rectTransform, 0f, 0f);
-            confirm = dim.gameObject;
-
-            var box = NewImage("Box", dim.rectTransform, PaperColor, true).rectTransform;
-            box.sizeDelta = new Vector2(780f, 380f);
-            var label = NewText("Label", box, reasonLabel.font, 40f, TitleColor, TextAlignmentOptions.Center);
-            Stretch(label.rectTransform, 30f, 30f, 30f, 150f);
-            label.text = "배치가 반영되지 않습니다\n<size=70%><color=#7a5b3e>[적용]하지 않은 배치를 버리고 닫을까요?</color></size>";
-            var cancel = CloneButton(resetButton, box, "Cancel", "취소", null);
-            var ok = CloneButton(resetButton, box, "Confirm", "확인", null);
-            Style(cancel, ResetFill, ResetText, ResetLine);
-            Style(ok, new Color(0.8f, 0.33f, 0.25f), Color.white, new Color(0.6f, 0.2f, 0.15f));
-            PlaceButton(cancel, new Vector2(0.5f, 0f), new Vector2(-150f, 80f), new Vector2(260f, 96f));
-            PlaceButton(ok, new Vector2(0.5f, 0f), new Vector2(150f, 80f), new Vector2(260f, 96f));
-            cancel.onClick.AddListener(() =>
+            if (confirm == null) return;
+            if (confirmCancelButton != null)
             {
-                confirm.SetActive(false);
-                var onCancel = onDiscardCancel;
-                onDiscard = null;
-                onDiscardCancel = null;
-                onCancel?.Invoke();
-            });
-            ok.onClick.AddListener(() =>
+                confirmCancelButton.onClick.RemoveAllListeners();
+                confirmCancelButton.onClick.AddListener(() =>
+                {
+                    confirm.SetActive(false);
+                    var onCancel = onDiscardCancel;
+                    onDiscard = null;
+                    onDiscardCancel = null;
+                    onCancel?.Invoke();
+                });
+            }
+            if (confirmOkButton != null)
             {
-                confirm.SetActive(false);
-                ResetArrangement(); // 버림 (다음에 열면 Begin이 부지 배치로 다시 채움)
-                var then = onDiscard;
-                onDiscard = null;
-                onDiscardCancel = null;
-                then?.Invoke();
-            });
+                confirmOkButton.onClick.RemoveAllListeners();
+                confirmOkButton.onClick.AddListener(() =>
+                {
+                    confirm.SetActive(false);
+                    ResetArrangement(); // 버림 (다음에 열면 Begin이 부지 배치로 다시 채움)
+                    var then = onDiscard;
+                    onDiscard = null;
+                    onDiscardCancel = null;
+                    then?.Invoke();
+                });
+            }
             confirm.SetActive(false);
         }
     }

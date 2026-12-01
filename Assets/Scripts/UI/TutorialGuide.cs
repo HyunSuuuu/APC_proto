@@ -48,9 +48,10 @@ namespace APC.UI
         [SerializeField, Min(0f), Tooltip("끝 안내를 띄워 두는 시간 (초)")] float finishDuration = 3f;
         [SerializeField, Min(0f), Tooltip("단계가 시작하고 강조(게임 멈춤)까지 기다리는 시간 (초, 실제 시간) — 해금 팝 연출이 멈춘 채 작게 남지 않게")] float spotlightDelay = 1f;
 
-        TMP_Text banner;
-        GameObject bannerRoot;
-        CanvasScaler bannerScaler;
+        [Header("하이어라키 참조 — 배너")]
+        [SerializeField] TMP_Text banner;
+        [SerializeField] GameObject bannerRoot;
+        [SerializeField] CanvasScaler bannerScaler;
         bool portrait; // 배너 배치에 적용된 화면 방향 (세로 = true)
         Interactor player;
         int stepIndex = -1;
@@ -86,7 +87,11 @@ namespace APC.UI
             if (!runOnStart || Disabled) yield break;
             yield return null; // 모듈 · 선반 · 알바 서비스가 Start를 마칠 때까지
             if (Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded) yield break; // 세이브를 이어 하면 튜토리얼 없음 (M31-9, M29에서 다시 정리)
-            BuildBanner();
+            if (bannerRoot != null)
+            {
+                ApplyBannerLayout(IsPortrait());
+                bannerRoot.SetActive(false);
+            }
             foreach (var who in Interactor.All)
             {
                 if (who.GetComponent<StaffWorker>() == null) player = who;
@@ -344,44 +349,6 @@ namespace APC.UI
             if (banner == null) return;
             banner.text = text;
             bannerOn = true;
-        }
-
-        /// <summary>화면 위 한 줄 배너 (레이캐스트 안 막음).</summary>
-        void BuildBanner()
-        {
-            var canvas = new GameObject("TutorialCanvas").AddComponent<Canvas>();
-            canvas.transform.SetParent(transform, false);
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 49; // HUD 위, 팝업은 State로 숨김
-            bannerScaler = canvas.gameObject.AddComponent<CanvasScaler>();
-            bannerScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-
-            var back = new GameObject("Banner").AddComponent<Image>();
-            back.transform.SetParent(canvas.transform, false);
-            back.color = new Color(0f, 0f, 0f, 0.55f);
-            back.raycastTarget = false;
-            bannerRoot = back.gameObject;
-            ApplyBannerLayout(IsPortrait());
-
-            var anyText = FindAnyObjectByType<TextMeshProUGUI>();
-            var text = new GameObject("Text").AddComponent<TextMeshProUGUI>();
-            text.transform.SetParent(back.transform, false);
-            text.font = anyText != null ? anyText.font : TMP_Settings.defaultFontAsset;
-            text.fontSize = 44f;
-            text.enableAutoSizing = true; // 긴 안내도 한 줄
-            text.fontSizeMin = 26f;
-            text.fontSizeMax = 44f;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.fontStyle = FontStyles.Bold;
-            text.color = Color.white;
-            text.alignment = TextAlignmentOptions.Center;
-            text.raycastTarget = false;
-            var t = text.rectTransform;
-            t.anchorMin = Vector2.zero;
-            t.anchorMax = Vector2.one;
-            t.offsetMin = t.offsetMax = Vector2.zero;
-            banner = text;
-            bannerRoot.SetActive(false);
         }
 
         static bool IsPortrait() => ScreenLayout.Portrait; // 화면 방향 플래그 (M21-1)
