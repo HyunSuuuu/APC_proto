@@ -386,7 +386,7 @@ ContractService (Start 한 프레임 뒤) → Level 구독: 레벨 ≥ 회사 un
 
 InboundBay 코루틴: 선반 있는 입고 색이 생기면 트럭을 부르기 시작 (색 = 가중치 비율, 같은 색 최대 3연속)
 
-ContractPC (게이지 0.5초) → ContractPopup.Open(room) (M30-2: 인사 담당실 = 고용 · 명부, 사무실 Lv.3~ = 설비 · 트럭 · 구역 · 벨트, 사장실 = 스탯) → GameManager.OpenPopup (timeScale 0)
+ContractPC (게이지 0.5초) → ContractPopup.Open(room) (M30-2: 인사 담당실 = 고용 · 명부, 사무실(처음부터) = 설비 · 트럭 · 구역 · 벨트, 사장실 = 스탯) → GameManager.OpenPopup (timeScale 0)
 
 OrderService.Update: 이후 레벨 구간 간격(Lv.1~3 15초)마다 주문 1건 (큐 8건이면 멈춤)
 
@@ -777,7 +777,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
-- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`.
+- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag(role)`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
 
@@ -1610,7 +1610,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Contracts/ContractPC.cs](../Scripts/Contracts/ContractPC.cs)
 
-- **역할**: 사무실 방 컴퓨터 게이지 존 (GDD 4.3, **M30-2 2026-11-30: 방마다 컴퓨터**). `room`(`ContractPopup.Desk`) = `Hr`(인사 담당실 `Module_HrRoom`의 `ClipboardDesk` → `고용 | 명부`) · `Office`(사무실 `Module_Office`의 `ComputerDesk`, `unlockLevel` 3 → `설비 | 트럭 | 구역 | 벨트`) · `Boss`(사장실 `Module_BossRoom`의 `ComputerDesk` → `스탯`). 다 차면 `ContractPopup.Instance.Open(room)`. 나가면 게이지를 되돌린다. **바뀜**: 옛 bool `deskB`(A · B책상) 삭제.
+- **역할**: 사무실 방 컴퓨터 게이지 존 (GDD 4.3, **M30-2 2026-11-30: 방마다 컴퓨터**). `room`(`ContractPopup.Desk`) = `Hr`(인사 담당실 `Module_HrRoom`의 `ClipboardDesk` → `고용 | 명부`) · `Office`(사무실 `Module_Office`의 `ComputerDesk`, `unlockLevel` 1(2026-12-01, 옛 3) → `설비 | 트럭 | 구역 | 벨트`) · `Boss`(사장실 `Module_BossRoom`의 `ComputerDesk` → `스탯`). 다 차면 `ContractPopup.Instance.Open(room)`. 나가면 게이지를 되돌린다. **바뀜**: 옛 bool `deskB`(A · B책상) 삭제.
 
 - **동작**: `unlockLevel`이 2 이상이고 레벨이 모자라면 `CanProgress`가 false이고 **자식(책상 모델 전부)을 숨긴다**. 레벨이 되면 보이게 하고 `FacilityPop`으로 올라온다.
 
@@ -1934,6 +1934,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StartSequence
 
 - **M28-1 (2026-11-29)**: Game 씬에서 **뺌** — 시작 세트(사무실 · 하차 1 · 스캔 · 보관 · 상차 1)가 깔린 채 시작. 컴포넌트가 없으면 `OfficeBuilt` · `TrucksOpen`이 처음부터 true. 스크립트는 남김(시험 씬). 아래는 옛 설명.
+- **M29-1 (2026-12-01)**: 정적 `HoldForTutorial`(`OfficeBuilt` · `TrucksOpen` false — 튜토리얼 구간 규칙을 빌려 씀: 첫 트럭만 · 튜토리얼 트럭 상자 5 · 파트 0) · `OpenTrucks` · `ReleaseTutorial`(true + `PartService.BeginFirstPart`). `TutorialGuide`가 부른다. 이제 Game 씬은 사무실 3방만 깔림 — 하차 1 · 스캔 · 보관 1 · 상차 1은 구역 상점 항목(Lv.1 ₩10 `임시`), 그 칸은 `Empty_R1C2 · R2C2 · R2C3 · R3C2`.
 
 [Site/StartSequence.cs](../Scripts/Site/StartSequence.cs)
 
@@ -2181,7 +2182,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터.
 
-- **M33-3 (2026-12-01)**: 보관 구역(`Store1`) 발판 다음에 **선반 놓기** 단계 — `사장실 컴퓨터 [배치] → [오브젝트 배치]에서 선반을 놓고 [적용]하세요`, 대상 = 사장실 `ContractPC`(배치 화면 동안은 없음), 끝 = `PlacedObject.CountPlaced("ShelfBrown") > 0` · 배치 화면 닫힘. 마지막 단계 `B보관` → `Store2` `보관 구역 건설 타일…`.
+- **M29-1 (2026-12-01) 다시 쓰기**: 사무실 3방만 지은 채 시작. Awake에서 `StartSequence.HoldForTutorial`(파트 0 · 트럭 멈춤), 세이브를 이어 하면 Start에서 `ReleaseTutorial`. 단계 18개 — 하차 구역 사기(사무실 PC `구역`) → 놓기(사장실 PC `배치`) → `ZoneStep` 스캔 · 보관 · 상차(사기 전 사무실 PC, 산 뒤 사장실 PC를 가리킴) → 선반 갈 · 초 · 파 사기(`ObjectInventory.Owned`) → 놓기(`CountPlaced` 3종 · 배치 화면 닫힘 → `StartSequence.OpenTrucks`) → 상자 집기(`BeginTutorialPart`) → 작업대 → 스캔 → 선반 5개(`ShiftTutorial`) → **검수**(`Shelf.Count − CountUninspected` > 0) → 상차 → 돈 → 영수증(확인 뒤 `ReleaseTutorial`) → 무료 하차 알바 → 한 명 더 → **끌어 배치**(`StaffDragger.Assigned` 증가). 대상은 0.2초마다 다시 구해 단계 안에서 바뀔 수 있음(`Target() ?? target`). `Finish`도 `ReleaseTutorial`. 옛 시작 발판 · 사무실 발판 · Store2 단계 삭제.
 
 - **튜토리얼 파트** (2026-11-20): 트럭 꺼내기 단계에서 `PartService.BeginTutorialPart()`(시계 없는 1파트), 선반 단계 = 선반 위 상자 합계가 `PartService.TutorialBoxes`(5)가 되면 `ShiftTutorial()`(2파트 + 교대 배너). 돈 줍기 다음 단계 `2파트(상차)가 끝났어요. 정산을 확인하세요`가 `EndPart()` → 튜토리얼 정산 → [확인] 뒤 진짜 1파트면 끝.
 
@@ -2332,7 +2333,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **M33-3 (2026-12-01)**: 보관 구역 칸 색 = `storageColor` 하나(갈색 `8C5C33`) — 옛 `StoreColor`는 id 다섯째 글자(회사 A~D)로 품목 띠 색을 골랐음.
 - **M28-2 (2026-11-29) — HUD 구역 배치 화면**: 칸 지도 = 마지막 장 부지(5 × 5) + **보관함 전환**(`stagedInventory`, 끌거나 골라 빈 공간에 놓으면 `placing` → [적용] 때 `SiteGrid.Place`). 아직 안 열린 칸 = `N장에 열림`. **모든 구역 이동**(사무실 칸 포함, `CanMove`), 하차 · 상차(`IsLot`)는 트럭 쪽이 **지금 열린 칸 밖**을 볼 때만(`TruckSideOutside`), 새 구역 방향 = 배치 회전부터 맞는 쪽(`TryFitNew`). 놓을 예정 칸은 옮길 수 없음(되돌리기). 칸 높이 최소 40(6줄). 장이 없는 씬은 옛 6 × 4 규칙.
-- **배치구역 UI 개편 (2026-12-01)**: 독립 보관함 패널을 없애고 그 공간만큼 도면을 확대(가로 2단 · 세로 스택). 도면 위 툴바에 [해금보기/전체보기](반대 상태만 표시, 열려있는 칸 바운딩 박스만 노출 · 잠김 칸 숨김), [-/+] 그리드 확대·축소(`0.6~2.0x`), [보관함(N)/설명창] 토글 추가(보관함 누르면 설명창 자리가 보관함 패널로 전환, 도면 칸 선택 시 설명창 복귀). 도면이 뷰포트보다 클 때는 상하좌우 화살표 버튼(`scrollLeft/Right/Up/Down`)과 빈 칸 드래그 스크롤을 함께 지원.
+- **배치구역 UI 개편 (2026-12-01)**: 독립 보관함 패널을 없애고 그 공간만큼 도면을 확대(가로 2단 · 세로 스택). 도면 위 툴바에 [해금보기/전체보기](반대 상태만 표시, 열려있는 칸 바운딩 박스만 노출 · 잠김 칸 숨김), [-/+] 그리드 확대·축소(`0.6~2.0x`), ~~[보관함(N)/설명창] 토글~~ → **M33-4**: 토글 버튼 삭제, 그 자리는 평소엔 보관함 패널, 도면 칸을 고른 동안만 설명창(`inventoryOpen => selected == null`). 도면이 뷰포트보다 클 때는 상하좌우 화살표 버튼(`scrollLeft/Right/Up/Down`)과 빈 칸 드래그 스크롤을 함께 지원.
 [UI/ModulePanel.cs](../Scripts/UI/ModulePanel.cs)
 
 - **역할**: 계약 PC 팝업의 `모듈` 탭 페이지 (GDD 4.4, M12-2). 6 × 4 부지 미니맵에서 하차 · 보관 · 반품 칸을 끌어다 놓아 자리를 바꾸고, 칸을 눌러 고른 뒤 [회전]으로 90°씩 돌린다 (M20-3).

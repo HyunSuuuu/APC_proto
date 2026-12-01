@@ -89,7 +89,7 @@ namespace APC.UI
         Vector2Int? selected; // 고른 도면 칸 (아무 칸 — 설명 카드). 옮길 수 있는 모듈이면 다음 탭 = 그 칸으로 이동, [회전] 가능
         string selectedInventory; // 고른 보관함 구역 id
         const bool showUnlockedOnly = true; // 해금된 구역만 보기 고정
-        bool inventoryOpen;    // true = 설명창 자리에 보관함 패널 표시
+        bool inventoryOpen => selected == null; // 평소엔 보관함, 도면 칸을 고른 동안만 설명 카드 (M33-4, 토글 버튼 없음)
         Tween reasonTween;
         bool built;
         IDisposable shopSub;
@@ -158,7 +158,6 @@ namespace APC.UI
                 if (module != null) originalYaw[module] = SiteGrid.YawOf(module);
             }
             ResetArrangement();
-            inventoryOpen = false;
             zoomScale = 1f;
             reasonLabel.gameObject.SetActive(false);
             if (sheetUi != null && sheetUi.activeSelf && hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
@@ -498,7 +497,6 @@ namespace APC.UI
             }
             selectedInventory = null;
             selected = cell.Cell;
-            inventoryOpen = false;
             Render();
         }
 

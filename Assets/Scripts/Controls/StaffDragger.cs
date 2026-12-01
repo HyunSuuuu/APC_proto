@@ -39,8 +39,15 @@ namespace APC.Controls
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
         public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
 
+        /// <summary>끌어서 작업 자리에 놓은 횟수 (튜토리얼 끝 단계가 본다, M29-1).</summary>
+        public static int Assigned { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => instance = null;
+        static void ResetStatics()
+        {
+            instance = null;
+            Assigned = 0;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
@@ -202,6 +209,7 @@ namespace APC.Controls
             {
                 if (!role.HasValue) worker.DragTo(startPosition); // 작업 자리가 아니면 제자리로
                 worker.EndDrag(role);
+                if (role.HasValue) Assigned++;
             }
             dragged = null;
             pointerId = NoPointer;
