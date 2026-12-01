@@ -111,7 +111,8 @@ namespace APC.Site
                     var high = truck || !IsFrontSide(d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01, 모든 단계)
                     var prefab = high ? highWall : lowWall;
                     var yaw = Quaternion.LookRotation(outward);
-                    var office = !truck && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
+                    // 창문(window_outside)은 8m짜리라 낮은 벽(남 · 동)에는 넣지 않는다 — wall_outside_S 조각으로 (2026-12-01 사용자)
+                    var office = !truck && high && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
                     for (var i = 0; i < pieces; i++)
                     {
                         if (truck && i != 0 && i != pieces - 1) continue;
