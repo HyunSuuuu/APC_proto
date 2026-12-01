@@ -27,6 +27,12 @@ namespace APC.UI
         [SerializeField, Min(0f), Tooltip("끄는 동안 이 거리 안이 도면 가장자리면 자동 스크롤")] float autoScrollEdge = 110f;
         [SerializeField, Min(0f), Tooltip("가장자리 자동 스크롤 속도 (px/초)")] float autoScrollSpeed = 1100f;
 
+        [Header("보관함")]
+        [SerializeField, Tooltip("보관함 셀 중앙정렬 (꺼지면 왼쪽 위 정렬)")] bool invCenterAlign = true;
+        [SerializeField, Min(1), Tooltip("가로 배치 보관함 열 수")] int invLandscapeColumns = 2;
+        [SerializeField, Min(0f), Tooltip("보관함 셀 간격 (0이면 칸 간격 cellGap 사용)")] float invCellGap;
+        [SerializeField, Min(0f), Tooltip("보관함 셀 크기 직접 지정 (0이면 뷰포트 크기에 자동 맞춤)")] float invCellSizeOverride;
+
         // 시안 색
         static readonly Color PaperColor = new(0.984f, 0.965f, 0.922f);   // #fbf6eb
         static readonly Color TitleColor = new(0.23f, 0.15f, 0.07f);      // #3b2513
@@ -63,28 +69,35 @@ namespace APC.UI
         static readonly Color CancelText = new(0.341f, 0.325f, 0.306f);   // stone-600
         static readonly Color ToastFill = new(0.165f, 0.102f, 0.063f, 0.95f); // #2a1a10
 
-        const float LegendHeight = 34f, SectionGap = 18f, MapGap = 10f, IndicatorHeight = 44f; // 위치 바 = 끄는 터치 높이
+        const float LegendHeight = 34f, ToolbarHeight = 44f, ToolbarGap = 10f, SectionGap = 16f, MapGap = 10f, IndicatorHeight = 44f; // 위치 바 = 끄는 터치 높이
         const float WarnHeight = 72f, CardHeight = 220f, BarHeight = 68f, HeaderHeight = 26f, HeaderGap = 12f;
         const float PortraitBarDrop = 18f; // 세로: 버튼 줄을 아래 여백 쪽으로 이만큼 내려 카드 자리를 늘림 (탭 피하는 선은 그대로 넘지 않음)
-        const float HeaderClearance = 30f; // 종이 머리 구분선 ↔ 범례
+        const float HeaderClearance = 24f; // 종이 머리 구분선 ↔ 범례
         const float CardPad = 24f, BadgeSize = 86f, CardButton = 110f;
         const float InvPad = 18f, InvPadTop = 14f, InvPadBottom = 14f, InvHeaderHeight = 32f, InvHeaderGap = 10f, InvRingMargin = 8f;
         const float InvScrollBtnHeight = 36f, InvScrollBtnWidth = 44f, InvScrollBtnGap = 4f;
-        const float PortraitInvCellMax = 96f, ColGap = 22f, MinLandscapeSideWidth = 360f;
+        const float ColGap = 22f, MinLandscapeSideWidth = 360f;
+        const float ZoomMin = 0.6f, ZoomMax = 2.0f, ZoomStep = 0.2f;
 
-        GameObject sheetUi;
-        RectTransform legend, board, content, columnHeaders, indicator, thumb, warning, card, tagPill, toastBack;
-        RectTransform inventoryPanel, invHeader, invViewport, invContent, invCountPill;
-        ScrollRect scroll, invScroll;
-        Image fadeLeft, fadeRight, cardBadge;
-        Button scrollLeft, scrollRight, invScrollPrev, invScrollNext, cancelButton, cardRotate, cardReturn;
-        TMP_Text visibleColumns, warningLabel, refundLabel, badgeLabel, cardTitle, cardTag, cardDesc;
-        TMP_Text invTitle, invCount, invEmpty, invScrollPrevLabel, invScrollNextLabel;
+        [Header("하이어라키 참조 — 시트 UI")]
+        [SerializeField] GameObject sheetUi;
+        [SerializeField] RectTransform legend, toolbar, board, content, columnHeaders, indicator, thumb, warning, card, tagPill, toastBack;
+        [SerializeField] RectTransform inventoryPanel, invHeader, invViewport, invContent, invCountPill;
+        [SerializeField] ScrollRect scroll, invScroll;
+        [SerializeField] Image gridPattern, fadeLeft, fadeRight, cardBadge;
+        [SerializeField] Button scrollLeft, scrollRight, scrollUp, scrollDown, invScrollPrev, invScrollNext, cancelButton, cardRotate, cardReturn;
+        [SerializeField] Button filterButton, zoomOutButton, zoomInButton, inventoryToggleButton;
+        [SerializeField] Slider zoomSlider;
+        [SerializeField] GameObject inventoryToggleIcon;
+        [SerializeField] TMP_Text visibleColumns, warningLabel, refundLabel, badgeLabel, cardTitle, cardTag, cardDesc;
+        [SerializeField] TMP_Text filterLabel, zoomLabel, inventoryToggleLabel;
+        [SerializeField] TMP_Text invTitle, invCount, invEmpty, invScrollPrevLabel, invScrollNextLabel;
         readonly List<(TMP_Text text, float size)> designFonts = new(); // 세로 팝업이 작은 글씨를 키워도(ContractPopup) 시안 크기로
         RectTransform layoutHeader;
         float layoutBottom, layoutSide;
-        bool warningShown;
+        bool hasLayout, warningShown;
         float toastMaxWidth = 600f;
+        float zoomScale = 1f;
         Vector2 invCellSize, invViewportSize;
         Vector2? dragPoint;
         Tween toastTween;
@@ -97,10 +110,14 @@ namespace APC.UI
             if (dragPoint is not { } point || board == null) return;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(board, point, null, out var local)) return; // Screen Space Overlay
             var area = board.rect;
-            var dir = local.x < area.xMin + autoScrollEdge ? -1f : local.x > area.xMax - autoScrollEdge ? 1f : 0f;
-            var range = content.rect.width - area.width;
-            if (dir == 0f || range <= 0f) return;
-            scroll.horizontalNormalizedPosition = Mathf.Clamp01(scroll.horizontalNormalizedPosition + dir * autoScrollSpeed * Time.unscaledDeltaTime / range); // 팝업 중 게임 멈춤
+            var dirX = local.x < area.xMin + autoScrollEdge ? -1f : local.x > area.xMax - autoScrollEdge ? 1f : 0f;
+            var dirY = local.y < area.yMin + autoScrollEdge ? -1f : local.y > area.yMax - autoScrollEdge ? 1f : 0f;
+            var rangeX = content.rect.width - area.width;
+            var rangeY = content.rect.height - area.height;
+            if (dirX != 0f && rangeX > 1f)
+                scroll.horizontalNormalizedPosition = Mathf.Clamp01(scroll.horizontalNormalizedPosition + dirX * autoScrollSpeed * Time.unscaledDeltaTime / rangeX);
+            if (dirY != 0f && rangeY > 1f)
+                scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition + dirY * autoScrollSpeed * Time.unscaledDeltaTime / rangeY);
         }
 
         void ScrollToStart()
@@ -120,343 +137,163 @@ namespace APC.UI
         /// 화면 방향에 맞춰 배치한다 (ContractPopup이 열 때 · 방향이 바뀔 때). portrait = 팝업의 방향 플래그.
         /// headerLine = 종이 머리 구분선 (그 아래부터 씀), bottom · side = 페이지 아래 · 좌우 여백 (세로 아래는 종이 밑으로 들어간 탭을 피한 값). 여기에 contentInset을 더한다.
         /// </summary>
+        /// <summary>
+        /// 하이어라키에 배치된 도면(Board) · 보관함(InvViewport) 크기를 읽어 그리드 · 셀 · 상태만 갱신한다.
+        /// </summary>
         public void Layout(bool portrait, RectTransform headerLine, float bottom, float side)
         {
             Build();
             this.portrait = portrait;
             (layoutHeader, layoutBottom, layoutSide) = (headerLine, bottom, side);
-            sheetUi.SetActive(true);
-            if (hint != null) hint.gameObject.SetActive(false);                       // 설명 카드가 대신
-            if (rotateButton != null) rotateButton.gameObject.SetActive(false);       // [회전] = 카드 안 (돌릴 수 있는 칸을 골랐을 때만)
-            reasonLabel.color = new Color(Amber100.r, Amber100.g, Amber100.b, reasonLabel.alpha); // 지금 보이는 정도(사라지는 중)는 유지
-            reasonLabel.alignment = TextAlignmentOptions.Center;
-            foreach (var (text, size) in designFonts) text.fontSize = size;
-            // 자동 크기 범위도 시안 값으로 (세로 팝업이 작은 글씨 최소 · 최대도 1.2배 하므로)
-            (cardTitle.fontSizeMin, cardTitle.fontSizeMax) = (18f, 30f);
-            (cardDesc.fontSizeMin, cardDesc.fontSizeMax) = (18f, 24f);
-            (warningLabel.fontSizeMin, warningLabel.fontSizeMax) = (18f, 26f);
-            if (invEmpty != null) (invEmpty.fontSizeMin, invEmpty.fontSizeMax) = (16f, 22f);
-            if (invScrollPrevLabel != null) (invScrollPrevLabel.fontSizeMin, invScrollPrevLabel.fontSizeMax) = (14f, 20f);
-            if (invScrollNextLabel != null) (invScrollNextLabel.fontSizeMin, invScrollNextLabel.fontSizeMax) = (14f, 20f);
-            if (applyLabel != null)
-            {
-                applyLabel.enableAutoSizing = true;
-                (applyLabel.fontSizeMin, applyLabel.fontSizeMax) = (16f, 26f);
-            }
-            if (resetButton.GetComponentInChildren<TMP_Text>(true) is { } resetLabel)
-            {
-                resetLabel.enableAutoSizing = true;
-                (resetLabel.fontSizeMin, resetLabel.fontSizeMax) = (16f, 26f);
-            }
-            foreach (var button in new[] { cancelButton, cardRotate, cardReturn })
-            {
-                if (button != null && button.GetComponentInChildren<TMP_Text>(true) is { } btnLabel)
-                {
-                    btnLabel.enableAutoSizing = true;
-                    (btnLabel.fontSizeMin, btnLabel.fontSizeMax) = (16f, 26f);
-                    btnLabel.textWrappingMode = TextWrappingModes.NoWrap;
-                    btnLabel.overflowMode = TextOverflowModes.Overflow;
-                }
-            }
-            Style(resetButton, ResetFill, ResetText, ResetLine);
-            Style(applyButton, ApplyFill, Color.white, ApplyLine);
+            hasLayout = true;
+            if (sheetUi != null) sheetUi.SetActive(true);
+            if (hint != null) hint.gameObject.SetActive(false);
+            if (rotateButton != null) rotateButton.gameObject.SetActive(false);
+            if (reasonLabel != null) reasonLabel.color = new Color(Amber100.r, Amber100.g, Amber100.b, reasonLabel.alpha);
+            if (warning != null) warning.gameObject.SetActive(warningShown);
 
-            var page = ((RectTransform)transform).rect.size;
-            side += contentInset;
-            bottom += contentInset;
-            var top = HeaderBottom(headerLine, page) + HeaderClearance + contentInset;
-            var width = page.x - side * 2f;
-            var legendTop = page.y - top;
-            warning.gameObject.SetActive(warningShown);
+            Canvas.ForceUpdateCanvases();
 
-            float boardLeft, boardWidth, boardBottom, boardHeight;
-            float invLeft, invWidth, invBottom, invHeight;
-            if (portrait)
+            var boardSize = board != null ? board.rect.size : new Vector2(800f, 500f);
+            if (boardSize.x <= 1f && board != null) boardSize = board.sizeDelta;
+            LayoutGrid(boardSize.x, boardSize.y);
+
+            if (indicator != null) indicator.gameObject.SetActive(scroll != null && scroll.horizontal);
+
+            if (invViewport != null)
             {
-                // 세로: 범례 → 정사각형 도면 → 독립 보관함(짧은 직사각형, 가로 1줄) → (경고) → 설명 카드 → 버튼
-                var y = bottom - Mathf.Min(PortraitBarDrop, contentInset); // 안여백 안에서만 내림
-                PlaceBar(side, y, width);
-                y += BarHeight + SectionGap;
-                Put(card, new Vector2(page.x * 0.5f, y + CardHeight * 0.5f), new Vector2(width, CardHeight));
-                y += CardHeight + SectionGap;
-                if (warningShown)
-                {
-                    Put(warning, new Vector2(page.x * 0.5f, y + WarnHeight * 0.5f), new Vector2(width, WarnHeight));
-                    y += WarnHeight + SectionGap;
-                }
-                var topBelowLegend = legendTop - LegendHeight - SectionGap;
-                var availForMapAndInv = topBelowLegend - y;
-                var invCell = Mathf.Clamp(Mathf.Floor((availForMapAndInv - SectionGap - InvPadTop - InvPadBottom - InvHeaderHeight - InvHeaderGap) * 0.16f), 76f, PortraitInvCellMax);
+                invViewportSize = invViewport.rect.size;
+                if (invViewportSize.x <= 1f) invViewportSize = invViewport.sizeDelta;
+                var gap = invCellGap > 0f ? invCellGap : cellGap;
+                var cols = Mathf.Max(1, invLandscapeColumns);
+                var invCell = invCellSizeOverride > 0f
+                    ? invCellSizeOverride
+                    : portrait
+                        ? Mathf.Clamp(Mathf.Floor(invViewportSize.y - InvRingMargin * 2f), 64f, 112f)
+                        : Mathf.Clamp(Mathf.Floor((invViewportSize.x - gap * (cols - 1) - InvRingMargin * 2f) / cols), 64f, 128f);
                 invCellSize = new Vector2(invCell, invCell);
-                invLeft = side;
-                invWidth = width;
-                invBottom = y;
-                invHeight = InvPadTop + InvHeaderHeight + InvHeaderGap + invCellSize.y + InvPadBottom;
-                Put(inventoryPanel, new Vector2(invLeft + invWidth * 0.5f, invBottom + invHeight * 0.5f), new Vector2(invWidth, invHeight));
-
-                boardLeft = side;
-                boardWidth = width;
-                var mapAreaBottom = invBottom + invHeight + SectionGap;
-                var rawBoardHeight = topBelowLegend - mapAreaBottom;
-                var needsScroll = NeedsHorizontalScroll(boardWidth, rawBoardHeight);
-                indicator.gameObject.SetActive(needsScroll);
-                if (needsScroll)
-                {
-                    Put(indicator, new Vector2(boardLeft + boardWidth * 0.5f, mapAreaBottom + IndicatorHeight * 0.5f), new Vector2(boardWidth, IndicatorHeight));
-                    boardBottom = mapAreaBottom + IndicatorHeight + MapGap;
-                }
-                else
-                {
-                    boardBottom = mapAreaBottom;
-                }
-                boardHeight = topBelowLegend - boardBottom;
-                Put(legend, new Vector2(boardLeft + boardWidth * 0.5f, legendTop - LegendHeight * 0.5f), new Vector2(boardWidth, LegendHeight));
             }
-            else
+            if (invScroll != null)
             {
-                // 가로 3단 높이·위치 정렬: 위 범례(전체 폭) | 아래 [정사각형 도면] | [우측 독립 보관함(2열)] | [설명 카드 + 경고 + 버튼]
-                Put(legend, new Vector2(side + width * 0.5f, legendTop - LegendHeight * 0.5f), new Vector2(width, LegendHeight));
-                var colTop = legendTop - LegendHeight - SectionGap;
-                var colBottom = bottom;
-                var colHeight = colTop - colBottom;
-
-                boardWidth = colHeight;
-                var gridCellSize = ComputeCellSize(boardWidth, colHeight);
-                invWidth = 2f * gridCellSize.x + cellGap + InvPad * 2f;
-                var sideWidth = width - boardWidth - invWidth - ColGap * 2f;
-                if (sideWidth < MinLandscapeSideWidth)
+                var axisChanged = invScroll.horizontal != portrait;
+                invScroll.horizontal = portrait;
+                invScroll.vertical = !portrait;
+                if (axisChanged)
                 {
-                    boardWidth = Mathf.Max(320f, boardWidth - (MinLandscapeSideWidth - sideWidth));
-                    gridCellSize = ComputeCellSize(boardWidth, colHeight);
-                    invWidth = 2f * gridCellSize.x + cellGap + InvPad * 2f;
-                    sideWidth = width - boardWidth - invWidth - ColGap * 2f;
+                    DOTween.Kill(invScroll);
+                    invScroll.StopMovement();
+                    invScroll.horizontalNormalizedPosition = 0f;
+                    invScroll.verticalNormalizedPosition = 1f;
                 }
-                invCellSize = gridCellSize;
-
-                boardLeft = side;
-                invLeft = side + boardWidth + ColGap;
-                invBottom = colBottom;
-                invHeight = colHeight;
-                Put(inventoryPanel, new Vector2(invLeft + invWidth * 0.5f, invBottom + invHeight * 0.5f), new Vector2(invWidth, invHeight));
-
-                var right = invLeft + invWidth + ColGap;
-                var y = colBottom;
-                PlaceBar(right, y, sideWidth);
-                y += BarHeight + SectionGap;
-                if (warningShown)
-                {
-                    Put(warning, new Vector2(right + sideWidth * 0.5f, y + WarnHeight * 0.5f), new Vector2(sideWidth, WarnHeight));
-                    y += WarnHeight + SectionGap;
-                }
-                var cardHeight = colTop - y;
-                Put(card, new Vector2(right + sideWidth * 0.5f, y + cardHeight * 0.5f), new Vector2(sideWidth, cardHeight));
-
-                var needsScroll = NeedsHorizontalScroll(boardWidth, colHeight);
-                indicator.gameObject.SetActive(needsScroll);
-                if (needsScroll)
-                {
-                    Put(indicator, new Vector2(boardLeft + boardWidth * 0.5f, colBottom + IndicatorHeight * 0.5f), new Vector2(boardWidth, IndicatorHeight));
-                    boardBottom = colBottom + IndicatorHeight + MapGap;
-                }
-                else
-                {
-                    boardBottom = colBottom;
-                }
-                boardHeight = colTop - boardBottom;
             }
-            LayoutCardParts();
 
-            var center = new Vector2(boardLeft + boardWidth * 0.5f, boardBottom + boardHeight * 0.5f);
-            Put(board, center, new Vector2(boardWidth, boardHeight));
-
-            // 토스트 = 도면 위쪽 가운데 (시안: 화면 위 알약). 길이는 띄울 때 글자에 맞춤 (ShowToastBack)
-            var toast = new Vector2(center.x, boardBottom + boardHeight - 56f);
-            toastMaxWidth = boardWidth - 24f;
-            Put(reasonLabel.rectTransform, toast, new Vector2(toastMaxWidth - 40f, 64f));
-            Put(toastBack, toast, new Vector2(toastMaxWidth, 72f));
-
-            LayoutGrid(boardWidth, boardHeight);
-            LayoutInventoryPanel(invWidth, invHeight);
+            UpdateCardInventoryView();
             if (cells.Count > 0) Render();
             UpdateScrollMarks();
             UpdateInvScrollButtons();
         }
 
-        /// <summary>종이 머리 구분선 아랫변이 페이지 위에서 얼마나 내려왔나 (페이지 좌표). 없으면 150.</summary>
-        float HeaderBottom(RectTransform headerLine, Vector2 page)
-        {
-            if (headerLine == null) return 150f;
-            var corners = new Vector3[4];
-            headerLine.GetWorldCorners(corners); // 0 = 왼쪽 아래
-            var self = (RectTransform)transform;
-            var local = self.InverseTransformPoint(corners[0]);
-            return Mathf.Clamp(self.rect.yMax - local.y, 0f, page.y * 0.5f);
-        }
-
-        /// <summary>[되돌리기] 2 : [배치 적용] 3 (x = 왼쪽, y = 아래).</summary>
-        void PlaceBar(float x, float y, float width)
-        {
-            var resetWidth = (width - SectionGap) * 0.4f;
-            var applyWidth = width - SectionGap - resetWidth;
-            PlaceButton(resetButton, new Vector2(x + resetWidth * 0.5f, y + BarHeight * 0.5f), new Vector2(resetWidth, BarHeight));
-            PlaceButton(applyButton, new Vector2(x + width - applyWidth * 0.5f, y + BarHeight * 0.5f), new Vector2(applyWidth, BarHeight));
-        }
-
-        /// <summary>카드 배지 · 버튼 자리: 세로(가로로 긴 카드) = 왼쪽 가운데 배지, 오른쪽 가운데 버튼. 가로(세로로 긴 카드) = 왼쪽 위 배지, 오른쪽 아래 버튼.</summary>
+        /// <summary>카드 버튼 활성/비활성만 갱신 (위치 · 크기는 씬 하이어라키 값 사용).</summary>
         void LayoutCardParts()
         {
-            var badge = cardBadge.rectTransform;
-            if (portrait) SetLeftMiddle(badge, CardPad, BadgeSize, BadgeSize);
-            else SetLeftTop(badge, CardPad, CardPad, BadgeSize, BadgeSize);
-            if (cancelButton == null || cardRotate == null || cardReturn == null) return;
+            if (cancelButton != null) cancelButton.gameObject.SetActive(HasSelection);
+            if (cardRotate != null) cardRotate.gameObject.SetActive(SelectedRotatable);
+            if (cardReturn != null) cardReturn.gameObject.SetActive(SelectedReturnable);
+        }
 
-            var hasSelection = HasSelection;
-            var rotatable = SelectedRotatable;
-            var returnable = SelectedReturnable;
-            var anchor = portrait ? new Vector2(1f, 0.5f) : new Vector2(1f, 0f);
-            var twoWidth = CardButton * 2f + 12f;
-
-            if (portrait)
+        void GetVisibleBounds(out int minCol, out int maxCol, out int minRow, out int maxRow)
+        {
+            if (!showUnlockedOnly || cells.Count == 0)
             {
-                if (rotatable && returnable)
-                {
-                    PlaceButton(cancelButton, anchor, new Vector2(-CardPad - CardButton * 0.5f, 38f), new Vector2(CardButton, 64f));
-                    PlaceButton(cardRotate, anchor, new Vector2(-CardPad - CardButton * 1.5f - 12f, 38f), new Vector2(CardButton, 64f));
-                    PlaceButton(cardReturn, anchor, new Vector2(-CardPad - twoWidth * 0.5f, -38f), new Vector2(twoWidth, 64f));
-                }
-                else
-                {
-                    var slot = 0;
-                    if (hasSelection) PlaceButton(cancelButton, anchor, new Vector2(-CardPad - CardButton * (0.5f + slot) - 12f * slot++, 0f), new Vector2(CardButton, 72f));
-                    if (rotatable) PlaceButton(cardRotate, anchor, new Vector2(-CardPad - CardButton * (0.5f + slot) - 12f * slot++, 0f), new Vector2(CardButton, 72f));
-                    if (returnable) PlaceButton(cardReturn, anchor, new Vector2(-CardPad - CardButton * (0.5f + slot) - 12f * slot++, 0f), new Vector2(CardButton, 72f));
-                }
+                (minCol, maxCol, minRow, maxRow) = (1, Columns, 1, Rows);
+                return;
             }
-            else
+            minCol = int.MaxValue; maxCol = int.MinValue;
+            minRow = int.MaxValue; maxRow = int.MinValue;
+            var any = false;
+            foreach (var cell in cells.Keys)
             {
-                var y0 = CardPad + 36f;
-                if (rotatable && returnable)
-                {
-                    PlaceButton(cancelButton, anchor, new Vector2(-CardPad - CardButton * 0.5f, y0), new Vector2(CardButton, 72f));
-                    PlaceButton(cardRotate, anchor, new Vector2(-CardPad - CardButton * 1.5f - 12f, y0), new Vector2(CardButton, 72f));
-                    PlaceButton(cardReturn, anchor, new Vector2(-CardPad - twoWidth * 0.5f, CardPad + 72f + 12f + 34f), new Vector2(twoWidth, 68f));
-                }
-                else
-                {
-                    var slot = 0;
-                    if (hasSelection) PlaceButton(cancelButton, anchor, new Vector2(-CardPad - CardButton * (0.5f + slot) - 12f * slot++, y0), new Vector2(CardButton, 72f));
-                    if (rotatable) PlaceButton(cardRotate, anchor, new Vector2(-CardPad - CardButton * (0.5f + slot) - 12f * slot++, y0), new Vector2(CardButton, 72f));
-                    if (returnable) PlaceButton(cardReturn, anchor, new Vector2(-CardPad - CardButton * (0.5f + slot) - 12f * slot++, y0), new Vector2(CardButton, 72f));
-                }
+                if (!siteCells.Contains(cell) || IsLockedAt(cell)) continue;
+                any = true;
+                if (cell.x < minCol) minCol = cell.x;
+                if (cell.x > maxCol) maxCol = cell.x;
+                if (cell.y < minRow) minRow = cell.y;
+                if (cell.y > maxRow) maxRow = cell.y;
             }
+            if (!any) (minCol, maxCol, minRow, maxRow) = (1, Columns, 1, Rows);
         }
 
         Vector2 ComputeCellSize(float boardWidth, float boardHeight)
         {
+            GetVisibleBounds(out var minCol, out var maxCol, out var minRow, out var maxRow);
+            var dispCols = maxCol - minCol + 1;
+            var dispRows = maxRow - minRow + 1;
             var gridRoomH = boardHeight - boardPadding * 2f - HeaderHeight - HeaderGap;
-            var maxCellH = (gridRoomH - cellGap * (Rows - 1)) / Rows;
-            var minCell = Rows > 4 ? 40f : cellHeightRange.x;
+            var maxCellH = (gridRoomH - cellGap * (dispRows - 1)) / dispRows;
+            var minCell = dispRows > 4 ? 40f : cellHeightRange.x;
             var cellHeight = Mathf.Clamp(maxCellH, minCell, cellHeightRange.y);
             var cellWidth = cellHeight * cellAspect;
-            var maxCellW = (boardWidth - boardPadding * 2f - cellGap * (Columns - 1)) / Columns;
+            var maxCellW = (boardWidth - boardPadding * 2f - cellGap * (dispCols - 1)) / dispCols;
             if (cellWidth > maxCellW && maxCellW >= minCell * cellAspect)
             {
                 cellWidth = maxCellW;
                 cellHeight = cellWidth / cellAspect;
             }
-            return new Vector2(cellWidth, cellHeight);
+            return new Vector2(cellWidth * zoomScale, cellHeight * zoomScale);
         }
 
         bool NeedsHorizontalScroll(float boardWidth, float boardHeight)
         {
+            GetVisibleBounds(out var minCol, out var maxCol, out _, out _);
+            var dispCols = maxCol - minCol + 1;
             var size = ComputeCellSize(boardWidth, boardHeight);
-            var neededWidth = size.x * Columns + cellGap * (Columns - 1) + boardPadding * 2f;
+            var neededWidth = size.x * dispCols + cellGap * (dispCols - 1) + boardPadding * 2f;
             return neededWidth > boardWidth + 1f;
         }
 
-        /// <summary>칸: 부지 크기에 맞춰 정사각형 비율 유지, 도면 안에 가운뎃정렬 (넘치면 좌우 스크롤).</summary>
+        /// <summary>칸: 보이는 부지 크기에 맞춰 정사각형 비율 유지 · 확대/축소 반영 (넘치면 상하좌우 스크롤).</summary>
         void LayoutGrid(float boardWidth, float boardHeight)
         {
+            GetVisibleBounds(out var minCol, out var maxCol, out var minRow, out var maxRow);
+            var dispCols = maxCol - minCol + 1;
+            var dispRows = maxRow - minRow + 1;
             var size = ComputeCellSize(boardWidth, boardHeight);
             var cellWidth = size.x;
             var cellHeight = size.y;
-            var gridHeight = cellHeight * Rows + cellGap * (Rows - 1);
-            var gridWidth = cellWidth * Columns + cellGap * (Columns - 1);
+            var gridHeight = cellHeight * dispRows + cellGap * (dispRows - 1);
+            var gridWidth = cellWidth * dispCols + cellGap * (dispCols - 1);
             var contentWidth = Mathf.Max(boardWidth, gridWidth + boardPadding * 2f);
+            var contentHeight = Mathf.Max(boardHeight, gridHeight + HeaderHeight + HeaderGap + boardPadding * 2f);
             var leftOffset = (contentWidth - gridWidth) * 0.5f;
-            var gridTop = (boardHeight - gridHeight - HeaderHeight - HeaderGap) * 0.5f + HeaderHeight + HeaderGap; // 열 번호 + 칸 묶음을 위아래 가운데
-            content.sizeDelta = new Vector2(contentWidth, boardHeight);
+            var gridTop = contentHeight > boardHeight + 1f
+                ? boardPadding + HeaderHeight + HeaderGap
+                : (boardHeight - gridHeight - HeaderHeight - HeaderGap) * 0.5f + HeaderHeight + HeaderGap;
+            content.sizeDelta = new Vector2(contentWidth, contentHeight);
+            if (scroll != null)
+            {
+                scroll.horizontal = contentWidth > boardWidth + 1f;
+                scroll.vertical = contentHeight > boardHeight + 1f;
+                if (!scroll.horizontal) scroll.horizontalNormalizedPosition = 0f;
+                if (!scroll.vertical) scroll.verticalNormalizedPosition = 1f;
+            }
             gridParent = content;
             gridSize = new Vector2(cellWidth, cellHeight);
             gridStep = gridSize + Vector2.one * cellGap;
             gridOrigin = new Vector2(leftOffset + cellWidth * 0.5f, -gridTop - cellHeight * 0.5f);
             for (var i = 0; i < columnHeaders.childCount; i++)
             {
+                var col = i + 1;
                 var header = (RectTransform)columnHeaders.GetChild(i);
+                var visible = col >= minCol && col <= maxCol;
+                header.gameObject.SetActive(visible);
+                if (!visible) continue;
                 header.anchorMin = header.anchorMax = new Vector2(0f, 1f);
-                header.anchoredPosition = new Vector2(gridOrigin.x + i * gridStep.x, -gridTop + HeaderGap + HeaderHeight * 0.5f);
+                header.anchoredPosition = new Vector2(gridOrigin.x + (col - minCol) * gridStep.x, -gridTop + HeaderGap + HeaderHeight * 0.5f);
                 header.sizeDelta = new Vector2(cellWidth, HeaderHeight);
             }
         }
 
-        void LayoutInventoryPanel(float invWidth, float invHeight)
-        {
-            if (inventoryPanel == null) return;
-            invHeader.anchorMin = new Vector2(0f, 1f);
-            invHeader.anchorMax = new Vector2(1f, 1f);
-            invHeader.pivot = new Vector2(0.5f, 1f);
-            invHeader.offsetMin = new Vector2(InvPad, -InvPadTop - InvHeaderHeight);
-            invHeader.offsetMax = new Vector2(-InvPad, -InvPadTop);
-
-            var titleX = 32f;
-            var titleWidth = invTitle.GetPreferredValues("보관함").x + 4f;
-            SetLeftMiddle(invTitle.rectTransform, titleX, titleWidth, InvHeaderHeight);
-
-            var countText = $"{stagedInventory.Count}개";
-            invCount.text = countText;
-            var pillWidth = Mathf.Max(42f, invCount.GetPreferredValues(countText).x + 16f);
-            var pillX = Mathf.Min(titleX + titleWidth + 8f, Mathf.Max(titleX + titleWidth + 4f, invWidth - InvPad * 2f - pillWidth));
-            SetLeftMiddle(invCountPill, pillX, pillWidth, 28f);
-
-            var viewTop = InvPadTop + InvHeaderHeight + InvHeaderGap;
-            float sideInset, topInset, bottomInset;
-            if (portrait)
-            {
-                sideInset = InvPad + InvScrollBtnWidth + InvScrollBtnGap;
-                topInset = Mathf.Max(0f, viewTop - InvRingMargin);
-                bottomInset = Mathf.Max(0f, InvPadBottom - InvRingMargin);
-                var btnY = InvPadBottom + invCellSize.y * 0.5f;
-                PlaceButton(invScrollPrev, new Vector2(0f, 0f), new Vector2(InvPad + InvScrollBtnWidth * 0.5f, btnY), new Vector2(InvScrollBtnWidth, invCellSize.y));
-                PlaceButton(invScrollNext, new Vector2(1f, 0f), new Vector2(-(InvPad + InvScrollBtnWidth * 0.5f), btnY), new Vector2(InvScrollBtnWidth, invCellSize.y));
-                if (invScrollPrevLabel != null) invScrollPrevLabel.text = "◀";
-                if (invScrollNextLabel != null) invScrollNextLabel.text = "▶";
-            }
-            else
-            {
-                sideInset = Mathf.Max(0f, InvPad - InvRingMargin);
-                topInset = viewTop + InvScrollBtnHeight + InvScrollBtnGap;
-                bottomInset = InvPadBottom + InvScrollBtnHeight + InvScrollBtnGap;
-                var btnWidth = Mathf.Max(40f, invWidth - InvPad * 2f);
-                PlaceButton(invScrollPrev, new Vector2(0.5f, 1f), new Vector2(0f, -(viewTop + InvScrollBtnHeight * 0.5f)), new Vector2(btnWidth, InvScrollBtnHeight));
-                PlaceButton(invScrollNext, new Vector2(0.5f, 0f), new Vector2(0f, InvPadBottom + InvScrollBtnHeight * 0.5f), new Vector2(btnWidth, InvScrollBtnHeight));
-                if (invScrollPrevLabel != null) invScrollPrevLabel.text = "▲";
-                if (invScrollNextLabel != null) invScrollNextLabel.text = "▼";
-            }
-
-            Stretch(invViewport, sideInset, sideInset, topInset, bottomInset);
-            invViewportSize = new Vector2(Mathf.Max(0f, invWidth - sideInset * 2f), Mathf.Max(0f, invHeight - topInset - bottomInset));
-
-            var axisChanged = invScroll.horizontal != portrait;
-            invScroll.horizontal = portrait;
-            invScroll.vertical = !portrait;
-            if (axisChanged)
-            {
-                DOTween.Kill(invScroll);
-                invScroll.StopMovement();
-                invScroll.horizontalNormalizedPosition = 0f;
-                invScroll.verticalNormalizedPosition = 1f;
-            }
-        }
+        // 보관함 크기 · 위치는 씬 하이어라키(InventoryPanel · InvViewport)에서 직접 조절한다.
 
         void RenderInventory(Data.SiteLayout layout)
         {
@@ -472,6 +309,19 @@ namespace APC.UI
                 var created = Instantiate(cellTemplate, invContent);
                 invCells.Add(created);
             }
+
+            var gap = invCellGap > 0f ? invCellGap : cellGap;
+            var cols = Mathf.Max(1, invLandscapeColumns);
+            var activeCols = portrait ? Mathf.Max(1, count) : Mathf.Min(cols, Mathf.Max(1, count));
+            var totalW = activeCols * invCellSize.x + Mathf.Max(0, activeCols - 1) * gap;
+            var rows = portrait ? 1 : Mathf.CeilToInt((float)count / cols);
+            var totalH = rows * invCellSize.y + Mathf.Max(0, rows - 1) * gap;
+            var contentW = portrait ? Mathf.Max(invViewportSize.x, totalW + InvRingMargin * 2f) : invViewportSize.x;
+            var contentH = portrait ? invViewportSize.y : Mathf.Max(invViewportSize.y, totalH + InvRingMargin * 2f);
+            var startX = invCenterAlign ? Mathf.Max(InvRingMargin, (contentW - totalW) * 0.5f) : InvRingMargin;
+            var startY = invCenterAlign && !portrait && totalH + InvRingMargin * 2f <= invViewportSize.y
+                ? (invViewportSize.y - totalH) * 0.5f
+                : InvRingMargin;
 
             for (var i = 0; i < invCells.Count; i++)
             {
@@ -497,15 +347,15 @@ namespace APC.UI
                 float x, y;
                 if (portrait)
                 {
-                    x = InvRingMargin + invCellSize.x * 0.5f + i * (invCellSize.x + cellGap);
+                    x = startX + invCellSize.x * 0.5f + i * (invCellSize.x + gap);
                     y = -invViewportSize.y * 0.5f;
                 }
                 else
                 {
-                    var col = i % 2;
-                    var row = i / 2;
-                    x = InvRingMargin + invCellSize.x * 0.5f + col * (invCellSize.x + cellGap);
-                    y = -(InvRingMargin + invCellSize.y * 0.5f + row * (invCellSize.y + cellGap));
+                    var col = i % cols;
+                    var row = i / cols;
+                    x = startX + invCellSize.x * 0.5f + col * (invCellSize.x + gap);
+                    y = -(startY + invCellSize.y * 0.5f + row * (invCellSize.y + gap));
                 }
                 cell.Rect.anchoredPosition = new Vector2(x, y);
                 cell.ShowTruckSide(null, truckBarColor, truckBarThickness);
@@ -515,17 +365,7 @@ namespace APC.UI
                 cell.Show(layout.GetDisplayName(id), color, textColor);
             }
 
-            if (portrait)
-            {
-                var contentW = Mathf.Max(invViewportSize.x, count * invCellSize.x + Mathf.Max(0, count - 1) * cellGap + InvRingMargin * 2f);
-                invContent.sizeDelta = new Vector2(contentW, invViewportSize.y);
-            }
-            else
-            {
-                var rows = Mathf.CeilToInt(count / 2f);
-                var contentH = Mathf.Max(invViewportSize.y, rows * invCellSize.y + Mathf.Max(0, rows - 1) * cellGap + InvRingMargin * 2f);
-                invContent.sizeDelta = new Vector2(invViewportSize.x, contentH);
-            }
+            invContent.sizeDelta = new Vector2(contentW, contentH);
             invEmpty.gameObject.SetActive(count == 0);
             var range = portrait ? invContent.sizeDelta.x - invViewportSize.x : invContent.sizeDelta.y - invViewportSize.y;
             if (range <= 1f)
@@ -574,6 +414,7 @@ namespace APC.UI
                 Layout(portrait, layoutHeader, layoutBottom, layoutSide); // 배너가 생기거나 없어진 만큼 다시 배치 (다시 Render)
                 return;
             }
+            UpdateCardInventoryView();
             RenderCard(grid, layout);
         }
 
@@ -659,53 +500,35 @@ namespace APC.UI
             tagPill.GetComponent<Image>().color = tagFill;
             cardDesc.text = FormatCardDesc(desc);
             cardTitle.text = title;
-
-            var left = CardPad + BadgeSize + 20f;
-            var tagWidth = cardTag.GetPreferredValues(tag).x + 24f;
-            var size = card.sizeDelta;
-            if (portrait)
-            {
-                // 가로로 긴 카드: 제목 줄 = 이름(길면 줄임) + 태그 알약, 아래 안내 — 오른쪽 버튼 앞까지
-                var buttonCols = (HasSelection ? 1 : 0) + (rotatable || returnable ? 1 : 0);
-                var buttons = buttonCols == 0 ? 0f : CardPad + buttonCols * CardButton + (buttonCols > 1 ? 12f : 0f);
-                var room = size.x - left - CardPad - buttons;
-                var titleWidth = Mathf.Min(cardTitle.GetPreferredValues(title).x + 4f, room - tagWidth - 12f);
-                SetLeftTop(cardTitle.rectTransform, left, 26f, titleWidth, 44f);
-                SetLeftTop(tagPill, left + titleWidth + 12f, 31f, tagWidth, 34f);
-                SetLeftTop(cardDesc.rectTransform, left, 76f, room, size.y - 76f - 18f);
-            }
-            else
-            {
-                // 세로로 긴 카드: 배지 오른쪽에 이름 / 태그, 아래 안내(여러 줄), 맨 아래 버튼
-                var room = size.x - left - CardPad;
-                SetLeftTop(cardTitle.rectTransform, left, CardPad + 4f, room, 44f);
-                SetLeftTop(tagPill, left, CardPad + 52f, Mathf.Min(tagWidth, room), 34f);
-                var descTop = CardPad + BadgeSize + 22f;
-                var btnHeight = !HasSelection ? 0f : (rotatable && returnable) ? (72f + 12f + 68f) : 72f;
-                var bottomClearance = btnHeight > 0f ? CardPad + btnHeight + 16f : CardPad;
-                SetLeftTop(cardDesc.rectTransform, CardPad, descTop, size.x - CardPad * 2f, size.y - descTop - bottomClearance);
-            }
         }
 
-        /// <summary>스크롤이 움직일 때: 가장자리 그늘 · 화살표 · 위치 바 · `n~m열 보기`.</summary>
+        /// <summary>스크롤이 움직일 때: 가장자리 그늘 · 상하좌우 화살표 · 위치 바 · `n~m열 보기`.</summary>
         void UpdateScrollMarks()
         {
-            if (scroll == null) return;
-            var view = board.sizeDelta.x;
-            var range = content.sizeDelta.x - view;
-            var position = range > 0f ? Mathf.Clamp01(scroll.horizontalNormalizedPosition) : 0f;
-            var canLeft = range > 1f && position > 0.01f;
-            var canRight = range > 1f && position < 0.99f;
+            if (scroll == null || board == null) return;
+            var viewW = board.rect.width > 1f ? board.rect.width : board.sizeDelta.x;
+            var viewH = board.rect.height > 1f ? board.rect.height : board.sizeDelta.y;
+            var rangeX = content.sizeDelta.x - viewW;
+            var rangeY = content.sizeDelta.y - viewH;
+            var posX = rangeX > 1f ? Mathf.Clamp01(scroll.horizontalNormalizedPosition) : 0f;
+            var posY = rangeY > 1f ? Mathf.Clamp01(scroll.verticalNormalizedPosition) : 1f;
+            var canLeft = rangeX > 1f && posX > 0.01f;
+            var canRight = rangeX > 1f && posX < 0.99f;
+            var canUp = rangeY > 1f && posY < 0.99f;
+            var canDown = rangeY > 1f && posY > 0.01f;
             fadeLeft.gameObject.SetActive(canLeft);
             scrollLeft.gameObject.SetActive(canLeft);
             fadeRight.gameObject.SetActive(canRight);
             scrollRight.gameObject.SetActive(canRight);
+            if (scrollUp != null) scrollUp.gameObject.SetActive(canUp);
+            if (scrollDown != null) scrollDown.gameObject.SetActive(canDown);
 
             if (gridStep.x <= 0f) return; // 손잡이는 Scrollbar가 움직인다
+            GetVisibleBounds(out var minCol, out var maxCol, out _, out _);
             var gridStart = gridOrigin.x - gridSize.x * 0.5f;
-            var offset = position * Mathf.Max(0f, range) - gridStart;
-            var first = Mathf.Clamp(Mathf.FloorToInt((offset + cellGap) / gridStep.x) + 1, 1, Columns);
-            var last = Mathf.Clamp(Mathf.CeilToInt((offset + view - gridStart) / gridStep.x), first, Columns);
+            var offset = posX * Mathf.Max(0f, rangeX) - gridStart;
+            var first = Mathf.Clamp(minCol + Mathf.FloorToInt((offset + cellGap) / gridStep.x), minCol, maxCol);
+            var last = Mathf.Clamp(minCol + Mathf.CeilToInt((offset + viewW - gridStart) / gridStep.x) - 1, first, maxCol);
             visibleColumns.text = $"{first}~{last}열 보기";
         }
 
@@ -713,11 +536,23 @@ namespace APC.UI
         void ScrollByColumn(int dir)
         {
             var range = content.rect.width - board.rect.width;
-            if (range <= 0f) return;
+            if (range <= 1f) return;
             var target = Mathf.Clamp01(scroll.horizontalNormalizedPosition + dir * gridStep.x / range);
             scroll.StopMovement();
             DOTween.Kill(scroll);
             DOTween.To(() => scroll.horizontalNormalizedPosition, v => scroll.horizontalNormalizedPosition = v, target, 0.25f)
+                .SetEase(Ease.OutCubic).SetUpdate(true).SetTarget(scroll).SetLink(gameObject);
+        }
+
+        /// <summary>상하 화살표: 한 행만큼 부드럽게 밀기.</summary>
+        void ScrollByRow(int dir)
+        {
+            var range = content.rect.height - board.rect.height;
+            if (range <= 1f) return;
+            var target = Mathf.Clamp01(scroll.verticalNormalizedPosition + dir * gridStep.y / range);
+            scroll.StopMovement();
+            DOTween.Kill(scroll);
+            DOTween.To(() => scroll.verticalNormalizedPosition, v => scroll.verticalNormalizedPosition = v, target, 0.25f)
                 .SetEase(Ease.OutCubic).SetUpdate(true).SetTarget(scroll).SetLink(gameObject);
         }
 
@@ -805,362 +640,110 @@ namespace APC.UI
 
         // ── 만들기 ───────────────────────────────────────────
 
-        void BuildSheetUi()
+        /// <summary>하이어라키에 배치된 시트 UI에 이벤트 리스너 · 런타임 스프라이트 · 디자인 폰트를 연결한다.</summary>
+        void BindSheetUi()
         {
-            var stale = transform.Find("SheetUi");
-            if (stale != null)
+            if (sheetUi == null) return;
+            if (gridPattern != null && gridPattern.sprite == null) gridPattern.sprite = GridSprite();
+            var fade = (fadeLeft != null && fadeLeft.sprite == null) || (fadeRight != null && fadeRight.sprite == null) ? FadeSprite() : null;
+            if (fade != null)
             {
-                stale.gameObject.SetActive(false);
-                stale.SetParent(null);
-                Destroy(stale.gameObject);
+                if (fadeLeft != null && fadeLeft.sprite == null) fadeLeft.sprite = fade;
+                if (fadeRight != null && fadeRight.sprite == null) fadeRight.sprite = fade;
             }
-
-            var title = reasonLabel.font;
-            var body = hint != null && hint.GetComponent<TMP_Text>() is { } h ? h.font : title;
-
-            var root = new GameObject("SheetUi", typeof(RectTransform));
-            root.transform.SetParent(transform, false);
-            root.transform.SetSiblingIndex(cellTemplate.transform.GetSiblingIndex()); // 버튼 · 사유 글자보다 뒤
-            var rootRect = (RectTransform)root.transform;
-            Stretch(rootRect, 0f, 0f);
-            sheetUi = root;
-
-            BuildLegend(rootRect, title);
-            BuildBoard(rootRect, title);
-            BuildInventoryPanel(rootRect, title, body);
-            BuildIndicator(rootRect, title);
-            BuildWarning(rootRect, title);
-            BuildCard(rootRect, title, body);
-
-            toastBack = NewImage("ToastBack", rootRect, ToastFill, false).rectTransform;
-            toastBack.GetComponent<Image>().pixelsPerUnitMultiplier = 0.25f; // 알약
-            AddLine(toastBack.GetComponent<Image>(), new Color(0.984f, 0.749f, 0.141f, 0.7f), 2f);
-            toastBack.gameObject.SetActive(false);
-
-            foreach (var text in rootRect.GetComponentsInChildren<TMP_Text>(true))
+            if (scroll != null) scroll.onValueChanged.AddListener(_ => UpdateScrollMarks());
+            if (invScroll != null) invScroll.onValueChanged.AddListener(_ => UpdateInvScrollButtons());
+            if (scrollLeft != null) scrollLeft.onClick.AddListener(() => ScrollByColumn(-1));
+            if (scrollRight != null) scrollRight.onClick.AddListener(() => ScrollByColumn(1));
+            if (scrollUp != null) scrollUp.onClick.AddListener(() => ScrollByRow(1));
+            if (scrollDown != null) scrollDown.onClick.AddListener(() => ScrollByRow(-1));
+            if (invScrollPrev != null) invScrollPrev.onClick.AddListener(() => ScrollInventory(-1));
+            if (invScrollNext != null) invScrollNext.onClick.AddListener(() => ScrollInventory(1));
+            if (filterButton != null) filterButton.onClick.AddListener(ToggleFilter);
+            if (zoomOutButton != null) zoomOutButton.onClick.AddListener(() => ChangeZoom(-ZoomStep));
+            if (zoomInButton != null) zoomInButton.onClick.AddListener(() => ChangeZoom(ZoomStep));
+            if (zoomSlider != null)
+            {
+                zoomSlider.minValue = ZoomMin;
+                zoomSlider.maxValue = ZoomMax;
+                zoomSlider.SetValueWithoutNotify(zoomScale);
+                zoomSlider.onValueChanged.AddListener(OnZoomSliderChanged);
+            }
+            if (inventoryToggleButton != null) inventoryToggleButton.onClick.AddListener(ToggleInventory);
+            if (cancelButton != null) cancelButton.onClick.AddListener(ClearSelection);
+            if (cardRotate != null) cardRotate.onClick.AddListener(Rotate);
+            if (cardReturn != null) cardReturn.onClick.AddListener(ReturnToInventory);
+            foreach (var text in sheetUi.GetComponentsInChildren<TMP_Text>(true))
             {
                 if (designFonts.Exists(f => f.text == text)) continue;
                 designFonts.Add((text, text.fontSize));
             }
-            designFonts.Add((resetButton.GetComponentInChildren<TMP_Text>(true), 30f));
-            designFonts.Add((applyButton.GetComponentInChildren<TMP_Text>(true), 30f));
-            root.SetActive(false);
+            if (resetButton != null && resetButton.GetComponentInChildren<TMP_Text>(true) is { } rl && !designFonts.Exists(f => f.text == rl)) designFonts.Add((rl, 30f));
+            if (applyButton != null && applyButton.GetComponentInChildren<TMP_Text>(true) is { } al && !designFonts.Exists(f => f.text == al)) designFonts.Add((al, 30f));
+            if (toastBack != null) toastBack.gameObject.SetActive(false);
+            sheetUi.SetActive(false);
         }
 
-        /// <summary>독립 보관함 패널: UISprite 상자 아이콘 · "보관함" · 개수 배지 · 스크롤 영역.</summary>
-        void BuildInventoryPanel(RectTransform parent, TMP_FontAsset titleFont, TMP_FontAsset bodyFont)
+        void UpdateToolbarLabels()
         {
-            var panelImg = NewImage("InventoryPanel", parent, InvFill, true);
-            panelImg.pixelsPerUnitMultiplier = 0.6f;
-            AddLine(panelImg, BoardLine, 4f);
-            inventoryPanel = panelImg.rectTransform;
-
-            invHeader = new GameObject("InvHeader", typeof(RectTransform)).GetComponent<RectTransform>();
-            invHeader.SetParent(inventoryPanel, false);
-
-            var iconRect = new GameObject("BoxIcon", typeof(RectTransform)).GetComponent<RectTransform>();
-            iconRect.SetParent(invHeader, false);
-            SetLeftMiddle(iconRect, 0f, 24f, 24f);
-
-            var boxBody = NewImage("BoxBody", iconRect, BoxBodyColor, false);
-            boxBody.pixelsPerUnitMultiplier = 2f;
-            AddLine(boxBody, BoxLineColor, 1.5f);
-            boxBody.rectTransform.anchorMin = new Vector2(0.08f, 0.06f);
-            boxBody.rectTransform.anchorMax = new Vector2(0.92f, 0.72f);
-            boxBody.rectTransform.offsetMin = boxBody.rectTransform.offsetMax = Vector2.zero;
-
-            var boxLid = NewImage("BoxLid", iconRect, BoxLidColor, false);
-            boxLid.pixelsPerUnitMultiplier = 2f;
-            AddLine(boxLid, BoxLineColor, 1.5f);
-            boxLid.rectTransform.anchorMin = new Vector2(0.02f, 0.64f);
-            boxLid.rectTransform.anchorMax = new Vector2(0.98f, 0.94f);
-            boxLid.rectTransform.offsetMin = boxLid.rectTransform.offsetMax = Vector2.zero;
-
-            var boxTape = NewImage("BoxTape", iconRect, BoxTapeColor, false);
-            boxTape.pixelsPerUnitMultiplier = 2f;
-            boxTape.rectTransform.anchorMin = new Vector2(0.40f, 0.36f);
-            boxTape.rectTransform.anchorMax = new Vector2(0.60f, 0.94f);
-            boxTape.rectTransform.offsetMin = boxTape.rectTransform.offsetMax = Vector2.zero;
-
-            invTitle = NewText("InvTitle", invHeader, titleFont, 24f, TitleColor, TextAlignmentOptions.MidlineLeft);
-            invTitle.textWrappingMode = TextWrappingModes.NoWrap;
-            invTitle.text = "보관함";
-
-            var pill = NewImage("CountPill", invHeader, Amber100, false);
-            pill.pixelsPerUnitMultiplier = 1.5f;
-            AddLine(pill, Amber400, 1.5f);
-            invCountPill = pill.rectTransform;
-            invCount = NewText("Count", invCountPill, titleFont, 20f, Amber900, TextAlignmentOptions.Center);
-            invCount.textWrappingMode = TextWrappingModes.NoWrap;
-            Stretch(invCount.rectTransform, 4f, 4f);
-
-            invViewport = new GameObject("InvViewport", typeof(RectTransform)).GetComponent<RectTransform>();
-            invViewport.SetParent(inventoryPanel, false);
-            invViewport.gameObject.AddComponent<RectMask2D>();
-
-            invContent = new GameObject("InvContent", typeof(RectTransform)).GetComponent<RectTransform>();
-            invContent.SetParent(invViewport, false);
-            invContent.anchorMin = invContent.anchorMax = invContent.pivot = new Vector2(0f, 1f);
-
-            invScroll = inventoryPanel.gameObject.AddComponent<ScrollRect>();
-            invScroll.viewport = invViewport;
-            invScroll.content = invContent;
-            invScroll.horizontal = false;
-            invScroll.vertical = true;
-            invScroll.movementType = ScrollRect.MovementType.Elastic;
-            invScroll.decelerationRate = 0.1f;
-            invScroll.scrollSensitivity = 30f;
-            invScroll.onValueChanged.AddListener(_ => UpdateInvScrollButtons());
-
-            invScrollPrev = MakeInvScrollButton("InvScrollPrev", "▲", -1, titleFont);
-            invScrollNext = MakeInvScrollButton("InvScrollNext", "▼", 1, titleFont);
-            invScrollPrevLabel = invScrollPrev.GetComponentInChildren<TMP_Text>(true);
-            invScrollNextLabel = invScrollNext.GetComponentInChildren<TMP_Text>(true);
-
-            invEmpty = NewText("InvEmpty", invViewport, bodyFont, 22f, new Color(SoftText.r, SoftText.g, SoftText.b, 0.65f), TextAlignmentOptions.Center);
-            invEmpty.text = "보관함이 비어 있어요";
-            invEmpty.enableAutoSizing = true;
-            invEmpty.fontSizeMin = 16f;
-            invEmpty.fontSizeMax = 22f;
-            Stretch(invEmpty.rectTransform, 12f, 12f);
-        }
-
-        Button MakeInvScrollButton(string name, string text, int dir, TMP_FontAsset titleFont)
-        {
-            var button = CloneButton(resetButton, inventoryPanel, name, text, ArrowFill);
-            button.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None };
-            button.image.pixelsPerUnitMultiplier = 1.2f;
-            AddLine(button.image, new Color(0.984f, 0.749f, 0.141f, 0.4f), 2f);
-            var label = button.GetComponentInChildren<TMP_Text>(true);
-            if (label != null)
+            if (filterLabel != null) filterLabel.text = showUnlockedOnly ? "전체보기" : "해금보기";
+            if (zoomLabel != null) zoomLabel.text = $"{Mathf.RoundToInt(zoomScale * 100f)}%";
+            if (zoomOutButton != null) zoomOutButton.interactable = zoomScale > ZoomMin + 0.01f;
+            if (zoomInButton != null) zoomInButton.interactable = zoomScale < ZoomMax - 0.01f;
+            if (zoomSlider != null) zoomSlider.SetValueWithoutNotify(zoomScale);
+            if (inventoryToggleIcon != null) inventoryToggleIcon.SetActive(!inventoryOpen);
+            if (inventoryToggleButton != null)
             {
-                label.font = titleFont;
-                label.color = Amber100;
-                label.fontSize = 20f;
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 14f;
-                label.fontSizeMax = 20f;
-                label.alignment = TextAlignmentOptions.Center;
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                label.overflowMode = TextOverflowModes.Overflow;
-                label.raycastTarget = false;
-            }
-            button.onClick.AddListener(() => ScrollInventory(dir));
-            return button;
-        }
-
-        /// <summary>범례: 이동 가능 · 하차장 · 빈칸 · 고정 · 잠김 색 견본 | 오른쪽 `n~m열 보기`.</summary>
-        void BuildLegend(RectTransform parent, TMP_FontAsset font)
-        {
-            legend = new GameObject("Legend", typeof(RectTransform)).GetComponent<RectTransform>();
-            legend.SetParent(parent, false);
-            var items = new (string text, Color fill, Color line)[]
-            {
-                ("이동가능", SelectedRing, ModuleBorder),
-                ("하차장", inboundColor, ModuleBorder),
-                ("빈칸", emptyColor, new Color(0.71f, 0.62f, 0.49f)),
-                ("고정", fixedColor, FixedBorder),
-                ("잠김", lockedColor, LockedBorder),
-            };
-            var x = 0f;
-            foreach (var (text, fill, line) in items)
-            {
-                var swatch = NewImage("Swatch", legend, fill, false);
-                swatch.pixelsPerUnitMultiplier = 2f;
-                AddLine(swatch, line, 2f);
-                SetLeftMiddle(swatch.rectTransform, x, 24f, 24f);
-                var label = NewText(text, legend, font, 24f, LegendText, TextAlignmentOptions.MidlineLeft);
-                label.text = text;
-                var w = label.GetPreferredValues(text).x + 2f;
-                SetLeftMiddle(label.rectTransform, x + 32f, w, LegendHeight);
-                x += 32f + w + 22f;
-            }
-            visibleColumns = NewText("VisibleColumns", legend, font, 24f, new Color(0.47f, 0.21f, 0.06f, 0.8f), TextAlignmentOptions.MidlineRight);
-            var columns = visibleColumns.rectTransform;
-            columns.anchorMin = columns.anchorMax = columns.pivot = new Vector2(1f, 0.5f);
-            columns.anchoredPosition = Vector2.zero;
-            columns.sizeDelta = new Vector2(160f, LegendHeight);
-        }
-
-        /// <summary>도면 패널: 둥근 판(테두리) · 격자 무늬 · 스크롤 content(열 번호 + 칸) · 좌우 그늘 · 화살표.</summary>
-        void BuildBoard(RectTransform parent, TMP_FontAsset font)
-        {
-            var image = NewImage("Board", parent, BoardColor, true);
-            image.pixelsPerUnitMultiplier = 0.6f;
-            AddLine(image, BoardLine, 5f);
-            image.gameObject.AddComponent<RectMask2D>();
-            board = image.rectTransform;
-
-            var grid = new GameObject("GridPattern", typeof(RectTransform)).AddComponent<Image>();
-            grid.transform.SetParent(board, false);
-            grid.sprite = GridSprite();
-            grid.type = Image.Type.Tiled;
-            grid.raycastTarget = false;
-            Stretch(grid.rectTransform, 0f, 0f);
-
-            content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
-            content.SetParent(board, false);
-            content.anchorMin = content.anchorMax = content.pivot = new Vector2(0f, 1f);
-            columnHeaders = new GameObject("ColumnHeaders", typeof(RectTransform)).GetComponent<RectTransform>();
-            columnHeaders.SetParent(content, false);
-            Stretch(columnHeaders, 0f, 0f);
-            for (var c = 1; c <= Columns; c++)
-            {
-                var header = NewText($"Col{c}", columnHeaders, font, 22f, HeaderText, TextAlignmentOptions.Center);
-                header.text = $"{c}열";
-            }
-
-            scroll = image.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = board;
-            scroll.content = content;
-            scroll.horizontal = true;
-            scroll.vertical = false;
-            scroll.movementType = ScrollRect.MovementType.Elastic;
-            scroll.decelerationRate = 0.1f;
-            scroll.scrollSensitivity = 0f;
-            scroll.onValueChanged.AddListener(_ => UpdateScrollMarks());
-
-            var fade = FadeSprite();
-            fadeLeft = NewImage("FadeLeft", board, Shade, false);
-            fadeRight = NewImage("FadeRight", board, Shade, false);
-            foreach (var (f, side) in new[] { (fadeLeft, 0f), (fadeRight, 1f) })
-            {
-                f.sprite = fade;
-                f.type = Image.Type.Simple;
-                var r = f.rectTransform;
-                r.anchorMin = new Vector2(side, 0f);
-                r.anchorMax = new Vector2(side, 1f);
-                r.pivot = new Vector2(0f, 0.5f);
-                r.sizeDelta = new Vector2(67f, 0f); // 시안 28px
-                r.anchoredPosition = Vector2.zero;
-                r.localScale = new Vector3(side == 0f ? 1f : -1f, 1f, 1f); // 오른쪽은 뒤집어 가장자리가 진하고 안쪽으로 옅어짐
-            }
-
-            scrollLeft = CloneButton(resetButton, board, "ScrollLeft", "<", ArrowFill);
-            scrollRight = CloneButton(resetButton, board, "ScrollRight", ">", ArrowFill);
-            foreach (var (button, side, dir) in new[] { (scrollLeft, 0f, -1), (scrollRight, 1f, 1) })
-            {
-                AddLine(button.image, new Color(0.984f, 0.749f, 0.141f, 0.4f), 2f);
-                PlaceButton(button, new Vector2(side, 0.5f), new Vector2(side == 0f ? 38f : -38f, 0f), new Vector2(68f, 96f));
-                var label = button.GetComponentInChildren<TMP_Text>(true);
-                label.color = Amber100;
-                label.fontSize = 40f;
-                button.onClick.AddListener(() => ScrollByColumn(dir));
+                if (inventoryOpen)
+                {
+                    Style(inventoryToggleButton, ApplyFill, Color.white, ApplyLine);
+                    if (inventoryToggleLabel != null) inventoryToggleLabel.text = "설명창";
+                }
+                else
+                {
+                    Style(inventoryToggleButton, Amber100, Amber900, Amber400);
+                    if (inventoryToggleLabel != null) inventoryToggleLabel.text = $"보관함 ({stagedInventory.Count})";
+                }
             }
         }
 
-        /// <summary>위치 바: `< 사무실·하차` [트랙 + 손잡이 — 끌거나 눌러 스크롤] `상차·확장 >`.</summary>
-        void BuildIndicator(RectTransform parent, TMP_FontAsset font)
+        void UpdateCardInventoryView()
         {
-            indicator = new GameObject("ScrollBar", typeof(RectTransform)).GetComponent<RectTransform>();
-            indicator.SetParent(parent, false);
-            var color = new Color(0.49f, 0.373f, 0.255f); // #7d5f41
-            var left = NewText("Left", indicator, font, 22f, color, TextAlignmentOptions.MidlineLeft);
-            left.text = "< 사무실·하차";
-            var right = NewText("Right", indicator, font, 22f, color, TextAlignmentOptions.MidlineRight);
-            right.text = "상차·확장 >";
-            var leftWidth = left.GetPreferredValues(left.text).x + 4f;
-            var rightWidth = right.GetPreferredValues(right.text).x + 4f;
-            SetLeftMiddle(left.rectTransform, 0f, leftWidth, IndicatorHeight);
-            var r = right.rectTransform;
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(1f, 0.5f);
-            r.anchoredPosition = Vector2.zero;
-            r.sizeDelta = new Vector2(rightWidth, IndicatorHeight);
-
-            // 끌 수 있는 스크롤바 (2026-11-26): 보이지 않는 터치 영역(줄 높이 전체) 안에 가는 트랙 · 손잡이. 값 · 손잡이 크기는 ScrollRect가 맞춘다
-            var hit = NewImage("TrackHit", indicator, Color.clear, true);
-            hit.sprite = null;
-            var hitRect = hit.rectTransform;
-            hitRect.anchorMin = Vector2.zero;
-            hitRect.anchorMax = Vector2.one;
-            hitRect.offsetMin = new Vector2(leftWidth + 14f, 0f);
-            hitRect.offsetMax = new Vector2(-rightWidth - 14f, 0f);
-            var trackImage = NewImage("Track", hitRect, TrackFill, false);
-            trackImage.pixelsPerUnitMultiplier = 0.2f;
-            AddLine(trackImage, TrackLine, 2f);
-            var track = trackImage.rectTransform;
-            track.anchorMin = new Vector2(0f, 0.5f);
-            track.anchorMax = new Vector2(1f, 0.5f);
-            track.offsetMin = new Vector2(0f, -10f);
-            track.offsetMax = new Vector2(0f, 10f);
-            var thumbImage = NewImage("Thumb", track, ThumbFill, false);
-            thumbImage.pixelsPerUnitMultiplier = 0.2f;
-            thumb = thumbImage.rectTransform;
-            thumb.offsetMin = thumb.offsetMax = Vector2.zero;
-
-            var bar = hit.gameObject.AddComponent<Scrollbar>();
-            bar.handleRect = thumb; // 손잡이가 움직이는 범위 = 부모(트랙)
-            bar.targetGraphic = thumbImage;
-            bar.transition = Selectable.Transition.None;
-            bar.direction = Scrollbar.Direction.LeftToRight;
-            bar.navigation = new UnityEngine.UI.Navigation { mode = UnityEngine.UI.Navigation.Mode.None }; // APC.Navigation 네임스페이스와 이름이 겹침
-            scroll.horizontalScrollbar = bar;
-            scroll.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            if (card != null) card.gameObject.SetActive(!inventoryOpen);
+            if (inventoryPanel != null) inventoryPanel.gameObject.SetActive(inventoryOpen);
+            UpdateToolbarLabels();
         }
 
-        /// <summary>벨트 철거 경고 배너: 호박색 바탕 · 왼쪽 안내 | 오른쪽 환불 배지.</summary>
-        void BuildWarning(RectTransform parent, TMP_FontAsset font)
+        void ToggleFilter()
         {
-            var image = NewImage("BeltWarning", parent, Amber100, false);
-            AddLine(image, Amber400, 2f);
-            warning = image.rectTransform;
-            warningLabel = NewText("Label", warning, font, 26f, Amber950, TextAlignmentOptions.MidlineLeft);
-            warningLabel.enableAutoSizing = true; // 가로 배치의 좁은 오른쪽 칸에서도 한 줄
-            warningLabel.fontSizeMin = 18f;
-            warningLabel.fontSizeMax = 26f;
-            Stretch(warningLabel.rectTransform, 26f, 250f);
-            var badge = NewImage("Refund", warning, Amber800, false);
-            badge.pixelsPerUnitMultiplier = 1.5f;
-            var b = badge.rectTransform;
-            b.anchorMin = b.anchorMax = b.pivot = new Vector2(1f, 0.5f);
-            b.anchoredPosition = new Vector2(-18f, 0f);
-            refundLabel = NewText("Label", b, font, 24f, Amber100, TextAlignmentOptions.Center);
-            Stretch(refundLabel.rectTransform, 0f, 0f);
-            warning.gameObject.SetActive(false);
+            showUnlockedOnly = !showUnlockedOnly;
+            if (showUnlockedOnly && selected is { } c && (!siteCells.Contains(c) || IsLockedAt(c))) selected = null;
+            if (hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
+            else Render();
+            ScrollToStart();
         }
 
-        /// <summary>설명 카드: 색 배지(글자) · 이름 · 태그 알약 · 안내 · [회전] [취소]. 자리는 LayoutCardParts · RenderCard.</summary>
-        void BuildCard(RectTransform parent, TMP_FontAsset title, TMP_FontAsset body)
+        void ChangeZoom(float delta) => SetZoom(zoomScale + delta);
+
+        void OnZoomSliderChanged(float value) => SetZoom(Mathf.Round(value * 20f) / 20f);
+
+        void SetZoom(float target)
         {
-            var image = NewImage("InfoCard", parent, CardFill, false);
-            AddLine(image, CardLine, 2f);
-            card = image.rectTransform;
-
-            cardBadge = NewImage("Badge", card, BadgeIdle, false);
-            AddLine(cardBadge, new Color(0f, 0f, 0f, 0.1f), 2f);
-            badgeLabel = NewText("Letter", cardBadge.rectTransform, title, 38f, ResetText, TextAlignmentOptions.Center);
-            Stretch(badgeLabel.rectTransform, 0f, 0f);
-
-            cardTitle = NewText("Title", card, title, 30f, TitleColor, TextAlignmentOptions.MidlineLeft);
-            cardTitle.textWrappingMode = TextWrappingModes.NoWrap;
-            cardTitle.overflowMode = TextOverflowModes.Truncate; // 폰트에 말줄임표(…) 글자가 없음
-            cardTitle.enableAutoSizing = true;
-            cardTitle.fontSizeMin = 18f;
-            cardTitle.fontSizeMax = 30f;
-            var pill = NewImage("Tag", card, Amber100, false);
-            pill.pixelsPerUnitMultiplier = 1.5f;
-            tagPill = pill.rectTransform;
-            cardTag = NewText("Label", tagPill, title, 22f, Amber900, TextAlignmentOptions.Center);
-            Stretch(cardTag.rectTransform, 0f, 0f);
-            cardDesc = NewText("Desc", card, body, 24f, SoftText, TextAlignmentOptions.TopLeft);
-            cardDesc.paragraphSpacing = 10f;
-            cardDesc.enableAutoSizing = true; // 칸보다 길면 줄여서 칸 안에 (최소 18)
-            cardDesc.fontSizeMin = 18f;
-            cardDesc.fontSizeMax = 24f;
-
-            cancelButton = CloneButton(resetButton, card, "Cancel", "취소", null);
-            Style(cancelButton, CancelFill, CancelText, new Color(0.84f, 0.83f, 0.82f));
-            cancelButton.onClick.AddListener(ClearSelection);
-            cardRotate = CloneButton(resetButton, card, "Rotate", "회전", null);
-            Style(cardRotate, Amber100, Amber900, Amber400);
-            cardRotate.onClick.AddListener(Rotate);
-            cardReturn = CloneButton(resetButton, card, "Return", "보관함", null);
-            Style(cardReturn, ResetFill, ResetText, ResetLine);
-            cardReturn.onClick.AddListener(ReturnToInventory);
-            foreach (var button in new[] { cancelButton, cardRotate, cardReturn }) button.GetComponentInChildren<TMP_Text>(true).fontSize = 26f;
+            var next = Mathf.Clamp(Mathf.Round(target * 100f) / 100f, ZoomMin, ZoomMax);
+            if (Mathf.Approximately(next, zoomScale)) return;
+            zoomScale = next;
+            if (zoomSlider != null) zoomSlider.SetValueWithoutNotify(zoomScale);
+            if (hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
+            else Render();
         }
 
-        /// <summary>18px(시안) 격자 한 칸 = 43px 타일 (위 · 왼쪽 선).</summary>
+        void ToggleInventory()
+        {
+            inventoryOpen = !inventoryOpen;
+            UpdateCardInventoryView();
+            if (inventoryOpen) UpdateInvScrollButtons();
+        }
+
         static Sprite GridSprite()
         {
             const int size = 43;
@@ -1188,18 +771,6 @@ namespace APC.UI
 
         // ── 도우미 ───────────────────────────────────────────
 
-        static Button CloneButton(Button source, Transform parent, string name, string text, Color? color)
-        {
-            var button = Instantiate(source, parent);
-            button.name = name;
-            button.onClick.RemoveAllListeners();
-            button.interactable = true;
-            if (color is { } c && button.image != null) button.image.color = c;
-            var label = button.GetComponentInChildren<TMP_Text>(true);
-            if (label != null) label.text = text;
-            return button;
-        }
-
         /// <summary>버튼 바탕 · 글자 색 + 테두리.</summary>
         static void Style(Button button, Color fill, Color text, Color line)
         {
@@ -1215,30 +786,6 @@ namespace APC.UI
             outline.useGraphicAlpha = false;
             outline.effectColor = color;
             outline.effectDistance = new Vector2(width, -width);
-        }
-
-        Image NewImage(string name, RectTransform parent, Color color, bool raycast)
-        {
-            var image = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
-            image.transform.SetParent(parent, false);
-            image.sprite = cellTemplate.GetComponent<Image>().sprite; // 둥근 모서리 UISprite (Sliced)
-            image.type = Image.Type.Sliced;
-            image.color = color;
-            image.raycastTarget = raycast;
-            return image;
-        }
-
-        static TMP_Text NewText(string name, RectTransform parent, TMP_FontAsset font, float size, Color color, TextAlignmentOptions alignment)
-        {
-            var text = new GameObject(name, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-            text.transform.SetParent(parent, false);
-            text.font = font;
-            text.fontSize = size;
-            text.fontStyle = FontStyles.Bold;
-            text.color = color;
-            text.alignment = alignment;
-            text.raycastTarget = false;
-            return text;
         }
 
         /// <summary>환불 배지처럼 글자 너비에 맞춰 늘어나는 알약.</summary>
