@@ -115,11 +115,13 @@ namespace APC.UI
             {
                 if (BeltPlacer.Instance != null) BeltPlacer.Instance.Begin();
             }));
-            if (view.PlacementObjectButton != null)
-                view.PlacementObjectButton.onClick.AddListener(() => CloseThen(() =>
+            if (view.ObjectsButton != null)
+            {
+                view.ObjectsButton.onClick.AddListener(() => CloseThen(() =>
                 {
                     if (ObjectPlacer.Instance != null) ObjectPlacer.Instance.Begin(); // 칸 지도 → 3D 오브젝트 배치 (M31-5)
                 }));
+            }
             view.TabColors = new Color[tabs.Length];
             for (var i = 0; i < tabs.Length; i++)
             {
@@ -245,7 +247,7 @@ namespace APC.UI
                 : openDesk == Desk.Boss ? new[] { upgradeTab }
                 : new[] { hireTab, rosterTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
-            if (view.PlacementTabs != null) view.PlacementTabs.SetActive(placementMode);
+            if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(placementMode);
             PlaceTabs();
             current = -1;
             SelectTab((Tab)tab, true);
@@ -253,13 +255,13 @@ namespace APC.UI
 
         public void Close() => CloseThen(null);
 
-        /// <summary>닫고 나서 then. 모듈 탭에 [적용]하지 않은 배치가 있으면 확인창 → [확인]이면 버리고 닫음, [취소]면 열린 채 (GDD 4.4, 2026-11-26).</summary>
-        void CloseThen(System.Action then)
+        /// <summary>닫고 나서 then. 모듈 탭에 [적용]하지 않은 배치가 있으면 확인창 → [확인]이면 버리고 닫음, [취소]면 onCancel 후 열린 채 (GDD 4.4, 2026-11-26).</summary>
+        void CloseThen(System.Action then, System.Action onCancel = null)
         {
             if (!IsOpen) return;
             if (modulePage.HasChanges)
             {
-                modulePage.ConfirmDiscard(() => CloseThen(then));
+                modulePage.ConfirmDiscard(() => CloseThen(then, onCancel), onCancel);
                 return;
             }
             IsOpen = false;
