@@ -218,7 +218,6 @@ namespace APC.Debugging
                 : $"GC alloc N/A (dev build)  collect +{gcCount:N0}");
             sb.AppendLine();
             // ── 게임 쪽 부하
-            AppendStaff();
             sb.AppendLine($"Cutout scan {Visuals.WallCutout.LastScanMs:F1}ms (max {Visuals.WallCutout.MaxScanMs:F1}) x{Visuals.WallCutout.ScanCount}");
             sb.Append(Visuals.BlobShadow.Hidden ? "Shadow bake off" : $"Shadow bake {Visuals.BakedShadows.LastBakeMs:F1}ms");
 
@@ -232,30 +231,6 @@ namespace APC.Debugging
             if (main < 0 && render < 0 && gpu < 0) return "N/A";
             if (gpu >= main && gpu >= render) return "GPU (fill · shader · tris)";
             return render > main ? "Render thread (batches · SetPass)" : "CPU main (scripts · anim · physics)";
-        }
-
-        /// <summary>알바 상태 한 줄 + 길찾기 (2026-11-26 알바 최적화 측정, 2026-12-01 줄임). Hold(n) = 그중 짐 든 채 서 있음.</summary>
-        void AppendStaff()
-        {
-            int moving = 0, working = 0, waiting = 0, waitCarry = 0, parked = 0;
-            var all = StaffWorker.All;
-            for (var i = 0; i < all.Count; i++) // IReadOnlyList foreach = 열거자 박싱
-            {
-                var worker = all[i];
-                switch (worker.State)
-                {
-                    case StaffWorker.Phase.Moving: moving++; break;
-                    case StaffWorker.Phase.Working: working++; break;
-                    case StaffWorker.Phase.Waiting:
-                        waiting++;
-                        if (worker.Stack.Count.CurrentValue > 0) waitCarry++;
-                        break;
-                    case StaffWorker.Phase.Parked: parked++; break;
-                }
-            }
-            sb.AppendLine($"Staff {all.Count}: Go {moving} Work {working} Hold {waiting}({waitCarry}) Park {parked}");
-            sb.AppendLine($"Think max {StaffWorker.TakeMaxThinksPerFrame()}/f  Path {(StaffWorker.PathRequests - runPaths0) / runTime:F1}/s  NoPath +{StaffWorker.NoPathCount - runNoPath0:N0}");
-            if (StaffWorker.ThinkScale > 1f) sb.AppendLine("A/B: think x4"); // DEBUG 토글이 켜졌는지 스크린샷으로 알게
         }
 
         readonly FrameTiming[] frameTimings = new FrameTiming[1];
