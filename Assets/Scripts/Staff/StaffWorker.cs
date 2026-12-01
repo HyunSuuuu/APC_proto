@@ -133,11 +133,25 @@ namespace APC.Staff
             stress = Mathf.Min(StressMax, stress + boxes * rules.StressPerBox);
         }
 
-        /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 카드에서 켜고 끈다.</summary>
+        /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 보관함/직무 배치와 동기화된다.</summary>
         public int Shifts { get; internal set; } = 0b111;
 
+        readonly StaffRole?[] partRoles = new StaffRole?[3];
+
+        /// <summary>해당 파트(1~3)에 배치된 직무. null이면 알바 보관함에 대기 중.</summary>
+        public StaffRole? GetRoleForPart(int part) => part >= 1 && part <= 3 ? partRoles[part - 1] : Role;
+
+        /// <summary>해당 파트(1~3)의 직무(또는 null = 보관함)를 설정한다.</summary>
+        public void SetRoleForPart(int part, StaffRole? role)
+        {
+            if (part < 1 || part > 3) return;
+            partRoles[part - 1] = role;
+            if (role != null) Shifts |= 1 << (part - 1);
+            else Shifts &= ~(1 << (part - 1));
+        }
+
         /// <summary>그 파트에 근무하는가. 파트 0(사무실 전)은 모두 근무.</summary>
-        public bool WorksPart(int part) => part <= 0 || (Shifts & (1 << (part - 1))) != 0;
+        public bool WorksPart(int part) => part <= 0 || GetRoleForPart(part) != null;
 
         /// <summary>퇴근 중 · 퇴근함 (M26-2): 들고 있던 화물을 배달한 뒤 생성 지점으로 걸어가 꺼진다. 명단에는 남는다.</summary>
         public bool OffDuty { get; private set; }
@@ -317,11 +331,12 @@ namespace APC.Staff
             speed = rules.GetMoveSpeed(stats.moveSpeed);
             interactor.Configure(rules.PickInterval, rules.InteractionDelay);
             thinkTimer = Random.value * ThinkInterval; // 같은 프레임에 고용한 알바가 매번 같은 프레임에 판단하지 않게 (100명 = 90ms 끊김, 2026-11-25)
-            SetRole(role);
+            for (var i = 0; i < 3; i++) partRoles[i] = role;
+            ApplyRole(role);
         }
 
-        /// <summary>직무를 정한다 (고용 때 · 끌어다 놓기로 다시 배치 — M24-5, 엑셀 '배치').</summary>
-        void SetRole(StaffRole role)
+        /// <summary>직무를 정한다 (고용 때 · 명부 배치 · 끌어다 놓기).</summary>
+        internal void ApplyRole(StaffRole role)
         {
             Role = role;
             stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 반품 12 · 지게차 4는 스탯 무관 (GDD 11.3)
@@ -409,13 +424,25 @@ namespace APC.Staff
         /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
         public bool Dragged { get; private set; }
 
-        /// <summary>세이브 불러오기 (M31-9): 근무 파트 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트가 근무가 아니면 퇴근 상태로.</summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int part)
+        /// <summary>세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다.</summary>
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int part, int[] savedPartRoles = null)
         {
             Shifts = shifts;
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
-            if (part >= 1 && (shifts & (1 << (part - 1))) == 0) SetOffDuty(true);
+            for (var i = 0; i < 3; i++)
+            {
+                if (savedPartRoles != null && savedPartRoles.Length > i)
+                    partRoles[i] = savedPartRoles[i] >= 0 ? (StaffRole?)savedPartRoles[i] : null;
+                else
+                    partRoles[i] = (shifts & (1 << i)) != 0 ? Role : null;
+            }
+            if (part >= 1 && part <= 3)
+            {
+                var r = GetRoleForPart(part);
+                if (r == null) SetOffDuty(true);
+                else ApplyRole(r.Value);
+            }
         }
 
         /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
@@ -442,7 +469,7 @@ namespace APC.Staff
         public void EndDrag(StaffRole? role)
         {
             Dragged = false;
-            if (role.HasValue && role.Value != Role) SetRole(role.Value);
+            if (role.HasValue && role.Value != Role) ApplyRole(role.Value);
             thinkTimer = 0f;
         }
 
@@ -685,8 +712,8 @@ namespace APC.Staff
         /// </summary>
         bool TryScan()
         {
-            // 벨트 스캔 구역 먼저 (상자가 오는 중 · 기다릴 때만, M20-5), 없으면 스캔 팔레트
-            var best = NearestScanStation(beltOnly: true) ?? NearestScanStation(beltOnly: false);
+            var best = NearestScanStation(); // 벨트 스캔 구역은 M32-2에서 삭제
+
             if (best == null) return false;
             ReleaseAll();
             scanStation = best;
@@ -698,14 +725,14 @@ namespace APC.Staff
             return true;
         }
 
-        InteractionZone NearestScanStation(bool beltOnly)
+        InteractionZone NearestScanStation()
         {
             InteractionZone best = null;
             var bestDistance = float.MaxValue;
             var from = transform.position;
             foreach (var candidate in InteractionZone.Active)
             {
-                if (candidate is not IScanStation station || (beltOnly && candidate is not BeltScanZone) || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
+                if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
                 var inspect = candidate is ShelfZone; // 선반 = 검수 알바만, 여럿이 같이 (M25-2)
                 if (inspect != (Role == StaffRole.Inspect)) continue;
                 if (!station.StaffScanWanted || (station.Scanner != null && station.Scanner != interactor) || (!inspect && ScanTakenByOther(candidate))) continue;

@@ -50,6 +50,7 @@ namespace APC.UI
         [SerializeField] Color returnsColor = new(0.55f, 0.62f, 0.8f);
         [SerializeField] Color inboundColor = new(0.85f, 0.62f, 0.35f);
         [SerializeField] Color scanColor = new(0.45f, 0.7f, 0.62f);
+        [SerializeField, Tooltip("보관 구역 칸 색 — 모든 보관 구역 같은 색 (M33-3)")] Color storageColor = new(0.55f, 0.36f, 0.2f);
         [SerializeField] Color lockedColor = new(0.55f, 0.55f, 0.55f, 0.45f);
         [SerializeField] Color darkText = new(0.25f, 0.22f, 0.2f);
         [SerializeField, Tooltip("고른 칸 크기")] float selectedScale = 1.04f;
@@ -88,7 +89,7 @@ namespace APC.UI
         Vector2Int? selected; // 고른 도면 칸 (아무 칸 — 설명 카드). 옮길 수 있는 모듈이면 다음 탭 = 그 칸으로 이동, [회전] 가능
         string selectedInventory; // 고른 보관함 구역 id
         const bool showUnlockedOnly = true; // 해금된 구역만 보기 고정
-        bool inventoryOpen;    // true = 설명창 자리에 보관함 패널 표시
+        bool inventoryOpen => selected == null; // 평소엔 보관함, 도면 칸을 고른 동안만 설명 카드 (M33-4, 토글 버튼 없음)
         Tween reasonTween;
         bool built;
         IDisposable shopSub;
@@ -157,7 +158,6 @@ namespace APC.UI
                 if (module != null) originalYaw[module] = SiteGrid.YawOf(module);
             }
             ResetArrangement();
-            inventoryOpen = false;
             zoomScale = 1f;
             reasonLabel.gameObject.SetActive(false);
             if (sheetUi != null && sheetUi.activeSelf && hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
@@ -497,7 +497,6 @@ namespace APC.UI
             }
             selectedInventory = null;
             selected = cell.Cell;
-            inventoryOpen = false;
             Render();
         }
 
@@ -896,17 +895,11 @@ namespace APC.UI
             return $"₩{placement.cost:N0} 해금";
         }
 
-        /// <summary>보관 = 그 회사 품목 띠 색 (id `Store` + 회사 id), 스캔 = 스캔 색, 반품 = 반품 색.</summary>
+        /// <summary>보관 = 보관 색 하나 (M33-3 — 옛: 회사 품목 띠 색), 스캔 = 스캔 색, 그 밖 = 반품 색.</summary>
         Color StoreColor(string id)
         {
             if (id == "Scan") return scanColor;
-            if (id == null || !id.StartsWith("Store") || id.Length < 6) return returnsColor;
-            var companyId = id.Substring(5, 1);
-            foreach (var company in GameManager.Instance.Database.Companies)
-            {
-                if (company.Id == companyId && company.Items.Count > 0) return company.Items[0].TapeColor;
-            }
-            return returnsColor;
+            return id != null && id.StartsWith("Store") ? storageColor : returnsColor;
         }
 
         // ── 확인창 (하이어라키 참조 리스너 연결) ────────────

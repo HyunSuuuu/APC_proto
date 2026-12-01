@@ -13,8 +13,8 @@ namespace APC.UI
     /// <summary>
     /// 오브젝트 배치 화면 — 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자 (M31-5 2단계, GDD 19b 2026-11-30).
     /// 실제 오브젝트를 바로 움직인다(게임은 멈춤). 처음 건드릴 때 원래 자리를 `edits`에 남겨 3단계 [되돌리기] · [적용]이 쓴다.
-    /// 칸 = 1m(모듈 12 × 12), 오브젝트 뿌리 = 차지 칸 가운데, 앞(로컬 −z) `workRows`줄 = 작업 자리.
-    /// 못 놓음 = 몸체(작업 줄 뺀 칸)가 모듈 밖 · 경계 넘음 · 허용 구역 아님 · 다른 몸체와 겹침 · 벨트 칸 · 다른 작업 존을 덮음, 또는 내 작업 존을 다른 몸체가 덮음.
+    /// 칸 = 1m(모듈 12 × 12), 오브젝트 뿌리 = 몸체(차지 칸) 가운데, 작업 자리 = 프리팹의 상호작용 존(칸에 안 들어감, M32-3).
+    /// 못 놓음 = 몸체가 모듈 밖 · 경계 넘음 · 허용 구역 아님 · 다른 몸체와 겹침 · 벨트 칸 · 다른 작업 존을 덮음, 또는 내 작업 존을 다른 몸체가 덮음.
     /// 작업 자리(상호작용 존)는 칸 수에 안 들어가고 존끼리는 겹쳐도 된다 (2026-12-01).
     /// </summary>
     public sealed partial class ObjectPlacer
@@ -319,16 +319,15 @@ namespace APC.UI
         }
 
         /// <summary>
-        /// 몸체 = 차지 칸에서 앞 작업 줄을 뺀 것 (월드 사각형, 2026-12-01). 배치 겹침 · 경계 판정은 몸체만 본다 —
+        /// 몸체 = 차지 칸 = 원점 가운데 size (월드 사각형, M32-3). 배치 겹침 · 경계 판정은 몸체만 본다 —
         /// 작업 자리(상호작용 존)는 칸 수에 안 들어가고, 존끼리는 겹쳐도 되지만 다른 몸체가 존을 덮으면 안 된다.
         /// </summary>
         static Rect Body(ObjectDefinition definition, Vector3 center, float yaw)
         {
             var hx = definition != null ? definition.size.x * 0.5f : 0.5f;
             var hz = definition != null ? definition.size.y * 0.5f : 0.5f;
-            var front = -hz + (definition != null ? definition.workRows : 0); // 로컬 −z가 앞
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            var a = center + rotation * new Vector3(-hx, 0f, front);
+            var a = center + rotation * new Vector3(-hx, 0f, -hz);
             var b = center + rotation * new Vector3(hx, 0f, hz);
             return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
         }

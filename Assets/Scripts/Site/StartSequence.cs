@@ -23,8 +23,8 @@ namespace APC.Site
     [DefaultExecutionOrder(-950)] // GameManager(-1000) 뒤, SiteGrid(0) 앞
     public sealed class StartSequence : MonoBehaviour
     {
-        static readonly string[] StepIds = { null, "In1", "Scan", "StoreA1", "Out1", "Office" }; // null = 건물 (모듈 없음), Scan = 스캔 구역 (2026-11-24)
-        static readonly string[] StepTitles = { "건물", "하차 구역", "스캔 구역", "보관 구역 A", "상차 구역", "사무실" };
+        static readonly string[] StepIds = { null, "In1", "Scan", "Store1", "Out1", "Office" }; // null = 건물 (모듈 없음), Scan = 스캔 구역 (2026-11-24), Store1 = 첫 보관 구역 (M33-3, 옛 StoreA1)
+        static readonly string[] StepTitles = { "건물", "하차 구역", "스캔 구역", "보관 구역", "상차 구역", "사무실" };
         const int TruckStep = 4;
 
         [SerializeField, Tooltip("입구 바깥 칸 (x = 열, y = 행) — 플레이어 시작 · 울타리 트임")] Vector2Int entranceCell = new(0, 2);
@@ -55,6 +55,28 @@ namespace APC.Site
         int step = -1;
 
         public bool Running => Instance == this && !OfficeBuilt;
+
+        /// <summary>
+        /// 튜토리얼(M29-1, 시작 발판 없이 사무실만 지은 채 시작): 구역 · 선반을 다 놓을 때까지 파트 시계 · 트럭을 멈춘다.
+        /// `OfficeBuilt` false = 튜토리얼 구간(첫 트럭만 · 튜토리얼 트럭 상자 5 · 레벨 건설 타일 없음), 같은 규칙을 빌려 쓴다.
+        /// </summary>
+        public static void HoldForTutorial()
+        {
+            OfficeBuilt = false;
+            TrucksOpen = false;
+        }
+
+        /// <summary>튜토리얼: 구역 · 선반을 다 놓음 → 하차 트럭이 온다.</summary>
+        public static void OpenTrucks() => TrucksOpen = true;
+
+        /// <summary>튜토리얼 영수증을 확인했거나 튜토리얼이 끝남 → 보통 게임 (파트가 안 돌고 있으면 1파트).</summary>
+        public static void ReleaseTutorial()
+        {
+            if (OfficeBuilt) return;
+            OfficeBuilt = true;
+            TrucksOpen = true;
+            if (PartService.Instance != null) PartService.Instance.BeginFirstPart();
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()

@@ -101,6 +101,7 @@
       - **배치구역 UI 기능 수정 (2026-12-01, 사용자 요청)**: ① `Toolbar` 확대/축소 버튼 + `ZoomSlider`(0.6~2.0배) 연동 ② 잠금 타일 `UnlockText` · 도면 셀 텍스트를 레벨 미달 시 `n레벨에 해금`, 레벨 충족 시 `₩nnn 해금`으로 분기 ③ 시작 기본 모드를 `해금보기`(`showUnlockedOnly = true`)로 변경 ④ `InventoryToggleBtn`에 `BoxIcon` 상자 아이콘(이모티콘) 추가(`설명창` 상태일 때 숨김). Play(MCP, Game): 시작 해금보기(`전체보기` 버튼), 슬라이더 `1.5` → `150%`, `BoxIcon` 토글, `UnlockText` 확인, 에러 0. 사람 손 테스트 아직
       - **클립보드 설명 · 범례 제거 & 제스처 줌 (2026-12-01, 사용자 요청)**: ① `ContractPopup` 타이틀 아래 `SheetDesc` 비활성화 · `Descs` 제거 ② `ModulePage/SheetUi`에서 `Legend`(색 범례 + `1~5열 보기`) · `FilterBtn` · `ZoomOutBtn/ZoomSlider/ZoomInBtn/ZoomLabel` 제거(`Toolbar`는 `InventoryToggleBtn`만 유지) ③ `showUnlockedOnly = true` 해금보기 고정 ④ `ModulePanel.Layout.UpdateZoomInput`으로 모바일 2손가락 핀치 줌(`Touchscreen`) · PC 마우스 휠 줌(`Mouse`) 구현(핀치 중 `ScrollRect` 일시 비활성). Play(MCP, Game): `SheetDescActive=False`, `Legend/FilterBtn/ZoomSlider=False`, `SetZoom(1.5)` → `Content 854×721.5` 확인, 에러 0. 모바일 핀치 · 마우스 휠 실기기 손 테스트 아직
       - **Toolbar · 열 번호 제거 & 버튼 재배치 (2026-12-01, 사용자 요청)**: `Toolbar`와 `Board/Content/ColumnHeaders`(1~5열)를 `Game.unity` 및 [ModulePanel.Layout.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/UI/ModulePanel.Layout.cs)에서 제거. `InventoryToggleBtn`(보관함)과 `ObjectsButton`(오브젝트 배치, `ContractPopupView.ObjectsButton` 참조 유지)을 `InfoCard` 위쪽에 나란히 배치하고, 가로 `Board` 높이를 `InfoCard` 높이(`440px`)와 동일하게 정렬(세로 `Board`는 위쪽 전체 활용). Play(MCP, Game `OpenPlacement()`): `Toolbar/ColHeaders=False`, `Board=854×440`, `Card=412×440`, `InvBtn/ObjBtn=True`, 보관함 토글 정상, 에러 0
+      - **알바 고용·명부 개편 (2026-12-01, 사용자 요청)**: ① [알바 고용] [HireCard.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/UI/HireCard.cs) · `Game.unity`(`HirePage` 가로·세로): `정확도 {accuracy}%` + `accuracyBar`(`0~100%` 비율) 추가, 이동 속도 `(n.n m/s · 정확도 ...)` 및 시급 `/ 파트` 제거, 후보 초기/추천 직무 제거(범용 `후보 N` · `알`). 고용 시 `StaffService.TryHire` → `Spawn(..., startInReserve: true)`로 초기 직무 없이 알바 보관함(`partRoles` 전부 null, 비활성)에 먼저 배치. ② [알바 명부] [RosterPanel.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/UI/RosterPanel.cs) · [RosterCard.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/UI/RosterCard.cs) · [RosterColumn.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/UI/RosterColumn.cs) · [StaffWorker.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/Staff/StaffWorker.cs) · [StaffService.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/Staff/StaffService.cs) · [GameSave.cs](file:///c:/Users/ww/Documents/GitHub/APC_proto/APC_proto/Assets/Scripts/Core/GameSave.cs): 전체 알바 수(`Header`) 제거, 명부를 상단 `Column_Reserve`(독립 스크롤) + 하단 `PartBox`(`PartTabs` 3개 + `List` 직무 칸) 구조로 재구성. 카드별 `shiftButtons` 숨김 및 가로·세로 카드 레이아웃 개편(가로 `645×196`: 좌측 `Avatar`+`Name`, 중앙 3행 스탯 게이지 `이동 속도·정확도·힘`, 우측 상단 시급 + 하단 정사각형 해고 `110×110` / 세로 `398×230`: 좌측 `Avatar`+`Name`, 중앙 텍스트 전용 3행 수치, 우측 시급, 하단 전체 폭 해고 `398×56`). Play(MCP, Game): 가로·세로 카드 크기/해고 버튼 크기/3행 스탯·게이지 및 파트별 독립 배치·보관함 복귀 확인. 실제 터치/마우스 드래그 앤 드롭 및 UI 시각 확인 아직
   - **빌드 30fps 고정 고침 (2026-11-27, 사용자 요청 — 모바일 최적화 목록 A1)**: `targetFrameRate`를 성능 패널만 정했는데 Android 빌드가 패널을 빼서 기본 30fps였음 → `GameManager.Awake`에서 아직 안 정해졌으면(−1) 정함. **바뀜** 60 → **30 고정**(사용자 결정: 저사양 기기 20~50fps라 60 목표면 흔들림이 눈에 띔). 에디터는 패널 120 그대로. 컴파일 에러 0. 새 APK 빌드 · 실기기 확인 아직
   - **모바일 설정 A2~A9 (2026-11-27, 사용자 요청 "A2부터 쭉")**: 조사 — 포스트 볼륨 · LOD 그룹 · 지형 · Rigidbody · 트리거 없음, 점광원 1개(황금 트럭). **바뀜** `Mobile_RPAsset` HDR · Terrain Holes · LOD Cross Fade 끔, 추가 광원 물체당 1, Mobile 품질 이방성 끔, Fixed Timestep 1/30. **안 함**: A6 텍스처(빌드에 들어가는 1024 넘는 것 = UI 그림 4장 약 1.7K뿐, 이득 작음), A7(빌드 옵션 이미 Release · IL2CPP 기본 Release · 속도 우선, 스트리핑은 리플렉션 위험이라 그대로). A8 = 새 메뉴 `Android — Tycoon GLES3`(`APC_Tycoon_GLES.apk`). 에디터는 Standalone이라 Mobile 품질로 Play 확인 못 함(PC 품질로 Play 에러 0, 렌더 에셋을 실행 중 바꿔 생긴 배열 크기 경고는 Unity 재시작이면 사라짐). 실기기 Vulkan vs GLES3 · 화면 차이 확인 아직
     - 빌드 (30fps · A2~A9 반영): `APC_Game.apk` · `APC_Tycoon.apk` · `APC_Tycoon_GLES.apk` 모두 성공 · 에러 0 · 각 약 56MB, 빌드 로그 `Mobile_RPAsset` 포함 확인, GLES 빌드 뒤 그래픽 API Vulkan · GLES3로 되돌아감 확인. 기기 설치 · 측정 아직
@@ -983,7 +984,10 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 
 ## M29. 튜토리얼 · 통플레이 (마지막)
 
-- [ ] **M29-1 튜토리얼 다시 쓰기** — 사무실에서 시작 → 하차 구역 구매 · 배치 → 트럭이 쏟음 → 작업대로 옮기기 · 스캔 → 분류대 → 선반 · 검수 → 중간 공간 → 상차 → 돈 → 하루 끝 영수증 → 하차 알바 고용 · 배치(첫 고용 화면에 하차 알바 1명 이상, 엑셀) 등 새 흐름에 맞게
+- [x] **M29-1 튜토리얼 다시 쓰기** — 사무실에서 시작 → 하차 구역 구매 · 배치 → 트럭이 쏟음 → 작업대로 옮기기 · 스캔 → 분류대 → 선반 · 검수 → 중간 공간 → 상차 → 돈 → 하루 끝 영수증 → 하차 알바 고용 · 배치(첫 고용 화면에 하차 알바 1명 이상, 엑셀) 등 새 흐름에 맞게
+  - 정함 (2026-12-01, 사용자): **사무실 3방만 지은 채 시작** — 하차 · 스캔 · 보관 · 상차 4구역을 사무실 `구역` 탭에서 사서 사장실 `배치`로 놓음. 선반은 **갈 · 초 · 파 3색을 사서**(시작 돈으로) 배치, **초록 · 파랑 트럭도 Lv.1부터**. 운영 = 하차 팔레트 → 작업대 · 스캔 → 분류대 → 선반 → **검수** → 상차 → 돈 → 영수증. 끝 = 무료 하차 알바 + 한 명 더 고용 → **알바 끌어 배치**. 중간 공간 · Store2 단계 없음 (GDD 13)
+  - `TutorialGuide` 단계 18개 새로, `StartSequence.HoldForTutorial · OpenTrucks · ReleaseTutorial`, `StaffDragger.Assigned`. **바뀜**: SiteLayout 하차 1 · 스캔 · 보관 1 · 상차 1 = 구역 상점(Lv.1 ₩10), 그 칸 = 빈 공간 4개(씬 인스턴스 교체), 회사 B · C · 초록 · 파랑 선반 · 분류 팔레트 Lv.1, `Module_Scan`에 초록 · 파랑 분류 팔레트, 시작 돈 60 → 550, 갈색 선반 시작 보관함 4 → 0 (모두 `임시`)
+  - 테스트: 새 게임 ₩550 · 파트 0 · 트럭 멈춤 → 구역 4개 사고 놓기 → 선반 3개 사고 놓기(₩60 남음) → 트럭이 열려 하차 팔레트에 5개 → (운영 단계 6개는 디버그 건너뛰기) → 튜토리얼 영수증 [확인] → 진짜 1파트 · 보통 게임 → 무료 고용 · 한 명 더 → 끌어 스캔 작업대에 놓기 → `튜토리얼 끝!`, 에러 0. **운영 단계(작업대 · 스캔 · 선반 · 검수 · 상차 · 돈)와 사람 손 테스트는 아직**
 - [ ] **M29-2 통플레이 · 수치 조정** — 3×3 → 확장 몇 단계까지 사람 손 테스트, 공과금 · 알바비 · 확장 비용 · 스트레스 수치 조정
 - 테스트 결과: 아직
 
@@ -1059,6 +1063,43 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 - 테스트 결과: 아직
 
 ---
+
+## M32. 기획 수정 — 플레이어 강화 · 벨트 테이블 · 오브젝트 칸 (2026-12-01 추가, 사용자)
+
+> 정함 (2026-12-01, 사용자): 플레이어 강화 = **적재 도구 · 이동 속도 강화를 대체하는 하나의 5단계(최대 5)** — 구루마 · 롤테이너를 밀고 다니는 것은 삭제, 트럭 강화는 그대로. 컨베이어 벨트 옆 스캔 공간(테이블)은 삭제 — 프로토타입이라 이미 깔린 것 · 세이브는 정리 없이 날림. 오브젝트 크기 = **몸체만**(작업 줄 값 없앰), 프리팹 원점 = 몸체 가운데, 상호작용 공간은 사방(팀원 `e48f5f2`)이고 차지 칸에 안 들어감 (GDD 19b).
+
+- [x] **M32-1 플레이어 강화 5단계** — 적재 도구(구루마 · 롤테이너, 카트 밀기) · 이동 속도 강화를 하나로 대체: 1~5단계마다 들 수 있는 상자 수 · 이동 속도가 같이 오름, 최대 5. 카트 모델 · 밀기 애니메이션 삭제. 단계 값 · 비용 `임시`
+  - `PlayerUpgradeStep.speed` 추가, `PlayerConfig.carrySteps` 5단계(상자 4~8 · 4.4~6.0m/s · Lv1/3/6/10/15 · ₩100~1,100 `임시`), `PlayerUpgrades.MoveSpeed` = Carry 단계 speed. **바뀜**: `PlayerSetup`은 도구 모델 늘 끄고 손 앵커 · `PushTool` 0, `UpgradePanel` 한 줄(`상자 N · m/s`) + 속도 줄 숨김. `MoveSpeed` 종류 · `speedSteps`는 세이브 호환용으로 남김
+  - 테스트: 5단계 연속 구매 상자 3→8 · 속도 4→6.0, 6번째 막힘, 구루마 · 롤테이너 꺼짐, 탭 글자 `5단계  상자 8 · 6.0m/s`, 에러 0. 사람 손 테스트 아직
+- [x] **M32-2 벨트 테이블 삭제** — `BeltScanZone`(벨트 옆 스캔 공간) · 벨트 화면 [테이블] 모드 · 세이브 항목 삭제. 벨트 상자는 미분류로 스캔 작업대까지
+  - `BeltScanZone.cs` 삭제(`IScanStation`만 새 파일로), `ConveyorBelt.ScanZones` · `UnsortedBefore` · `TakeUnsortedNear`, `StaffWorker` 벨트 우선 스캔, `StaffDragger` 끌어 놓기, `LogisticsConfig.beltScanZoneCost`, 세이브 `tables` 삭제. **바뀜**: 벨트 화면 모드 [벨트 설치] · [게이트] 2개(씬 `ScanMode` → `GateMode`, `ScanRemove` 삭제) (GDD 7.2a · 7.10 확정)
+  - 테스트: 모드 전환 안내 글자, 벨트 + 게이트 저장 → 재시작 불러오기(길이 12.5 · 게이트 1 · 비용 100, json에 `tables` 없음), 하차 팔레트 미분류 2개 → 벨트 → 작업대 8 → 10 전부 미분류, 에러 · 경고 0. 사람 손 테스트 아직
+- [x] **M32-3 오브젝트 크기 = 몸체** — `ObjectCatalog` 크기에서 작업 줄 빼고 `workRows` 삭제, 프리팹 · 모듈 안 오브젝트 원점을 몸체 가운데로, 배치 판정 · 상점 칸 표시 · 아이콘 맞춤. 예전 세이브는 지우고 시작
+  - 기능 16종 `size.y -= workRows`, `Objects/*.prefab` 자식을 −작업줄/2 m, 모듈 프리팹 6개 · Game 씬의 놓인 오브젝트 뿌리를 몸체 가운데로 옮기고 자식은 원래 월드 자리 그대로(보이는 위치 변화 없음), 선반 `footprintHalf` 1.5 · 1. `ObjectPlacer.Body` = 원점 가운데 size, 상점 `N×M칸` = size. 아이콘은 렌더러 기준이라 그대로
+  - 테스트: 놓인 17개 모두 `CanPlaceAt` 통과, 선반 몸체 3×2 · 존 5×4(사방 1칸) · 스캔 작업대 3×3 · 존 5×5, 에러 · 경고 0. 사람 손 테스트 아직
+- 테스트 결과: 아직
+
+## M33. 배치 → 사장실 (2026-12-01 추가, 사용자)
+
+> 정함 (2026-12-01, 사용자): HUD [배치] 버튼의 배치 기능을 사장실 컴퓨터로 옮긴다. 사장실 탭 = `스탯 | 배치` (GDD 4.3 · 19b).
+
+- [x] **M33-1 사장실 `배치` 탭** — 사장실 컴퓨터에 `배치` 탭(칸 지도 · [오브젝트 배치]), HUD [배치] 버튼 삭제
+  - `ContractPopup`: 사장실 = `placementMode`(탭 `스탯 | 배치`, `모듈` 탭 자리 글자를 `배치`로), `OpenPlacement` = 사장실 `배치` 탭으로 열기(오브젝트 배치 [구역 배치]가 부름). **바뀜**: `PlacementHudButton` · 씬 `HUD Canvas/PlacementButton` 삭제
+  - 테스트: 사장실 열기 = `스탯` 탭 · [배치] → 제목 `구역 배치` · [오브젝트 배치] 보임 → 3D 배치 → [구역 배치] → 다시 사장실 `배치` 탭, 사무실 `구역` 탭은 구역 구매 그대로, 에러 · 경고 0. 사람 손 테스트 아직
+- [x] **M33-2 적재량 · 이동 속도 분리** — M32-1의 한 줄 플레이어 강화를 다시 두 줄로 (각 5단계), 카트는 그대로 없음
+  - `PlayerConfig.carrySteps` = 상자 4~8(→ 아래 바뀜 6~18), `speedSteps` = 4.4~6.0 m/s (둘 다 Lv.1/3/6/10/15 · ₩100~1,100 `임시`), `PlayerUpgradeStep.speed` 삭제, `PlayerUpgrades.MoveSpeed` = `SpeedSteps`. **바뀜**: `UpgradePanel` 두 줄 되돌림, 씬 줄 이름 `적재 도구` → `적재량` (GDD 5.1 확정)
+  - 테스트: 속도만 3번 → 상자 3 그대로 · 5.2 m/s, 적재 5번 → 8개, 속도 끝까지 → 6.0, 둘 다 `최대`, 탭 스크린샷 두 줄, 에러 0. 사람 손 테스트 아직
+  - **바뀜** (2026-12-01, 사용자): 적재량 = 기본 3에서 단계마다 +3 → 6 · 9 · 12 · 15 · 18 (GDD 5.1 확정). 테스트: 5단계 3→18, 손에 18개 쌓임(맨 위 9.05m)
+- [x] **M33-3 보관 모듈 하나로** — 보관 구역 id · 칸 지도 색 통일, 시작 보관 구역도 빈 모듈 + 시작 선반은 보관함
+  - id `StoreA1 · B · C · D · A2 · B2` → `Store1~6`(SiteLayout · 씬 SiteGrid · `StartSequence` · `TutorialGuide`), `ModulePanel.storageColor` 하나(갈색). `Store1` 모듈 `Module_Storage_Start` → `Module_Storage`(씬 인스턴스 교체, 옛 프리팹 삭제), `ObjectDefinition.startCount`(갈색 선반 4) → 새 게임 보관함. **바뀜**: 튜토리얼에 `사장실 [배치] → [오브젝트 배치]에서 선반 놓기` 단계, 마지막 `B보관` → `보관 구역 건설 타일` (GDD 19b 확정)
+  - 테스트: 새 게임 보관함 갈색 선반 4 · 놓인 것 0, 튜토리얼이 선반 단계에서 사장실 PC 가리킴 → 배치 화면에서 Store1에 놓고 [적용] → 다음 단계, Store1~6 칸 색 모두 `8C5C33`, 에러 · 경고 0. 사람 손 테스트 아직
+- [x] **M33-4 배치 화면 보관함 고정** — 설명창 · 보관함 토글 버튼 삭제, 평소엔 보관함만
+  - `ModulePanel.inventoryOpen => selected == null`: 도면 칸을 고른 동안만 설명 카드([회전] [보관함] [취소]), 보관함 구역을 고른 동안엔 보관함 그대로. 씬 `InventoryToggleBtn` 2개(가로 · 세로) 삭제 (GDD 19b 확정)
+  - 테스트: 배치 탭 열면 보관함 표시 · 카드 숨김 → 칸 고름 카드 표시 → 취소 보관함, 에러 0. 사람 손 테스트 아직
+  - 추가 (2026-12-01, 사용자): 사무실 3방 컴퓨터 모두 Lv.1 해금 — `Module_Office` `ContractPC.unlockLevel` 3 → 1 (사장실 · 인사실은 이미 1). 새 게임 Lv.1에서 세 PC 모델 보임 · 열림 확인. 벨트 탭 Lv.7은 그대로 (GDD 19b 확정)
+- 테스트 결과: 아직
+
+---
 ## 진행 현황
 
 | 마일스톤 | 작업 수 | 완료 |
@@ -1093,9 +1134,11 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 | M26 시간 · 고정지출 · 파산 | 6 | 6 |
 | M27 스트레스 · 휴게실 | 3 | 3 |
 | M28 배치 시스템 · 설비 | 5 | 5 |
-| M29 튜토리얼 · 통플레이 | 2 | 0 |
+| M29 튜토리얼 · 통플레이 | 2 | 1 |
 | M30 기획 발표 반영 | 2 | 2 |
 | M31 오브젝트 배치 | 9 | 9 |
-| **합계** | **180** | **169** |
+| M32 기획 수정 | 3 | 3 |
+| M33 배치 → 사장실 | 4 | 4 |
+| **합계** | **187** | **177** |
 
 > 2026-11-15: M10 11 → 4 (삭제 3 · M13으로 옮김 4), M11 11 → 6 (M12 · M13이 대신한 5), M13 18 추가.
