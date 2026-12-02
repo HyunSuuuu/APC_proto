@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4057338319444924723}
   - component: {fileID: 563112434494107899}
+  - component: {fileID: 1360478386825628742}
   m_Layer: 0
   m_Name: Decor_OfficeShelfBox
   m_TagString: Untagged
@@ -47,6 +48,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: DecorOfficeShelfBox
+--- !u!114 &1360478386825628742
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6293347790863699722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
+  renderers:
+  - {fileID: 3417629964710163551}
+  uvStreams:
+  - {fileID: 3492442549879274547, guid: 58854a4e6e56a2c4481530ab94cd653c, type: 2}
+  - {fileID: 8501351500310732347, guid: 58854a4e6e56a2c4481530ab94cd653c, type: 2}
+  - {fileID: 233470719230749768, guid: 58854a4e6e56a2c4481530ab94cd653c, type: 2}
+  - {fileID: 2978653270750295500, guid: 58854a4e6e56a2c4481530ab94cd653c, type: 2}
 --- !u!1001 &4083720298713917659
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -110,7 +130,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
+      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
     - target: {fileID: 919132149155446097, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
       propertyPath: m_Name
       value: Shelf1
@@ -123,6 +143,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 7124602435542063468}
   m_SourcePrefab: {fileID: 100100000, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
+--- !u!23 &3417629964710163551 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
+  m_PrefabInstance: {fileID: 4083720298713917659}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &3777711019727000970 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
@@ -147,8 +172,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.7192969, y: 0.34899002, z: 0.945}
-  m_Center: {x: 0, y: 0.00000008940697, z: 0.4725}
+  m_Size: {x: 0.7192969, y: 0.3691663, z: 0.945}
+  m_Center: {x: 0, y: 0.14542188, z: 0.4725}
 --- !u!4 &4550588926860480304 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
@@ -176,7 +201,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 10012728ce4b18d44bced58e2614381a, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.175
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 10012728ce4b18d44bced58e2614381a, type: 3}
       propertyPath: m_LocalPosition.y

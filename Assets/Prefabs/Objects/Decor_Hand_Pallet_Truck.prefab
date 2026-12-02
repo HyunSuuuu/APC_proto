@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 1747207063606484017}
   - component: {fileID: 4680124903283711860}
   - component: {fileID: 9110277006391725955}
+  - component: {fileID: 3132765674504500353}
   m_Layer: 0
   m_Name: Decor_Hand_Pallet_Truck
   m_TagString: Untagged
@@ -68,6 +69,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: DecorHandPallet
+--- !u!114 &3132765674504500353
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3875421958616798036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
+  renderers:
+  - {fileID: 6245304381840695885}
+  uvStreams:
+  - {fileID: -3013306285166514115, guid: 5008080522706e24d9fe64e8488ea4cb, type: 2}
+  - {fileID: -3767168006426204132, guid: 5008080522706e24d9fe64e8488ea4cb, type: 2}
+  - {fileID: -7297796722145671085, guid: 5008080522706e24d9fe64e8488ea4cb, type: 2}
+  - {fileID: 7559834994301236676, guid: 5008080522706e24d9fe64e8488ea4cb, type: 2}
 --- !u!1001 &4713670802236292809
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -119,7 +139,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: a607d76c3a238ac40aef84fb64dc4aa3, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
+      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
     - target: {fileID: 919132149155446097, guid: a607d76c3a238ac40aef84fb64dc4aa3, type: 3}
       propertyPath: m_Name
       value: Hand_Pallet_Truck
@@ -132,5 +152,10 @@ PrefabInstance:
 --- !u!4 &5107341340410239266 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: a607d76c3a238ac40aef84fb64dc4aa3, type: 3}
+  m_PrefabInstance: {fileID: 4713670802236292809}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &6245304381840695885 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: a607d76c3a238ac40aef84fb64dc4aa3, type: 3}
   m_PrefabInstance: {fileID: 4713670802236292809}
   m_PrefabAsset: {fileID: 0}

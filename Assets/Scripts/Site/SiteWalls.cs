@@ -46,6 +46,10 @@ namespace APC.Site
         static readonly int GradientEndId = Shader.PropertyToID("_WallGradientEnd");
 
         Transform root;
+
+        /// <summary>벽 조각을 담는 `Walls` (BakedShadows가 벽 그림자를 따로 찍는다). 다시 지으면 바뀐다.</summary>
+        public Transform Root => root;
+
         readonly Dictionary<Renderer, Fade> fades = new();
         readonly List<Renderer> stale = new();
         MaterialPropertyBlock block;
@@ -113,18 +117,19 @@ namespace APC.Site
                     var yaw = Quaternion.LookRotation(outward);
                     // 창문(window_outside)은 8m짜리라 낮은 벽(남 · 동)에는 넣지 않는다 — wall_outside_S 조각으로 (2026-12-01 사용자)
                     var office = !truck && high && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
+                    var cutout = d != Vector2Int.down; // 북쪽(화면 위) 벽 · 창문은 컷아웃 안 함 (2026-12-02 사용자)
                     for (var i = 0; i < pieces; i++)
                     {
                         if (truck && i != 0 && i != pieces - 1) continue;
                         // 사무실 바깥 벽: 조각 2개 자리마다 창문 하나 (windowStarts, 2026-11-19)
                         if (office && i + 1 < pieces && System.Array.IndexOf(windowStarts, i) >= 0)
                         {
-                            Place(windowPrefab, middle + along * ((i + 1f) * pieceLength - cellSize * 0.5f), yaw);
+                            Place(windowPrefab, middle + along * ((i + 1f) * pieceLength - cellSize * 0.5f), yaw, material, cutout);
                             i++;
                             continue;
                         }
                         var position = middle + along * ((i + 0.5f) * pieceLength - cellSize * 0.5f);
-                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material);
+                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material, cutout);
                     }
 
                     foreach (var end in ends)
@@ -140,6 +145,15 @@ namespace APC.Site
                 var prefab = pillar.high ? highPillar : lowPillar;
                 // 북 · 서쪽 변에 붙은 기둥(남서 · 북동 모서리 포함)은 플레이어를 안 가림 → 컷아웃 제외 (2026-12-01 사용자)
                 if (prefab != null) Place(prefab, pillar.position, Quaternion.identity, material, !backCorners.Contains(key));
+            }
+
+            // 북쪽을 보는 하차 · 상차장 주차장(WallFadeTarget — truck_parking · 기둥)도 컷아웃 제외. 모듈 이동 · 회전 때 다시 정한다 (2026-12-02 사용자)
+            var north = (grid.CellCenter(Vector2Int.down) - grid.CellCenter(Vector2Int.zero)).normalized;
+            foreach (var target in WallFadeTarget.All)
+            {
+                var keep = IsTruckSide(target.GetComponentInParent<SiteModule>(), north);
+                foreach (var r in target.Renderers)
+                    if (r != null) r.renderingLayerMask = keep ? r.renderingLayerMask | Visuals.WallCutout.KeepLayerBit : r.renderingLayerMask & ~Visuals.WallCutout.KeepLayerBit;
             }
         }
 
@@ -168,8 +182,14 @@ namespace APC.Site
         void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true)
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
-            if (!cutout) piece.name = "BackPillar"; // WallCutout은 이름(pillar_)으로 찾는다 — 바꿔서 스캔에서도 빠지게
-            if (prefab == lowWall || prefab == lowPillar) ScaleHeight(piece.transform, lowHeightScale);
+            if (prefab == lowWall || prefab == lowPillar) ScaleAlong(piece.transform, Vector3.up, lowHeightScale);
+            // 창문 몸통 두께 0.6m < 벽(wall_l) 0.7m → 벽 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. 두께를 벽에 맞춘다 (2026-12-02 사용자)
+            if (prefab == windowPrefab)
+            {
+                ScaleAlong(piece.transform, yaw * Vector3.forward, WallDepth / WindowDepth);
+                piece.transform.position += yaw * Vector3.forward * WindowInset; // 몸통 중심을 벽 선에 (안 맞으면 안쪽 이음매에 벽 끝면이 1~2mm 보임)
+            }
+            SinkBelowFloor(piece.transform);
             foreach (var r in piece.GetComponentsInChildren<Renderer>())
             {
                 if (pieceMaterial != null)
@@ -179,14 +199,36 @@ namespace APC.Site
                     r.sharedMaterials = shared;
                 }
                 fades[r] = new Fade { original = r.sharedMaterials };
+                if (!cutout) r.renderingLayerMask |= Visuals.WallCutout.KeepLayerBit; // 스캔도 건너뛰고, 처음부터 컷아웃 셰이더인 M_Wall도 안 뚫림
                 if (cutout) Visuals.WallCutout.Adopt(r); // 바로 컷아웃 재질로 — 해금 프레임 스캔이 벽을 다시 찾지 않게 (2026-11-30)
             }
         }
 
-        /// <summary>월드 위쪽을 가리키는 로컬 축만 늘이거나 줄인다 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
-        static void ScaleHeight(Transform t, float factor)
+        const float WallDepth = 0.7f, WindowDepth = 0.6f; // wall_l · window_outside 메시 두께 (MCP 측정 2026-12-02)
+        const float WindowInset = 0.0018f; // 늘린 창문 몸통 중심이 벽 선보다 안쪽으로 1.8mm 치우침 → 바깥으로 옮기면 몸통 면 ±0.35 = 벽 (MCP 측정 2026-12-02)
+        const float FloorTop = -0.42f; // 바닥 타일 윗면 −0.4 (FloorArt −0.1, 2026-12-02) 조금 아래
+
+        /// <summary>
+        /// 벽 · 창문 · 기둥 밑면(y 0)을 바닥 타일 윗면 아래까지 늘인다 (윗면 높이는 그대로).
+        /// 밑면이 바닥보다 0.4m 떠 있어 그 틈으로 건너편 바닥 타일 가장자리가 보였다 — 밤엔 안쪽 빛이 밖으로, 아침 · 파산엔 바깥 빛이 안으로 새는 줄 (2026-12-02 사용자).
+        /// </summary>
+        static void SinkBelowFloor(Transform t)
         {
-            var up = t.InverseTransformDirection(Vector3.up);
+            var renderers = t.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            var height = bounds.max.y - bounds.min.y;
+            if (bounds.min.y <= FloorTop || height <= 0f) return;
+            var add = bounds.min.y - FloorTop;
+            ScaleAlong(t, Vector3.up, (height + add) / height);
+            t.position += Vector3.down * add;
+        }
+
+        /// <summary>월드 축 axis에 가장 가까운 로컬 축만 factor배 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
+        static void ScaleAlong(Transform t, Vector3 axis, float factor)
+        {
+            var up = t.InverseTransformDirection(axis);
             var scale = t.localScale;
             var ax = Mathf.Abs(up.x);
             var ay = Mathf.Abs(up.y);

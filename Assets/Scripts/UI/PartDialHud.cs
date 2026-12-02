@@ -15,6 +15,7 @@ namespace APC.UI
     {
         [SerializeField] GameObject root;
         [SerializeField] Image panelBg;
+        [SerializeField] TMP_Text dayLabel;
         [SerializeField] TMP_Text partLabel;
         [SerializeField] Image partIcon;
         [SerializeField] TMP_Text timeLabel;
@@ -66,6 +67,9 @@ namespace APC.UI
                 if (changed) panelBg.DOColor(bgColor, 0.28f).SetEase(Ease.OutQuad).SetLink(gameObject);
                 else panelBg.color = bgColor;
             }
+
+            if (dayLabel != null)
+                dayLabel.text = parts.Tutorial ? "튜토리얼" : $"{parts.Day}일차";
 
             if (partLabel != null)
             {

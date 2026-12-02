@@ -77,3 +77,16 @@ crashlytics-build.properties
 
 # IDE solution (generated)
 *.slnx
+
+# 라이트 베이킹 실험실: 메뉴(APC > Lab > Light Baking)로 다시 만들 수 있는 큰 결과물
+/[Aa]ssets/Lab/LightBaking/Snap/
+/[Aa]ssets/Lab/LightBaking/Snap.meta
+/[Aa]ssets/Lab/LightBaking/Scenes/
+/[Aa]ssets/Lab/LightBaking/Scenes.meta
+/[Aa]ssets/Lab/LightBaking/LS_*
+/[Aa]ssets/Lab/LightBaking/Prefabs/_Bake_*
+/LightLabShots/
+
+
+# 팔레트 셰이딩 비교 씬 (APC > APC_Test Tool [전체 적용]이 다시 만듦)
+/Assets/Lab/PaletteShade/PaletteShade_Compare.unity*

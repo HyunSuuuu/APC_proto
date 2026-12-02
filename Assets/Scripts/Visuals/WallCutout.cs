@@ -22,6 +22,8 @@ namespace APC.Visuals
         // 기둥 표시 (WallCutout.hlsl WALL_CUTOUT_WHOLE_BIT). 재질을 나누지 않아 SRP Batcher 그대로, 이름 있는 레이어(0~3)와 안 겹침 (2026-12-01)
         const uint WholeLayerBit = 1u << 7;
         const string WholePrefix = "pillar_";
+        /// <summary>이 비트가 켜진 렌더러는 뚫지 않는다 (WallCutout.hlsl WALL_CUTOUT_KEEP_BIT). 벽 재질(M_Wall)은 처음부터 컷아웃 셰이더라 재질을 안 바꾸는 것만으론 못 막는다 (북쪽 벽, 2026-12-02)</summary>
+        public const uint KeepLayerBit = 1u << 6;
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
@@ -157,7 +159,7 @@ namespace APC.Visuals
 
             // 부지가 바뀔 때만 불린다 (타이쿤 시험 실기기 약 7ms, 해금 프레임에 한 번). 이름 비교는 처음 보는 렌더러만 (2026-11-30)
             foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                if (checkedRenderers.Add(r) && !originals.ContainsKey(r) && IsWall(r.transform)) Swap(r);
+                if (checkedRenderers.Add(r) && !originals.ContainsKey(r) && (r.renderingLayerMask & KeepLayerBit) == 0 && IsWall(r.transform)) Swap(r);
             if (extraWalls == null) return;
             foreach (var root in extraWalls)
                 if (root != null)

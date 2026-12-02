@@ -87,6 +87,7 @@ namespace APC.UI
                 }
                 edit.obj.transform.SetParent(edit.parent, true);
                 edit.obj.transform.SetPositionAndRotation(edit.position, edit.rotation);
+                Visuals.PaletteShade.Refresh(edit.obj);
             }
             edits.Clear();
             Select(null);
