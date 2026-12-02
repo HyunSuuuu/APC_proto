@@ -20,6 +20,7 @@ namespace APC.EditorTools
         const float FloorY = -0.4f; // 바닥 타일 윗면 (D1과 같음)
         const float BlockHeight = 3f;
         const float RoomYaw = 270f; // SiteLayout 사무실 3방 rotation과 같게
+        const float OuterWallHalfDepth = 0.35f; // 바깥 벽 wall_outside_S · L 두께 0.7의 반 — 칸 경계 중심 (MCP 측정 2026-12-02)
 
         const string MeshFolder = "Assets/Art/Model/OfficeWalls";
         // 조각을 변 · 모서리별로 묶어 메시 하나로 합친다 (조각마다 컷아웃이 따로 놀아 부자연스러웠음, 2026-12-02 사용자). 이름 끝 = 로컬 방향 (N=+z, E=+x, S=−z 문 쪽, W=−x)
@@ -54,6 +55,8 @@ namespace APC.EditorTools
                     BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, room.label);
                     // 컷아웃은 가장 높은 Wall_L 방만 — 이름이 wall_로 시작해야 WallCutout이 뚫는다. 어느 면을 뚫을지는 SiteWalls가 회전 보고 정함
                     Merge(walls, root.name, room.straight == "Wall_L" ? "wall_" : "OfficeWall_", material);
+                    foreach (Transform child in walls)
+                        if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
                     PrefabUtility.SaveAsPrefabAsset(root, room.prefab);
                     Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}: {walls.childCount}개");
                 }
@@ -114,7 +117,7 @@ namespace APC.EditorTools
                 if (group.StartsWith("corner_"))
                 {
                     // 곡선 벽 두께 그대로 막기. 위로 BlockHeight까지 늘림 — 낮은 Wall은 CharacterController가 계단처럼 넘는다
-                    var block = new GameObject("CornerCollider", typeof(MeshCollider));
+                    var block = new GameObject("CornerCollider_" + group, typeof(MeshCollider));
                     block.transform.SetParent(walls, false);
                     // 바닥(FloorY) 기준으로 늘린다 — 원점 기준이면 낮은 Wall(max.y −0.1)은 30배 돼 땅속(−12 ~ −3)으로 갔다 (2026-12-02 사용자)
                     var s = BlockHeight / Mathf.Max(0.05f, mesh.bounds.max.y - FloorY);
@@ -169,6 +172,17 @@ namespace APC.EditorTools
             Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_W");
             Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -end, -doorWidth * 0.5f, size, material, "side_S"); // 앞 (−z) 문 양옆
             Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, doorWidth * 0.5f, end, size, material, "side_S");
+
+            // 늘림 조각 cap_{변}_{쪽}: 그 쪽 변이 바깥 벽에 닿아 꺼지면(SiteWalls.ShowOfficeWalls) 모서리 대신 바깥 벽 안쪽 면까지 잇는다. 처음엔 꺼 둠
+            var reach = half - OuterWallHalfDepth;
+            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, end, reach, size, material, "cap_N_E");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -reach, -end, size, material, "cap_N_W");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, end, reach, size, material, "cap_S_E");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -reach, -end, size, material, "cap_S_W");
+            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_E_N");
+            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_E_S");
+            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_W_N");
+            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_W_S");
             var doorPiece = Place(walls, door, 0f, new Vector3(0f, 0f, -line), 1f, material);
             Add("side_S", doorPiece);
 
@@ -191,19 +205,15 @@ namespace APC.EditorTools
             for (var i = 0; i < count; i++)
                 Add(group, Place(walls, piece, yaw, lineCenter + along * (from + (i + 0.5f) * length / count), stretch, material));
             var across = new Vector3(along.z, 0f, along.x);
-            Blocker(walls, lineCenter + along * ((from + to) * 0.5f), along * length + across * pieceSize.z);
+            Blocker(walls, lineCenter + along * ((from + to) * 0.5f), along * length + across * pieceSize.z, group);
         }
 
-        /// <summary>바닥부터 BlockHeight 높이의 보이지 않는 상자 (플레이어 CharacterController · 알바 SiteNavGrid 둘 다 막음).</summary>
-
-        static void Blocker(Transform walls, Vector3 center, Vector3 sizeXZ) => Blocker(walls, center, sizeXZ, Quaternion.identity);
-
-        /// <summary>sizeXZ = (상자 로컬 x, _, 로컬 z) 크기.</summary>
-        static void Blocker(Transform walls, Vector3 center, Vector3 sizeXZ, Quaternion rotation)
+        /// <summary>바닥부터 BlockHeight 높이의 보이지 않는 상자 `Blocker_{묶음}` (플레이어 CharacterController · 알바 SiteNavGrid 둘 다 막음). 묶음 이름으로 SiteWalls가 같이 켜고 끈다.</summary>
+        static void Blocker(Transform walls, Vector3 center, Vector3 sizeXZ, string group)
         {
-            var go = new GameObject("Blocker", typeof(BoxCollider));
+            var go = new GameObject("Blocker_" + group, typeof(BoxCollider));
             go.transform.SetParent(walls, false);
-            go.transform.SetLocalPositionAndRotation(new Vector3(center.x, FloorY + BlockHeight * 0.5f, center.z), rotation);
+            go.transform.SetLocalPositionAndRotation(new Vector3(center.x, FloorY + BlockHeight * 0.5f, center.z), Quaternion.identity);
             go.GetComponent<BoxCollider>().size = new Vector3(Mathf.Abs(sizeXZ.x), BlockHeight, Mathf.Abs(sizeXZ.z));
         }
 

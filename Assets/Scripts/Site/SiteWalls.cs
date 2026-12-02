@@ -174,10 +174,37 @@ namespace APC.Site
                 var module = grid.ModuleAt(cell);
                 var walls = IsOffice(module) ? module.transform.Find("Walls") : null;
                 if (walls == null) continue;
+                ShowOfficeWalls(grid, module, walls);
                 foreach (var r in walls.GetComponentsInChildren<Renderer>(true))
                     // 일단 사무실 벽은 컷아웃 · 통째로 숨김 둘 다 끔 (2026-12-02 사용자). 되살리려면 KeepLayerBit 대신 fades[r] = new Fade { ..., whole = true, room = walls }
                     if (r.name.StartsWith("wall_", System.StringComparison.OrdinalIgnoreCase))
                         r.renderingLayerMask |= Visuals.WallCutout.KeepLayerBit;
+            }
+        }
+
+        static readonly (char side, Vector3 local)[] OfficeSides = { ('N', Vector3.forward), ('E', Vector3.right), ('S', Vector3.back), ('W', Vector3.left) };
+
+        /// <summary>
+        /// 사무실 방 변이 바깥 벽(열리지 않은 칸 쪽)에 닿으면 그 변 · 양 모서리를 끄고 바깥 벽만 남긴다. 옆 변은 꺼 둔 늘림 조각 `cap_{변}_{쪽}`을 켜
+        /// 바깥 벽 안쪽 면까지 잇는다 (2026-12-02 사용자). 이름 규칙(side_X · corner_XY · cap_X_Y, 막기도 같은 이름 꼬리)은 OfficeWalls 메뉴가 만든다.
+        /// </summary>
+        void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls)
+        {
+            var cellSize = GameManager.Instance.Database.Site.CellSize;
+            var cell = grid.WorldToCell(module.transform.position);
+            var outer = new HashSet<char>();
+            foreach (var (side, local) in OfficeSides)
+                if (!grid.IsCellOpen(grid.WorldToCell(grid.CellCenter(cell) + module.transform.TransformDirection(local) * cellSize))) outer.Add(side);
+            foreach (Transform child in walls)
+            {
+                var name = child.name;
+                int i;
+                if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0)
+                    child.gameObject.SetActive(!outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]));
+                else if ((i = name.IndexOf("corner_", System.StringComparison.Ordinal)) >= 0)
+                    child.gameObject.SetActive(!outer.Contains(name[i + 7]) && !outer.Contains(name[i + 8]));
+                else if ((i = name.IndexOf("side_", System.StringComparison.Ordinal)) >= 0)
+                    child.gameObject.SetActive(!outer.Contains(name[i + 5]));
             }
         }
 

@@ -218,6 +218,11 @@ namespace APC.UI
                 Fail(cells[blocked], "사무실 문 앞이 막혀 있어요 (부지 밖 · 잠긴 칸 · 다른 사무실)");
                 return;
             }
+            if (EnclosedCell() is { } enclosed)
+            {
+                Fail(cells[enclosed], "사무실 벽에 막혀 갈 수 없는 칸이 생겨요");
+                return;
+            }
             Apply();
             Begin();
             ShowReason($"모듈 배치 {changes}건을 적용했어요", 1.5f);
@@ -731,6 +736,45 @@ namespace APC.UI
             }
             return null;
         }
+
+        /// <summary>
+        /// 사무실 벽에 갇혀 못 가는 칸 (없으면 null, 2026-12-02 사용자). 사무실은 문으로만 드나드는 막다른 칸이라 길이 못 지나간다 —
+        /// 사무실 아닌 열린 칸끼리 상하좌우로 다 이어져야 한다 (구석 칸 · 사방이 사무실인 칸). 가장 큰 덩어리 밖의 칸을 돌려준다.
+        /// 사무실 문 앞은 BlockedDoor가 사무실 아닌 열린 칸임을 보장하므로 방도 다 닿는다.
+        /// </summary>
+        Vector2Int? EnclosedCell()
+        {
+            var seen = new HashSet<Vector2Int>();
+            var queue = new Queue<Vector2Int>();
+            HashSet<Vector2Int> largest = null;
+            foreach (var start in cells.Keys)
+            {
+                if (!IsOpenCell(start) || IsRoomAt(start) || seen.Contains(start)) continue;
+                var part = new HashSet<Vector2Int> { start };
+                seen.Add(start);
+                queue.Enqueue(start);
+                while (queue.Count > 0)
+                {
+                    var cell = queue.Dequeue();
+                    foreach (var d in Neighbors)
+                    {
+                        var next = cell + d;
+                        if (!IsOpenCell(next) || IsRoomAt(next) || !seen.Add(next)) continue;
+                        part.Add(next);
+                        queue.Enqueue(next);
+                    }
+                }
+                if (largest != null)
+                {
+                    var small = part.Count > largest.Count ? largest : part;
+                    foreach (var cell in small) return cell;
+                }
+                largest = part;
+            }
+            return null;
+        }
+
+        static readonly Vector2Int[] Neighbors = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
 
         /// <summary>도면 칸 막대: 하차 · 상차 = 트럭 쪽, 사무실 = 문 쪽.</summary>
         static Vector2Int? SideOf(SiteModule module, int yaw)
