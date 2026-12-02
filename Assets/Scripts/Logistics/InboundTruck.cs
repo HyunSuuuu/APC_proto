@@ -13,12 +13,9 @@ namespace APC.Logistics
         [SerializeField, Tooltip("화물이 튀어나오는 위치 (픽업 존 쪽 옆면)")] Transform cargoExit;
         [SerializeField] TMP_Text countLabel;
 
-        [Header("모델 (색 × 트럭 단계, M16-4)")]
-        [SerializeField, Tooltip("모델을 갈아 끼울 부모 (자식 모델은 Load 때 바뀜)")] Transform modelRoot;
+        [Header("모델 (색 × 트럭 단계, M16-4) — 갈아 끼우기 · 문 · 바퀴는 TruckRig (M36-2)")]
+        [SerializeField] TruckRig rig;
         [SerializeField, Tooltip("황금 트럭 모델 [0] Small · [1] Middle · [2] Big. 있으면 금색 칠하기 대신 이 모델")] GameObject[] goldModels = new GameObject[3];
-        [SerializeField, Tooltip("갈아 끼운 모델에 입힐 재질 (M_Prop)")] Material modelMaterial;
-        [SerializeField, Min(0.1f)] float modelScale = 0.85f;
-        [SerializeField, Tooltip("모델 뒷면(짐칸 문)이 놓일 로컬 z — 주차 · 상자 나오는 위치 기준")] float backZ = -2.2f;
 
         readonly List<ItemDefinition> load = new();
         readonly ReactiveProperty<int> remaining = new(0);
@@ -180,7 +177,7 @@ namespace APC.Logistics
             SetModel(company.GetTruckModel(truckStep));
         }
 
-        /// <summary>일반 트럭 (GDD 6.3 · 7.2a): 색 없는 미분류 상자 count개, 모델 = Brown_* (LogisticsConfig).</summary>
+        /// <summary>일반 트럭 (GDD 6.3 · 7.2a): 색 없는 미분류 상자 count개, 모델 = 회사 트럭 색 중 무작위 (M36-2, 옛 Brown_* 고정).</summary>
         public void LoadNormal(int count)
         {
             Company = null;
@@ -188,53 +185,10 @@ namespace APC.Logistics
             for (var i = 0; i < count; i++) load.Add(null);
             remaining.Value = load.Count;
             truckStep = Core.GameManager.Instance.Upgrades.TruckStep.CurrentValue;
-            SetModel(Core.GameManager.Instance.Database.Logistics.GetNormalTruckModel(truckStep));
+            SetModel(Core.GameManager.Instance.Database.GetRandomTruckModel(truckStep)); // 일반 트럭 = 무작위 색 (M36-2, 옛 갈색 고정)
         }
 
-        /// <summary>
-        /// 모델을 갈아 끼운다: 크기 `modelScale`, 뒷면(로컬 −z 끝)을 `backZ`에 맞춤 → 모델 길이가 달라도 주차 · 상자 위치는 그대로.
-        /// 트럭이 크기 1일 때(생성 직후) 불러야 한다 — 줄 · 주차 연출로 크기 0이 되기 전.
-        /// </summary>
-        void SetModel(GameObject prefab)
-        {
-            if (prefab == null || modelRoot == null) return;
-            // 풀 트럭: 한 번 만든 모델은 지우지 않고 켜고 끈다 (매 운행 Destroy · Instantiate가 GC · 끊김)
-            if (models.Count == 0)
-            {
-                for (var i = modelRoot.childCount - 1; i >= 0; i--) Destroy(modelRoot.GetChild(i).gameObject); // 프리팹에 들어 있던 기본 모델
-            }
-            if (activeModel != null) activeModel.SetActive(false);
-            if (!models.TryGetValue(prefab, out activeModel))
-            {
-                activeModel = CreateModel(prefab);
-                models[prefab] = activeModel;
-            }
-            activeModel.SetActive(true);
-        }
-
-        readonly Dictionary<GameObject, GameObject> models = new(); // 모델 프리팹 → 이 트럭에 만든 모델
-        GameObject activeModel;
-
-        GameObject CreateModel(GameObject prefab)
-        {
-            var model = Instantiate(prefab, modelRoot);
-            var t = model.transform;
-            t.localRotation = prefab.transform.localRotation;
-            t.localScale = Vector3.one * modelScale;
-            t.localPosition = Vector3.zero;
-            var minZ = float.MaxValue;
-            foreach (var r in model.GetComponentsInChildren<Renderer>())
-            {
-                Visuals.PropPalette.Apply(r, modelMaterial, Core.GameManager.Instance.Database.Logistics.LegacyPropMaterial); // 옛 모델이면 옛 팔레트 (M22)
-                var b = r.bounds;
-                foreach (var x in new[] { b.min.x, b.max.x })
-                foreach (var z in new[] { b.min.z, b.max.z })
-                    minZ = Mathf.Min(minZ, modelRoot.InverseTransformPoint(new Vector3(x, b.center.y, z)).z);
-            }
-            foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
-            t.localPosition = new Vector3(0f, 0f, backZ - minZ);
-            return model;
-        }
+        void SetModel(GameObject prefab) => rig.SetModel(prefab);
 
         /// <summary>화물 1개를 꺼내 옆면에 만든다. 받는 쪽(운반 스택)이 날려 보낸다.</summary>
         public Cargo TakeCargo()

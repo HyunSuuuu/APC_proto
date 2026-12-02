@@ -351,7 +351,7 @@ MonoBehaviour:
   - {fileID: 6921801401885096969}
   - {fileID: 3956739454040631954}
   - {fileID: 6067524061740361223}
-  forkliftModel: {fileID: 919132149155446097, guid: fcb85c3a150a4374281d01f1c83eadf0, type: 3}
+  forkliftModel: {fileID: 4374741815754547817, guid: 482eaad04b727df43ae40b726cd9b7d6, type: 3}
   material: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
 --- !u!1 &3890395463932214009
 GameObject:

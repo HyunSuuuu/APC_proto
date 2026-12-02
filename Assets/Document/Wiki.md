@@ -1301,7 +1301,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 입고 트럭 1대. 실은 품목 목록과 남은 수량 표시만 가진다. 움직임은 `InboundBay`가 한다.
 
-- **모델** (M16-4): `Load` 때 `CompanyDefinition.GetTruckModel(트럭 단계)`(색 × Small · Middle · Big)로 `modelRoot`(`Model`) 자식을 갈아 끼운다 — 크기 `modelScale` 0.85, 재질 `modelMaterial`(M_Prop), 뒷면(로컬 −z 끝)을 `backZ` −2.2에 맞춤(모델 길이가 달라도 주차 · `cargoExit` 그대로). 황금 트럭은 `goldModels[단계]`로 바꾸고 금색 칠하기는 안 함(빛 · 반짝임만, 금 모델이 없을 때만 칠함). 크기 1일 때(생성 직후) 불러야 뒷면 계산이 맞다.
+- **모델** (M16-4): `Load` 때 `CompanyDefinition.GetTruckModel(트럭 단계)`(색 × Small · Middle · Big)로 모델을 갈아 끼운다 — **바뀜** (M36-2): 갈아 끼우기는 `TruckRig.SetModel`(같은 오브젝트, `rig`)이 한다. 황금 트럭은 `goldModels[단계]`로 바꾸고 금색 칠하기는 안 함(빛 · 반짝임만, 금 모델이 없을 때만 칠함).
 
 - **풀** (2026-11-23): `TruckPool`에서 꺼내 쓴다. `ResetForPool()` = 실은 화물 · `Reserved` · `Company` · 황금(PropertyBlock 지움, 빛 · 반짝임 오브젝트는 Destroy) 지우기. 모델은 다음 `Load`가 바꾼다.
 
@@ -1392,6 +1392,17 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 출고 트럭 1대. 주문 1건을 맡고 위에 **주문 게이지**를 띄운다 (GDD 12.2): 색마다 한 줄 `색 이름 실은/필요 ■■□` (■ 실음 · □ 남음, 그 색 글자, 다 실은 줄은 초록).
 
+- **모델** (M36-2): `Assign` 때 `TruckRig.SetModel(GameDatabase.GetRandomTruckModel(트럭 단계))` = 회사 트럭 색(갈 · 초 · 파 · 보) 중 무작위 × 단계 (옛 `Prop_old/Truck.fbx` 대신, 뒷면 z −2.2 = 옛 모델 뒷면). 일반 하차 트럭(`InboundTruck.LoadNormal`)도 같은 함수.
+
+#### TruckRig
+
+[Logistics/TruckRig.cs](../Scripts/Logistics/TruckRig.cs)
+
+- **역할**: 트럭 모델 갈아 끼우기 · 뒷문 · 바퀴 (M36-2). `InboundTruck` · `OutboundTruck` 프리팹 루트에 붙는다.
+- **동작**: `SetModel(prefab)` = `modelRoot`(`Model`) 아래 모델을 켜고 끔(풀 트럭이라 한 번 만든 모델은 유지), 크기 `modelScale` 0.85, 재질 `modelMaterial`(M_Prop · 옛 모델은 옛 팔레트), 뒷면(로컬 −z 끝)을 `backZ` −2.2에 맞춤, 충돌체 삭제 → `Bind`. `Bind`는 이름으로 `Left_Door` · `Right_Door` · `Wheel`을 찾아 닫힌 회전을 저장. `SetDoorsOpen(bool)` → 문을 수직축 ±`doorAngle`(95°)로 `doorDuration`(0.5초) 동안 SmoothStep. 바퀴는 `LateUpdate`에서 트럭이 모델 앞쪽으로 움직인 거리 ÷ `wheelRadius`(0.35 × 모델 크기)만큼 로컬 x축으로 굴림.
+- **연결**: `InboundBay` · `OutboundBay`: 주차 끝 → `SetDoorsOpen(true)` → `DoorsOpen`(다 열림)까지 기다린 뒤 `DockedTruck` = 트럭(쏟기 · 지게차 하차 · 싣기 시작) → 다 비면(주문 완료) `DockedTruck` = null → `SetDoorsOpen(false)` → `DoorsClosed`까지 기다린 뒤 출발 (사용자 2026-12-02).
+- **주의**: 금색 `*_Truck_Door_Wheel` 클립은 부품 이름 번호가 색 트럭과 달라(`Door001` · `Door002`) 쓰지 않고 각도만 참고. 2m 넘게 뛴 프레임(풀 · 줄 자리 순간이동)은 바퀴를 굴리지 않는다. 트럭 크기가 0이어도 `CreateModel`은 잠깐 크기 1로 재고 되돌린다.
+
 - **동작**: `Assign(order)`, `Receive(cargo)` — 주문에 기록하고 상자는 뒷문(`cargoEntry`)으로 날아 들어가 풀로 돌아간다.
 
 - **풀** (2026-11-23): `TruckPool`에서 꺼내 쓴다. 주문 구독은 `AddTo(this)` 대신 필드로 들고 `Assign` · `ResetForPool` · `OnDestroy`에서 푼다(재사용 때 이전 주문 구독이 남지 않게).
@@ -1452,7 +1463,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
-- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝).
+- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠.
+
+#### ForkliftLift
+
+[Staff/ForkliftLift.cs](../Scripts/Staff/ForkliftLift.cs)
+
+- **역할**: 지게차 포크 올리기 (M36-2). `StaffWorker` 프리팹 `Forklift`에 붙는다. 위 `CarryStack`에 짐이 있으면 `raised`(포크 `Forkliift_Fork` · `Plastic_Pallet` · `ForkliftAnchor`)를 `height` 0.28m(fbx 클립 포크 높이)만큼 `duration` 0.3초에 올리고, 비면 내린다. 꺼지면(지게차 직무 아님) 내린 채로.
+- **주의**: 알바 프리팹의 지게차 모델 `Forklift/Forklift`는 회전 (0,180,0) · z 14.85, 팔레트 · `ForkliftAnchor` z 0.8 (운전석에 알바가 앉게, M36-2).
 - **연결**: `SiteExpansion.BuyForklift`(구역을 놓아야, `구역` 탭 '지게차' 줄), `StaffService.IsRoleOpen(Forklift)` = 1대 이상 · `HasFreeForklift`(고용 · 끌어서 배치 막기, `HireBlock.NoForklift`).
 
 #### RestArea
@@ -1624,7 +1642,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `unlockLevel`이 2 이상이고 레벨이 모자라면 `CanProgress`가 false이고 **자식(책상 모델 전부)을 숨긴다**. 레벨이 되면 보이게 하고 `FacilityPop`으로 올라온다.
 
-- **방 구성** (M30-2): 사장실 = 컴퓨터 + 확장 저금통(`PiggyBankView`, 장 확장 발판이 그 앞), 사무실 = 컴퓨터 + 꾸미기(`Decor`), 인사 담당실 = 클립보드 책상 + `StaffSpawnPoint`(새 알바가 여기서 나옴). 세 프리팹은 `Module_Office` 복사본에서 필요 없는 것을 지운 것.
+- **방 구성** (M30-2): 사장실 = 컴퓨터 + 확장 저금통(`PiggyBankView`, 장 확장 발판이 그 앞), 사무실 = 컴퓨터 + 꾸미기(`Decor`), 인사 담당실 = 클립보드 책상 + `StaffSpawnPoint`(새 알바가 여기서 나옴). 세 프리팹은 `Module_Office` 복사본에서 필요 없는 것을 지운 것. **벽** (M36-2 D1, 2026-12-02 확인용): 세 프리팹 자식 `Walls` = 모서리 `Wall_curve_S` 4 · 변 `Wall_S`(1.5m, 길이 맞춰 줄임) · 앞(−z) 가운데 `Wall_door`, M_Prop. 외형만(충돌 · 이동 막기 없음).
 
 - **주의**: 사무실 모듈 프리팹 안에 있으므로 팝업을 직접 참조하지 않고 `Instance`로 찾는다. 클래스 이름은 옛 계약 PC 그대로. `StandardModules`(Rebuild Standard Modules)는 아직 책상 1개만 만든다 — 프리팹은 손으로 고친 것.
 
