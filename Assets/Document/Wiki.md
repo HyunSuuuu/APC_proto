@@ -881,7 +881,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 존과 상호작용하는 주체 (플레이어, 알바). [3.1](#31-한-프레임의-상호작용)의 흐름을 실행한다.
 
-- **동작**: 멈춤은 **위치 변화**로 판단하므로 조이스틱이든 네비메시든 같은 규칙이 적용된다. `IsStill`(이번 프레임 멈춤), `IsReady`(대기 시간 이상 멈춤), `ReadyProgress`(0~1, 바닥 색 표시용). 상호작용 조건이 깨지면 `TransferTimer`를 간격만큼 채워 둬서, 다시 시작할 때 첫 1개는 바로 옮긴다.
+- **동작**: 멈춤은 **위치 변화**로 판단하므로 조이스틱이든 네비메시든 같은 규칙이 적용된다. `IsStill`(이번 프레임 멈춤), `IsReady`(대기 시간 이상 멈춤), `ReadyProgress`(0~1, 바닥 색 표시용). 상호작용 조건이 깨지면 `TransferTimer`를 간격만큼 채워 둬서, 다시 시작할 때 첫 1개는 바로 옮긴다. 지금 존 = `InteractionZone.FindAt`, 단 알바(`RestrictToTarget`)는 `Target`이 그 자리를 덮으면 `Target` 먼저 (2026-12-02 — 존이 겹친 곳의 작업 자리에서 이웃 선반 존에 잡혀 영영 못 내려놓았음).
 
 - **연결**: `CarryStack` 참조 필요. `Interactor.All`로 모든 interactor를 셀 수 있다.
 
@@ -930,6 +930,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 화물을 간격마다 1개씩 옮기는 존. **내려놓기가 집기보다 우선**이다.
 
 - **하위 클래스가 정하는 것**: `CanReceive`(받을 수 있나) / `Receive`(받아서 보관) / `TryGive`(줄 화물 꺼내기) / **`GiveOrigin`(주는 화물의 출처 — 작업 고정 확인용, 주는 존은 꼭 지정)**. 받기만 하는 존은 `TryGive`를, 주기만 하는 존은 `CanReceive`를 덮어쓰지 않으면 된다.
+
+- **되돌려놓기 핑퐁 막기** (2026-12-02): `TryTransfer` — 이 칸에서 집은 뒤(`Interactor.PickedHere`)에는 `GiveOrigin` 상자를 다시 내려놓지 않고, 되돌려 놓은 뒤(`ReturnedHere`)에는 다시 집지 않는다. 두 표시는 `Interactor.SetZone`에서 다른 칸으로 옮길 때 지운다. 되돌려 받는 조건은 `StorageZone` · `ShelfZone.CanReceive`(플레이어만, `Cargo.TakenFrom`이 그 팔레트 · 선반).
 
 - **플레이어 규칙**: 내려놓기 · 집기 전에 `Interactor.CanTransfer`(전환 쿨타임), 집기 전에 `Interactor.CanPickOrigin(GiveOrigin)`(작업 고정)을 확인한다. 쓰레기는 Origin `Trash`라 작업 고정으로 상자와 섞이지 않는다.
 
@@ -1113,6 +1115,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다.
 
+- **2026-12-02 (플레이 버그 2차)**: `FindForShelves` — 최근 것부터 찾되 **착지한 상자**(`Time.time >= LandedAt`)를 먼저, 날아오는 상자는 쌓인 상자가 없을 때만. `TakeForShelves`가 `Cargo.TakenFrom = this`, `CanTakeBack(상자)` = 자리 있음 + 여기서 집었음 + 출처가 집을 때 그대로 (플레이어 되돌려놓기, `StorageZone.CanReceive`).
+
 - **M25-1 (2026-11-29)**: `RevealUnsorted(정확도)` · `RevealOne(상자, 정확도)` — 진짜 색을 뽑은 뒤 `MisscanColor`가 (100 − 정확도)% 확률로 빈자리 있는 다른 색으로 바꾸고 `RevealAs`가 `Cargo.Reveal(보이는 색, …, 진짜 색)`. 빈자리 계산은 보이는 색 기준(실제로 그 분류대 · 선반에 감).
 
 - **M24-3 (2026-11-28)**: `Loading`(8) = 상차 구역 중간 공간. 받기 = Origin Shelf, 주기 = `LoadingAllowance`(정차 트럭 남은 수 − 들고 가는 `CargoOrigin.Loading`), 꺼낸 상자 출처 `Loading`. `CountInLoading` · `LoadingRoom`은 주문 수요 · 보관 알바 판단용.
@@ -1205,11 +1209,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: **선반 오브젝트 하나의 보관함** (M31-2, 2026-11-30 — 랙 1개 = 선반 1개. 옛 M20-2: 구역 하나에 랙 4개 통합). 바로 아래 자식 선반 모델(`ShelfModel`)에 실제 상자가 올라가고 수량(`3/6`)이 뜬다. 둘레(사방) `ShelfZone`으로 넣고 꺼낸다. `ShelfSlot.footprintHalf` = 몸체 반 크기(3 × 2칸 → 1.5 · 1, M32-3).
 
-- **동작**: `Setup(item, capacity)`(`BaseCapacity` 기억, 모델마다 아이콘 색), `Stage`(선반마다 강화 단계, 1부터), `CapacityAt(stage)` = 기본 + `shelfStageStepPerModel`(2) × 모델 수 × (단계 − 1) → 선반 6 · 8 · 10 / 보라 랙 4 · 6 · 8, `SetCapacity(value)`, 사라지면(`OnDestroy`) `Warehouse.Unregister`, `ClearCargo()`(올라간 상자 모두 `Release`, 오브젝트 배치에서 빼고 [적용] M31-5), `Store`, `TakeOne`(마지막에 넣은 상자), `HasSpace` · `FreeSpace` · `ModelCount`. 검수 (M25): `CountUninspected` · `CountReady`(검수 끝 · 이 색) · `CountMisplaced` · `MisplacedItem`, `InspectNext`(먼저 넣은 것부터), `TakeReady`(상차용) · `TakeMisplaced(진짜 색)`. 칸 순서 = **모델을 돌아가며 하나씩**(빈 선반에 하나씩 채워짐).
+- **동작**: `boxScale`(0.8 `임시`, 2026-12-02) — `Store`할 때 상자를 이 배율로 줄이고 꺼낼 때(`Remove`) 1로 되돌린다(남은 상자는 당겨지며 크기 트윈이 끊겨 다시 맞춤). `Setup(item, capacity)`(`BaseCapacity` 기억, 모델마다 아이콘 색), `Stage`(선반마다 강화 단계, 1부터), `CapacityAt(stage)` = 기본 + `shelfStageStepPerModel`(2) × 모델 수 × (단계 − 1) → 선반 6 · 8 · 10 / 보라 랙 4 · 6 · 8, `SetCapacity(value)`, 사라지면(`OnDestroy`) `Warehouse.Unregister`, `ClearCargo()`(올라간 상자 모두 `Release`, 오브젝트 배치에서 빼고 [적용] M31-5), `Store`, `TakeOne`(마지막에 넣은 상자), `HasSpace` · `FreeSpace` · `ModelCount`. 검수 (M25): `CountUninspected` · `CountReady`(검수 끝 · 이 색) · `CountMisplaced` · `MisplacedItem`, `InspectNext`(먼저 넣은 것부터), `TakeReady`(상차용) · `TakeMisplaced(진짜 색)`. 칸 순서 = **모델을 돌아가며 하나씩**(빈 선반에 하나씩 채워짐).
 
 - **연결**: 선반 오브젝트 프리팹 `Assets/Prefabs/Objects/Shelf_Brown · Green · Blue · Purple`(뿌리 = ShelfSlot + Shelf, 자식 = 모델 `Shelf_A`(보라는 `PalletRack`) z +0.5 · `Boxes` · `CountLabel` · `Zone` 2.6 × 1.0m z −1.0) — 3 × 3칸, 앞(−z) 1줄이 작업 자리 (`ObjectCatalog` Shelf*의 `prefab`). 보관 모듈 = `Module_Storage`(빈 칸) 하나 — 시작 보관 구역 `Store1`도 같음, 갈색 선반 4개는 새 게임 보관함(`ObjectDefinition.startCount`)에서 직접 놓음 (M33-3, `Module_Storage_Start` 삭제). `Warehouse.SetupShelf`가 품목 · 용량을 넣는다. 옛 `Module_ShelfArea_A~E`는 레이아웃에서 빠짐(파일만 남음).
 
-- **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게).
+- **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게). `boxRoot`(`Boxes`)는 Shelf 로컬 **원점**이어야 한다 — 네 프리팹 모두 z −0.5여서 앞줄 상자가 선반 앞면 밖으로 0.27m 튀어나왔음 (2026-12-02 고침).
 
 
 
@@ -1358,6 +1362,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/TruckPickupZone.cs](../Scripts/Logistics/TruckPickupZone.cs)
 
+- **바뀜** (2026-12-02 2차): `DumpBoxes` — 하차 팔레트에 자리가 있으면 바로 쏟는다(1차의 `waitEmpty` 삭제). 방금 쏟은 상자가 먼저 집히던 문제는 `SharedStorage.FindForShelves`가 착지한 상자 먼저 고르는 것으로 막음.
 - **역할**: 주차한 트럭 뒷문 앞의 집기 존. `bay.DockedTruck`에서 화물을 꺼낸다. 트럭이 없거나 이동 중이면 아무것도 안 준다. `Bay` 프로퍼티로 베이를 노출한다 (알바가 예약할 트럭을 찾음). `HasCargoFor`(알바 판단용)는 트럭의 `Available > 0`이고 `Room > 0`일 때만 참이다. 둘 다 집는 알바의 자기 트럭 예약(`Interactor.Reserved(this, null)`)을 더해 본다(2026-11-26, `TryGive`의 `Room`도).
 
 - **M24-1 (2026-11-28)**: 일반 · 색 트럭은 정차하면 `DumpBoxes`가 `LogisticsConfig.truckDumpInterval`마다 하차 팔레트에 1개씩 쌓는다(팔레트가 차면 멈춤). `HasCargoFor` · `TryGive`는 D(가구) 트럭 + 지게차 알바만 — 플레이어 · 하차 알바는 트럭에서 꺼내지 않는다. 아래 꺼내기 설명은 옛 내용.
@@ -1513,6 +1518,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 
+- **2026-12-02 퇴근 멈춤**: 퇴근 · 해고(`OffDuty` · `Fired`)인데 든 화물을 받을 곳이 `StrandedGiveUp`(5초 `임시`) 넘게 없으면(`Stranded`) 화물을 `Release`하고 `Leave` — 옛: `Hold`로 그 자리에서 영영 대기. 출근 · 퇴근이 바뀌면 타이머 초기화.
+- **2026-12-02 갇힌 알바**: 퇴근 이동(`Moving` + `leaving`) 중 `pathFailed` · 내비 밖(`!OnNav`) · `LeaveGiveUp`(30초 `임시`, `Leave`에서 `leaveStartedAt`) 넘으면 도착한 것으로 치고 그 자리에서 사라짐 — 옛: 길 없음 → `Hold` → 다시 `Leave` 무한 반복.
 - **M31-5 (2026-11-30)**: `Replan()` = 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단(오브젝트 배치 [적용] 뒤). 쉬는 중 · 퇴근 중 · 끄는 중이면 안 함.
 - **M31-8 (2026-11-30) 지게차**: 할 곳 = 보라 분류대(`StorageZone` Sorted, D 품목) · D 선반(`ShelfZone`, 상차 수요), 놓을 곳 = D 선반 · 상차 트럭(`TruckLoadZone`). 분류대 예약 = `PlanForShelves(..., large: true)`. 옛 D 트럭(`TruckPickupZone`) → 랙은 할 곳에서 뺌.
 
@@ -1675,6 +1682,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Orders/OrderService.cs](../Scripts/Orders/OrderService.cs)
 
 - **역할**: 상차 트럭 주문 (M13-4, GDD 8.1 · 8.2). 주문서 큐 · 생성 간격은 없다. 씬에 하나 (`Site/Logistics`).
+- **바뀜** (2026-12-02): `Free(item, total)` — 튜토리얼 첫 주문만 `ShelfFree`(선반 여유), 그 밖에는 선반 재고와 상관없이 `Warehouse.HasShelf`인 색이면 주문 수량 전부 → 상차 칸이 비면 바로 트럭이 온다.
 
 - **동작**:
 
@@ -1835,7 +1843,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
 
-- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleAlong`, fbx는 로컬 z가 위). **바뀜** (2026-12-01, 사용자): 낮은 벽 = 지금 열린 구역의 남 · 동쪽 바깥 벽 전부(`IsFrontSide`, 단계와 상관없음) — 옛 `IsFrontEdge`(더 나가면 잠긴 부지 칸이 없을 때만)는 1단계부터 캐릭터를 가렸다. 창문(`window_outside`, 8m)은 높은 벽에만 — 낮은 벽 쪽 사무실은 `wall_outside_S` 조각. **바뀜** (2026-12-02, 사용자 — 벽 경계 빛 샘): ① 모든 조각 밑면을 바닥 타일 윗면(−0.4) 아래 `FloorTop` −0.42까지 늘림(`SinkBelowFloor`, 윗면 높이 그대로) — 밑면 y 0이 바닥보다 떠서 그 틈으로 건너편 바닥 가장자리가 보였다(밤 = 안 빛이 밖으로, 아침 · 파산 = 바깥 빛이 안으로) ② 창문 몸통 두께 0.6 → 벽 0.7m(× `WallDepth / WindowDepth`) + 중심을 벽 선에(`WindowInset` 1.8mm) — 벽 조각 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다.
+- **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleAlong`, fbx는 로컬 z가 위). **바뀜** (2026-12-01, 사용자): 낮은 벽 = 지금 열린 구역의 남 · 동쪽 바깥 벽 전부(`IsFrontSide`, 단계와 상관없음) — 옛 `IsFrontEdge`(더 나가면 잠긴 부지 칸이 없을 때만)는 1단계부터 캐릭터를 가렸다. 창문(`window_outside`, 8m)은 높은 벽에만 — 낮은 벽 쪽 사무실은 `wall_outside_S` 조각. **바뀜** (2026-12-02, 사용자 — 벽 경계 빛 샘): ① 모든 조각 밑면을 바닥 타일 윗면(−0.4) 아래 `FloorTop` −0.42까지 늘림(`SinkBelowFloor`, 윗면 높이 그대로) — 밑면 y 0이 바닥보다 떠서 그 틈으로 건너편 바닥 가장자리가 보였다(밤 = 안 빛이 밖으로, 아침 · 파산 = 바깥 빛이 안으로) ② 창문 몸통 두께 0.6 → 벽 0.7m(× `WallDepth / WindowDepth`) + 중심을 벽 선에(`WindowInset` 1.8mm) — 벽 조각 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. **바뀜** (2026-12-02 2차): 기둥(`pillar_s` · `pillar_L`)만 가로 · 세로 × `PillarGrow` 1.01 `임시` — 사장실 벽(두께 0.6) 늘림 조각 끝면이 기둥 면과 같은 평면이라 z-fighting.
 
 - **동작**: `Start`와 `SiteGrid.OnUnlocked` · `OnMoved`(하차장 이동 · 회전, M20-3)마다 `Walls` 자식을 지우고 다시 세운다 → 해금되면 칸 사이 벽이 사라지고 새 테두리에 생긴다. 하차 · 상차장 모듈(`InboundBay` · `OutboundBay`)의 주차장 쪽(모듈 로컬 −x) 변은 비운다.
 
@@ -1888,7 +1896,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 모듈 바닥 타일 데이터 (M14-2): 2m 칸마다 타일 fbx + 회전. 모듈 루트에 붙는다. 실행 중엔 `Awake`에서 `FloorArt` 타일 그림자(Cast Shadows)만 끈다 — 평평해서 안 보이는데 그림자 패스 드로우만 수천 개라서 (2026-11-24).
 
 - **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다.
-- **주의** (2026-12-02, 사용자): 모듈 프리팹 24개(배경 포함) `FloorArt` 로컬 y = **−0.1** (타일 윗면 −0.4) — 바닥에 닿은 오브젝트 밑면과 겹쳐 깜빡이던 Z-fighting. `ModuleFloorEditor.Rebuild`도 새 `FloorArt`를 −0.1에 만든다.
+- **주의** (2026-12-02, 사용자): 모듈 프리팹 24개(배경 포함) `FloorArt` 로컬 y = `ModuleFloorEditor.ArtY`(**−0.02**) · 가장 많은 타일 윗면 = FloorArt 로컬 0 → 바닥 윗면 −0.02(도로 연석 +0.04). **바뀜**: 옛 −0.1 + 타일 두께 상수 오류(0.6, 실제 0.3)로 윗면이 −0.4라 오브젝트가 떠 보였음. `Rebuild`가 깔고 나서 `LevelMostCommonTop`으로 윗면을 맞춘다(사무실 `Floor`는 0.2m라 바닥면 기준이면 0.1 낮았음). `SiteWalls.FloorTop` · `OfficeWalls.FloorY` = −0.04.
 
   - 재배치(M12-2, GDD 4.4): `ApplyArrangement(모듈 → 칸)` — 보관 · 반품 · 빈 공간 모듈의 자리 맞바꿈이라 열린 칸은 그대로. 모듈 **통째로** 옮기므로 선반 · 상자 · 작업 지점이 같이 간다. 옮긴 모듈은 팝 연출, `OnMoved`(네비메시 · 알바 · 발판이 구독).
 
@@ -2883,6 +2891,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Editor/OfficeWalls.cs](../Scripts/Editor/OfficeWalls.cs)
 
+- **바뀜** (2026-12-02): `FloorY` −0.4 → −0.04(바닥 윗면 −0.02 아래), 늘림 조각 `cap_*` 끝을 바깥 벽 속으로 `CapSink` 0.1m — 끝면이 바깥 벽 안쪽 면과 같은 평면이라 z-fighting.
 - **역할**: 메뉴 `APC/Setup/Office Walls (벽 비교)` — 사무실 방 3 프리팹(`Module_BossRoom` OPS · `Module_Office` DEV · `Module_HrRoom` HR)의 `Walls`를 비우고 다시 세운다 (M36-2 D2).
 
 - **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각을 길이에 맞게 늘여 이음 → 앞(−z) 가운데 `Wall_door` → 문 위 `RoomLabel`(BuildKit.BillboardLabel) · 바닥 `RoomFloorLabel`. 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — Wall_L 방만 이름 `wall_`(컷아웃 대상 + `SiteWalls.MarkOfficeWalls`가 가리면 통째로 숨김, 플레이어보다 북 · 서쪽 것은 뺌. 한 조각이라도 가리면 그 방 벽 전부 숨김 — **지금은 꺼 둠**: KeepLayerBit만 켜 안 뚫고 안 숨김, 2026-12-02), 나머지 `OfficeWall_`. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
@@ -2905,7 +2914,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Editor/ApcTestTool.cs](../Scripts/Editor/ApcTestTool.cs)
 
 - **역할**: 메뉴 `APC > APC_Test Tool` — 팔레트 셰이딩 버퍼를 한 번에 만들고 원본과 비교한다.
-- **동작**: 대상 = 재질이 전부 `Art/Model/Prop/Color_Pallet.png`를 쓰는 렌더러. 팔레트 PNG에서 칸 안쪽 색 900개를 모으고, 삼각형마다 회전한 면 법선으로 화면 면을 고른다(`Face`: 윗면 · 왼쪽 · 오른쪽, 아랫면은 오른쪽) → 원래 UV 칸마다 면별 칸 3개(`Palette.Tones`: 팔레트 32px 격자에서 원래 칸과 바로 붙은 8칸 중, 세 칸이 서로도 붙고 늘 다르게)로 UV0를 옮긴다(칸 중앙). 꼭짓점을 공유한 삼각형에서 UV가 섞여도 이웃 칸 사이라 중간 색 줄이 안 생긴다. 꼭짓점을 나눌 수 없어 붙은 면들이 다른 칸을 원하면(충돌) 넓이 합이 큰 칸. [전체 적용] = 버퍼 + 비교 씬, [게임 프리팹에 적용] = 원본 프리팹 재질 · `PaletteShade`.
+- **동작**: 대상 = 재질이 전부 `Art/Model/Prop/Color_Pallet.png`를 쓰는 렌더러. 팔레트 PNG에서 칸 안쪽 색 900개를 모으고, 삼각형마다 회전한 면 법선으로 화면 면을 고른다(`Face`: 윗면 · 왼쪽 · 오른쪽, 아랫면은 오른쪽) → 원래 UV 칸마다 면별 칸 3개(`Palette.Tones`: 팔레트 32px 격자에서 원래 칸과 바로 붙은 8칸 중, 세 칸이 서로도 붙고 늘 다르게)로 UV0를 옮긴다(칸 중앙). 꼭짓점을 공유한 삼각형에서 UV가 섞여도 이웃 칸 사이라 중간 색 줄이 안 생긴다. 충돌(꼭짓점을 공유한 면들이 다른 칸을 원함)이 있는 렌더러는 **삼각형마다 꼭짓점을 나눈 사본**(`Flatten` → 버퍼 에셋 안 `{프리팹}_{i}_Flat`)으로 굽고 그 프리팹 `MeshFilter`를 사본으로 바꾼다(2026-12-02 — 저금통이 삼각형 가운데서 색이 바뀌었음). 다시 굽을 때 이미 사본이면 그대로 쓴다. [전체 적용] = 버퍼 + 비교 씬, [게임 프리팹에 적용] = 원본 프리팹 재질 · `PaletteShade`.
 - **주의**: 둥근 모델(`RoundModels` — 나무 3종 · 화분)은 제외, 둥근 오브젝트를 새로 넣으면 목록에 더한다. 버퍼 에셋 대표 객체는 빈 메시(다시 쓰면 대표를 잃음), 같은 이름 하위 에셋을 다시 써서 참조가 유지된다. 비교 씬은 다시 만들 수 있다. 빛 값 `임시`.
 
 #### AndroidBuilds (2026-11-27)

@@ -102,7 +102,7 @@ namespace APC.Logistics
 
         float nextBoxDump;
 
-        /// <summary>일반 트럭 상자를 하차 팔레트에 하나씩 쏟는다 (M24-1). 팔레트가 차면 멈췄다가 자리가 나면 이어서.</summary>
+        /// <summary>일반 트럭 상자를 하차 팔레트에 하나씩 쏟는다 (M24-1). 팔레트가 차면 멈췄다가 자리가 나면 이어서 (집을 때는 쌓인 상자 먼저 — SharedStorage.FindForShelves).</summary>
         void DumpBoxes(InboundTruck truck)
         {
             var storage = bay.Storage;

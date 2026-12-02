@@ -150,6 +150,7 @@ namespace APC.Staff
         {
             if (Fired || off == OffDuty) return;
             OffDuty = off;
+            strandedSince = -1f;
             if (off)
             {
                 stress = 0f; // 퇴근하면 스트레스 0 (M27)
@@ -471,7 +472,9 @@ namespace APC.Staff
                     TickRest(deltaTime);
                     break;
                 case Phase.Moving when leaving:
-                    if (!Arrived()) break;
+                    // 출구까지 길이 없거나(벽에 갇힘) 너무 오래 걸리면 그 자리에서 사라진다 — 길 없음 → Hold → 다시 Leave를 끝없이 돌았다 (2026-12-02)
+                    var giveUp = pathFailed || !OnNav || Time.time - leaveStartedAt > LeaveGiveUp;
+                    if (!giveUp && !Arrived()) break;
                     if (Fired) Destroy(gameObject);
                     else
                     {
@@ -539,7 +542,18 @@ namespace APC.Staff
             if (stack.Count.CurrentValue > 0)
             {
                 // 배달할 곳이 없으면 그 자리에서 기다린다
-                if (Find(drop: true, out var dropZone)) Go(dropZone, drop: true);
+                if (Find(drop: true, out var dropZone))
+                {
+                    strandedSince = -1f;
+                    Go(dropZone, drop: true);
+                }
+                else if ((Fired || OffDuty) && Stranded())
+                {
+                    // 퇴근 · 해고인데 받아 줄 곳이 없으면 버리고 간다 — 기다리기만 해서 퇴근을 못 했다 (2026-12-02)
+                    Cargo cargo;
+                    while ((cargo = stack.TakeTopMatching(_ => true)) != null) cargo.Release();
+                    Leave();
+                }
                 else
                 {
                     Hold();
@@ -562,6 +576,17 @@ namespace APC.Staff
             }
             Park();
         }
+
+        float strandedSince = -1f;
+
+        /// <summary>배달할 곳을 못 찾은 지 `StrandedGiveUp`초가 지났나 (퇴근 · 해고 알바만 씀).</summary>
+        bool Stranded()
+        {
+            if (strandedSince < 0f) strandedSince = Time.time;
+            return Time.time - strandedSince >= StrandedGiveUp;
+        }
+
+        const float StrandedGiveUp = 5f; // `임시`
 
         /// <summary>할 일이 없을 때 다음 판단을 `idleThinkMultiplier`배 뒤로 (2026-11-26). 대기 알바가 0.25초마다 존 전체를 훑던 것.</summary>
         void IdleBackoff() => thinkTimer = ThinkInterval * rules.IdleThinkMultiplier * (0.75f + 0.5f * Random.value); // 흩어서 위상이 묶이지 않게
@@ -1050,10 +1075,14 @@ namespace APC.Staff
         void ScatterNextThink() => thinkTimer = Random.value * ThinkInterval * 0.5f;
 
         /// <summary>해고 후 빈손: 생성 지점(사무실 PC 앞)으로 걸어가 사라진다.</summary>
+        float leaveStartedAt;
+        const float LeaveGiveUp = 30f; // `임시`
+
         void Leave()
         {
             ReleaseAll();
             leaving = true;
+            leaveStartedAt = Time.time;
             var spawn = StaffSpawnPoint.Current;
             SetPath(spawn != null ? spawn.transform.position : transform.position);
             State = Phase.Moving;

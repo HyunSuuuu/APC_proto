@@ -128,6 +128,9 @@ namespace APC.Logistics
             };
         }
 
+        /// <summary>여기서 꺼낸 상자를 그대로 되돌려 놓을 수 있는가 (플레이어만 — StorageZone, 2026-12-02).</summary>
+        public bool CanTakeBack(Cargo cargo) => pile.Count < capacity && ReferenceEquals(cargo.TakenFrom, this) && cargo.Origin == OriginOnTake(cargo);
+
         /// <summary>벨트 End: 받는 종류이고, 이 더미로 벨트에서 오는 수를 빼도 자리가 남음.</summary>
         public bool Wants(Cargo cargo)
             => CanAccept(cargo) && capacity - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true) > 0;
@@ -184,7 +187,7 @@ namespace APC.Logistics
 
         /// <summary>
         /// 선반에 빈자리가 남은 품목만 꺼낸다 (선반 빈자리 − 이미 들고 가는 수, GDD 7.2 확정 규칙).
-        /// 최근에 들어온 것부터 찾는다. 없으면 null.
+        /// 최근에 들어온 것부터 찾는다 (착지한 것 먼저). 없으면 null.
         /// </summary>
         /// <param name="who">집는 사람 — 그 사람이 at 존에 잡아 둔 예약은 빼지 않는다 (2026-11-26). 벨트 · 플레이어 확인은 null.</param>
         public Cargo TakeForShelves(APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null)
@@ -194,6 +197,7 @@ namespace APC.Logistics
 
             var cargo = pile.RemoveAt(i);
             cargo.Origin = OriginOnTake(cargo);
+            cargo.TakenFrom = this;
             count.Value = pile.Count;
             return cargo;
         }
@@ -230,13 +234,16 @@ namespace APC.Logistics
         int FindForShelves(APC.Interaction.Interactor who, APC.Interaction.InteractionZone at)
         {
             FillSkip(who, at);
+            var flying = -1; // 아직 날아오는 중인 상자는 쌓인 상자가 없을 때만 — 하차 트럭이 방금 쏟은 상자가 먼저 집혔다 (2026-12-02)
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var candidate = pile.Items[i];
                 if (candidate.State == CargoState.Normal && !candidate.Unsorted && SkipPlanned(candidate.Item)) continue;
-                if (CanGive(candidate, who, at)) return i;
+                if (!CanGive(candidate, who, at)) continue;
+                if (Time.time >= candidate.LandedAt) return i;
+                if (flying < 0) flying = i;
             }
-            return -1;
+            return flying;
         }
 
         /// <summary>분류 알바가 이 더미에서 집을 상자를 예약한다 (출발할 때, 품목별).</summary>

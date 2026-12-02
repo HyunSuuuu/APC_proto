@@ -211,7 +211,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7012391195388908421}
-  m_Mesh: {fileID: -1382604927782733974, guid: 7ddc6c25da45fbf4f8d8980c2eb6bf70, type: 3}
+  m_Mesh: {fileID: 2289887512058699538, guid: 3efff02f53ea3c2458a8b274b6727672, type: 2}
 --- !u!23 &1764316373966289489
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -371,6 +371,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 101e53b58edec234e81550f8cf62f46f, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -3035551133310250922, guid: 3efff02f53ea3c2458a8b274b6727672, type: 2}
     - target: {fileID: 919132149155446097, guid: 101e53b58edec234e81550f8cf62f46f, type: 3}
       propertyPath: m_Name
       value: Documents
@@ -608,6 +612,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 20a7815acc541eb40a5d5acc80cce6c3, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 3569858396214808716, guid: 3efff02f53ea3c2458a8b274b6727672, type: 2}
     - target: {fileID: 919132149155446097, guid: 20a7815acc541eb40a5d5acc80cce6c3, type: 3}
       propertyPath: m_Name
       value: Computer

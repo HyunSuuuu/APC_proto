@@ -98,7 +98,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6819795492207940327}
-  m_Mesh: {fileID: 870556930181619739, guid: 20a7815acc541eb40a5d5acc80cce6c3, type: 3}
+  m_Mesh: {fileID: 169059700236365814, guid: 8bc4ad78732981342a27eb34723ea135, type: 2}
 --- !u!23 &2404794044467446333
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -298,6 +298,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 7ddc6c25da45fbf4f8d8980c2eb6bf70, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 3635679967015807037, guid: 8bc4ad78732981342a27eb34723ea135, type: 2}
     - target: {fileID: 919132149155446097, guid: 7ddc6c25da45fbf4f8d8980c2eb6bf70, type: 3}
       propertyPath: m_Name
       value: Offiice_Chair
