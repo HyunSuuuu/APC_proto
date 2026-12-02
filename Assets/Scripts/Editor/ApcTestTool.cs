@@ -191,8 +191,11 @@ namespace APC.EditorTools
         static void WriteStream(Mesh stream, Vector2[] uvs)
         {
             stream.Clear();
-            stream.SetVertexBufferParams(uvs.Length, new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2));
-            stream.SetVertexBufferData(uvs, 0, 0, uvs.Length);
+            // Float16 = 꼭짓점당 4바이트 (Float32의 절반). 칸 중앙 점(칸 ≈ 0.035)이라 half 오차(1 근처 ≈ 0.0005)는 칸을 벗어나지 않는다
+            var half = new ushort[uvs.Length * 2];
+            for (var i = 0; i < uvs.Length; i++) { half[i * 2] = Mathf.FloatToHalf(uvs[i].x); half[i * 2 + 1] = Mathf.FloatToHalf(uvs[i].y); }
+            stream.SetVertexBufferParams(uvs.Length, new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 2));
+            stream.SetVertexBufferData(half, 0, 0, half.Length);
         }
 
         /// <summary>프리팹 하나의 버퍼 에셋 (이름이 같은 하위 에셋은 다시 씀 → 참조 유지).</summary>
@@ -252,7 +255,7 @@ namespace APC.EditorTools
                 var result = new Result();
                 var uvs = targets.Select(i => Shade(renderers[i], prefab.transform, palette, ref result)).ToList();
                 jobs.Add((prefab, targets, SaveStreams(prefab.name, uvs)));
-                table.AppendLine($"{prefab.name} | {targets.Length} | {result.vertices} | {result.conflicts} ({100f * result.conflicts / result.vertices:0}%) | {result.vertices * 8 * 4 / 1024f:0.0}");
+                table.AppendLine($"{prefab.name} | {targets.Length} | {result.vertices} | {result.conflicts} ({100f * result.conflicts / result.vertices:0}%) | {result.vertices * 4 * 4 / 1024f:0.0}");
                 total.vertices += result.vertices;
                 total.conflicts += result.conflicts;
             }
@@ -265,7 +268,7 @@ namespace APC.EditorTools
             AssetDatabase.SaveAssets();
 
             var head = $"{(applyToPrefabs ? "게임 프리팹에 적용" : "전체 적용")}: {jobs.Count}종 · {watch.ElapsedMilliseconds}ms · 팔레트 칸 {palette.colors.Length}개 · " +
-                       $"제외(둥근 모델) {string.Join(", ", excluded)} · 꼭짓점 {total.vertices} · 충돌 {total.conflicts} ({100f * total.conflicts / Mathf.Max(1, total.vertices):0.0}%) · 버퍼 합계 {total.vertices * 8 * 4 / 1024f:0} KB";
+                       $"제외(둥근 모델) {string.Join(", ", excluded)} · 꼭짓점 {total.vertices} · 충돌 {total.conflicts} ({100f * total.conflicts / Mathf.Max(1, total.vertices):0.0}%) · 버퍼 합계 {total.vertices * 4 * 4 / 1024f:0} KB";
             Debug.Log($"[APC_Test Tool] {head}\n{table}");
             return head + "\n\n" + table;
         }
