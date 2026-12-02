@@ -204,11 +204,11 @@ namespace APC.UI
                 v.closedMessageLabel.text = $"알바 {result.WorkerCount}명이 <color=#C86D44>{elapsedText}</color> 동안\n일한 정산서가 도착했어요";
 
             if (v.elapsedHeaderLabel != null) v.elapsedHeaderLabel.text = $"{elapsedText} 근무 완료";
-            if (v.netAmountLabel != null) v.netAmountLabel.text = $"+₩{result.Net:N0}";
+            if (v.netAmountLabel != null) v.netAmountLabel.text = $"{result.Net:N0}₩";
             if (v.grossTitleLabel != null) v.grossTitleLabel.text = $"알바 {result.WorkerCount}명 수익";
-            if (v.grossValueLabel != null) v.grossValueLabel.text = $"+₩{result.Gross:N0}";
-            if (v.wageValueLabel != null) v.wageValueLabel.text = $"-₩{result.Wages:N0}";
-            if (v.utilityValueLabel != null) v.utilityValueLabel.text = $"-₩{result.Utility:N0}";
+            if (v.grossValueLabel != null) v.grossValueLabel.text = $"+{result.Gross:N0}₩";
+            if (v.wageValueLabel != null) v.wageValueLabel.text = $"-{result.Wages:N0}₩";
+            if (v.utilityValueLabel != null) v.utilityValueLabel.text = $"-{result.Utility:N0}₩";
             if (v.progressTextLabel != null) v.progressTextLabel.text = $"{countedText} / {maxHours:0.#}시간";
 
             if (v.progressFillBar != null)
