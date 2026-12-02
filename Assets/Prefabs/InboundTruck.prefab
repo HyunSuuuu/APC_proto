@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7565463887285974328}
   - component: {fileID: 4984602761534617846}
+  - component: {fileID: 4497490400663230256}
   m_Layer: 0
   m_Name: InboundTruck
   m_TagString: Untagged
@@ -49,14 +50,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.InboundTruck
   cargoExit: {fileID: 7088879492084929821}
   countLabel: {fileID: 2741732886602937031}
-  modelRoot: {fileID: 2988362399079186803}
+  rig: {fileID: 4497490400663230256}
   goldModels:
   - {fileID: 919132149155446097, guid: 1e7a4219c55470a4791cb3f47489bdb1, type: 3}
   - {fileID: 919132149155446097, guid: 6fedb2b5b814be246b955d0fd0439ac0, type: 3}
   - {fileID: 919132149155446097, guid: 3379c7eb10ce94a43aaf6c97e73a0a9e, type: 3}
+--- !u!114 &4497490400663230256
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191193021462226154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84886941d6d17c847b2edc4cc3289575, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.TruckRig
+  modelRoot: {fileID: 2988362399079186803}
   modelMaterial: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
   modelScale: 0.85
   backZ: -2.2
+  doorAngle: 95
+  doorDuration: 0.5
+  wheelRadius: 0.35
 --- !u!1 &1395120144994365089
 GameObject:
   m_ObjectHideFlags: 0

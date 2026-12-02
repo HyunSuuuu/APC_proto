@@ -16,6 +16,7 @@ namespace APC.Logistics
     {
         [SerializeField, Tooltip("상자가 들어가는 위치 (뒷문)")] Transform cargoEntry;
         [SerializeField] TMP_Text orderLabel;
+        [SerializeField, Tooltip("모델 갈아 끼우기 · 문 · 바퀴 (M36-2). 상차 트럭 = 무작위 색 × 트럭 단계")] TruckRig rig;
 
         readonly StringBuilder text = new();
         System.IDisposable orderSubscription; // 풀에서 다시 쓰므로 AddTo(this) 대신 직접 푼다
@@ -28,6 +29,8 @@ namespace APC.Logistics
             Order = order;
             orderSubscription = order.Changed.Subscribe(_ => Refresh());
             Refresh();
+            var gm = GameManager.Instance;
+            if (rig != null) rig.SetModel(gm.Database.GetRandomTruckModel(gm.Upgrades.TruckStep.CurrentValue)); // 무작위 색 (M36-2)
         }
 
         /// <summary>TruckPool에 돌려줄 때: 주문 구독 · 카드를 지운다.</summary>

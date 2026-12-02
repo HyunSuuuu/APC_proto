@@ -69,6 +69,13 @@ namespace APC.Logistics
                     .Append(t.DOLocalMove(parkPoint.localPosition, config.OutboundReverseDuration).SetEase(Ease.OutCubic))
                     .SetLink(truck.gameObject)
                     .WaitForCompletion();
+                // 주차 → 뒷문이 다 열린 뒤에 싣기 시작 (M36-2)
+                truck.TryGetComponent<TruckRig>(out var rig);
+                if (rig != null)
+                {
+                    rig.SetDoorsOpen(true);
+                    yield return new WaitUntil(() => rig.DoorsOpen);
+                }
                 DockedTruck = truck;
                 orders.MarkDocked(order);
 
@@ -80,6 +87,11 @@ namespace APC.Logistics
                 var reward = orders.Complete(order);
                 Economy.PartService.Instance?.CountShipment(order.LoadedCount, reward); // 영수증 집계
                 if (cashZone != null) cashZone.AddCash(reward);
+                if (rig != null) // 문을 닫고 나서 출발
+                {
+                    rig.SetDoorsOpen(false);
+                    yield return new WaitUntil(() => rig.DoorsClosed);
+                }
                 DOTween.Sequence()
                     .Append(t.DOLocalMove(spawnPoint.localPosition, config.OutboundLeaveDuration).SetEase(Ease.InCubic))
                     .Append(t.DOScale(0f, AppearDuration).SetEase(Ease.InBack))

@@ -24,6 +24,20 @@ namespace APC.Data
         [SerializeField, Tooltip("배치 화면 카메라 (M31-1). 비면 기본값")] PlacementCameraConfig placementCamera;
 
         public List<CompanyDefinition> Companies => companies; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지 (스캔 색 찾기, 2026-11-26)
+
+        /// <summary>색에 뜻이 없는 트럭(상차 · 일반 하차)의 모델: 회사 트럭 색(갈 · 초 · 파 · 보) 중 무작위, 그 단계 크기 (M36-2, 사용자 2026-12-02). 회사가 없으면 일반(갈색).</summary>
+        public UnityEngine.GameObject GetRandomTruckModel(int truckStep)
+        {
+            var n = 0;
+            foreach (var c in companies) if (c != null && c.GetTruckModel(truckStep) != null) n++;
+            var pick = UnityEngine.Random.Range(0, n);
+            foreach (var c in companies)
+            {
+                if (c == null || c.GetTruckModel(truckStep) == null) continue;
+                if (pick-- == 0) return c.GetTruckModel(truckStep);
+            }
+            return logistics.GetNormalTruckModel(truckStep);
+        }
         public LogisticsConfig Logistics => logistics;
         public GoldenTruckConfig GoldenTruck => GoldenTruckConfig.OrDefault(goldenTruck);
         public PlayerConfig Player => player;

@@ -1136,7 +1136,21 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 - [x] **M36-1 플레이어 SBS2 · 기본 알바 uniformT2** — `Model_temp` → `Model/Worker`로 옮기고 이름 정리(`player_SBS2_body/head`, `worker_uniformT2_body/head` .psd · .tga), `Model_temp` 폴더 삭제
   - 씬 Player의 `player_SBS` → `player_SBS2`, `StaffWorker.prefab` `Model/uniformT` → `worker_uniformT2`(`models[0]`), 위치 · 애니 컨트롤러 · 참조(3개) 그대로 옮김. 재질 `M_Char_player_SBS2_body/head` · `M_Char_worker_uniformT2_body/head`(APC/Toon, `.psd` — `.tga`는 색 없는 마스크). **바뀜**: 옛 `player` · `player_SBS` · `uniformT` fbx · 텍스처 · 재질 8개 삭제, `CharacterArt.Player` · `Workers[0]` 갱신. `GameVertical` · `TycoonTest` 씬의 플레이어 모델은 빠진 채 둠(안 쓰는 씬)
   - 테스트: Play — 플레이어 · 고용 알바 모델 텍스처 · 아바타 · 애니 정상(스크린샷), 에러 0. 사람 손 테스트 아직
-- [ ] **M36-2 Prop 새 모델 적용** — 지게차(포크 애니) · 트럭 3크기 × 5색(문 · 바퀴 애니) · 컨베이어 벨트(직선 3 · 곡선 4) · 벽 · 기둥 · 바닥. 계획만 세움, 아직 안 함
+- [ ] **M36-2 Prop 새 모델 적용** — 아래 순서로 (사용자 2026-12-02: 지게차 위치 → 트럭 문 애니까지가 이번 목표)
+  - [x] **A1 지게차 위치** — 새 `Forklift.fbx`는 서 있고 본체가 z≈15 · 포크가 −z. `StaffWorker.prefab` `Forklift/Forklift` = 회전 (0,180,0) · 위치 z 14.85(눕힌 270° 풂), 팔레트 · `ForkliftAnchor` z 1.25 → 0.8(운전석에 알바가 앉게). 주차 지게차는 새 `Prefabs/Objects/ForkliftModel.prefab`(같은 보정)을 `ForkliftYard.forkliftModel`에. 테스트: 지게차 알바 · 주차 2대 바닥에 섬, 에러 0
+  - [x] **A2 지게차 포크 올리기** — 새 `Staff/ForkliftLift`(StaffWorker `Forklift`에): 짐 있으면 포크 · 팔레트 · `ForkliftAnchor`를 0.28m(fbx 클립 포크 y 0.28 → 0.56) 0.3초에 올림, 비면 내림. Animator 없이 코드. **바뀜**: 중복 `Forklift_Fork.fbx` 삭제
+    - 테스트: 상자 1개 → 포크 0.28 → 0.56 · 팔레트 0.08 → 0.36, 빼면 원래대로, 에러 0
+  - [x] **B1 트럭 문 · 바퀴 (`TruckRig`)** — 색 트럭 15개는 부품 이름 번호가 금색 `*_Truck_Door_Wheel` 클립과 달라 클립 공용 불가 → 새 `Logistics/TruckRig`가 이름(`Left_Door` · `Right_Door` · `Wheel`)으로 찾아 코드로 돌림. 문 = 수직축 왼 +95° · 오른 −95° 0.5초 `임시`(클립 끝 90~100°), 바퀴 = 앞뒤 이동 거리 ÷ 반지름 0.35 로컬 x축(2m 넘는 순간이동은 무시). **바뀜**: 모델 갈아 끼우기(`SetModel`, 크기 0.85 · 뒷면 z −2.2)를 `InboundTruck`에서 `TruckRig`로 옮김 → **상차 트럭도 새 모델** = 일반(갈색) 트럭 × 트럭 단계 `임시` (주문에 여러 회사가 섞여 색을 못 정함, 옛 `Prop_old/Truck.fbx` 안 씀)
+  - [x] **B2 문 여닫는 때** — `InboundBay` · `OutboundBay`: 주차(`DockedTruck` = 트럭)하면 열고, 떠날 때(하차 끝 · 주문 완료) 닫으며 출발 `임시`
+    - 테스트: 하차 트럭 주차 → 문 열림(스크린샷), 비우니 문 닫고 떠나며 바퀴 굴림, 상차 트럭 갈색 대형 모델 · 문 열림(스크린샷), 에러 0. 상차 트럭이 실제 주문으로 오는 흐름은 사람 손 테스트 아직
+  - [x] **B4 트럭 색 무작위** (사용자 2026-12-02) — 색에 뜻이 없는 트럭 = **상차 트럭 · 일반 하차 트럭**은 회사 트럭 색(갈 · 초 · 파 · 보) 중 무작위, 트럭 단계 크기 (`GameDatabase.GetRandomTruckModel`). 회사 트럭은 상자 색, 황금은 금색 그대로 (GDD 7.1 확정)
+    - 테스트: 200번 뽑기 → 보 55 · 파 48 · 갈 50 · 초 47
+  - [x] **B5 문 → 쏟기 → 문 닫기 → 출발** (사용자 2026-12-02) — `InboundBay`: 주차 → 문 열기 → **다 열린 뒤** `DockedTruck`(쏟기 · 지게차 하차 시작) → 다 비면 문 닫기 → **다 닫힌 뒤** 출발. `OutboundBay`도 같은 순서(다 열린 뒤 싣기 · 다 닫힌 뒤 출발). 쏟는 속도 0.15초/개 그대로 (`TruckRig.DoorsOpen` · `DoorsClosed`) (GDD 7.1 · 7.6 확정)
+    - 테스트(하차): 42.45 주차 끝 · 문 열기 → 42.94 다 열림 → 43.01부터 0.17초마다 1개 → 44.52 다 쏟음 · 문 닫기 → 45.01 다 닫힘 → 출발 · 풀 반납, 에러 0
+  - [x] **D1 사무실 벽 · 문 (확인용)** (사용자 2026-12-02: 사무실에만) — `Module_Office` · `Module_HrRoom` · `Module_BossRoom`(12 × 12m) 자식 `Walls` 38조각: 모서리 `Wall_curve_S` 4개(회전 0 = +x+z), 변은 `Wall_S`(1.5m)를 길이 맞게 줄여 이음, 앞(−z) 가운데 `Wall_door`(2m · 높이 3.5m) 1개, 재질 M_Prop, 바닥 높이(로컬 y −0.4). 모듈을 돌리면 문도 같이 돔
+    - 확인: 스크린샷 — 둥근 모서리 · 앞벽 가운데 문. **외형만** — 벽에 충돌 · 이동 막기 없음(사람이 벽을 지나감), 문 벽이 벽보다 높음(3.5 vs 1.5)
+  - [ ] **C 컨베이어 벨트 모델** — 사용자 2026-12-02: I · L 모양, 양끝이 이어진 것 · 한쪽만 이어지고 반대쪽은 끝인 것 등 여러 벨트 모델이 **새로 나올 예정** → 모델 받은 뒤 구간마다 맞는 조각을 고르는 방식으로 적용
+  - [x] **B3 정리** — 갈색 중형: 옛 `Brown _Middle_Truck.fbx`(이름에 빈칸, 문 · 바퀴 없음) 참조 3곳(Company_A · LogisticsConfig · LogisticsConfig_Tycoon)을 새 `Brown_Middle_Truck`로 바꾸고 옛 파일 삭제. `*_Truck_Door_Wheel.fbx` 3개는 클립 참고용으로 남김
 - 테스트 결과: 아직
 
 ---
