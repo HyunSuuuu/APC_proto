@@ -257,12 +257,20 @@ namespace APC.UI
 
         enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object }
 
+        // 선택 탭 크기 = 펀치 시작 크기, 펀치 최대 크기 = 시작 × (1 + TabPunch)
+        const float ActiveTabScale = 1.03f;
+        const float TabPunch = 0.05f;
+
         void SelectTab(Tab tab, bool instant)
         {
             var index = (int)tab;
             if (index == current)
             {
-                Rect(tabs[index]).DOPunchScale(Vector3.one * 0.05f, 0.25f, 8).SetUpdate(true);
+                // 연타 시 펀치가 쌓여 커지지 않게: 이전 트윈 끝내고 시작 크기에서 다시 펀치
+                var rt = Rect(tabs[index]);
+                rt.DOKill(true);
+                rt.localScale = Vector3.one * ActiveTabScale;
+                rt.DOPunchScale(Vector3.one * ActiveTabScale * TabPunch, 0.25f, 8).SetUpdate(true);
                 return;
             }
             current = index;
@@ -302,7 +310,7 @@ namespace APC.UI
             rt.SetParent(active ? tabsFront : tabsBehind, true);
             var x = active ? tabX : tabX - 7f;
             var y = active ? portraitTabTuck : portraitTabTuck + 7f;
-            var scale = active ? 1.03f : 0.97f;
+            var scale = active ? ActiveTabScale : 0.97f;
             var bright = active ? 1.03f : 0.84f;
             var color = new Color(tabColors[i].r * bright, tabColors[i].g * bright, tabColors[i].b * bright, 1f);
             var image = tabs[i].image;
