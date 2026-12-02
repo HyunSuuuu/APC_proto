@@ -27,7 +27,7 @@ namespace APC.Logistics
         public bool StaffScanWanted => shelf.Item != null && !Large && shelf.CountUninspected > 0;
 
         /// <summary>한 선반에 여러 명이 같이 검수한다 → 독점하는 사람 없음.</summary>
-        public Interactor Scanner => null;
+        public bool HasScanRoom(Interactor who) => true;
 
         public override bool HasCargoFor(Interactor who)
         {
@@ -85,7 +85,8 @@ namespace APC.Logistics
             cargo = null;
             if (shelf.Item == null || !Warehouse.CanHandle(who, shelf.Item)) return false;
             var orders = OrderService.Instance;
-            var demand = orders != null && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item) > 0;
+            var demand = orders != null && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item)
+                - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Shelf) - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Loading) > 0; // 플레이어 손 상자도 수요를 채운 것 (2026-12-02)
             if (who.RestrictToTarget || !demand || shelf.CountReady == 0) // 운반 알바는 틀린 색부터, 플레이어는 상차할 것이 없을 때만 (M25-3)
             {
                 if (MovableMisplaced(who) is { } item)

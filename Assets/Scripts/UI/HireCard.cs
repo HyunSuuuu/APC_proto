@@ -55,7 +55,7 @@ namespace APC.UI
             else
             {
                 speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
-                carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개)</size>";
+                carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}"; // 작은 글씨(적재 개수) 없음 (M34)
                 if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
             }
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
@@ -100,6 +100,7 @@ namespace APC.UI
             StaffRole.Pick => "상차",
             StaffRole.Scan => "스캔",
             StaffRole.Inspect => "검수",
+            StaffRole.Idle => "대기",
             _ => "지게차",
         };
 
