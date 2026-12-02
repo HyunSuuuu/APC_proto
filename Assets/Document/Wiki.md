@@ -2135,6 +2135,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 부모 Filled Image의 `fillAmount`를 폭으로 바꿔 그리는 캡슐 막대 (2026-12-02). Filled는 스프라이트를 늘린 뒤 잘라 끝 반원이 찌그러지므로, 부모는 투명하게 두고 이 Sliced 캡슐의 폭을 바꾼다. 0보다 크면 폭 ≥ 높이.
 - **연결**: `LevelHud/XpBack/XpFill/Bar`. `XpFill`(투명, `LevelView`가 `fillAmount`를 트윈) → `source`, 자기 Image → `bar`. 스프라이트 `Resources/HUD_Capsule`(64×32, Sliced 좌우 16) — `XpBack` · `Bar` 모두 PPU 배율 = 32 ÷ 막대 높이(22 → 1.4545)라 끝이 높이를 지름으로 하는 반원.
+- **연결 (2)**: 플레이어 머리 위 게이지 `Player/…/HeadGauge/Fill/Bar` — `Fill`(투명, `HeadGaugeBar`가 `fillAmount`)이 `source`. `Back` 지름 18(PPU 배율 32 ÷ 18), `Bar` 지름 = 여백 뺀 높이 12(32 ÷ 12). Game 씬만.
 - **주의**: 막대 높이를 바꾸면 PPU 배율도 32 ÷ 새 높이로 맞춘다.
 
 - **M23-4 (2026-11-28)**: 진행 글자 = `₩누적/₩다음 단계`(XP 대신 번 돈).
