@@ -191,6 +191,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 | `Background Layout` (메뉴 `APC > Art`, 2026-11-19) | 배경 모듈(`SiteLayout.background`) 배치 창. 팔레트 = `Prefabs/Modules/Background`의 프리팹(상자 안 세로 목록 · 스크롤, [팔레트 높이]로 조절 — 많아져도 창이 안 커짐), 칸 격자 왼클릭 = 놓기(같은 프리팹이면 90° 돌리기) · 오른클릭 = 지우기, 회색 = 부지 6 × 4(못 놓음), [부지 바깥 칸 수] 1~10. [씬 미리보기]를 켜면 편집 중 씬에 배경이 깔린다(저장 안 됨, Play · 창 닫기 때 지움 — 실제 배경은 실행 때 `SiteBackground`). 바뀐 값은 SiteLayout 에셋에 저장(Undo 됨) |
 | `Add Module Floor` (메뉴 `APC > Art`, M14-2) | 모든 모듈 프리팹 루트에 `ModuleFloor`를 붙인다. 바닥은 **모듈 프리팹을 열고 루트를 골라 인스펙터에서 칠한다**: 팔레트(바닥 타일 fbx) 고르고 칸 격자 왼쪽 클릭 · 끌기 = 칠하기, 오른쪽 클릭 = 90° 회전, [붓으로 전체 채우기] · [같은 종류 무작위 섞기](이름 끝 숫자만 다른 타일) · [다시 깔기]. 타일은 `FloorArt` 아래 `M_Prop` 재질로 깔리고 바닥면 y = −0.6(보통 타일 윗면 = 0, 연석 타일은 0.12 솟음, 2026-11-17), 회색 `Floor` 렌더러는 꺼진다(충돌체 그대로) |
 | `Bake Icons` (메뉴 `APC > Objects`, M31-4, 2026-11-30) | `ObjectCatalog` 오브젝트 프리팹을 비스듬히 위에서 찍어 `Assets/Art/Icons/Objects/{id}.png`(256 스프라이트, 바탕 = 상점 카드 크림색)로 굽고 목록 `icon`에 넣는다. 오브젝트를 더하거나 모양을 바꾸면 다시 실행 |
+| `APC_Test Tool` (메뉴 `APC > APC_Test Tool`, 2026-12-02) | 팔레트 셰이딩 창. 빛 방향 · 밝은 면 / 어두운 면 배율을 정하고 [전체 적용] = `ObjectCatalog` 오브젝트마다 회전 4개 UV0 버퍼(`Art/PaletteShade/{프리팹}.asset`) + 비교 씬 `Lab/PaletteShade/PaletteShade_Compare.unity`(원본 게임 조명 · 0 · 90 · 180 · 270°), 결과 표(꼭짓점 · 충돌 · KB). [게임 프리팹에 적용] = 렌더러 재질 `M_PropUnlit` + `PaletteShade`. 라이트맵 · 새 텍스처 없음 |
 | `Delete Save` (메뉴 `APC > Save`, M31-9, 2026-11-30) | 게임 세이브 파일(`persistentDataPath/save.json`)을 지운다. 에디터 Play도 세이브를 이어 하므로 처음 상태로 시험할 때 쓴다 (Play 중엔 디버그 패널 `세이브 지우고 다시 시작`) |
 
 **새 모듈 추가 절차**
@@ -223,7 +224,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 - 외곽선 스텐실 그룹: 일반 1~126(16의 배수 피함), 관찰 255. 새 외곽선 재질(`APC/OutlineStencil` · `APC/Toon`)을 만들면 `APC/Art/Validate Outline Materials`를 실행한다 (관찰 그룹만 `OutlineOuter` 켬).
 - 캐릭터 툰은 손으로 쓴 HLSL `APC/Toon`(2026-11-24, Shader Graph에서 옮김 — 변형 17,492 → 9). 외곽선 3패스가 같은 셰이더에 있어 외곽선 슬롯을 따로 붙이지 않는다. 툰 그래프를 다시 만들지 않는다.
 - 렌더러: Mobile = Forward, PC = Forward+ (Deferred 아님).
-- 그림자 (2026-11-26): 메인 라이트 그림자는 **끈다**(`Mobile_RPAsset` · `PC_RPAsset` `Main Light > Cast Shadows` 끔). 캐릭터는 `Visuals/BlobShadow` 원형 그림자. 새 캐릭터 · 탈것은 `BlobShadow.Attach`로 붙인다. 정적 물체는 `Visuals/BakedShadows`가 부지가 바뀔 때만 실제 그림자를 한 번 구워 바닥에 깐다(2026-11-27) — 새 소품 · 벽은 `Cast Shadows`를 켜 두면 찍힌다(높이 0.15m 이상).
+- 그림자 (2026-11-26): 메인 라이트 그림자는 **끈다**(`Mobile_RPAsset` · `PC_RPAsset` `Main Light > Cast Shadows` 끔). 캐릭터는 `Visuals/BlobShadow` 원형 그림자. 새 캐릭터 · 탈것은 `BlobShadow.Attach`로 붙인다. 정적 물체는 `Visuals/BakedShadows`가 부지가 바뀔 때만 실제 그림자를 한 번 구워 바닥에 깐다(2026-11-27) — 새 소품 · 벽은 `Cast Shadows`를 켜 두면 찍힌다(높이 0.15m 이상). 벽(`SiteWalls`) 그림자는 공장 밖에만, 파산(불 꺼짐)이면 공장 안 그림자는 모두 안 그린다(2026-12-02).
 - 모듈 바닥 타일은 실행 중 `ModuleFloor.CombineTiles`가 머티리얼별 한 메시로 합친다 (2026-11-26, 배치 줄이기). **바닥 타일 fbx는 Import 설정 Read/Write를 켠다** — 꺼져 있으면 기기에서 합치지 못하고 타일마다 따로 그린다. 모듈은 재배치로 움직이므로 에디터 Static · 정적 배칭은 쓰지 않는다.
 - 전역 셰이더 색(`Shader.SetGlobalColor`)은 `color.linear`로 넘긴다 (Linear 색 공간). `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해 색이 밝고 흐려진다 (`SiteWalls.ApplyGradient`, 2026-11-24).
 - 흰 배경 이미지를 배경 따기 없이 겹칠 땐 곱하기 스프라이트 셰이더 `APC/SpriteMultiply`(`Shaders/SpriteMultiply.shader`, 재질 `M_SpriteMultiply`, `Blend DstColor Zero`)를 쓴다 — 흰색은 빠지고 회색 · 선만 남는다. **밝은 배경 위에서만** 의도대로 보이고, 뒤에 그린 것은 이미지 색만큼 어두워진다 (BrokeCash 유리 저금통, 2026-11-20). 예외: BrokeCash R&D의 `BrokeCashArt.SpriteMaterial`은 `Shader.Find("Sprites/Default")`(항상 포함되는 기본 셰이더).

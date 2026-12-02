@@ -46,6 +46,10 @@ namespace APC.Site
         static readonly int GradientEndId = Shader.PropertyToID("_WallGradientEnd");
 
         Transform root;
+
+        /// <summary>벽 조각을 담는 `Walls` (BakedShadows가 벽 그림자를 따로 찍는다). 다시 지으면 바뀐다.</summary>
+        public Transform Root => root;
+
         readonly Dictionary<Renderer, Fade> fades = new();
         readonly List<Renderer> stale = new();
         MaterialPropertyBlock block;

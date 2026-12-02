@@ -267,6 +267,7 @@ namespace APC.UI
             }
             Remember(selected);
             t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            Visuals.PaletteShade.Refresh(t);
             Hint("돌렸어요");
         }
 

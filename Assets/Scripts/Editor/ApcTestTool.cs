@@ -1,0 +1,339 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using APC.Data;
+using APC.Visuals;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace APC.EditorTools
+{
+    /// <summary>
+    /// APC_Test Tool (2026-12-02, LightBaking.md 11절) — 팔레트 셰이딩을 한 번에 만들고 비교한다. 메뉴 `APC > APC_Test Tool`.
+    /// 라이트맵 · 새 텍스처 없음: 면 방향 × 고정 가상 빛으로 밝기를 정하고, 원래 색 × 밝기에 가장 가까운 `Color_Pallet` 칸으로 UV0만 옮긴다.
+    /// 결과 = 오브젝트마다 UV0 전용 버퍼(회전 4개, `Art/PaletteShade/{프리팹}.asset`). 메시는 원본 fbx 그대로라 꼭짓점을 나눌 수 없다
+    /// → 붙은 면들이 다른 칸을 원하는 꼭짓점(충돌)은 넓이가 큰 쪽을 따르고 표에 센다.
+    /// [전체 적용] = 버퍼 + 비교 씬(원본 게임 조명 | 0 · 90 · 180 · 270°). 원본 프리팹은 [게임 프리팹에 적용]에서만 바뀐다.
+    /// </summary>
+    public sealed class ApcTestTool : EditorWindow
+    {
+        const string PalettePath = "Assets/Art/Model/Prop/Color_Pallet.png";
+        const string LitPath = "Assets/Art/Materials/M_Prop.mat";
+        const string UnlitPath = "Assets/Art/Materials/M_PropUnlit.mat";
+        const string StreamFolder = "Assets/Art/PaletteShade";
+        const string ScenePath = "Assets/Lab/PaletteShade/PaletteShade_Compare.unity";
+        const float Spacing = 4f;
+        // 둥근 모델 = 꼭짓점을 공유해 칸 사이 UV가 섞여 얼룩 (사용자 결정 2026-12-02) → 원래 재질 · 실시간 빛 그대로
+        // shortcut: 프리팹 이름 목록, 둥근 오브젝트가 늘면 여기에 더한다
+        static readonly HashSet<string> RoundModels = new() { "Decor_tree_s", "Decor_tree_L", "Decor_tree_plam", "Decor_Plant_Pot" };
+        static readonly Vector3 ScreenRight = new Vector3(1f, 0f, 1f).normalized;  // Game 카메라 yaw -45°에서 화면 오른쪽
+        static readonly Vector3 ScreenDown = new Vector3(1f, 0f, -1f).normalized;  // 화면 아래
+
+        [SerializeField] float lightPitch = 50f;   // Game 씬 해와 같게 `임시`
+        [SerializeField] float lightYaw = 330f;
+        [SerializeField] float bright = 1.15f;     // 빛을 정면으로 받는 면 배율 `임시`
+        [SerializeField] float dark = 0.65f;       // 빛을 등진 면 배율 `임시`
+        [SerializeField] string report = "";
+        Vector2 scroll;
+
+        [MenuItem("APC/APC_Test Tool")]
+        static void Open() => GetWindow<ApcTestTool>("APC_Test Tool");
+
+        void OnGUI()
+        {
+            EditorGUILayout.LabelField("팔레트 셰이딩 (UV 버퍼)", EditorStyles.boldLabel);
+            lightPitch = EditorGUILayout.Slider("빛 높이각", lightPitch, 10f, 90f);
+            lightYaw = EditorGUILayout.Slider("빛 방향", lightYaw, 0f, 360f);
+            bright = EditorGUILayout.Slider("밝은 면 배율", bright, 0.5f, 1.6f);
+            dark = EditorGUILayout.Slider("어두운 면 배율", dark, 0.2f, 1.2f);
+            EditorGUILayout.Space();
+            if (GUILayout.Button("전체 적용 (UV 버퍼 + 비교 씬)", GUILayout.Height(30))) report = Build(false);
+            if (GUILayout.Button("게임 프리팹에 적용")) report = Build(true);
+            scroll = EditorGUILayout.BeginScrollView(scroll);
+            EditorGUILayout.TextArea(report, GUILayout.ExpandHeight(true));
+            EditorGUILayout.EndScrollView();
+        }
+
+        // ───────── 팔레트 ─────────
+
+        sealed class Palette
+        {
+            public Color[] colors;  // sRGB
+            public Vector2[] uvs;   // 칸 안쪽 한 점
+            Color32[] pixels;
+            int width, height;
+
+            public static Palette Load()
+            {
+                var texture = new Texture2D(2, 2);
+                texture.LoadImage(File.ReadAllBytes(PalettePath)); // 원본 PNG 그대로 (임포터 Read/Write와 무관)
+                var p = new Palette { pixels = texture.GetPixels32(), width = texture.width, height = texture.height };
+                DestroyImmediate(texture);
+                var seen = new Dictionary<int, Vector2>();
+                const int r = 8; // 칸(약 36px) 안쪽 점만 — 경계 섞임 제외
+                for (var y = r; y < p.height - r; y += 2)
+                for (var x = r; x < p.width - r; x += 2)
+                {
+                    var c = p.pixels[y * p.width + x];
+                    var key = c.r << 16 | c.g << 8 | c.b;
+                    if (seen.ContainsKey(key)) continue;
+                    if (!Same(p.At(x - r, y - r), c) || !Same(p.At(x + r, y - r), c) || !Same(p.At(x - r, y + r), c) || !Same(p.At(x + r, y + r), c)) continue;
+                    seen[key] = new Vector2((x + 0.5f) / p.width, (y + 0.5f) / p.height);
+                }
+                p.uvs = seen.Values.ToArray();
+                p.colors = seen.Keys.Select(k => (Color)new Color32((byte)(k >> 16), (byte)(k >> 8), (byte)k, 255)).ToArray();
+                return p;
+            }
+
+            Color32 At(int x, int y) => pixels[Mathf.Clamp(y, 0, height - 1) * width + Mathf.Clamp(x, 0, width - 1)];
+            static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;
+
+            public Color Sample(Vector2 uv) => At(Mathf.FloorToInt(Mathf.Repeat(uv.x, 1f) * width), Mathf.FloorToInt(Mathf.Repeat(uv.y, 1f) * height));
+
+            /// <summary>sRGB 색에 가장 가까운 칸 (사람 눈 가중 거리).</summary>
+            public int Nearest(Color c)
+            {
+                var best = 0;
+                var bestD = float.MaxValue;
+                for (var i = 0; i < colors.Length; i++)
+                {
+                    var dr = colors[i].r - c.r; var dg = colors[i].g - c.g; var db = colors[i].b - c.b;
+                    var d = 2f * dr * dr + 4f * dg * dg + 3f * db * db;
+                    if (d < bestD) { bestD = d; best = i; }
+                }
+                return best;
+            }
+        }
+
+        // ───────── 굽기 (UV만) ─────────
+
+        struct Result { public int vertices, conflicts; }
+
+        /// <summary>렌더러 하나의 회전 4개 UV0. 꼭짓점마다 붙은 면들이 원하는 칸 중 넓이 합이 큰 것.</summary>
+        Vector2[][] Shade(MeshRenderer renderer, Transform root, Palette palette, ref Result result)
+        {
+            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
+            var vertices = mesh.vertices; // 에디터에선 Read/Write가 꺼진 fbx도 읽힌다
+            var sourceUV = mesh.uv;
+            var toRoot = root.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+            var positions = vertices.Select(v => toRoot.MultiplyPoint3x4(v)).ToArray();
+            var baseColor = sourceUV.Select(uv => palette.Sample(uv).linear).ToArray();
+            var light = -(Quaternion.Euler(lightPitch, lightYaw, 0f) * Vector3.forward);
+            var output = new Vector2[4][];
+            var conflicts = 0;
+            for (var rotation = 0; rotation < 4; rotation++)
+            {
+                var turn = Quaternion.Euler(0f, rotation * 90f, 0f);
+                var votes = new Dictionary<int, float>[vertices.Length];
+                for (var s = 0; s < mesh.subMeshCount; s++)
+                {
+                    var tris = mesh.GetTriangles(s);
+                    for (var t = 0; t < tris.Length; t += 3)
+                    {
+                        var cross = Vector3.Cross(positions[tris[t + 1]] - positions[tris[t]], positions[tris[t + 2]] - positions[tris[t]]);
+                        var area = cross.magnitude;
+                        if (area < 1e-9f) continue;
+                        var k = Mathf.Lerp(dark, bright, Mathf.Max(0f, Vector3.Dot(turn * (cross / area), light)));
+                        for (var j = 0; j < 3; j++)
+                        {
+                            var v = tris[t + j];
+                            var cell = palette.Nearest((baseColor[v] * k).gamma);
+                            votes[v] ??= new Dictionary<int, float>();
+                            votes[v].TryGetValue(cell, out var w);
+                            votes[v][cell] = w + area;
+                        }
+                    }
+                }
+                var uvs = new Vector2[vertices.Length];
+                var rotationConflicts = 0;
+                for (var v = 0; v < vertices.Length; v++)
+                {
+                    if (votes[v] == null) { uvs[v] = sourceUV[v]; continue; }
+                    if (votes[v].Count > 1) rotationConflicts++;
+                    uvs[v] = palette.uvs[votes[v].OrderByDescending(p => p.Value).First().Key];
+                }
+                conflicts = Mathf.Max(conflicts, rotationConflicts);
+                output[rotation] = uvs;
+            }
+            result.vertices += vertices.Length;
+            result.conflicts += conflicts;
+            return output;
+        }
+
+        /// <summary>UV0 하나만 든 메시 (위치 없음) — additionalVertexStreams 용.</summary>
+        static void WriteStream(Mesh stream, Vector2[] uvs)
+        {
+            stream.Clear();
+            stream.SetVertexBufferParams(uvs.Length, new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2));
+            stream.SetVertexBufferData(uvs, 0, 0, uvs.Length);
+        }
+
+        /// <summary>프리팹 하나의 버퍼 에셋 (이름이 같은 하위 에셋은 다시 씀 → 참조 유지).</summary>
+        static Mesh[] SaveStreams(string prefabName, List<Vector2[][]> perRenderer)
+        {
+            var path = $"{StreamFolder}/{prefabName}.asset";
+            // 대표 객체 = 빈 메시 (다시 쓰지 않음) — 대표를 Clear · 다시 쓰면 두 번째 실행부터 "Main Object could not be found"
+            if (AssetDatabase.LoadMainAssetAtPath(path) == null) AssetDatabase.CreateAsset(new Mesh { name = prefabName }, path);
+            var existing = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => !AssetDatabase.IsMainAsset(m)).ToDictionary(m => m.name);
+            var streams = new Mesh[perRenderer.Count * 4];
+            for (var i = 0; i < perRenderer.Count; i++)
+            for (var rotation = 0; rotation < 4; rotation++)
+            {
+                var name = $"{prefabName}_{i}_R{rotation}";
+                if (!existing.Remove(name, out var stream)) AssetDatabase.AddObjectToAsset(stream = new Mesh { name = name }, path);
+                WriteStream(stream, perRenderer[i][rotation]);
+                EditorUtility.SetDirty(stream);
+                streams[i * 4 + rotation] = stream;
+            }
+            foreach (var stale in existing.Values) DestroyImmediate(stale, true);
+            return streams;
+        }
+
+        static bool IsPalette(MeshRenderer r, Texture palette)
+        {
+            if (!r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null || filter.sharedMesh.vertexCount == 0) return false;
+            var materials = r.sharedMaterials;
+            return materials.Length > 0 && materials.All(m => m != null && m.GetTexturePropertyNameIDs().Any(id => m.GetTexture(id) == palette));
+        }
+
+        // ───────── 전체 적용 ─────────
+
+        string Build(bool applyToPrefabs)
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<ObjectCatalog>("Assets/Data/ObjectCatalog.asset");
+            var paletteTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(PalettePath);
+            var lit = AssetDatabase.LoadAssetAtPath<Material>(LitPath);
+            if (catalog == null || paletteTexture == null || lit == null) return "ObjectCatalog · Color_Pallet · M_Prop 중 없는 것이 있습니다.";
+            if (!applyToPrefabs && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return "취소";
+            EnsureFolder(StreamFolder);
+            EnsureFolder(Path.GetDirectoryName(ScenePath).Replace('\\', '/'));
+            var unlit = UnlitMaterial(paletteTexture);
+            var palette = Palette.Load();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            var table = new StringBuilder();
+            table.AppendLine("오브젝트 | 렌더러 | 꼭짓점 | 충돌 꼭짓점 | 버퍼 KB");
+            var total = new Result();
+            var excluded = new List<string>();
+            var jobs = new List<(GameObject prefab, int[] targets, Mesh[] streams)>();
+            foreach (var prefab in catalog.Objects.Select(d => d.prefab).Where(p => p != null).Distinct())
+            {
+                var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+                if (RoundModels.Contains(prefab.name)) { excluded.Add(prefab.name); continue; }
+                var targets = Enumerable.Range(0, renderers.Length).Where(i => IsPalette(renderers[i], paletteTexture)).ToArray();
+                if (targets.Length == 0) continue;
+                var result = new Result();
+                var uvs = targets.Select(i => Shade(renderers[i], prefab.transform, palette, ref result)).ToList();
+                jobs.Add((prefab, targets, SaveStreams(prefab.name, uvs)));
+                table.AppendLine($"{prefab.name} | {targets.Length} | {result.vertices} | {result.conflicts} ({100f * result.conflicts / result.vertices:0}%) | {result.vertices * 8 * 4 / 1024f:0.0}");
+                total.vertices += result.vertices;
+                total.conflicts += result.conflicts;
+            }
+            AssetDatabase.SaveAssets();
+
+            if (applyToPrefabs)
+                foreach (var job in jobs) ApplyToPrefab(job.prefab, job.targets, job.streams, unlit);
+            else
+                BuildScene(jobs, lit, unlit);
+            AssetDatabase.SaveAssets();
+
+            var head = $"{(applyToPrefabs ? "게임 프리팹에 적용" : "전체 적용")}: {jobs.Count}종 · {watch.ElapsedMilliseconds}ms · 팔레트 칸 {palette.colors.Length}개 · " +
+                       $"제외(둥근 모델) {string.Join(", ", excluded)} · 꼭짓점 {total.vertices} · 충돌 {total.conflicts} ({100f * total.conflicts / Mathf.Max(1, total.vertices):0.0}%) · 버퍼 합계 {total.vertices * 8 * 4 / 1024f:0} KB";
+            Debug.Log($"[APC_Test Tool] {head}\n{table}");
+            return head + "\n\n" + table;
+        }
+
+        static Material UnlitMaterial(Texture palette)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(UnlitPath);
+            if (material == null) AssetDatabase.CreateAsset(material = new Material(shader), UnlitPath);
+            material.shader = shader;
+            material.SetTexture("_BaseMap", palette);
+            material.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static void Shade(GameObject root, int[] targets, Mesh[] streams, Material unlit)
+        {
+            var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
+            var picked = targets.Select(i => renderers[i]).ToArray();
+            foreach (var r in picked) r.sharedMaterials = Enumerable.Repeat(unlit, r.sharedMaterials.Length).ToArray();
+            if (!root.TryGetComponent<PaletteShade>(out var shade)) shade = root.AddComponent<PaletteShade>();
+            shade.Set(picked, streams);
+        }
+
+        static void ApplyToPrefab(GameObject prefab, int[] targets, Mesh[] streams, Material unlit)
+        {
+            var path = AssetDatabase.GetAssetPath(prefab);
+            var contents = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                Shade(contents, targets, streams, unlit);
+                PrefabUtility.SaveAsPrefabAsset(contents, path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(contents); }
+        }
+
+        /// <summary>줄마다 한 오브젝트: 화면 왼쪽부터 원본(게임 조명) · 0 · 90 · 180 · 270°. 줄은 화면 아래로 (카메라 yaw -45° 기준).</summary>
+        void BuildScene(List<(GameObject prefab, int[] targets, Mesh[] streams)> jobs, Material lit, Material unlit)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var sun = new GameObject("Directional Light (게임 해)").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.5f;
+            sun.color = new Color(1f, 0.957f, 0.839f);
+            sun.transform.rotation = Quaternion.Euler(50f, 330f, 0f);
+            RenderSettings.sun = sun;
+
+            for (var row = 0; row < jobs.Count; row++)
+            {
+                var (prefab, targets, streams) = jobs[row];
+                var parent = new GameObject(prefab.name).transform;
+                parent.position = ScreenDown * (row * Spacing);
+                for (var column = 0; column < 5; column++)
+                {
+                    var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                    go.transform.SetPositionAndRotation(parent.position + ScreenRight * (column * Spacing), Quaternion.Euler(0f, column == 0 ? 0f : (column - 1) * 90f, 0f));
+                    go.name = column == 0 ? "원본" : $"R{(column - 1) * 90}";
+                    if (column == 0)
+                    {
+                        // 이미 게임 프리팹에 적용했어도 원본 = 실시간 빛 재질
+                        if (go.TryGetComponent<PaletteShade>(out var applied)) DestroyImmediate(applied);
+                        var renderers = go.GetComponentsInChildren<MeshRenderer>(true);
+                        foreach (var i in targets)
+                        {
+                            renderers[i].additionalVertexStreams = null;
+                            renderers[i].sharedMaterials = Enumerable.Repeat(lit, renderers[i].sharedMaterials.Length).ToArray();
+                        }
+                        continue;
+                    }
+                    Shade(go, targets, streams, unlit);
+                    go.GetComponent<PaletteShade>().Apply();
+                }
+            }
+
+            var cam = new GameObject("Main Camera").AddComponent<Camera>();
+            cam.tag = "MainCamera";
+            cam.orthographic = true;
+            cam.orthographicSize = 5f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.86f, 0.86f, 0.84f);
+            cam.transform.rotation = Quaternion.Euler(45f, -45f, 0f); // Game 카메라 (ControlsConfig)
+            cam.transform.position = ScreenRight * (2f * Spacing) + ScreenDown * (1f * Spacing) - cam.transform.forward * 40f; // 첫 세 줄 — 아래 줄은 카메라를 ScreenDown으로 옮겨 본다
+            EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+
+        static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            var parent = Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+        }
+    }
+}

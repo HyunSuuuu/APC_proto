@@ -86,3 +86,7 @@ crashlytics-build.properties
 /[Aa]ssets/Lab/LightBaking/LS_*
 /[Aa]ssets/Lab/LightBaking/Prefabs/_Bake_*
 /LightLabShots/
+
+
+# 팔레트 셰이딩 비교 씬 (APC > APC_Test Tool [전체 적용]이 다시 만듦)
+/Assets/Lab/PaletteShade/PaletteShade_Compare.unity*

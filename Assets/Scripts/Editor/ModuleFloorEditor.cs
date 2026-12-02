@@ -149,6 +149,7 @@ namespace APC.EditorTools
             art = new GameObject(ModuleFloor.ArtName).transform;
             Undo.RegisterCreatedObjectUndo(art.gameObject, "바닥 깔기");
             art.SetParent(floor.transform, false);
+            art.localPosition = new Vector3(0f, -0.1f, 0f); // 바닥에 닿은 오브젝트 밑면과 겹쳐 깜빡임(Z-fighting) — 0.1m 내림 (2026-12-02)
 
             var material = AssetDatabase.LoadAssetAtPath<Material>(PropMaterialPath);
             var grid = floor.GridSize;
