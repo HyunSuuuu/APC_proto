@@ -37,6 +37,9 @@ void WallCutoutClip(float4 positionCS)
         // 직교 카메라는 카메라 앞 방향, 원근은 카메라 → 대상 방향을 원기둥 축으로 쓴다
         float3 axis = ortho ? -UNITY_MATRIX_V[2].xyz : normalize(center.xyz - _WorldSpaceCameraPos);
         float3 offset = positionWS - center.xyz;
+        // 대상보다 x가 작거나 z가 큰 곳 = 북 · 서쪽 → 대상을 안 가리므로 안 뚫음. 기둥은 피벗으로 (2026-12-02 사용자)
+        float2 side = whole ? pivot - center.xz : offset.xz;
+        if (side.x < 0 || side.y > 0) continue;
         float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.

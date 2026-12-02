@@ -1644,7 +1644,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `unlockLevel`이 2 이상이고 레벨이 모자라면 `CanProgress`가 false이고 **자식(책상 모델 전부)을 숨긴다**. 레벨이 되면 보이게 하고 `FacilityPop`으로 올라온다.
 
-- **방 구성** (M30-2): 사장실 = 컴퓨터 + 확장 저금통(`PiggyBankView`, 장 확장 발판이 그 앞), 사무실 = 컴퓨터 + 꾸미기(`Decor`), 인사 담당실 = 클립보드 책상 + `StaffSpawnPoint`(새 알바가 여기서 나옴). 세 프리팹은 `Module_Office` 복사본에서 필요 없는 것을 지운 것. **벽** (M36-2 D1, 2026-12-02 확인용): 세 프리팹 자식 `Walls` = 모서리 `Wall_curve_S` 4 · 변 `Wall_S`(1.5m, 길이 맞춰 줄임) · 앞(−z) 가운데 `Wall_door`, M_Prop. 외형만(충돌 · 이동 막기 없음).
+- **방 구성** (M30-2): 사장실 = 컴퓨터 + 확장 저금통(`PiggyBankView`, 장 확장 발판이 그 앞), 사무실 = 컴퓨터 + 꾸미기(`Decor`), 인사 담당실 = 클립보드 책상 + `StaffSpawnPoint`(새 알바가 여기서 나옴). 세 프리팹은 `Module_Office` 복사본에서 필요 없는 것을 지운 것. **벽** (M36-2 D1, 2026-12-02 확인용): 세 프리팹 자식 `Walls` = 모서리 `Wall_curve_S` 4 · 변 `Wall_S`(1.5m, 길이 맞춰 줄임) · 앞(−z) 가운데 `Wall_door`, M_Prop. **바뀜** (D2): `OfficeWalls` 메뉴로 방마다 다른 벽(OPS = `Wall`, DEV = `Wall_S`, HR = `Wall_L` + 같은 크기 `_curve`), 문 뺀 조각에 `BoxCollider`(막힘), 문 위 방 이름 `RoomLabel`.
 
 - **주의**: 사무실 모듈 프리팹 안에 있으므로 팝업을 직접 참조하지 않고 `Instance`로 찾는다. 클래스 이름은 옛 계약 PC 그대로. `StandardModules`(Rebuild Standard Modules)는 아직 책상 1개만 만든다 — 프리팹은 손으로 고친 것.
 
@@ -1902,7 +1902,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
-- **M31-5 (2026-11-30)**: `MovePadToPiggy()` — 오브젝트 배치 [적용] 뒤 장 확장 발판을 저금통 앞(`padOffset`을 저금통 회전만큼 돌려)으로 다시 놓는다.
+- **M31-5 (2026-11-30)**: `MovePadToPiggy()` — 오브젝트 배치 [적용] 뒤 장 확장 발판을 저금통 앞(`padOffset`을 저금통 회전만큼 돌려)으로 다시 놓는다. **바뀜** (2026-12-02): 발판이 있는 동안 `Update`가 매 프레임 부름(저금통은 캐시) — 사장실 모듈 이동 · 회전 때 저금통이 `OnMoved`보다 늦게 자리 잡아 어긋났음. 처음 놓을 때(`SpawnPad`)도 같은 식 (옛: 회전 안 한 `padOffset`이라 회전 270 방에서 옆으로 감).
 - **구역 구매 (M28-2)**: `Catalog`(시작 세트 · 빈 공간이 아닌 배치 = PPT 레벨표 항목) · `Owns` · `Inventory()`(샀지만 안 놓은 것) · `Buy(id)`(레벨 · 한 번 · `TrySpend`) · `NotifyPlaced` · `OnShopChanged`. 산 상태는 이 컴포넌트의 `owned`(저장 없음).
 [Site/SiteExpansion.cs](../Scripts/Site/SiteExpansion.cs)
 
@@ -2372,6 +2372,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ModulePanel
 
+- **M36-2 D2 (2026-12-02)**: 사무실 방(`ContractPC`가 있는 모듈) 문 규칙 — `Fits`(하차 · 상차 = 트럭 쪽 바깥, 사무실 = 문 앞 칸 `DoorSide`가 열린 칸 · 다른 사무실 아님)를 [회전] · `TryFitPlacing` · `TryFitInbound`가 같이 씀. `BlockedDoor`가 [배치 적용] 전에 바뀐 방 · 바뀐 문 앞 칸만 다시 검사. 도면 문 쪽 하늘색 막대(`DoorBarColor`). 이어서 `EnclosedCell`(BFS)이 사무실 아닌 열린 칸이 한 덩어리인지 봄 — 아니면 작은 덩어리 칸을 빨갛게 하고 적용 막음 (전체 배치를 보므로 지금 배치가 이미 갇혀 있으면 고칠 때까지 적용 안 됨).
 - **M33-3 (2026-12-01)**: 보관 구역 칸 색 = `storageColor` 하나(갈색 `8C5C33`) — 옛 `StoreColor`는 id 다섯째 글자(회사 A~D)로 품목 띠 색을 골랐음.
 - **M28-2 (2026-11-29) — HUD 구역 배치 화면**: 칸 지도 = 마지막 장 부지(5 × 5) + **보관함 전환**(`stagedInventory`, 끌거나 골라 빈 공간에 놓으면 `placing` → [적용] 때 `SiteGrid.Place`). 아직 안 열린 칸 = `N장에 열림`. **모든 구역 이동**(사무실 칸 포함, `CanMove`), 하차 · 상차(`IsLot`)는 트럭 쪽이 **지금 열린 칸 밖**을 볼 때만(`TruckSideOutside`), 새 구역 방향 = 배치 회전부터 맞는 쪽(`TryFitNew`). 놓을 예정 칸은 옮길 수 없음(되돌리기). 칸 높이 최소 40(6줄). 장이 없는 씬은 옛 6 × 4 규칙.
 - **배치구역 UI 개편 (2026-12-01)**: 독립 보관함 패널을 없애고 그 공간만큼 도면을 확대(가로 2단 · 세로 스택). 도면 위 툴바에 [해금보기/전체보기](반대 상태만 표시, 열려있는 칸 바운딩 박스만 노출 · 잠김 칸 숨김), [-/+] 그리드 확대·축소(`0.6~2.0x`), ~~[보관함(N)/설명창] 토글~~ → **M33-4**: 토글 버튼 삭제, 그 자리는 평소엔 보관함 패널, 도면 칸을 고른 동안만 설명창(`inventoryOpen => selected == null`). 도면이 뷰포트보다 클 때는 상하좌우 화살표 버튼(`scrollLeft/Right/Up/Down`)과 빈 칸 드래그 스크롤을 함께 지원.
@@ -2589,7 +2590,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/WallCutout.cs](../Scripts/Visuals/WallCutout.cs)
 
-- **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (셰이더 `APC/WallCutout`, `Shaders/WallCutout.shader` · `.hlsl`, 재질 `M_WallCutout`). Game 씬 · ShaderTestScene의 Player에 붙음. 같은 셰이더의 `_WALL_GRADIENT` 키워드(forward 패스만, `M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션 — URP `LitPassFragment` 복사본이라 URP를 올리면 맞춰 볼 것. `M_Wall`은 Lit이 아니라 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02).
+- **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (셰이더 `APC/WallCutout`, `Shaders/WallCutout.shader` · `.hlsl`, 재질 `M_WallCutout`). Game 씬 · ShaderTestScene의 Player에 붙음. 같은 셰이더의 `_WALL_GRADIENT` 키워드(forward 패스만, `M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션 — URP `LitPassFragment` 복사본이라 URP를 올리면 맞춰 볼 것. `M_Wall`은 Lit이 아니라 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상보다 x가 작거나 z가 큰(북 · 서쪽) 픽셀을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02).
 
 - **동작**: 매 프레임 구멍 대상 배열 `_WallCutoutCenters`(최대 8 = `MaxTargets` = hlsl `WALL_CUTOUT_MAX`, [0] = 플레이어 발 + `height` · `radius`만 씀 — 트럭 대상 `WallCutoutTarget`은 2026-11-23 삭제) · `_WallCutoutCount`(= 1) · 디더 폭 · `depthBias`를 전역 셰이더 값으로 (2026-11-20 배열로 바뀜). 픽셀마다 대상 수만큼 반복해 가장 많이 버리는 값을 씀. 부지가 바뀔 때만(켜질 때 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경 = 공사 울타리, 2026-11-20 — 전에는 0.5초마다) 그 프레임 LateUpdate에서 씬 렌더러를 한 번 훑어, 이름이 `structurePrefixes`(wall_ · pillar_ · window_ · parking · tree_ 등)로 시작하는 렌더러(또는 부모)와 `extraWalls` 아래 렌더러의 URP Lit 재질을 사본 + 컷아웃 셰이더로 바꿈. 지워진 옛 벽 조각은 그때 목록에서 뺌. 끄면 되돌림.
 
@@ -2875,6 +2876,19 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 `Assets/Scripts/Editor/`는 빌드에 포함되지 않는다. 씬 · 프리팹 · 데이터를 **코드로 만들어** 같은 결과를 언제든 다시 얻을 수 있게 한다.
+
+
+
+#### OfficeWalls (2026-12-02)
+
+[Editor/OfficeWalls.cs](../Scripts/Editor/OfficeWalls.cs)
+
+- **역할**: 메뉴 `APC/Setup/Office Walls (벽 비교)` — 사무실 방 3 프리팹(`Module_BossRoom` OPS · `Module_Office` DEV · `Module_HrRoom` HR)의 `Walls`를 비우고 다시 세운다 (M36-2 D2).
+
+- **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각을 길이에 맞게 늘여 이음 → 앞(−z) 가운데 `Wall_door` → 문 위 `RoomLabel`(BuildKit.BillboardLabel) · 바닥 `RoomFloorLabel`. 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — Wall_L 방만 이름 `wall_`(컷아웃 대상 + `SiteWalls.MarkOfficeWalls`가 가리면 통째로 숨김, 플레이어보다 북 · 서쪽 것은 뺌. 한 조각이라도 가리면 그 방 벽 전부 숨김 — **지금은 꺼 둠**: KeepLayerBit만 켜 안 뚫고 안 숨김, 2026-12-02), 나머지 `OfficeWall_`. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
+- **연결**: `SiteWalls.ShowOfficeWalls`가 이름 꼬리(side_X · corner_XY · cap_X_Y)로 켜고 끔 — 이름 규칙을 바꾸면 둘 다 고칠 것.
+
+- **주의**: 방별 벽 세트는 `Rooms` 표. 모서리 조각은 축 기준 대칭이라고 가정(안쪽 끝 = 직선 시작).
 
 
 

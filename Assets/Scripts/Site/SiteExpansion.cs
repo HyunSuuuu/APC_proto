@@ -16,7 +16,7 @@ namespace APC.Site
     /// </summary>
     public sealed class SiteExpansion : MonoBehaviour
     {
-        [SerializeField, Tooltip("저금통 발판 위치: 사무실 저금통(PiggyBankView)에서 (m, 월드)")] Vector3 padOffset = new(0f, 0f, -2.2f);
+        [SerializeField, Tooltip("저금통 발판 위치: 사무실 저금통(PiggyBankView) 로컬 (m, −z = 앞)")] Vector3 padOffset = new(0f, 0f, -2.2f);
 
         public static SiteExpansion Instance { get; private set; }
 
@@ -164,24 +164,27 @@ namespace APC.Site
         void Update()
         {
             if (pad == null) return;
+            // 발판은 늘 저금통 앞에 고정 (2026-12-02 사용자) — 사장실 모듈을 옮기거나 돌리면 저금통이 OnMoved보다 늦게 자리 잡아 한 번 옮기기로는 어긋났다
+            MovePadToPiggy();
             var next = NextStage;
             var earned = GameManager.Instance.Level.TotalXp;
             pad.Retitle(EarnedReady ? $"{stage.Value + 1}장 확장" : $"{stage.Value + 1}장 확장\n<size=70%>누적 ₩{earned:N0} / ₩{next.earnedRequired:N0}</size>");
         }
 
+        Economy.PiggyBankView piggy;
+
         void SpawnPad()
         {
             if (IsMaxStage) return;
             var unlocker = GetComponent<SiteUnlocker>();
-            var piggy = FindFirstObjectByType<Economy.PiggyBankView>();
+            piggy = FindFirstObjectByType<Economy.PiggyBankView>();
             if (unlocker == null || unlocker.PadPrefab == null || piggy == null)
             {
                 Debug.LogWarning("[SiteExpansion] 발판 프리팹이나 사무실 저금통이 없어 장 확장 발판을 놓지 못했습니다.", this);
                 return;
             }
-            var position = piggy.transform.position + padOffset;
-            position.y = 0f;
-            pad = Instantiate(unlocker.PadPrefab, position, Quaternion.identity, transform);
+            pad = Instantiate(unlocker.PadPrefab, Vector3.zero, Quaternion.identity, transform);
+            MovePadToPiggy();
             pad.name = $"StagePad_{stage.Value + 1}";
             pad.Setup(null, $"{stage.Value + 1}장 확장", NextStage.cost);
             pad.FinishGate = () => EarnedReady;
@@ -192,7 +195,7 @@ namespace APC.Site
         /// <summary>확장 저금통을 옮긴 뒤 (오브젝트 배치 [적용], M31-5): 장 확장 발판을 저금통 앞으로 다시 놓는다.</summary>
         public void MovePadToPiggy()
         {
-            var piggy = FindFirstObjectByType<Economy.PiggyBankView>();
+            if (piggy == null) piggy = FindFirstObjectByType<Economy.PiggyBankView>();
             if (pad == null || piggy == null) return;
             var position = piggy.transform.position + piggy.transform.rotation * padOffset; // 저금통을 돌리면 발판도 그 앞으로
             position.y = 0f;
