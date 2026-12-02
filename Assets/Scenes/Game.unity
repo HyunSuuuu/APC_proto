@@ -3866,7 +3866,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -354}
+  m_AnchoredPosition: {x: 0, y: -441}
   m_SizeDelta: {x: -64, y: 90}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &70069237
@@ -5076,7 +5076,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -5089,7 +5089,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -5350,7 +5350,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -5363,7 +5363,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -9681,7 +9681,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &161981784
 RectTransform:
   m_ObjectHideFlags: 0
@@ -15711,7 +15711,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &279850592
 RectTransform:
   m_ObjectHideFlags: 0
@@ -16372,7 +16372,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 900, y: 640}
+  m_SizeDelta: {x: 985.676, y: 709.84}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &287721347
 MonoBehaviour:
@@ -41575,7 +41575,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &736995492
 RectTransform:
   m_ObjectHideFlags: 0
@@ -43179,9 +43179,9 @@ MonoBehaviour:
   m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_ReferenceResolution: {x: 1080, y: 2340}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 1
+  m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -45885,7 +45885,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -338}
+  m_AnchoredPosition: {x: 0, y: -401.99997}
   m_SizeDelta: {x: -64, y: 78}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &802531150
@@ -46275,7 +46275,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &807757486
 RectTransform:
   m_ObjectHideFlags: 0
@@ -49067,7 +49067,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -460}
+  m_AnchoredPosition: {x: 0, y: -547}
   m_SizeDelta: {x: -64, y: 90}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &861879576
@@ -53244,7 +53244,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -53257,7 +53257,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -54194,7 +54194,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &935531255
 RectTransform:
   m_ObjectHideFlags: 0
@@ -58886,7 +58886,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -248}
+  m_AnchoredPosition: {x: 0, y: -335}
   m_SizeDelta: {x: -64, y: 90}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1008476283
@@ -59928,7 +59928,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1019404336
 RectTransform:
   m_ObjectHideFlags: 0
@@ -60867,7 +60867,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -60880,7 +60880,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -63171,8 +63171,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -12}
-  m_SizeDelta: {x: 916, y: 656}
+  m_AnchoredPosition: {x: -0.00048828, y: 0.000039101}
+  m_SizeDelta: {x: 985.68, y: 709.84}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1086381870
 MonoBehaviour:
@@ -63575,8 +63575,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -12}
-  m_SizeDelta: {x: 836, y: 736}
+  m_AnchoredPosition: {x: -0.00083923, y: -38.693}
+  m_SizeDelta: {x: 982.89, y: 790.02}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1092995753
 MonoBehaviour:
@@ -68503,7 +68503,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1194876924
 RectTransform:
   m_ObjectHideFlags: 0
@@ -69579,7 +69579,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1210274381
 RectTransform:
   m_ObjectHideFlags: 0
@@ -69599,7 +69599,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -40, y: 50.4}
+  m_AnchoredPosition: {x: -40, y: 50.399902}
   m_SizeDelta: {x: 150, y: 150}
   m_Pivot: {x: 1, y: 0}
 --- !u!114 &1210274382
@@ -70557,8 +70557,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 820, y: 720}
+  m_AnchoredPosition: {x: 0, y: -36.850708}
+  m_SizeDelta: {x: 982.8875, y: 793.7014}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1223605008
 MonoBehaviour:
@@ -80040,7 +80040,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "1. \uC544\uB798 [\uACE0\uC6A9 \uC2B9\uC778 \uB3C4\uC7A5]\uC744 \uB04C\uC5B4
-    \uC6D0\uD558\uB294 \uD6C4\uBCF4 \uCE74\uB4DC\uC5D0 \uCC0D\uC73C\uBA74 \uACE0\uC6A9\uB429\uB2C8\uB2E4.\n2.
+    \uC6D0\uD558\uB294 \uD6C4\uBCF4 \uCE74\uB4DC\uC5D0 \uCC0D\uC73C\uBA74 \uACE0\uC6A9\uB429\uB2C8\uB2E4.\n\n2.
     \uACE0\uC6A9\uB41C \uC54C\uBC14\uB294 [\uC54C\uBC14 \uBA85\uBD80] \uBCF4\uAD00\uD568\uC73C\uB85C
     \uB4E4\uC5B4\uAC00\uBA70, \uC6D0\uD558\uB294 \uD30C\uD2B8\xB7\uC9C1\uBB34\uC5D0
     \uBC30\uCE58\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
@@ -82400,7 +82400,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -248}
+  m_AnchoredPosition: {x: 0, y: -312}
   m_SizeDelta: {x: -64, y: 78}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1418935107
@@ -84115,7 +84115,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -84128,7 +84128,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -85097,7 +85097,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_text: "1. \uC544\uB798 [\uACE0\uC6A9 \uC2B9\uC778 \uB3C4\uC7A5]\uC744 \uB04C\uC5B4
-    \uC6D0\uD558\uB294 \uD6C4\uBCF4 \uCE74\uB4DC\uC5D0 \uCC0D\uC73C\uBA74 \uACE0\uC6A9\uB429\uB2C8\uB2E4.\n2.
+    \uC6D0\uD558\uB294 \uD6C4\uBCF4 \uCE74\uB4DC\uC5D0 \uCC0D\uC73C\uBA74 \uACE0\uC6A9\uB429\uB2C8\uB2E4.\n\n2.
     \uACE0\uC6A9\uB41C \uC54C\uBC14\uB294 [\uC54C\uBC14 \uBA85\uBD80] \uBCF4\uAD00\uD568\uC73C\uB85C
     \uB4E4\uC5B4\uAC00\uBA70, \uC6D0\uD558\uB294 \uD30C\uD2B8\xB7\uC9C1\uBB34\uC5D0
     \uBC30\uCE58\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
@@ -85109,7 +85109,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -85122,7 +85122,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -94048,7 +94048,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -518}
+  m_AnchoredPosition: {x: 0, y: -582}
   m_SizeDelta: {x: -64, y: 78}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1603565217
@@ -95359,7 +95359,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -566}
+  m_AnchoredPosition: {x: 0, y: -653}
   m_SizeDelta: {x: -64, y: 90}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1635058612
@@ -116570,7 +116570,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1975537894
 RectTransform:
   m_ObjectHideFlags: 0
@@ -120347,7 +120347,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -428}
+  m_AnchoredPosition: {x: 0, y: -491.99997}
   m_SizeDelta: {x: -64, y: 78}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &2045579920
@@ -128638,7 +128638,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4279707965
   m_fontColor: {r: 0.24, g: 0.16, b: 0.09, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -128651,7 +128651,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
