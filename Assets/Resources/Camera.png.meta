@@ -126,23 +126,23 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Camera_0
+      name: Camera_6
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 2752
-        height: 1536
+        x: 668
+        y: 129
+        width: 1330
+        height: 1279
       alignment: 0
-      pivot: {x: 0, y: 0}
+      pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
       outline: []
       physicsShape: []
-      tessellationDetail: -1
+      tessellationDetail: 0
       bones: []
-      spriteID: b6c4ecd347049b210800000000000000
-      internalID: 1349180431371488363
+      spriteID: df4e4b9fc5646a3498ab0806845e0403
+      internalID: 1280201696
       vertices: []
       indices: 
       edges: []
@@ -151,7 +151,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 
+    spriteID: 61d463eefb5aa0345a3fd3247505a34e
     internalID: 0
     vertices: []
     indices: 
@@ -159,9 +159,32 @@ TextureImporter:
     weights: []
     secondaryTextures: []
     spriteCustomMetadata:
-      entries: []
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
     nameFileIdTable:
       Camera_0: 1349180431371488363
+      Camera_1: -1212192139
+      Camera_10: -821646978
+      Camera_11: -173801892
+      Camera_12: 309587250
+      Camera_13: 1973694669
+      Camera_14: 1379298815
+      Camera_15: 217402711
+      Camera_16: 753802144
+      Camera_17: 937945656
+      Camera_18: 1848528054
+      Camera_19: -1473942559
+      Camera_2: 1087160151
+      Camera_20: -41876585
+      Camera_21: 2045692997
+      Camera_3: -655591417
+      Camera_4: 385732111
+      Camera_5: 936907664
+      Camera_6: 1280201696
+      Camera_7: 783653374
+      Camera_8: -1705492353
+      Camera_9: -707779578
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
