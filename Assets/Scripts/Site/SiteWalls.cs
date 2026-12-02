@@ -234,6 +234,12 @@ namespace APC.Site
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
             if (prefab == lowWall || prefab == lowPillar) ScaleAlong(piece.transform, Vector3.up, lowHeightScale);
+            // 기둥 옆면(반 폭 0.6)이 바깥 벽까지 이은 사무실 벽(Wall 두께 0.6) 옆면과 같은 평면 → z-fighting. 가로 · 세로만 조금 키워 뗀다 (2026-12-02 사용자)
+            if (prefab == lowPillar || prefab == highPillar)
+            {
+                ScaleAlong(piece.transform, Vector3.right, PillarGrow);
+                ScaleAlong(piece.transform, Vector3.forward, PillarGrow);
+            }
             // 창문 몸통 두께 0.6m < 벽(wall_l) 0.7m → 벽 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. 두께를 벽에 맞춘다 (2026-12-02 사용자)
             if (prefab == windowPrefab)
             {
@@ -257,7 +263,8 @@ namespace APC.Site
 
         const float WallDepth = 0.7f, WindowDepth = 0.6f; // wall_l · window_outside 메시 두께 (MCP 측정 2026-12-02)
         const float WindowInset = 0.0018f; // 늘린 창문 몸통 중심이 벽 선보다 안쪽으로 1.8mm 치우침 → 바깥으로 옮기면 몸통 면 ±0.35 = 벽 (MCP 측정 2026-12-02)
-        const float FloorTop = -0.42f; // 바닥 타일 윗면 −0.4 (FloorArt −0.1, 2026-12-02) 조금 아래
+        const float PillarGrow = 1.01f; // 기둥 가로 · 세로 배율 (1.2m → 1.212m)
+        const float FloorTop = -0.04f; // 바닥 타일 윗면 −0.02 (ModuleFloorEditor.ArtY, 2026-12-02) 조금 아래
 
         /// <summary>
         /// 벽 · 창문 · 기둥 밑면(y 0)을 바닥 타일 윗면 아래까지 늘인다 (윗면 높이는 그대로).

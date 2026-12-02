@@ -128,6 +128,9 @@ namespace APC.Logistics
             };
         }
 
+        /// <summary>여기서 꺼낸 상자를 그대로 되돌려 놓을 수 있는가 (플레이어만 — StorageZone, 2026-12-02).</summary>
+        public bool CanTakeBack(Cargo cargo) => pile.Count < capacity && ReferenceEquals(cargo.TakenFrom, this) && cargo.Origin == OriginOnTake(cargo);
+
         /// <summary>벨트 End: 받는 종류이고, 이 더미로 벨트에서 오는 수를 빼도 자리가 남음.</summary>
         public bool Wants(Cargo cargo)
             => CanAccept(cargo) && capacity - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true) > 0;
@@ -172,7 +175,7 @@ namespace APC.Logistics
         public void Store(Cargo cargo)
         {
             // 스캔 작업대에 색이 정해진 상자가 오면(스캔 완료 · 벨트 스캔 구역) 그 색 분류대로 (M24-2). 분류대가 없으면 작업대에 남김
-            if (kind == StorageKind.Scan && !cargo.Unsorted && cargo.State == CargoState.Normal && SortedFor(cargo.Item) is { } sorted)
+            if (kind == StorageKind.Scan && !cargo.Unsorted && cargo.State == CargoState.Normal && SortedNear(cargo.Item) is { } sorted)
             {
                 sorted.pile.Add(cargo);
                 sorted.count.Value = sorted.pile.Count;
@@ -184,7 +187,7 @@ namespace APC.Logistics
 
         /// <summary>
         /// 선반에 빈자리가 남은 품목만 꺼낸다 (선반 빈자리 − 이미 들고 가는 수, GDD 7.2 확정 규칙).
-        /// 최근에 들어온 것부터 찾는다. 없으면 null.
+        /// 최근에 들어온 것부터 찾는다 (착지한 것 먼저). 없으면 null.
         /// </summary>
         /// <param name="who">집는 사람 — 그 사람이 at 존에 잡아 둔 예약은 빼지 않는다 (2026-11-26). 벨트 · 플레이어 확인은 null.</param>
         public Cargo TakeForShelves(APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null)
@@ -194,6 +197,7 @@ namespace APC.Logistics
 
             var cargo = pile.RemoveAt(i);
             cargo.Origin = OriginOnTake(cargo);
+            cargo.TakenFrom = this;
             count.Value = pile.Count;
             return cargo;
         }
@@ -230,13 +234,16 @@ namespace APC.Logistics
         int FindForShelves(APC.Interaction.Interactor who, APC.Interaction.InteractionZone at)
         {
             FillSkip(who, at);
+            var flying = -1; // 아직 날아오는 중인 상자는 쌓인 상자가 없을 때만 — 하차 트럭이 방금 쏟은 상자가 먼저 집혔다 (2026-12-02)
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var candidate = pile.Items[i];
                 if (candidate.State == CargoState.Normal && !candidate.Unsorted && SkipPlanned(candidate.Item)) continue;
-                if (CanGive(candidate, who, at)) return i;
+                if (!CanGive(candidate, who, at)) continue;
+                if (Time.time >= candidate.LandedAt) return i;
+                if (flying < 0) flying = i;
             }
-            return -1;
+            return flying;
         }
 
         /// <summary>분류 알바가 이 더미에서 집을 상자를 예약한다 (출발할 때, 품목별).</summary>
@@ -289,7 +296,7 @@ namespace APC.Logistics
         }
 
         /// <summary>스캔해서 색을 정할 수 있는가: 미분류가 있고, 남은 빈자리가 있는 보관 색이 하나라도 있다.</summary>
-        public bool CanScan => UnsortedCount > 0 && AnyScanRoom();
+        public bool CanScan => UnsortedCount > 0 && AnyScanRoom(this);
 
         /// <summary>스캔 결과로 나올 수 있는 색 = 선반이 놓인 색. D 가구는 `Warehouse.LargeOpen`일 때만 (M31-8 — 옛: D 제외, D 전용 트럭).</summary>
         static void CollectScanColors(List<CompanyDefinition> into)
@@ -307,13 +314,13 @@ namespace APC.Logistics
 
         static readonly List<CompanyDefinition> ScanColors = new();
 
-        /// <summary>남은 빈자리가 있는 보관 색이 하나라도 있나 (스캔 게이지가 찰 수 있나).</summary>
-        public static bool AnyScanRoom()
+        /// <summary>남은 빈자리가 있는 보관 색이 하나라도 있나 (스캔 게이지가 찰 수 있나). station = 그 작업대 (분류대는 같은 모듈 것만 셈).</summary>
+        public static bool AnyScanRoom(SharedStorage station = null)
         {
             CollectScanColors(ScanColors);
             foreach (var company in ScanColors)
             {
-                if (ScanRoom(company.Items[0]) > 0) return true;
+                if (ScanRoom(company.Items[0], station) > 0) return true;
             }
             return false;
         }
@@ -322,7 +329,8 @@ namespace APC.Logistics
         /// 그 색으로 더 스캔해 줄 수 있는 수 = 선반 빈자리 − 하차 칸 공간에 그 색으로 스캔돼 있는 상자 − 들고 가는 상자 (선반행 · 회차 되돌릴 상차용).
         /// 보관 알바 예약은 공간에 있는 상자를 예약한 것이라 따로 빼지 않는다 (두 번 빠지지 않게).
         /// </summary>
-        public static int ScanRoom(ItemDefinition item)
+        /// <param name="station">스캔하는 작업대 — 분류대 빈자리는 그 작업대 모듈 것만 (2026-12-02, 스캔 구역 2개). null = 모든 분류대.</param>
+        public static int ScanRoom(ItemDefinition item, SharedStorage station = null)
         {
             var warehouse = Warehouse.Instance;
             if (warehouse == null) return 0;
@@ -334,7 +342,7 @@ namespace APC.Logistics
             // 벨트 스캔 구역에서 색이 정해져 스캔 팔레트로 가는 중인 상자 (M20-5)
             var onBelt = ConveyorBelt.CountOnBelts(b => b.End is SharedStorage { kind: StorageKind.Scan }, c => !c.Unsorted && c.Item == item && c.State == CargoState.Normal);
             room -= onBelt;
-            return Mathf.Min(room, SortedFree(item) - onBelt); // 분류대 빈자리까지만 (M24-2)
+            return Mathf.Min(room, SortedFree(item, station) - onBelt); // 분류대 빈자리까지만 (M24-2)
         }
 
         /// <summary>
@@ -369,7 +377,7 @@ namespace APC.Logistics
             var config = GameManager.Instance.Database.Logistics;
             CollectScanColors(ScanColors);
             var room = new Dictionary<CompanyDefinition, int>();
-            foreach (var company in ScanColors) room[company] = ScanRoom(company.Items[0]);
+            foreach (var company in ScanColors) room[company] = ScanRoom(company.Items[0], this);
             var revealed = 0;
             foreach (var cargo in pile.Items)
             {
@@ -420,7 +428,7 @@ namespace APC.Logistics
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var cargo = pile.Items[i];
-                if (cargo.Unsorted || cargo.State != CargoState.Normal || SortedFor(cargo.Item) is not { } sorted) continue;
+                if (cargo.Unsorted || cargo.State != CargoState.Normal || SortedNear(cargo.Item) is not { } sorted) continue;
                 pile.RemoveAt(i);
                 sorted.pile.Add(cargo);
                 sorted.count.Value = sorted.pile.Count;
@@ -438,27 +446,51 @@ namespace APC.Logistics
             return false;
         }
 
-        /// <summary>그 색 분류대 (자리 있는 것 먼저). 없으면 null.</summary>
-        static SharedStorage SortedFor(ItemDefinition item)
+        /// <summary>놓인 모듈 (같은 스캔 구역끼리 묶기).</summary>
+        Site.SiteModule Module => GetComponentInParent<Site.SiteModule>();
+
+        /// <summary>그 분류대가 이 작업대 몫인가: 같은 모듈에 그 색 분류대가 있으면 그것만, 없으면 모든 모듈 것.</summary>
+        static bool Serves(SharedStorage sorted, ItemDefinition item, Site.SiteModule module, bool ownExists)
+            => sorted.kind == StorageKind.Sorted && sorted.item == item && (!ownExists || sorted.Module == module);
+
+        static bool HasOwnSorted(ItemDefinition item, Site.SiteModule module)
         {
+            if (module == null) return false;
+            foreach (var storage in Registered)
+            {
+                if (storage.kind == StorageKind.Sorted && storage.item == item && storage.Module == module) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 이 작업대에서 스캔한 그 색 상자를 보낼 분류대 (자리 있는 것 먼저). 없으면 null.
+        /// 같은 모듈 분류대 먼저 — 스캔 구역이 2개면 두 번째 작업대 상자가 첫 번째 구역 분류대로 갔다 (2026-12-02).
+        /// </summary>
+        SharedStorage SortedNear(ItemDefinition item)
+        {
+            var module = Module;
+            var own = HasOwnSorted(item, module);
             SharedStorage fallback = null;
             foreach (var storage in Registered)
             {
-                if (storage.kind != StorageKind.Sorted || storage.item != item) continue;
+                if (!Serves(storage, item, module, own)) continue;
                 if (storage.pile.Count < storage.capacity) return storage;
                 fallback ??= storage;
             }
             return fallback;
         }
 
-        /// <summary>그 색 분류대 빈자리 합. 분류대가 하나도 없으면 int.MaxValue (작업대에 남는다).</summary>
-        static int SortedFree(ItemDefinition item)
+        /// <summary>그 색 분류대 빈자리 합 (station이 있으면 그 작업대 몫만). 분류대가 하나도 없으면 int.MaxValue (작업대에 남는다).</summary>
+        static int SortedFree(ItemDefinition item, SharedStorage station)
         {
+            var module = station != null ? station.Module : null;
+            var own = HasOwnSorted(item, module);
             var free = 0;
             var any = false;
             foreach (var storage in Registered)
             {
-                if (storage.kind != StorageKind.Sorted || storage.item != item) continue;
+                if (!Serves(storage, item, module, own)) continue;
                 any = true;
                 free += storage.capacity - storage.pile.Count;
             }

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using APC.Core;
 using APC.Data;
 using APC.Site;
@@ -165,6 +167,8 @@ namespace APC.Debugging
             DrawOfflineCheats();
             DrawStaffCheats();
             DrawUnlock(gm);
+            Header("Final");
+            if (GUILayout.Button("Final form (all max)", buttonStyle)) StartCoroutine(FinalForm(gm));
         }
 
         /// <summary>디버그: 진행은 그대로 두는 확인 · 측정 도구.</summary>
@@ -387,6 +391,96 @@ namespace APC.Debugging
             GUI.enabled = next != null;
             if (GUILayout.Button(next != null ? $"Unlock {next} (Lv.{nextLevel})" : "All unlocked", buttonStyle)) grid.Unlock(next);
             GUI.enabled = true;
+        }
+
+        /// <summary>
+        /// [최종 형태] (치트, 2026-12-03): 최대 레벨 · 플레이어 업그레이드 최대 → 장마다 제 칸(SiteLayout 행 · 열)이 빈 구역부터 짓고 넓히기를 마지막 장까지
+        /// (넓힐 때 가장자리 하차 · 상차가 밀려나 다음 구역 자리가 빈다) → 남은 구역은 가까운 빈 칸 → 기능 오브젝트(선반 · 분류 팔레트 · 스캔 작업대 · 휴게)를
+        /// 최대 개수까지 동선 검사하며 놓기(ObjectPlacer.DebugFill) → 지게차 최대 → 알바 파트마다 40명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로 (지게차 값은 넣고 뺌).
+        /// </summary>
+        IEnumerator FinalForm(GameManager gm)
+        {
+            var level = gm.Level;
+            while (level.Level.CurrentValue < gm.Database.Levels.Count) level.LevelUpNow();
+            var player = gm.Database.Player;
+            gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.TruckSteps.Length);
+
+            var grid = SiteGrid.Instance;
+            var expansion = SiteExpansion.Instance;
+            if (grid == null || expansion == null) yield break;
+            var zones = new List<SiteLayout.ModulePlacement>(expansion.Catalog);
+            zones.Sort((a, b) => a.unlockLevel.CompareTo(b.unlockLevel));
+            while (true)
+            {
+                foreach (var zone in zones)
+                {
+                    if (!grid.IsUnlocked(zone.id) && grid.IsEmptyTile(new Vector2Int(zone.column, zone.row))) grid.Unlock(zone.id);
+                }
+                if (expansion.IsMaxStage) break;
+                expansion.Expand();
+            }
+            foreach (var zone in zones)
+            {
+                if (!grid.IsUnlocked(zone.id)) grid.Unlock(zone.id); // 제 칸이 끝내 안 빈 구역은 가까운 빈 칸
+            }
+
+            var definitions = new List<ObjectDefinition>();
+            foreach (var definition in gm.Database.Objects.Objects)
+            {
+                if (definition.kind == ObjectKind.Function && !definition.required) definitions.Add(definition);
+            }
+            // 늦게 열리는 것(보라 = D)부터 — 스캔 구역 자리가 모자라도 보라 팔레트가 먼저 들어가야 D 물류가 돈다
+            definitions.Sort((a, b) => b.unlockLevel.CompareTo(a.unlockLevel));
+            var ids = definitions.ConvertAll(d => d.id);
+            var placed = APC.UI.ObjectPlacer.DebugFill(ids);
+            while (expansion.CanBuyForklift)
+            {
+                gm.Wallet.Add(expansion.ForkliftCost);
+                expansion.BuyForklift();
+            }
+            var staff = APC.Staff.StaffService.Instance;
+            if (staff != null) HireFinalCrew(staff, expansion.Forklifts);
+            grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시 (세이브 불러오기와 같음)
+
+            yield return null; // 새 선반은 Start에서 1단계 용량으로 잡힌다
+            var maxStage = gm.Database.Economy.ShelfStageCosts.Length + 1;
+            var shelves = FindObjectsByType<APC.Logistics.Shelf>(FindObjectsSortMode.None);
+            foreach (var shelf in shelves)
+            {
+                while (shelf.Stage < maxStage) APC.Logistics.Warehouse.Instance.RaiseShelfStage(shelf);
+            }
+            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
+        }
+
+        const int CrewPerPart = 40;
+        // 파트마다 직무 인원 `임시` — 하차 4곳 · 스캔 작업대 · 상차 4곳 기준. 남는 인원(40 − 지게차 − 이 합)은 운반(분류)
+        static readonly (StaffRole role, int count)[] CrewPerRole = { (StaffRole.Unload, 8), (StaffRole.Scan, 6), (StaffRole.Inspect, 4), (StaffRole.Pick, 8) };
+
+        /// <summary>
+        /// [최종 형태] 알바: 지금 알바를 모두 내보내고 파트(교대)마다 40명. 지게차 알바는 지게차 대수만큼 세 파트 모두 근무
+        /// (지게차 알바 수 ≤ 지게차 대수 — 파트를 안 가림), 나머지는 그 파트만 근무. 고용금 · 최대 인원 없음 (StaffService.Spawn).
+        /// </summary>
+        static void HireFinalCrew(APC.Staff.StaffService staff, int forklifts)
+        {
+            foreach (var worker in new List<APC.Staff.StaffWorker>(staff.Workers)) staff.Fire(worker);
+            const int parts = APC.Economy.PartService.PartsPerDay;
+            void Hire(StaffRole role, int shifts)
+            {
+                var worker = staff.Spawn(role);
+                if (worker == null) return;
+                for (var p = 1; p <= parts; p++) staff.SetShift(worker, p, (shifts & (1 << (p - 1))) != 0);
+            }
+            for (var i = 0; i < forklifts; i++) Hire(StaffRole.Forklift, (1 << parts) - 1);
+            for (var part = 1; part <= parts; part++)
+            {
+                var sort = CrewPerPart - forklifts;
+                foreach (var (role, count) in CrewPerRole)
+                {
+                    for (var i = 0; i < count; i++) Hire(role, 1 << (part - 1));
+                    sort -= count;
+                }
+                for (var i = 0; i < sort; i++) Hire(StaffRole.Sort, 1 << (part - 1));
+            }
         }
 
         /// <summary>플레이어를 가장 가까운 열린 칸 가운데로 순간이동 (CharacterController는 잠깐 꺼야 위치가 안 되돌아감).</summary>

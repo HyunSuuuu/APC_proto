@@ -315,7 +315,8 @@ namespace APC.Cameras
                     uiPointers.Remove(pointer.Id);
                     continue;
                 }
-                if (!uiPointers.Contains(pointer.Id)) dragPointers.Add(pointer);
+                // 알바를 잡은 손가락은 화면을 밀지 않는다 (2026-12-01 — 카메라 모드에서 알바 끌기와 화면 이동이 같이 됐다, 조이스틱과 같은 규칙)
+                if (!uiPointers.Contains(pointer.Id) && !Controls.StaffDragger.ClaimsPointer(pointer.Id)) dragPointers.Add(pointer);
             }
         }
 

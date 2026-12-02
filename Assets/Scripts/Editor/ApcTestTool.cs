@@ -152,9 +152,8 @@ namespace APC.EditorTools
         struct Result { public int vertices, conflicts; }
 
         /// <summary>렌더러 하나의 회전 4개 UV0. 꼭짓점마다 붙은 면들이 원하는 칸 중 넓이 합이 큰 것.</summary>
-        Vector2[][] Shade(MeshRenderer renderer, Transform root, Palette palette, ref Result result)
+        Vector2[][] Shade(MeshRenderer renderer, Mesh mesh, Transform root, Palette palette, ref Result result)
         {
-            var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
             var vertices = mesh.vertices; // 에디터에선 Read/Write가 꺼진 fbx도 읽힌다
             var sourceUV = mesh.uv;
             var toRoot = root.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
@@ -212,6 +211,41 @@ namespace APC.EditorTools
             return Vector3.Dot(n, ScreenRight) < 0f ? 1 : 2;
         }
 
+        /// <summary>
+        /// 삼각형마다 꼭짓점을 따로 가진 사본을 target에 쓴다 (2026-12-02). 꼭짓점을 공유하면 면 밝기가 다른 삼각형끼리 UV 하나를 나눠 써
+        /// 삼각형 안에서 칸이 섞였다(저금통 — 면 가운데서 색이 바뀜). 충돌 꼭짓점이 있는 렌더러만 바꾼다.
+        /// </summary>
+        static void Flatten(Mesh source, Mesh target)
+        {
+            var vertices = source.vertices; var normals = source.normals; var uv = source.uv; var colors = source.colors;
+            var outV = new List<Vector3>(); var outN = new List<Vector3>(); var outUV = new List<Vector2>(); var outC = new List<Color>();
+            var subs = new List<int[]>();
+            for (var s = 0; s < source.subMeshCount; s++)
+            {
+                var tris = source.GetTriangles(s);
+                var indices = new int[tris.Length];
+                for (var i = 0; i < tris.Length; i++)
+                {
+                    var v = tris[i];
+                    indices[i] = outV.Count;
+                    outV.Add(vertices[v]);
+                    if (normals.Length > 0) outN.Add(normals[v]);
+                    if (uv.Length > 0) outUV.Add(uv[v]);
+                    if (colors.Length > 0) outC.Add(colors[v]);
+                }
+                subs.Add(indices);
+            }
+            target.Clear();
+            target.indexFormat = outV.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            target.SetVertices(outV);
+            if (outN.Count > 0) target.SetNormals(outN);
+            if (outUV.Count > 0) target.SetUVs(0, outUV);
+            if (outC.Count > 0) target.SetColors(outC);
+            target.subMeshCount = subs.Count;
+            for (var s = 0; s < subs.Count; s++) target.SetTriangles(subs[s], s);
+            target.RecalculateBounds();
+        }
+
         /// <summary>UV0 하나만 든 메시 (위치 없음) — additionalVertexStreams 용.</summary>
         static void WriteStream(Mesh stream, Vector2[] uvs)
         {
@@ -224,13 +258,23 @@ namespace APC.EditorTools
         }
 
         /// <summary>프리팹 하나의 버퍼 에셋 (이름이 같은 하위 에셋은 다시 씀 → 참조 유지).</summary>
-        static Mesh[] SaveStreams(string prefabName, List<Vector2[][]> perRenderer)
+        static Mesh[] SaveStreams(string prefabName, List<Vector2[][]> perRenderer, Mesh[] flatSources, out Mesh[] flats)
         {
             var path = $"{StreamFolder}/{prefabName}.asset";
             // 대표 객체 = 빈 메시 (다시 쓰지 않음) — 대표를 Clear · 다시 쓰면 두 번째 실행부터 "Main Object could not be found"
             if (AssetDatabase.LoadMainAssetAtPath(path) == null) AssetDatabase.CreateAsset(new Mesh { name = prefabName }, path);
             var existing = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => !AssetDatabase.IsMainAsset(m)).ToDictionary(m => m.name);
             var streams = new Mesh[perRenderer.Count * 4];
+            flats = new Mesh[perRenderer.Count];
+            for (var i = 0; i < perRenderer.Count; i++)
+            {
+                if (flatSources[i] == null) continue;
+                var name = $"{prefabName}_{i}_Flat"; // 이름이 같으면 다시 써서 프리팹 참조 유지
+                if (!existing.Remove(name, out var flat)) AssetDatabase.AddObjectToAsset(flat = new Mesh { name = name }, path);
+                if (flat != flatSources[i]) Flatten(flatSources[i], flat);
+                EditorUtility.SetDirty(flat);
+                flats[i] = flat;
+            }
             for (var i = 0; i < perRenderer.Count; i++)
             for (var rotation = 0; rotation < 4; rotation++)
             {
@@ -270,7 +314,7 @@ namespace APC.EditorTools
             table.AppendLine("오브젝트 | 렌더러 | 꼭짓점 | 충돌 꼭짓점 | 버퍼 KB");
             var total = new Result();
             var excluded = new List<string>();
-            var jobs = new List<(GameObject prefab, int[] targets, Mesh[] streams)>();
+            var jobs = new List<(GameObject prefab, int[] targets, Mesh[] streams, Mesh[] flats)>();
             foreach (var prefab in catalog.Objects.Select(d => d.prefab).Where(p => p != null).Distinct())
             {
                 var renderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
@@ -278,8 +322,28 @@ namespace APC.EditorTools
                 var targets = Enumerable.Range(0, renderers.Length).Where(i => IsPalette(renderers[i], paletteTexture)).ToArray();
                 if (targets.Length == 0) continue;
                 var result = new Result();
-                var uvs = targets.Select(i => Shade(renderers[i], prefab.transform, palette, ref result)).ToList();
-                jobs.Add((prefab, targets, SaveStreams(prefab.name, uvs)));
+                var uvs = new List<Vector2[][]>();
+                var flatSources = new Mesh[targets.Length];
+                for (var k = 0; k < targets.Length; k++)
+                {
+                    var renderer = renderers[targets[k]];
+                    var source = renderer.GetComponent<MeshFilter>().sharedMesh;
+                    var probe = new Result();
+                    Shade(renderer, source, prefab.transform, palette, ref probe);
+                    if (probe.conflicts == 0)
+                    {
+                        if (AssetDatabase.GetAssetPath(source).StartsWith(StreamFolder)) flatSources[k] = source; // 지난번에 만든 평면 사본 — 지우지 않고 그대로 둔다
+                        uvs.Add(Shade(renderer, source, prefab.transform, palette, ref result));
+                        continue;
+                    }
+                    // 충돌 꼭짓점이 있으면 삼각형마다 꼭짓점을 나눈 사본으로 굽는다 (충돌 0)
+                    flatSources[k] = source;
+                    var flat = new Mesh();
+                    Flatten(source, flat);
+                    uvs.Add(Shade(renderer, flat, prefab.transform, palette, ref result));
+                    DestroyImmediate(flat);
+                }
+                jobs.Add((prefab, targets, SaveStreams(prefab.name, uvs, flatSources, out var flats), flats));
                 table.AppendLine($"{prefab.name} | {targets.Length} | {result.vertices} | {result.conflicts} ({100f * result.conflicts / result.vertices:0}%) | {result.vertices * 4 * 4 / 1024f:0.0}");
                 total.vertices += result.vertices;
                 total.conflicts += result.conflicts;
@@ -287,7 +351,7 @@ namespace APC.EditorTools
             AssetDatabase.SaveAssets();
 
             if (applyToPrefabs)
-                foreach (var job in jobs) ApplyToPrefab(job.prefab, job.targets, job.streams, unlit);
+                foreach (var job in jobs) ApplyToPrefab(job.prefab, job.targets, job.streams, job.flats, unlit);
             else
                 BuildScene(jobs, lit, unlit);
             AssetDatabase.SaveAssets();
@@ -310,29 +374,31 @@ namespace APC.EditorTools
             return material;
         }
 
-        static void Shade(GameObject root, int[] targets, Mesh[] streams, Material unlit)
+        static void Shade(GameObject root, int[] targets, Mesh[] streams, Mesh[] flats, Material unlit)
         {
             var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
             var picked = targets.Select(i => renderers[i]).ToArray();
+            for (var k = 0; k < picked.Length; k++)
+                if (flats[k] != null) picked[k].GetComponent<MeshFilter>().sharedMesh = flats[k];
             foreach (var r in picked) r.sharedMaterials = Enumerable.Repeat(unlit, r.sharedMaterials.Length).ToArray();
             if (!root.TryGetComponent<PaletteShade>(out var shade)) shade = root.AddComponent<PaletteShade>();
             shade.Set(picked, streams);
         }
 
-        static void ApplyToPrefab(GameObject prefab, int[] targets, Mesh[] streams, Material unlit)
+        static void ApplyToPrefab(GameObject prefab, int[] targets, Mesh[] streams, Mesh[] flats, Material unlit)
         {
             var path = AssetDatabase.GetAssetPath(prefab);
             var contents = PrefabUtility.LoadPrefabContents(path);
             try
             {
-                Shade(contents, targets, streams, unlit);
+                Shade(contents, targets, streams, flats, unlit);
                 PrefabUtility.SaveAsPrefabAsset(contents, path);
             }
             finally { PrefabUtility.UnloadPrefabContents(contents); }
         }
 
         /// <summary>줄마다 한 오브젝트: 화면 왼쪽부터 원본(게임 조명) · 0 · 90 · 180 · 270°. 줄은 화면 아래로 (카메라 yaw -45° 기준).</summary>
-        void BuildScene(List<(GameObject prefab, int[] targets, Mesh[] streams)> jobs, Material lit, Material unlit)
+        void BuildScene(List<(GameObject prefab, int[] targets, Mesh[] streams, Mesh[] flats)> jobs, Material lit, Material unlit)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var sun = new GameObject("Directional Light (게임 해)").AddComponent<Light>();
@@ -344,7 +410,7 @@ namespace APC.EditorTools
 
             for (var row = 0; row < jobs.Count; row++)
             {
-                var (prefab, targets, streams) = jobs[row];
+                var (prefab, targets, streams, flats) = jobs[row];
                 var parent = new GameObject(prefab.name).transform;
                 parent.position = ScreenDown * (row * Spacing);
                 for (var column = 0; column < 5; column++)
@@ -364,7 +430,7 @@ namespace APC.EditorTools
                         }
                         continue;
                     }
-                    Shade(go, targets, streams, unlit);
+                    Shade(go, targets, streams, flats, unlit);
                     go.GetComponent<PaletteShade>().Apply();
                 }
             }

@@ -308,6 +308,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.Shelf
   boxRoot: {fileID: 6040306895814526479}
   countLabel: {fileID: 1659527961788275505}
+  boxScale: 0.8
 --- !u!114 &4540504021644146301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -600,7 +601,7 @@ Transform:
   m_GameObject: {fileID: 7674462116108956656}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -618,6 +619,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+    - target: {fileID: 5059913987561064270, guid: f0cda743fbe3ac148a6fca9a97ffbedf, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 7823831400526340888, guid: e6f4cbb2012143e41adfa8821ac95244, type: 2}
     - target: {fileID: 5832496994622308675, guid: f0cda743fbe3ac148a6fca9a97ffbedf, type: 3}
       propertyPath: m_Name
       value: ShelfModel_Green

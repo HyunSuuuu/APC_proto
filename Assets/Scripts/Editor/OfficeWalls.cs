@@ -17,10 +17,12 @@ namespace APC.EditorTools
     static class OfficeWalls
     {
         const string ModelRoot = "Assets/Art/Model/Prop/";
-        const float FloorY = -0.4f; // 바닥 타일 윗면 (D1과 같음)
+        const float FloorY = -0.04f; // 벽 밑면 = 바닥 타일 윗면(ModuleFloorEditor.ArtY −0.02)보다 조금 아래 — 밑면이 바닥과 겹쳐 깜빡이지 않게 (2026-12-02)
         const float BlockHeight = 3f;
         const float RoomYaw = 270f; // SiteLayout 사무실 3방 rotation과 같게
         const float OuterWallHalfDepth = 0.35f; // 바깥 벽 wall_outside_S · L 두께 0.7의 반 — 칸 경계 중심 (MCP 측정 2026-12-02)
+
+        const float CapSink = 0.1f; // 늘림 조각이 바깥 벽 속으로 들어가는 길이 (2026-12-02, 벽 두께 0.7 안)
 
         const string MeshFolder = "Assets/Art/Model/OfficeWalls";
         // 조각을 변 · 모서리별로 묶어 메시 하나로 합친다 (조각마다 컷아웃이 따로 놀아 부자연스러웠음, 2026-12-02 사용자). 이름 끝 = 로컬 방향 (N=+z, E=+x, S=−z 문 쪽, W=−x)
@@ -174,7 +176,7 @@ namespace APC.EditorTools
             Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, doorWidth * 0.5f, end, size, material, "side_S");
 
             // 늘림 조각 cap_{변}_{쪽}: 그 쪽 변이 바깥 벽에 닿아 꺼지면(SiteWalls.ShowOfficeWalls) 모서리 대신 바깥 벽 안쪽 면까지 잇는다. 처음엔 꺼 둠
-            var reach = half - OuterWallHalfDepth;
+            var reach = half - OuterWallHalfDepth + CapSink; // 끝면이 바깥 벽 안쪽 면과 같은 평면이면 깜빡임(z-fighting) — 벽 속으로 묻는다
             Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, end, reach, size, material, "cap_N_E");
             Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -reach, -end, size, material, "cap_N_W");
             Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, end, reach, size, material, "cap_S_E");

@@ -1,0 +1,261 @@
+using APC.Core;
+using APC.Data;
+using APC.Interaction;
+using APC.Logistics;
+using APC.Staff;
+using UnityEngine;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
+
+namespace APC.Controls
+{
+    /// <summary>
+    /// 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 꾹 누르면(0.35초, 머리 위 링이 참 — 2026-12-01) 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
+    /// 하차 팔레트 · 트럭 옆 = 하차, 스캔 작업대 · 벨트 스캔 구역 = 스캔, 분류대 = 운반, 선반 = 검수 (M25-2), 중간 공간 · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
+    /// 작업 존이 아닌 곳에 놓으면 원래 자리로 돌아가고 직무는 그대로. 알바를 잡은 손가락은 조이스틱이 쓰지 않는다 (`ClaimsPointer`).
+    /// M35-1에서 지웠다가 되살림 (2026-12-02, 사용자) — 명부 배치와 함께 쓴다. 직무 바꾸기는 `StaffService.Assign`(명부와 같은 길).
+    /// GameManager가 있는 씬이 열리면 스스로 생긴다.
+    /// </summary>
+    [DefaultExecutionOrder(-50)] // 조이스틱(같은 프레임 Began)보다 먼저 손가락을 잡는다
+    public sealed class StaffDragger : MonoBehaviour
+    {
+        const int NoPointer = int.MinValue;
+        const float PickRadiusPx = 60f; // 알바 화면 위치(가슴 높이)에서 이 반경 안을 누르면 잡는다 `임시`
+        const float HoldSeconds = 0.35f; // 꾹 누르기 (2026-12-01 — 화면 이동 · 조이스틱과 겹치지 않게) `임시`
+        const float HoldSlopPx = 20f;    // 누르는 동안 이만큼 넘게 움직이면 잡기 취소 (화면 이동 · 조이스틱으로) `임시`
+        const float RingSizePx = 96f;    // 1920 높이 기준 버퍼링 링 지름
+
+        static StaffDragger instance;
+        int pointerId = NoPointer;
+        StaffWorker dragged;
+        Vector3 startPosition;
+        Vector3 lastGround;
+
+        // 꾹 누르는 중 (아직 안 잡음 — 손가락을 차지하지 않아 움직이면 화면 이동 · 조이스틱이 쓴다)
+        int holdPointer = NoPointer;
+        StaffWorker holdWorker;
+        Vector2 holdStart;
+        float holdTime;
+        UnityEngine.UI.Image ring;
+
+        /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
+        public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => instance = null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Bootstrap()
+        {
+            if (instance != null || GameManager.Instance == null) return;
+            instance = new GameObject(nameof(StaffDragger)).AddComponent<StaffDragger>();
+        }
+
+        void OnDestroy()
+        {
+            if (instance == this) instance = null;
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.IsGameplayInputBlocked || Camera.main == null)
+            {
+                CancelHold();
+                Cancel();
+                return;
+            }
+            if (dragged != null) Track();
+            else if (holdWorker != null) TrackHold();
+            else TryBegin();
+        }
+
+        /// <summary>누른 채 버티면 링이 차고, 다 차면 잡는다. 움직이거나 떼면 취소.</summary>
+        void TrackHold()
+        {
+            if (!PointerInput.TryGet(holdPointer, out var pointer) || pointer.IsEnding || holdWorker == null || holdWorker.Fired || holdWorker.OffDuty
+                || Vector2.Distance(pointer.Position, holdStart) > HoldSlopPx)
+            {
+                CancelHold();
+                return;
+            }
+            holdTime += Time.unscaledDeltaTime;
+            ShowRing(holdWorker, holdTime / HoldSeconds);
+            if (holdTime < HoldSeconds) return;
+
+            var worker = holdWorker;
+            CancelHold();
+            pointerId = pointer.Id; // 이제부터 이 손가락은 알바 끌기 차지 (조이스틱 · 카메라가 놓는다)
+            dragged = worker;
+            startPosition = worker.transform.position;
+            lastGround = startPosition;
+            worker.BeginDrag();
+        }
+
+        void CancelHold()
+        {
+            holdPointer = NoPointer;
+            holdWorker = null;
+            holdTime = 0f;
+            if (ring != null) ring.gameObject.SetActive(false);
+        }
+
+        /// <summary>알바 머리 위 화면 위치에 채워지는 링 (처음 쓸 때 만든다 — 텍스처는 코드로 그린 고리).</summary>
+        void ShowRing(StaffWorker worker, float progress)
+        {
+            if (ring == null)
+            {
+                var canvasGo = new GameObject("StaffHoldRing", typeof(Canvas));
+                canvasGo.transform.SetParent(transform, false);
+                var canvas = canvasGo.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 500;
+                var imageGo = new GameObject("Ring", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                imageGo.transform.SetParent(canvasGo.transform, false);
+                ring = imageGo.GetComponent<UnityEngine.UI.Image>();
+                ring.sprite = RingSprite();
+                ring.type = UnityEngine.UI.Image.Type.Filled;
+                ring.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+                ring.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+                ring.fillClockwise = true;
+                ring.raycastTarget = false;
+                ring.color = new Color(1f, 0.85f, 0.2f, 0.95f);
+            }
+            var screen = Camera.main.WorldToScreenPoint(worker.transform.position + Vector3.up * 2.4f);
+            var rect = ring.rectTransform;
+            rect.position = screen;
+            var size = RingSizePx * Screen.height / 1920f;
+            rect.sizeDelta = new Vector2(size, size);
+            ring.fillAmount = Mathf.Clamp01(progress);
+            ring.gameObject.SetActive(true);
+        }
+
+        static Sprite RingSprite()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "StaffHoldRing", wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[size * size];
+            var center = (size - 1) * 0.5f;
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var d = Vector2.Distance(new Vector2(x, y), new Vector2(center, center)) / center; // 0 가운데 · 1 가장자리
+                    var a = Mathf.Clamp01((1f - d) * size * 0.5f) * Mathf.Clamp01((d - 0.62f) * size * 0.5f); // 바깥 · 안쪽 가장자리를 1px 부드럽게
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+
+        void TryBegin()
+        {
+            var staff = StaffService.Instance;
+            if (staff == null) return;
+            var camera = Camera.main;
+            foreach (var pointer in PointerInput.Active)
+            {
+                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position)) continue;
+                StaffWorker best = null;
+                var bestDistance = PickRadiusPx;
+                foreach (var worker in staff.Workers)
+                {
+                    if (worker == null || worker.Fired || worker.OffDuty) continue; // 퇴근한 알바는 못 잡음 (M26-2)
+                    var screen = camera.WorldToScreenPoint(worker.transform.position + Vector3.up);
+                    if (screen.z <= 0f) continue;
+                    var distance = Vector2.Distance(screen, pointer.Position);
+                    if (distance >= bestDistance) continue;
+                    best = worker;
+                    bestDistance = distance;
+                }
+                if (best == null) continue;
+                // 바로 잡지 않고 꾹 누르기 시작 (손가락은 아직 차지하지 않음)
+                holdPointer = pointer.Id;
+                holdWorker = best;
+                holdStart = pointer.Position;
+                holdTime = 0f;
+                ShowRing(best, 0f);
+                return;
+            }
+        }
+
+        void Track()
+        {
+            if (!PointerInput.TryGet(pointerId, out var pointer))
+            {
+                Drop();
+                return;
+            }
+            if (TryGround(pointer.Position, out var ground))
+            {
+                lastGround = ground;
+                dragged.DragTo(ground);
+            }
+            if (pointer.IsEnding) Drop();
+        }
+
+        void Drop()
+        {
+            var worker = dragged;
+            var role = RoleFor(InteractionZone.FindAt(lastGround), worker);
+            if (worker != null)
+            {
+                worker.EndDrag();
+                // 명부와 같은 길로 바꾼다 (명부 갱신 · 빈 지게차 확인). 같은 직무면 그대로 일하러 간다
+                var assigned = role.HasValue && (role.Value == worker.Role || StaffService.Instance.Assign(worker, role.Value));
+                if (!assigned) worker.DragTo(startPosition); // 작업 자리가 아니거나 못 바꾸면 제자리로
+            }
+            dragged = null;
+            pointerId = NoPointer;
+        }
+
+        void Cancel()
+        {
+            if (dragged == null) return;
+            dragged.DragTo(startPosition);
+            dragged.EndDrag();
+            dragged = null;
+            pointerId = NoPointer;
+        }
+
+        static bool TryGround(Vector2 screen, out Vector3 ground)
+        {
+            var ray = Camera.main.ScreenPointToRay(screen);
+            var plane = new Plane(Vector3.up, Vector3.zero);
+            if (plane.Raycast(ray, out var enter))
+            {
+                ground = ray.GetPoint(enter);
+                return true;
+            }
+            ground = default;
+            return false;
+        }
+
+        /// <summary>그 존에서 하는 일의 직무. 작업 존이 아니면 null.</summary>
+        static StaffRole? RoleFor(InteractionZone zone, StaffWorker worker)
+        {
+            switch (zone)
+            {
+                case StorageZone storage when storage.Storage != null:
+                    return storage.Storage.Kind switch
+                    {
+                        StorageKind.Pallet => StaffRole.Unload,
+                        StorageKind.Scan => StaffRole.Scan,
+                        StorageKind.Sorted => StaffRole.Sort,
+                        StorageKind.Loading => StaffRole.Pick,
+                        _ => null,
+                    };
+                case ShelfZone shelf:
+                    if (!Warehouse.IsLarge(shelf.Shelf.Item)) return StaffRole.Inspect; // 선반 = 검수 (M25-2). 운반은 분류대에 놓는다
+                    return StaffService.Instance != null && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) && (StaffService.Instance.HasFreeForklift || (worker != null && worker.Role == StaffRole.Forklift)) ? StaffRole.Forklift : null; // 빈 지게차가 있어야 (M28-5)
+                case TruckLoadZone:
+                    return StaffRole.Pick;
+                case TruckPickupZone:
+                    return StaffRole.Unload;
+                default:
+                    return null;
+            }
+        }
+    }
+}
