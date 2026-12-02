@@ -182,7 +182,14 @@ namespace APC.Site
         void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true)
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
-            if (prefab == lowWall || prefab == lowPillar) ScaleHeight(piece.transform, lowHeightScale);
+            if (prefab == lowWall || prefab == lowPillar) ScaleAlong(piece.transform, Vector3.up, lowHeightScale);
+            // 창문 몸통 두께 0.6m < 벽(wall_l) 0.7m → 벽 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. 두께를 벽에 맞춘다 (2026-12-02 사용자)
+            if (prefab == windowPrefab)
+            {
+                ScaleAlong(piece.transform, yaw * Vector3.forward, WallDepth / WindowDepth);
+                piece.transform.position += yaw * Vector3.forward * WindowInset; // 몸통 중심을 벽 선에 (안 맞으면 안쪽 이음매에 벽 끝면이 1~2mm 보임)
+            }
+            SinkBelowFloor(piece.transform);
             foreach (var r in piece.GetComponentsInChildren<Renderer>())
             {
                 if (pieceMaterial != null)
@@ -197,10 +204,31 @@ namespace APC.Site
             }
         }
 
-        /// <summary>월드 위쪽을 가리키는 로컬 축만 늘이거나 줄인다 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
-        static void ScaleHeight(Transform t, float factor)
+        const float WallDepth = 0.7f, WindowDepth = 0.6f; // wall_l · window_outside 메시 두께 (MCP 측정 2026-12-02)
+        const float WindowInset = 0.0018f; // 늘린 창문 몸통 중심이 벽 선보다 안쪽으로 1.8mm 치우침 → 바깥으로 옮기면 몸통 면 ±0.35 = 벽 (MCP 측정 2026-12-02)
+        const float FloorTop = -0.42f; // 바닥 타일 윗면 −0.4 (FloorArt −0.1, 2026-12-02) 조금 아래
+
+        /// <summary>
+        /// 벽 · 창문 · 기둥 밑면(y 0)을 바닥 타일 윗면 아래까지 늘인다 (윗면 높이는 그대로).
+        /// 밑면이 바닥보다 0.4m 떠 있어 그 틈으로 건너편 바닥 타일 가장자리가 보였다 — 밤엔 안쪽 빛이 밖으로, 아침 · 파산엔 바깥 빛이 안으로 새는 줄 (2026-12-02 사용자).
+        /// </summary>
+        static void SinkBelowFloor(Transform t)
         {
-            var up = t.InverseTransformDirection(Vector3.up);
+            var renderers = t.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            var height = bounds.max.y - bounds.min.y;
+            if (bounds.min.y <= FloorTop || height <= 0f) return;
+            var add = bounds.min.y - FloorTop;
+            ScaleAlong(t, Vector3.up, (height + add) / height);
+            t.position += Vector3.down * add;
+        }
+
+        /// <summary>월드 축 axis에 가장 가까운 로컬 축만 factor배 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
+        static void ScaleAlong(Transform t, Vector3 axis, float factor)
+        {
+            var up = t.InverseTransformDirection(axis);
             var scale = t.localScale;
             var ax = Mathf.Abs(up.x);
             var ay = Mathf.Abs(up.y);

@@ -61,8 +61,12 @@ namespace APC.EditorTools
 
         sealed class Palette
         {
+            const int CellPx = 32; // Color_Pallet = 32px 칸 격자 (1024 = 32칸)
             public Color[] colors;  // sRGB
-            public Vector2[] uvs;   // 칸 안쪽 한 점
+            public Vector2[] uvs;   // 칸 중앙
+            Vector2Int[] cellOf;    // 격자 위치
+            int[,] grid;            // 격자 → 칸 번호, 단색 아닌 칸 -1
+            readonly Dictionary<int, int[]> toneCache = new();
             Color32[] pixels;
             int width, height;
 
@@ -72,48 +76,74 @@ namespace APC.EditorTools
                 texture.LoadImage(File.ReadAllBytes(PalettePath)); // 원본 PNG 그대로 (임포터 Read/Write와 무관)
                 var p = new Palette { pixels = texture.GetPixels32(), width = texture.width, height = texture.height };
                 DestroyImmediate(texture);
-                var seen = new Dictionary<int, Vector2>();
-                const int r = 8; // 칸(약 36px) 안쪽 점만 — 경계 섞임 제외
-                for (var y = r; y < p.height - r; y += 2)
-                for (var x = r; x < p.width - r; x += 2)
+                int columns = p.width / CellPx, rows = p.height / CellPx;
+                p.grid = new int[columns, rows];
+                var colors = new List<Color>(); var uvs = new List<Vector2>(); var cells = new List<Vector2Int>();
+                const int r = 12; // 중앙 ± 12px가 모두 같은 색인 칸만 (경계 섞임 · 빈 영역 제외)
+                for (var cy = 0; cy < rows; cy++)
+                for (var cx = 0; cx < columns; cx++)
                 {
-                    var c = p.pixels[y * p.width + x];
-                    var key = c.r << 16 | c.g << 8 | c.b;
-                    if (seen.ContainsKey(key)) continue;
+                    int x = cx * CellPx + CellPx / 2, y = cy * CellPx + CellPx / 2;
+                    var c = p.At(x, y);
+                    p.grid[cx, cy] = -1;
                     if (!Same(p.At(x - r, y - r), c) || !Same(p.At(x + r, y - r), c) || !Same(p.At(x - r, y + r), c) || !Same(p.At(x + r, y + r), c)) continue;
-                    seen[key] = new Vector2((x + 0.5f) / p.width, (y + 0.5f) / p.height);
+                    p.grid[cx, cy] = colors.Count;
+                    colors.Add(c);
+                    uvs.Add(new Vector2((float)x / p.width, (float)y / p.height));
+                    cells.Add(new Vector2Int(cx, cy));
                 }
-                p.uvs = seen.Values.ToArray();
-                p.colors = seen.Keys.Select(k => (Color)new Color32((byte)(k >> 16), (byte)(k >> 8), (byte)k, 255)).ToArray();
+                p.colors = colors.ToArray(); p.uvs = uvs.ToArray(); p.cellOf = cells.ToArray();
                 return p;
             }
 
             Color32 At(int x, int y) => pixels[Mathf.Clamp(y, 0, height - 1) * width + Mathf.Clamp(x, 0, width - 1)];
             static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b;
 
-            public Color Sample(Vector2 uv) => At(Mathf.FloorToInt(Mathf.Repeat(uv.x, 1f) * width), Mathf.FloorToInt(Mathf.Repeat(uv.y, 1f) * height));
-
-            /// <summary>원래 색(sRGB)의 면별 칸. 앞 면이 고른 칸은 빼고 고른다 → 배율이 가까워도 세 면이 같은 칸이 되지 않는다.</summary>
-            public int[] Tones(Color srgb, float[] k)
+            /// <summary>
+            /// 원래 UV 칸의 면별 칸 (윗면 · 왼쪽 · 오른쪽). 후보 = 원래 칸과 바로 붙은 8칸, 세 칸은 서로도 붙어야 한다 —
+            /// 꼭짓점을 공유한 삼각형에서 UV가 섞여도 이웃 칸 사이라 중간 색 줄(무지개)이 생기지 않는다.
+            /// 세 면은 늘 다른 칸 (후보가 없으면 앞 칸을 그대로 씀).
+            /// </summary>
+            public int[] Tones(Vector2 uv, float[] k)
             {
+                var cx = Mathf.Clamp(Mathf.FloorToInt(Mathf.Repeat(uv.x, 1f) * width) / CellPx, 0, grid.GetLength(0) - 1);
+                var cy = Mathf.Clamp(Mathf.FloorToInt(Mathf.Repeat(uv.y, 1f) * height) / CellPx, 0, grid.GetLength(1) - 1);
+                var home = grid[cx, cy];
+                if (home < 0) return null; // 단색 칸 밖 UV → 원래 UV 유지
+                if (toneCache.TryGetValue(home, out var cached)) return cached;
+                var candidates = new List<int>();
+                for (var dy = -1; dy <= 1; dy++)
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    int x = cx + dx, y = cy + dy;
+                    if (x >= 0 && y >= 0 && x < grid.GetLength(0) && y < grid.GetLength(1) && grid[x, y] >= 0) candidates.Add(grid[x, y]);
+                }
                 var cells = new int[k.Length];
-                for (var i = 0; i < k.Length; i++) cells[i] = Nearest((srgb.linear * k[i]).gamma, cells, i);
-                return cells;
+                for (var i = 0; i < k.Length; i++)
+                {
+                    var target = (colors[home].linear * k[i]).gamma;
+                    var best = home; var bestD = float.MaxValue;
+                    foreach (var c in candidates)
+                    {
+                        if (!Fits(c, cells, i)) continue;
+                        var dr = colors[c].r - target.r; var dg = colors[c].g - target.g; var db = colors[c].b - target.b;
+                        var d = 2f * dr * dr + 4f * dg * dg + 3f * db * db; // 사람 눈 가중 거리
+                        if (d < bestD) { bestD = d; best = c; }
+                    }
+                    cells[i] = best;
+                }
+                return toneCache[home] = cells;
             }
 
-            /// <summary>sRGB 색에 가장 가까운 칸 (사람 눈 가중 거리). exclude 앞 count개는 뺀다.</summary>
-            int Nearest(Color c, int[] exclude, int count)
+            /// <summary>앞에서 고른 칸들과 다르고 모두 바로 붙어 있는지 — 세 칸이 서로 이웃이어야 어떤 삼각형도 2칸 넘게 섞이지 않는다.</summary>
+            bool Fits(int c, int[] picked, int count)
             {
-                var best = 0;
-                var bestD = float.MaxValue;
-                for (var i = 0; i < colors.Length; i++)
+                for (var j = 0; j < count; j++)
                 {
-                    if (System.Array.IndexOf(exclude, i, 0, count) >= 0) continue;
-                    var dr = colors[i].r - c.r; var dg = colors[i].g - c.g; var db = colors[i].b - c.b;
-                    var d = 2f * dr * dr + 4f * dg * dg + 3f * db * db;
-                    if (d < bestD) { bestD = d; best = i; }
+                    var d = cellOf[c] - cellOf[picked[j]];
+                    if (picked[j] == c || Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.y)) > 1) return false;
                 }
-                return best;
+                return true;
             }
         }
 
@@ -130,13 +160,7 @@ namespace APC.EditorTools
             var toRoot = root.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
             var positions = vertices.Select(v => toRoot.MultiplyPoint3x4(v)).ToArray();
             var tones = new[] { topTone, leftTone, rightTone };
-            var cache = new Dictionary<Color, int[]>();
-            var toneCells = sourceUV.Select(uv =>
-            {
-                var c = palette.Sample(uv);
-                if (!cache.TryGetValue(c, out var cells)) cache[c] = cells = palette.Tones(c, tones);
-                return cells;
-            }).ToArray();
+            var toneCells = sourceUV.Select(uv => palette.Tones(uv, tones)).ToArray();
             var output = new Vector2[4][];
             var conflicts = 0;
             for (var rotation = 0; rotation < 4; rotation++)
@@ -155,6 +179,7 @@ namespace APC.EditorTools
                         for (var j = 0; j < 3; j++)
                         {
                             var v = tris[t + j];
+                            if (toneCells[v] == null) continue; // votes 없음 → 원래 UV
                             var cell = toneCells[v][face];
                             votes[v] ??= new Dictionary<int, float>();
                             votes[v].TryGetValue(cell, out var w);
