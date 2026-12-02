@@ -49,13 +49,20 @@ namespace APC.Logistics
         static void ResetScanStatics() => ScanCount = 0;
 
         Interactor scanner;
+        readonly System.Collections.Generic.List<Interactor> helpers = new(); // 같이 스캔하는 사람 (scanner 말고, 최대 MaxScanners − 1)
         float scanProgress;
         float scanElapsed;
         int scanBoxes; // 이번 스캔 시간에 들어간 미분류 수 (늘기만 함)
         ScanIndicator indicator;
 
-        /// <summary>이 칸을 스캔 중인 사람 (한 칸 한 사람). 없으면 null.</summary>
+        /// <summary>이 칸 스캔을 이끄는 사람 (게이지 · 스트레스). 없으면 null. 같이 서 있는 사람은 helpers.</summary>
         public Interactor Scanner => scanner;
+
+        /// <summary>같이 스캔하는 인원 (이끄는 사람 포함).</summary>
+        public int ScannerCount => scanner == null ? 0 : 1 + helpers.Count;
+
+        public bool HasScanRoom(Interactor who)
+            => scanner == null || scanner == who || helpers.Contains(who) || ScannerCount < Core.GameManager.Instance.Database.Logistics.MaxScanners;
 
         /// <summary>스캔 게이지 0~1.</summary>
         public float ScanProgress => scanProgress;
@@ -101,8 +108,13 @@ namespace APC.Logistics
             // 스캔하던 사람이 움직이거나 떠나면 게이지 0 (GDD 7.2a)
             if (scanner != null && (!scanner.isActiveAndEnabled || !scanner.IsStill || !CanScanBy(scanner)))
             {
+                // 같이 하던 사람이 남아 있으면 그 사람이 이어받는다 (게이지 유지)
                 scanner = null;
-                scanProgress = 0f;
+                foreach (var helper in helpers)
+                {
+                    if (helper != null && helper.isActiveAndEnabled && helper.IsStill && CanScanBy(helper)) { scanner = helper; break; }
+                }
+                if (scanner == null) scanProgress = 0f;
             }
             if (scanner == null)
             {
@@ -119,11 +131,24 @@ namespace APC.Logistics
                 }
             }
 
+            // 같이 스캔하는 사람: 이끄는 사람 말고 멈춰 서서 스캔할 수 있는 사람 (최대 MaxScanners명, 2026-12-02)
+            helpers.Clear();
+            if (scanner != null)
+            {
+                var occupants = Occupants;
+                for (var i = 0; i < occupants.Count && 1 + helpers.Count < config.MaxScanners; i++)
+                {
+                    var who = occupants[i];
+                    if (who != scanner && who.IsStill && who.StillTime >= config.ScanStartDelay && CanScanBy(who)) helpers.Add(who);
+                }
+            }
+
             // 게이지는 남은 빈자리가 있는 색이 하나라도 있을 때만 찬다. 시간 = 미분류 수 × 1개당 초, 중간에 들어오면 그만큼 늘어 게이지가 살짝 줄었다 다시 참 (M20-1)
+            // 사람 수만큼 빨리 찬다 (2명 = 2배, 2026-12-02)
             if (scanner != null && storage.CanScan)
             {
                 scanBoxes = Mathf.Max(scanBoxes, storage.UnsortedCount);
-                scanElapsed += Time.deltaTime;
+                scanElapsed += Time.deltaTime * ScannerCount;
                 scanProgress = Mathf.Min(1f, scanElapsed / Mathf.Max(0.05f, scanBoxes * config.ScanSecondsPerBox));
                 if (scanProgress >= 1f)
                 {
@@ -142,6 +167,7 @@ namespace APC.Logistics
         {
             base.OnDisable();
             scanner = null;
+            helpers.Clear();
             scanProgress = 0f;
             if (indicator != null) indicator.Show(null, 0f);
         }

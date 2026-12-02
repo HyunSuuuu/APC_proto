@@ -209,7 +209,7 @@ namespace APC.UI
         {
             var staff = StaffService.Instance;
             var deskOpened = false; // 고용 팝업을 열었다 닫으면 넘어감
-            var assignedBefore = -1; // 끌어 배치 단계 시작 때 StaffDragger.Assigned
+            var assignedBefore = -1; // 배치 단계 시작 때 StaffService.Assigned
             return new List<Step>
             {
                 // 구역 사기 · 놓기 (M29-1): 처음 하나는 나눠서 자세히, 나머지는 한 단계로
@@ -339,14 +339,14 @@ namespace APC.UI
                 },
                 new()
                 {
-                    // 알바 직무 = 끌어서 작업 자리에 놓기 (M24) — 하차 팔레트 · 스캔 작업대 · 선반 · 상차 등
-                    Message = "알바를 꾹 눌러 끌어서 다른 작업 자리(예: 스캔 작업대)에 놓아 보세요",
-                    Target = () => staff != null && staff.Workers.Count > 0 ? staff.Workers[staff.Workers.Count - 1].transform : null,
+                    // 알바 직무 = 인사실 명부 탭에서 대기실 → 직무 칸 (M35-1, 옛 끌어서 배치 M24-5 삭제)
+                    Message = "인사 담당실 컴퓨터 [명부]에서 대기실 알바를 누르고 직무 칸을 눌러 배치하세요",
+                    Target = () => DeskPc(ContractPopup.Desk.Hr),
                     Done = () =>
                     {
                         if (staff == null || staff.Workers.Count == 0) return true;
-                        if (assignedBefore < 0) assignedBefore = Controls.StaffDragger.Assigned;
-                        return Controls.StaffDragger.Assigned > assignedBefore;
+                        if (assignedBefore < 0) assignedBefore = StaffService.Assigned;
+                        return StaffService.Assigned > assignedBefore;
                     },
                 },
             };

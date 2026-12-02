@@ -8,7 +8,7 @@ namespace APC.Logistics
         /// <summary>알바가 와서 스캔할 만한가.</summary>
         bool StaffScanWanted { get; }
 
-        /// <summary>지금 스캔하는 사람 (한 자리 한 사람). 없으면 null.</summary>
-        Interactor Scanner { get; }
+        /// <summary>그 사람이 이 자리 스캔에 낄 수 있는가 (여럿이 같이 하면 빨라짐, 최대 인원 LogisticsConfig.MaxScanners — 2026-12-02).</summary>
+        bool HasScanRoom(Interactor who);
     }
 }
