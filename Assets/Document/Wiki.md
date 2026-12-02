@@ -775,19 +775,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### ~~StaffDragger~~ (삭제 2026-12-02, M35-1)
+#### StaffDragger (M35-1에서 삭제 → 2026-12-02 되살림)
 
-- **삭제**: 알바 배치는 인사실 `명부` 탭(대기실 → 직무 칸, `RosterPanel` · `StaffService.Assign`)으로 옮김. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 삭제. 아래는 옛 설명.
+[Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
-- **옛 역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
+- **되살림** (2026-12-02, 사용자): 명부 배치와 **함께** 쓴다. 놓으면 직무를 `StaffService.Assign`(명부와 같은 길 — 명부 갱신 · 빈 지게차 확인 · `Assigned` +1)으로 바꾸고, 못 바꾸거나(잠김 · 빈 지게차 없음) 작업 존이 아니면 제자리. 같은 직무 존에 놓으면 그 자리에서 다시 판단. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 되살림. 옛 정적 `StaffDragger.Assigned`는 없음(`StaffService.Assigned`).
 
-- **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag(role)`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
+- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
+
+- **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag()` → `StaffService.Assign`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
 
 - **직무 매핑**: 하차 팔레트(`Pallet`) · 트럭 옆(`TruckPickupZone`) = 하차, 작업대(`Scan`) · 벨트 스캔 구역 = 스캔, 분류대(`Sorted`) = 운반, 선반 = **검수**(M25, 옛: 운반), 중간 공간(`Loading`) · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
 
 - **연결**: GameManager가 있는 씬이 열리면 스스로 생김(`Bootstrap`). `[DefaultExecutionOrder(-50)]` — 같은 프레임에 조이스틱보다 먼저 손가락을 잡고, `FloatingJoystick`은 `ClaimsPointer`인 손가락을 건너뛴다.
 
-- **주의**: 근무 파트 선택(M26-2)은 아직 없음. 들어 올리는 연출 · 놓을 수 있는 자리 강조 없음 `임시`.
+- **주의**: 근무 파트는 바꾸지 않음(지금 근무 중인 알바만 잡힘). 대기실(Idle) 알바도 잡아서 작업 존에 놓으면 그 직무로. 들어 올리는 연출 · 놓을 수 있는 자리 강조 없음 `임시`.
 
 
 
@@ -1571,7 +1573,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffService.cs](../Scripts/Staff/StaffService.cs)
 
-- **바뀜** (2026-12-02, M34-2): 고정 직무 없음 — `RefreshCandidates` 후보는 모두 `Unload`(옛 열린 직무 무작위 · `Roles` 배열 삭제). 직무는 `StaffDragger`로 끌어 놓을 때 바뀜.
+- **바뀜** (2026-12-02, M34-2): 고정 직무 없음 — `RefreshCandidates` 후보는 모두 `Unload`(옛 열린 직무 무작위 · `Roles` 배열 삭제). 직무는 명부 또는 `StaffDragger`로 끌어 놓을 때 바뀜.
 
 - **역할**: 알바 명단 · 고용 후보 · 고용 (GDD 11.1). 씬 `Site/Logistics`에 하나 (`Instance`).
 

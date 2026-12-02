@@ -422,7 +422,7 @@ namespace APC.Staff
         /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
         public void Replan()
         {
-            if (leaving || State == Phase.Resting) return;
+            if (leaving || Dragged || State == Phase.Resting) return;
             Abort();
             thinkTimer = 0f;
         }
@@ -440,10 +440,32 @@ namespace APC.Staff
             thinkTimer = 0f;
         }
 
+        /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger — 2026-12-02 되살림). 판단 · 이동을 멈춘다.</summary>
+        public bool Dragged { get; private set; }
+
+        /// <summary>끌기 시작: 하던 일을 멈춘다 (예약 풀기). 손에 든 화물은 그대로.</summary>
+        public void BeginDrag()
+        {
+            if (leaving) return;
+            Abort();
+            interactor.AllowDrop = interactor.AllowPick = false;
+            Dragged = true;
+        }
+
+        /// <summary>끄는 동안 바닥 위치로 옮긴다.</summary>
+        public void DragTo(Vector3 ground) => Warp(ground);
+
+        /// <summary>놓기: 바로 다시 판단한다 (직무는 StaffDragger가 StaffService.Assign으로 바꾼다).</summary>
+        public void EndDrag()
+        {
+            Dragged = false;
+            thinkTimer = 0f;
+        }
+
         void Update()
         {
             var deltaTime = Time.deltaTime;
-            if (rules == null || deltaTime <= 0f) return;
+            if (rules == null || deltaTime <= 0f || Dragged) return;
 
             TickRunaway(deltaTime);
 
