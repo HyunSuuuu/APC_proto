@@ -19,9 +19,9 @@ namespace APC.EditorTools
         const string ControllerPath = AniFolder + "/Character.controller";
         const string MaterialFolder = "Assets/Art/Materials";
 
-        public const string Player = "player_SBS"; // 2026-11-18 플레이어 아바타 교체 (옛 player.fbx)
+        public const string Player = "player_SBS2"; // 2026-12-02 SBS2로 교체 (옛 player_SBS · player.fbx 삭제)
         /// <summary>알바 모델. [0] = 물류 유니폼, 나머지 = 코스튬 (GDD 11.1, StaffWorker.models 순서).</summary>
-        public static readonly string[] Workers = { "uniformT", "worker_macaron", "worker_rabbit" }; // SBS는 플레이어로 옮김 (2026-11-18)
+        public static readonly string[] Workers = { "worker_uniformT2", "worker_macaron", "worker_rabbit" }; // 기본 알바 = uniformT2 (2026-12-02, 옛 uniformT 삭제)
         static readonly string[] States = { "idle", "walk", "carry_idle", "carry_move", "push_wagon_idle", "push_wagon", "push_rolltainer_idle", "push_rolltainer", "riding" };
 
         [MenuItem("APC/Art/Apply Character Models (플레이어 · 알바)")]
@@ -83,7 +83,7 @@ namespace APC.EditorTools
                 if (t != null && t.TryGetComponent<Renderer>(out var r)) r.enabled = false; // 오브젝트는 남긴다 (참조 대비)
             }
 
-            foreach (var name in new[] { "player", Player }) // 옛 모델도 지운다
+            foreach (var name in new[] { "player", "player_SBS", Player }) // 옛 모델도 지운다
             {
                 var old = player.transform.Find(name);
                 if (old != null) Object.DestroyImmediate(old.gameObject);
@@ -136,7 +136,7 @@ namespace APC.EditorTools
 
         /// <summary>
         /// 모델별 재질 `M_Char_이름` (URP Lit + `이름_P.psd`). `_P.psd`가 없는 모델은 부위별 텍스처를 메시 이름으로 고른다 → `M_Char_이름_부위`:
-        /// uniformT = `_hair` · `_skin`(얼굴 · 팔) · `_cloth`(나머지), player_SBS = `_body`(top · bottom) · `_head`(나머지).
+        /// player_SBS2 · worker_uniformT2 = `_body.psd`(top · bottom) · `_head.psd`(나머지) (2026-12-02).
         /// </summary>
         static Material Material(string name, string meshName)
         {
@@ -145,11 +145,8 @@ namespace APC.EditorTools
             if (AssetDatabase.LoadAssetAtPath<Texture2D>(texture) == null)
             {
                 var mesh = meshName.ToLowerInvariant();
-                // shortcut: 모델별 부위 규칙을 코드에 둔다 — 모델이 더 늘면 표(에셋)로
-                suffix = name.EndsWith("SBS")
-                    ? (mesh.StartsWith("top") || mesh.StartsWith("bottom") ? "_body" : "_head")
-                    : mesh.StartsWith("hair") ? "_hair" : mesh.StartsWith("face") || mesh.StartsWith("arm") ? "_skin" : "_cloth";
-                texture = $"{ModelFolder}/{name}{suffix}.psd";
+                suffix = mesh.StartsWith("top") || mesh.StartsWith("bottom") ? "_body" : "_head";
+                texture = $"{ModelFolder}/{name}{suffix}.psd"; // 같은 이름 .tga는 색 없는 마스크 — 쓰지 않는다
             }
             var path = $"{MaterialFolder}/M_Char_{name}{suffix}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);

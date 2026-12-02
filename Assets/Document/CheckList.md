@@ -1131,6 +1131,15 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 - 테스트 결과: 아직
 
 ---
+## M36. 캐릭터 · 소품 새 모델 (2026-12-02 추가, 사용자)
+
+- [x] **M36-1 플레이어 SBS2 · 기본 알바 uniformT2** — `Model_temp` → `Model/Worker`로 옮기고 이름 정리(`player_SBS2_body/head`, `worker_uniformT2_body/head` .psd · .tga), `Model_temp` 폴더 삭제
+  - 씬 Player의 `player_SBS` → `player_SBS2`, `StaffWorker.prefab` `Model/uniformT` → `worker_uniformT2`(`models[0]`), 위치 · 애니 컨트롤러 · 참조(3개) 그대로 옮김. 재질 `M_Char_player_SBS2_body/head` · `M_Char_worker_uniformT2_body/head`(APC/Toon, `.psd` — `.tga`는 색 없는 마스크). **바뀜**: 옛 `player` · `player_SBS` · `uniformT` fbx · 텍스처 · 재질 8개 삭제, `CharacterArt.Player` · `Workers[0]` 갱신. `GameVertical` · `TycoonTest` 씬의 플레이어 모델은 빠진 채 둠(안 쓰는 씬)
+  - 테스트: Play — 플레이어 · 고용 알바 모델 텍스처 · 아바타 · 애니 정상(스크린샷), 에러 0. 사람 손 테스트 아직
+- [ ] **M36-2 Prop 새 모델 적용** — 지게차(포크 애니) · 트럭 3크기 × 5색(문 · 바퀴 애니) · 컨베이어 벨트(직선 3 · 곡선 4) · 벽 · 기둥 · 바닥. 계획만 세움, 아직 안 함
+- 테스트 결과: 아직
+
+---
 ## 진행 현황
 
 | 마일스톤 | 작업 수 | 완료 |
@@ -1172,6 +1181,7 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 | M33 배치 → 사장실 | 4 | 4 |
 | M34 알바 자유 배치 · 같이 스캔 | 3 | 3 |
 | M35 알바 대기실 · 집기 제한 | 3 | 3 |
-| **합계** | **193** | **183** |
+| M36 캐릭터 · 소품 새 모델 | 2 | 1 |
+| **합계** | **195** | **184** |
 
 > 2026-11-15: M10 11 → 4 (삭제 3 · M13으로 옮김 4), M11 11 → 6 (M12 · M13이 대신한 5), M13 18 추가.
