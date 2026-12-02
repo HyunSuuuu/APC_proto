@@ -708,7 +708,7 @@ namespace APC.Staff
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
                 var inspect = candidate is ShelfZone; // 선반 = 검수 알바만, 여럿이 같이 (M25-2)
                 if (inspect != (Role == StaffRole.Inspect)) continue;
-                if (!station.StaffScanWanted || (station.Scanner != null && station.Scanner != interactor) || (!inspect && ScanTakenByOther(candidate))) continue;
+                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || (!inspect && ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners)) continue;
                 var distance = NearestSlotDistance(candidate, from) + (inspect ? CountSameRoleAt(candidate) * rules.CrowdPenalty : 0f);
                 if (distance >= bestDistance) continue;
                 best = candidate;
@@ -717,13 +717,15 @@ namespace APC.Staff
             return best;
         }
 
-        bool ScanTakenByOther(InteractionZone target)
+        /// <summary>이 스캔 자리로 가거나 스캔 중인 다른 알바 수 (같이 스캔 최대 인원 확인).</summary>
+        int ScanTakersOther(InteractionZone target)
         {
+            var n = 0;
             foreach (var other in AllWorkers)
             {
-                if (other != this && other.scanning && other.scanStation == target) return true;
+                if (other != this && other.scanning && other.scanStation == target) n++;
             }
-            return false;
+            return n;
         }
 
         // 하차 칸 공간 빈자리 · 선반 빈자리 · 수요는 존 규칙(HasCargoFor)에 이미 들어 있다.
@@ -992,7 +994,7 @@ namespace APC.Staff
         /// <summary>가는 중인 목표가 아직 유효한가. 존은 자기 예약을 더해서 보므로(OwnReserved) 풀지 않고 그대로 확인한다.</summary>
         bool StillValid()
         {
-            if (scanning) return scanStation != null && scanStation.isActiveAndEnabled && scanStation is IScanStation scanZone && scanZone.StaffScanWanted && (scanZone.Scanner == null || scanZone.Scanner == interactor);
+            if (scanning) return scanStation != null && scanStation.isActiveAndEnabled && scanStation is IScanStation scanZone && scanZone.StaffScanWanted && scanZone.HasScanRoom(interactor);
             if (zone == null || !zone.isActiveAndEnabled) return false;
             if (dropping) return zone.CanReceiveAny(interactor);
 
@@ -1020,8 +1022,7 @@ namespace APC.Staff
             {
                 var scanZone = scanStation as IScanStation;
                 var stuckAtScan = workTime >= rules.InteractionDelay + StuckTimeout && interactor.CurrentZone != scanStation && !repathPending;
-                var mine = scanZone != null && scanZone.Scanner == interactor;
-                if (scanZone == null || stuckAtScan || !scanZone.StaffScanWanted || (!mine && scanZone.Scanner != null)) FinishWork();
+                if (scanZone == null || stuckAtScan || !scanZone.StaffScanWanted || !scanZone.HasScanRoom(interactor)) FinishWork();
                 return;
             }
             var count = stack.Count.CurrentValue;

@@ -38,19 +38,15 @@ namespace APC.UI
             var changed = Candidate != candidate;
             Candidate = candidate;
             var stats = candidate.Stats;
-            var role = $"<color=#{ColorUtility.ToHtmlStringRGB(rules.GetRoleColor(candidate.Role) * 0.8f)}>{RoleName(candidate.Role)}</color>";
-            titleLabel.text = candidate.Costume ? $"후보 {number} · {role}  <size=70%><color=#D9662B>코스튬</color></size>" : $"후보 {number} · {role}";
-            if (roleIcon != null) roleIcon.gameObject.SetActive(candidate.Role == StaffRole.Forklift); // 지게차 아이콘 (Art/Temp/forklift)
+            // 고정 직무 없음 (2026-12-02): 직무 이름 · 작은 글씨(m/s · 적재 개수 · 정확도 · 스트레스) 없이 스탯 게이지만
+            titleLabel.text = candidate.Costume ? $"후보 {number}  <size=70%><color=#D9662B>코스튬</color></size>" : $"후보 {number}";
+            if (roleIcon != null) roleIcon.gameObject.SetActive(false);
             avatar.color = rules.GetRoleColor(candidate.Role);
-            avatarLabel.text = RoleName(candidate.Role).Substring(0, 1);
-            avatarLabel.gameObject.SetActive(candidate.Role != StaffRole.Forklift);
-            var fixedCarry = candidate.Role == StaffRole.Forklift; // 지게차는 스탯 무관
-            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}  <size=75%>({rules.GetMoveSpeed(stats.moveSpeed):0.0} m/s · 정확도 {stats.accuracy}%)</size>";
-            carryLabel.text = fixedCarry
-                ? $"적재  <size=75%>({rules.GetCarry(candidate.Role, stats.carry)}개 고정)</size>"
-                : $"힘  {stats.carry}/{rules.StatMax}  <size=75%>({rules.GetCarryCapacity(stats.carry)}개 · 스트레스 {stats.stressMax})</size>";
+            avatarLabel.text = "알";
+            speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
+            carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}";
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
-            SetBar(carryBar, fixedCarry ? 1f : (float)stats.carry / rules.StatMax);
+            SetBar(carryBar, (float)stats.carry / rules.StatMax);
             statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
             statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : canAfford ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
             costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";

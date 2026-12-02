@@ -27,7 +27,7 @@ namespace APC.Logistics
         public bool StaffScanWanted => shelf.Item != null && !Large && shelf.CountUninspected > 0;
 
         /// <summary>한 선반에 여러 명이 같이 검수한다 → 독점하는 사람 없음.</summary>
-        public Interactor Scanner => null;
+        public bool HasScanRoom(Interactor who) => true;
 
         public override bool HasCargoFor(Interactor who)
         {

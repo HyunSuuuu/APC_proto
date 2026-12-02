@@ -1173,7 +1173,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/IScanStation.cs](../Scripts/Logistics/IScanStation.cs)
 
-- **역할**: 알바가 가서 서는 스캔 자리 인터페이스(`StaffScanWanted` · `Scanner`) — `StorageZone`(스캔 작업대) · `ShelfZone`(검수). `StaffWorker.NearestScanStation`이 같은 흐름으로 고른다.
+- **역할**: 알바가 가서 서는 스캔 자리 인터페이스(`StaffScanWanted` · `HasScanRoom(who)` — **바뀜** 2026-12-02 M34-1: 옛 `Scanner`(한 자리 한 사람) 대신 최대 인원 안이면 낄 수 있음) — `StorageZone`(스캔 작업대) · `ShelfZone`(검수). `StaffWorker.NearestScanStation`이 같은 흐름으로 고른다.
 
 - **주의**: M32-2(2026-12-01)에서 `BeltScanZone`(컨베이어 테이블 · 옛 벨트 스캔 구역)을 지우며 이 인터페이스만 따로 파일로 뺌. 벨트 상자는 미분류로 스캔 작업대까지 간다.
 
@@ -1184,6 +1184,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/StorageZone.cs](../Scripts/Logistics/StorageZone.cs)
 
 - **역할**: 팔레트 둘레 존 (4.2 × 3.8m). **트럭 화물 내려놓기 먼저**(`CanAccept`/`Store`), 내려놓을 것이 없으면 선반에 갈 화물을 집는다(`TakeForShelves`). `ShelfZone`과 같은 구조. `HasCargoFor`(분류 알바가 집기 전에 확인)를 구현한다. **바뀜** (2026-12-01, 사용자): 하차 팔레트(`UnloadSpace`) · 상차 중간 공간(`LoadingSpace`) 존 4 × 4 → 5 × 5(모듈 프리팹 4개), 분류 팔레트 5 × 5 — 모든 팔레트 사방 1m. 작업 지점(WorkSlot)도 사방 (2026-12-01) — 스캔 작업대 · 분류 팔레트 · 선반 = 앞 2 + 뒤 · 왼 · 오른, 스캔 작업대 존 5 × 5. 부지 밖 · 닫힌 칸 지점은 `StaffWorker.ChooseStand`가 건너뜀(`SiteGrid.IsWalkable`).
+
+- **같이 스캔** (M34-1, 2026-12-02): 스캔 작업대 = 이끄는 `scanner` + `helpers`(멈춰 선 지 `ScanStartDelay` 지난 사람, 최대 `LogisticsConfig.MaxScanners` 3명까지). 게이지 시간 × `ScannerCount`(2명 = 2배). 이끄는 사람이 떠나면 helper가 이어받아 게이지 유지. 스트레스(`NotifyWork`)는 이끄는 사람만. `StaffWorker.ScanTakersOther`로 같은 작업대에 최대 인원까지 감.
 
 - **쓰레기 출력** (`Trash`, M13-11): `GiveOrigin` = Trash, 적재 수 무시 · 쓰레기 `trashCarryMax`(12)개까지 (`CanCarryMoreTrash`). 반품 팔레트(`Returns`)는 `GiveOrigin` = ReturnPallet.
 
@@ -1535,6 +1537,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StaffService
 
 [Staff/StaffService.cs](../Scripts/Staff/StaffService.cs)
+
+- **바뀜** (2026-12-02, M34-2): 고정 직무 없음 — `RefreshCandidates` 후보는 모두 `Unload`(옛 열린 직무 무작위 · `Roles` 배열 삭제). 직무는 `StaffDragger`로 끌어 놓을 때 바뀜.
 
 - **역할**: 알바 명단 · 고용 후보 · 고용 (GDD 11.1). 씬 `Site/Logistics`에 하나 (`Instance`).
 
@@ -2441,6 +2445,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### HireCard
 
 [UI/HireCard.cs](../Scripts/UI/HireCard.cs)
+
+- **바뀜** (2026-12-02, M34-3): 제목 `후보 N`(직무 이름 없음), 아바타 글자 `알`, `이동 속도 n/5` · `힘 n/5`만 — m/s · 적재 개수 · 정확도 · 스트레스 작은 글씨 삭제. `roleIcon`(지게차)은 늘 꺼짐.
 
 - **역할**: 후보 이력서 1줄 (`StampCard`, 모양 = UI 샘플 `ClipboardScene` 이력서 2026-11-19): 왼쪽 직무 색 둥근 `avatar` + 직무 첫 글자(`avatarLabel`, 지게차는 그 안에 `roleIcon`) · 제목 `후보 N · 직무` · 상태(`statusLabel` 도장 대기중 / 재화 부족 / 채용 확정), 가운데 이동 속도 · 적재량 글자 + 게이지(`speedBar` · `carryBar`, 값/`StatMax`, 반품 · 지게차 적재는 `N개 고정` · 게이지 가득), 오른쪽 고용금(모자라면 빨강 + 바탕 `shortTint` 회색) · 시급. 고용되면 `[ 고용 ]` 자국 + 회색 필터. 세로 카드(338 × 600) 3장이 `Candidates`의 가로 레이아웃으로 나란히, 오른쪽은 도장 자리. 스탯 아이콘 (2026-11-26): `Speed` · `Carry` 글자의 자식 `Icon`(Resources `MoveSpeed` · `Stack`, 42, 글자 왼쪽 8 바깥 · 글자와 게이지 사이 높이) — 글자 · 게이지는 그만큼 오른쪽(가로 폭 242, 세로는 `LayoutCard`가 칸 폭 − 50).
 

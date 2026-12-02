@@ -42,8 +42,6 @@ namespace APC.Staff
     {
         public static StaffService Instance { get; private set; }
 
-        static readonly StaffRole[] Roles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
-
         [SerializeField] StaffWorker workerPrefab;
 
         readonly List<StaffWorker> workers = new(); // 고용 순서
@@ -163,13 +161,8 @@ namespace APC.Staff
         {
             var rules = GameManager.Instance.Database.Staff;
             candidates.Clear();
-            var open = new List<StaffRole>();
-            foreach (var role in Roles)
-            {
-                if (IsRoleOpen(role)) open.Add(role);
-            }
-            // 후보마다 열린 직무 중 무작위 (같은 확률, GDD 11.1)
-            for (var i = 0; i < rules.CandidateCount; i++) candidates.Add(new StaffCandidate(open[Random.Range(0, open.Count)], rules.RollStats(), rules.RollCostume()));
+            // 고정 직무 없음 (2026-12-02): 모두 하차로 시작, 끌어서 아무 작업 자리에나 놓으면 그 일 (StaffDragger)
+            for (var i = 0; i < rules.CandidateCount; i++) candidates.Add(new StaffCandidate(StaffRole.Unload, rules.RollStats(), rules.RollCostume()));
             candidatesChanged.OnNext(Unit.Default);
         }
 
