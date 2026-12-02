@@ -148,7 +148,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 0.7192969, y: 0.34899002, z: 0.945}
-  m_Center: {x: 0, y: 0.00000008940697, z: 0.4725}
+  m_Center: {x: 0, y: 0.15, z: 0.4725}
 --- !u!4 &7628153216465554075 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 864c462a8aa1f5e4c80dffabd0251558, type: 3}
@@ -176,7 +176,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ed03a8b4c85402d459e214212cfc272a, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 0.22
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ed03a8b4c85402d459e214212cfc272a, type: 3}
       propertyPath: m_LocalPosition.y
