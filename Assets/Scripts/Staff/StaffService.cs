@@ -161,7 +161,7 @@ namespace APC.Staff
         {
             var rules = GameManager.Instance.Database.Staff;
             candidates.Clear();
-            // 고정 직무 없음 (2026-12-02): 모두 하차로 시작, 끌어서 아무 작업 자리에나 놓으면 그 일 (StaffDragger)
+            // 고정 직무 없음 (2026-12-02): 후보는 직무 없음(고용금 계산용 Unload), 고용하면 대기실 → 명부에서 배치 (M35-1)
             for (var i = 0; i < rules.CandidateCount; i++) candidates.Add(new StaffCandidate(StaffRole.Unload, rules.RollStats(), rules.RollCostume()));
             candidatesChanged.OnNext(Unit.Default);
         }
@@ -198,7 +198,7 @@ namespace APC.Staff
             if (block != HireBlock.None) return false;
 
             var gm = GameManager.Instance;
-            var worker = Spawn(candidate.Role, candidate.Stats, candidate.Costume);
+            var worker = Spawn(StaffRole.Idle, candidate.Stats, candidate.Costume); // 새 알바는 대기실로 → 명부에서 배치 (M35-1)
             if (worker == null) return false;
 
             gm.Wallet.TrySpend(GetHireCost(candidate));
@@ -214,6 +214,26 @@ namespace APC.Staff
             if (role != StaffRole.Forklift) return true;
             if (SiteExpansion.Instance != null) return SiteExpansion.Instance.Forklifts > 0; // 지게차를 한 대라도 사면 (M28-5)
             return SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD");
+        }
+
+        /// <summary>명부에서 직무 칸에 배치한 횟수 (튜토리얼 '배치' 단계, M35-1 — 옛 StaffDragger.Assigned).</summary>
+        public static int Assigned { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetAssigned() => Assigned = 0;
+
+        /// <summary>
+        /// 명부(대기실 · 직무 칸)에서 직무를 바꾼다 (M35-1, 옛 끌어서 배치 M24-5 대신). 잠긴 직무 · 빈 지게차 없음이면 false.
+        /// 대기(Idle)로 돌리면 하던 일을 끝내고 인사실 근처로 간다.
+        /// </summary>
+        public bool Assign(StaffWorker worker, StaffRole role)
+        {
+            if (worker == null || !workers.Contains(worker) || worker.Role == role) return false;
+            if (!IsRoleOpen(role) || (role == StaffRole.Forklift && !HasFreeForklift)) return false;
+            worker.Assign(role);
+            if (role != StaffRole.Idle) Assigned++;
+            workersChanged.OnNext(Unit.Default);
+            return true;
         }
 
         /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>

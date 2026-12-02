@@ -491,11 +491,13 @@ namespace APC.Logistics
         /// </summary>
         bool CanGive(Cargo candidate, APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => kind switch
         {
-            StorageKind.Pallet => candidate.Unsorted && ScanAllowance() > 0,
-            StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) > 0, // 정차 트럭이 남은 만큼 (M24-3)
+            // 플레이어가 이미 든 수는 한도에서 뺀다 — 놓을 곳 없는 상자를 들지 않게 (CarriedIndex.HeldByPlayer, 2026-12-02)
+            StorageKind.Pallet => candidate.Unsorted && ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0,
+            StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Loading) > 0, // 정차 트럭이 남은 만큼 (M24-3)
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
                  && Warehouse.IsLarge(candidate.Item) == (who != null && who.Forklift) // 스캔된 D는 지게차만, 일반 상자는 지게차 말고 (M31-8)
-                 && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0) > 0,
+                 && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0)
+                    - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Storage) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Shelf) > 0,
         };
 
         /// <summary>중간 공간에서 더 꺼내 트럭에 실을 수 있는 수 = 정차 트럭 남은 수 − 이미 꺼내 들고 가는(Loading) 수.</summary>

@@ -85,7 +85,8 @@ namespace APC.Logistics
             cargo = null;
             if (shelf.Item == null || !Warehouse.CanHandle(who, shelf.Item)) return false;
             var orders = OrderService.Instance;
-            var demand = orders != null && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item) > 0;
+            var demand = orders != null && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item)
+                - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Shelf) - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Loading) > 0; // 플레이어 손 상자도 수요를 채운 것 (2026-12-02)
             if (who.RestrictToTarget || !demand || shelf.CountReady == 0) // 운반 알바는 틀린 색부터, 플레이어는 상차할 것이 없을 때만 (M25-3)
             {
                 if (MovableMisplaced(who) is { } item)

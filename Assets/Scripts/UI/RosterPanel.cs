@@ -9,11 +9,11 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 클립보드 책상 팝업의 배치 탭 = 알바 명부 (GDD 11.3, UI 샘플 ClipboardScene 직원 명부 방식 2026-11-19).
-    /// 하차 · 보관 · 상차 · 반품 · 지게차 직군 칸(둥근 상자, 제목에 인원 수)에 그 직군 알바 줄(스탯 게이지 · 시급 · [해고]). 세로 스크롤.
-    /// 반품 · 지게차 칸은 그 구역을 지은 뒤에 열린다 (StaffService.IsRoleOpen, 표시만).
-    /// [해고] → 확인 창 → [해고] (고용금은 돌려받지 않음). 직무 변경 · 끌어서 옮기기는 없다.
-    /// 명단 규칙은 StaffService가 정한다.
+    /// 인사 담당실 컴퓨터 `명부` 탭 = 알바 대기실 + 직무 배치칸 (GDD 11.3, M35-1 2026-12-02).
+    /// 맨 위 `대기실` 칸(새로 고용한 알바) + 하차 · 스캔 · 운반 · 검수 · 상차 · 지게차 칸(둥근 상자, 제목에 인원 수)에 알바 줄(스탯 게이지 · 시급 · [해고]). 세로 스크롤.
+    /// **배치**: 알바 줄을 누르면 고름(크게 · 테두리) → 옮길 칸(제목 · 빈 곳)을 누르면 그 직무로 (StaffService.Assign). 같은 줄을 다시 누르면 취소. 칸 수 제한 없음.
+    /// 지게차 칸은 지게차를 산 뒤에 열리고, 빈 지게차가 있어야 옮겨진다. 옛 끌어서 배치(StaffDragger, M24-5)는 삭제.
+    /// [해고] → 확인 창 → [해고] (고용금은 돌려받지 않음). 명단 규칙은 StaffService가 정한다.
     /// </summary>
     public sealed class RosterPanel : MonoBehaviour
     {
@@ -29,6 +29,7 @@ namespace APC.UI
 
         readonly List<RosterCard> cards = new();
         StaffWorker pendingFire;
+        StaffWorker selected; // 배치할 알바 (M35-1)
 
         void Awake()
         {
@@ -36,6 +37,27 @@ namespace APC.UI
             confirm.SetActive(false);
             confirmButton.onClick.AddListener(ConfirmFire);
             cancelButton.onClick.AddListener(CloseConfirm);
+            foreach (var column in columns)
+            {
+                var c = column;
+                c.Clicked += () => MoveSelectedTo(c.Role);
+            }
+        }
+
+        /// <summary>알바 줄을 눌렀다: 고르기 · 같은 줄이면 취소.</summary>
+        internal void Select(StaffWorker worker)
+        {
+            selected = selected == worker ? null : worker;
+            Refresh();
+        }
+
+        /// <summary>칸을 눌렀다: 고른 알바를 그 직무로 (실패하면 그대로, 고른 상태는 풂).</summary>
+        void MoveSelectedTo(Data.StaffRole role)
+        {
+            if (selected == null || StaffService.Instance == null) return;
+            StaffService.Instance.Assign(selected, role);
+            selected = null;
+            Refresh();
         }
 
         void Start()
@@ -45,7 +67,11 @@ namespace APC.UI
 
         void OnEnable() => Refresh();
 
-        void OnDisable() => CloseConfirm();
+        void OnDisable()
+        {
+            CloseConfirm();
+            selected = null;
+        }
 
         /// <summary>줄의 [해고]를 눌렀다.</summary>
         internal void AskFire(StaffWorker worker)
@@ -75,7 +101,10 @@ namespace APC.UI
             if (staff == null || gm == null) return;
 
             var workers = staff.Workers;
-            headerLabel.text = $"알바 {workers.Count}/{staff.MaxStaff}";
+            if (selected != null && (selected.Fired || !selected)) selected = null; // 해고 · 퇴사
+            headerLabel.text = selected != null
+                ? $"<color=#D9662B>{selected.DisplayName}</color> — 옮길 칸을 누르세요"
+                : $"알바 {workers.Count}/{staff.MaxStaff}  <size=70%>알바를 누르고 칸을 누르면 배치</size>";
             while (cards.Count < workers.Count) cards.Add(Instantiate(cardTemplate, cardTemplate.transform.parent));
 
             for (var i = 0; i < cards.Count; i++)
@@ -86,11 +115,12 @@ namespace APC.UI
                 if (!visible) continue;
                 var worker = workers[i];
                 card.Bind(worker, gm.Database.Staff);
+                card.SetSelected(worker == selected);
                 card.transform.SetParent(ColumnFor(worker).Content, worldPositionStays: false);
                 card.transform.SetAsLastSibling();
             }
 
-            foreach (var column in columns) column.SetCount(staff.CountRole(column.Role), staff.IsRoleOpen(column.Role));
+            foreach (var column in columns) column.SetCount(staff.CountRole(column.Role), staff.IsRoleOpen(column.Role), selected != null && selected.Role != column.Role);
         }
 
         RosterColumn ColumnFor(StaffWorker worker)

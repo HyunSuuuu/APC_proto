@@ -773,11 +773,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### StaffDragger
+#### ~~StaffDragger~~ (삭제 2026-12-02, M35-1)
 
-[Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
+- **삭제**: 알바 배치는 인사실 `명부` 탭(대기실 → 직무 칸, `RosterPanel` · `StaffService.Assign`)으로 옮김. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 삭제. 아래는 옛 설명.
 
-- **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
+- **옛 역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag(role)`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
 
@@ -1034,6 +1034,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### CarriedIndex (2026-11-26)
 
 [Logistics/CarriedIndex.cs](../Scripts/Logistics/CarriedIndex.cs)
+
+- **추가** (2026-12-02, M35-3): `HeldByPlayer(who, item, origin, unsortedOnly)` = 플레이어 손 상자 수(알바면 0 — 이미 집계에 있음). `SharedStorage.CanGive` · `ShelfZone.TryGive`가 플레이어 집기 한도에서 뺀다 (놓을 곳 없는 상자를 들지 않게).
 
 - **역할**: 플레이어 · 알바가 손에 든 화물 집계 (정적). 알바 판단마다 `Interactor.All` × 스택을 다시 세던 것을 한 번 세어 둔다. **바뀜** (2026-12-01, 사용자): 플레이어가 든 상자는 세지 않는다(`RestrictToTarget` = 알바만) — 세면 선반 빈자리 · 상차 수요가 그만큼 찬 것으로 잡혀 알바가 멈췄다.
 
@@ -1413,6 +1415,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### TruckLoadZone
 
 [Logistics/TruckLoadZone.cs](../Scripts/Logistics/TruckLoadZone.cs)
+
+- **추가** (2026-12-02, M35-2): `OnNothingDropped` → 하나도 못 실으면 `넣을 수 없음` 아이콘. 받는 상자 = 출처 Shelf · Loading, 정상, 정차 트럭 주문에 남은 품목 — 분류대에서 집은 상자(Storage)는 선반에 먼저.
 
 - **역할**: 출고 트럭 뒷문 앞 상차 존. Origin = Shelf이고 정차한 트럭 주문에 남은 품목만 받는다. 받기만 한다.
 
@@ -2478,6 +2482,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **주의**: 탭이 꺼지면 확인 창도 닫힌다.
 
+- **대기실 · 배치** (M35-1, 2026-12-02): 맨 위 `Column_Idle`(`대기실`, `StaffRole.Idle`) 칸 추가(가로 · 세로 둘 다, 하차 칸 복제). 줄 누름 → `Select`(같은 줄 = 취소, 머리글 `알바 N — 옮길 칸을 누르세요`) → 칸 누름(`RosterColumn.Clicked`) → `StaffService.Assign`. 탭이 꺼지면 고른 것도 풂.
+
 
 
 #### RosterCard
@@ -2485,6 +2491,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/RosterCard.cs](../Scripts/UI/RosterCard.cs)
 
 - **역할**: 명부 탭 알바 한 칸 (가로 645 × 180 = 직군 칸 안쪽 1306을 두 장이 채움, Grid `cellSize` · 가운데 정렬 `UpperCenter`, 2026-11-26): 윗줄 직무 색 막대 · `알바 N`(퇴근 중이면 회색 `퇴근`) · 근무 파트 토글 `shiftButtons` [오전][오후][새벽](M26-2, 켬 초록 · 끔 회색, [해고] 복제 — 가로는 이름 오른쪽 64 × 44, 세로는 아래 줄 왼쪽 62%에 3칸 · [해고]는 오른쪽 38%) · 시급 · [해고](`fireButton` → 부모 `RosterPanel.AskFire`), 아래 두 줄 = 아이콘(`SpeedIcon` · `CarryIcon`, Resources `MoveSpeed` · `Stack`) + 이동 속도 · 적재 글자 + 게이지.
+
+- **선택** (M35-1): 카드 바탕에 `Button`(Awake, 없으면) → `RosterPanel.Select`. `SetSelected` = 1.04배 + 주황 `Outline`.
 
 - **주의**: [해고]는 오른쪽 끝 폭 110 · 위아래 여백 14로 카드 세로를 채움(글자 32), 시급은 그 왼쪽. 글자 · 게이지는 왼쪽 84 ~ 오른쪽 136 앞까지 가로로 늘어나고 [해고] · 시급은 오른쪽 끝 기준.
 
@@ -2496,7 +2504,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/RosterColumn.cs](../Scripts/UI/RosterColumn.cs)
 
-- **역할**: 명부 탭의 직군 칸 (`role`, 제목 · 구분선 · `Content` 2열 격자, 세로 레이아웃으로 높이가 줄 수에 맞춰짐). `SetCount(count, open)` — 닫힌 직군은 제목 `(잠김)` · 배경 어둡게.
+- **역할**: 명부 탭의 직군 칸 (`role`, 제목 · 구분선 · `Content` 2열 격자, 세로 레이아웃으로 높이가 줄 수에 맞춰짐). `SetCount(count, open, target)` — 닫힌 직군은 제목 `(잠김)` · 배경 어둡게, 알바를 고른 동안 옮길 수 있는 칸은 `◀ 여기로`. **추가** (M35-1): 칸 바탕에 `Button`을 붙여(Awake, 없으면) `Clicked` 이벤트.
 
 
 

@@ -8,7 +8,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 배치 탭(알바 명부)의 알바 한 줄 (GDD 11.3): 직무 색 · 이름(퇴근 중) · 이동 속도 · 적재 게이지 · 시급 · 근무 파트 [오전][오후][새벽] · [해고].
-    /// 모양은 UI 샘플 ClipboardScene 직원 명부 (2026-11-19). 끌어서 옮기기는 없다 (직무 변경 없음).
+    /// 모양은 UI 샘플 ClipboardScene 직원 명부 (2026-11-19). 줄을 누르면 배치할 알바로 고름 (M35-1, RosterPanel.Select) — 고르면 조금 커지고 주황 테두리.
     /// </summary>
     public sealed class RosterCard : MonoBehaviour
     {
@@ -31,8 +31,31 @@ namespace APC.UI
 
         public StaffWorker Worker { get; private set; }
 
+        Outline selectOutline;
+
+        /// <summary>배치할 알바로 골랐는가 표시 (M35-1).</summary>
+        public void SetSelected(bool on)
+        {
+            transform.localScale = Vector3.one * (on ? 1.04f : 1f);
+            if (on && selectOutline == null && TryGetComponent<Graphic>(out _))
+            {
+                selectOutline = gameObject.AddComponent<Outline>();
+                selectOutline.effectColor = new Color(0.85f, 0.4f, 0.17f);
+                selectOutline.effectDistance = new Vector2(5f, -5f);
+            }
+            if (selectOutline != null) selectOutline.enabled = on;
+        }
+
         void Awake()
         {
+            // 줄 바탕을 버튼으로 (안의 [해고] · 근무 파트 버튼이 먼저 받는다)
+            var select = GetComponent<Button>();
+            if (select == null)
+            {
+                select = gameObject.AddComponent<Button>();
+                select.transition = Selectable.Transition.None;
+            }
+            select.onClick.AddListener(() => { if (Worker != null) GetComponentInParent<RosterPanel>()?.Select(Worker); });
             fireButton.onClick.AddListener(() => GetComponentInParent<RosterPanel>()?.AskFire(Worker));
             if (shiftButtons == null) return;
             for (var i = 0; i < shiftButtons.Length; i++)

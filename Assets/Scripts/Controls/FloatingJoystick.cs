@@ -53,7 +53,7 @@ namespace APC.Controls
         {
             foreach (var pointer in PointerInput.Active)
             {
-                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position) || StaffDragger.ClaimsPointer(pointer.Id)) continue; // 알바 끌기가 먼저 (M24-5)
+                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position)) continue;
 
                 pointerId = pointer.Id;
                 origin = pointer.Position;
@@ -66,8 +66,7 @@ namespace APC.Controls
 
         void Track()
         {
-            // 알바 꾹 누르기가 다 차서 이 손가락을 가져가면 놓는다 (2026-12-01 — 누르는 동안은 조이스틱이 같이 잡고 있음)
-            if (!PointerInput.TryGet(pointerId, out var pointer) || pointer.IsEnding || StaffDragger.ClaimsPointer(pointerId))
+            if (!PointerInput.TryGet(pointerId, out var pointer) || pointer.IsEnding)
             {
                 Release();
                 return;
