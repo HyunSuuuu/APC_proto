@@ -53,94 +53,50 @@ MonoBehaviour:
     row: 1
     column: 2
     rotation: 90
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
-    cost: 10
+    cost: 0
     unlockWith: 
     content: "\uD558\uCC28 1 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
-    stage: 0
+    stage: 1
   - id: Scan
     module: {fileID: 603422459926453757, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
     row: 2
     column: 2
     rotation: 0
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
-    cost: 10
+    cost: 0
     unlockWith: 
     content: "\uC2A4\uCE94 \uAD6C\uC5ED"
-    stage: 0
+    stage: 1
   - id: Store1
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
     column: 3
     rotation: 0
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
-    cost: 10
+    cost: 0
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC2DC\uC791 \uC120\uBC18
       4\uAC1C\uB294 \uBCF4\uAD00\uD568)"
-    stage: 0
+    stage: 1
   - id: Out1
     module: {fileID: 3356708243036896552, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
     row: 3
     column: 2
     rotation: 270
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
-    cost: 10
+    cost: 0
     unlockWith: 
     content: "\uC0C1\uCC28 1 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
-    stage: 0
+    stage: 1
   - id: Empty_R1C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 1
     column: 3
-    rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
-    unlockWith: 
-    content: "\uBE48 \uACF5\uAC04"
-    stage: 1
-  - id: Empty_R3C2
-    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 3
-    column: 2
-    rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
-    unlockWith: 
-    content: "\uBE48 \uACF5\uAC04"
-    stage: 1
-  - id: Empty_R2C3
-    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 2
-    column: 3
-    rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
-    unlockWith: 
-    content: "\uBE48 \uACF5\uAC04"
-    stage: 1
-  - id: Empty_R2C2
-    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 2
-    column: 2
-    rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
-    unlockWith: 
-    content: "\uBE48 \uACF5\uAC04"
-    stage: 1
-  - id: Empty_R1C2
-    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 1
-    column: 2
     rotation: 0
     isStartArea: 1
     unlockLevel: 1
