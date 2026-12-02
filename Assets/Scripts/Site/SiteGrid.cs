@@ -274,7 +274,11 @@ namespace APC.Site
                 openCells.Add(cell);
                 unlocked.OnNext(id);
             }
-            else entry.instance.transform.SetPositionAndRotation(position, rotation);
+            else
+            {
+                entry.instance.transform.SetPositionAndRotation(position, rotation);
+                Visuals.PaletteShade.Refresh(entry.instance);
+            }
             entry.instance.transform.localScale = Vector3.one;
             entry.instance.gameObject.SetActive(active);
         }
@@ -349,6 +353,7 @@ namespace APC.Site
                 var t = pair.Key.transform;
                 if (WorldToCell(t.position) == pair.Value.cell && YawOf(pair.Key) == pair.Value.yaw) continue;
                 t.SetPositionAndRotation(CellCenter(pair.Value.cell), Quaternion.Euler(0f, pair.Value.yaw, 0f));
+                Visuals.PaletteShade.Refresh(t);
                 if (pair.Key.Kind != SiteModule.ModuleKind.Empty) FacilityPop.Play(pair.Key.transform);
                 moved = true;
             }

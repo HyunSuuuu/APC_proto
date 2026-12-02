@@ -42,6 +42,7 @@ GameObject:
   - component: {fileID: 3607631007960718195}
   - component: {fileID: 5010065399367990144}
   - component: {fileID: 2761722952805900399}
+  - component: {fileID: 3706906952121271918}
   m_Layer: 0
   m_Name: RestVending
   m_TagString: Untagged
@@ -94,6 +95,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: VendingMachine
+--- !u!114 &3706906952121271918
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3655284690399256910}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
+  renderers:
+  - {fileID: 2367452143215107425}
+  uvStreams:
+  - {fileID: -6162107008263717915, guid: e0b0939a14ca5bb4588ca8c02bea70be, type: 2}
+  - {fileID: -7577114982919786710, guid: e0b0939a14ca5bb4588ca8c02bea70be, type: 2}
+  - {fileID: 8376128607376417752, guid: e0b0939a14ca5bb4588ca8c02bea70be, type: 2}
+  - {fileID: -4572693638699747122, guid: e0b0939a14ca5bb4588ca8c02bea70be, type: 2}
 --- !u!1001 &3970895656162181605
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -145,7 +165,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
+      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
     - target: {fileID: 919132149155446097, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
       propertyPath: m_Name
       value: vending_machine
@@ -155,6 +175,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
+--- !u!23 &2367452143215107425 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
+  m_PrefabInstance: {fileID: 3970895656162181605}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &3499804828988417550 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}

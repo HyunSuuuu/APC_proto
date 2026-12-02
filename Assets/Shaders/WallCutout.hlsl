@@ -8,6 +8,7 @@
 
 #define WALL_CUTOUT_MAX 8 // WallCutout.cs MaxTargets와 같아야 한다
 #define WALL_CUTOUT_WHOLE_BIT (1u << 7) // WallCutout.cs WholeLayerBit와 같아야 한다 — 기둥: 물체 피벗 하나로 앞뒤를 정함
+#define WALL_CUTOUT_KEEP_BIT (1u << 6)  // WallCutout.cs KeepLayerBit와 같아야 한다 — 이 물체는 뚫지 않음 (북쪽 벽, 2026-12-02)
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
@@ -17,6 +18,7 @@ void WallCutoutClip(float4 positionCS)
 {
     int count = (int)_WallCutoutCount;
     if (count <= 0) return;
+    if ((asuint(unity_RenderingLayer.x) & WALL_CUTOUT_KEEP_BIT) != 0) return;
 
     float2 uv = GetNormalizedScreenSpaceUV(positionCS);
     float3 positionWS = ComputeWorldSpacePosition(uv, positionCS.z, UNITY_MATRIX_I_VP);

@@ -335,6 +335,7 @@ GameObject:
   - component: {fileID: 5005930556284982698}
   - component: {fileID: 855986050846446995}
   - component: {fileID: 668597929109701044}
+  - component: {fileID: 5661425701698636835}
   m_Layer: 0
   m_Name: SortPallet_Purple
   m_TagString: Untagged
@@ -395,6 +396,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: SortPalletPurple
+--- !u!114 &5661425701698636835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4555021342009302365}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
+  renderers:
+  - {fileID: 9214648317258889543}
+  uvStreams:
+  - {fileID: -8983282465654057461, guid: 98c1d9983490d6c45af847580d63f91e, type: 2}
+  - {fileID: 7187382686582517942, guid: 98c1d9983490d6c45af847580d63f91e, type: 2}
+  - {fileID: 4609676424115434947, guid: 98c1d9983490d6c45af847580d63f91e, type: 2}
+  - {fileID: 726953167606853412, guid: 98c1d9983490d6c45af847580d63f91e, type: 2}
 --- !u!1 &4887849122595435912
 GameObject:
   m_ObjectHideFlags: 0
@@ -550,7 +570,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -5361539746963470247, guid: 27d82efa9c8c056498d77d4332e16d79, type: 3}
+  - {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
