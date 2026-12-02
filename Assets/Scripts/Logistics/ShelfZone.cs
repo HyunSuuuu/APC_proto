@@ -47,7 +47,8 @@ namespace APC.Logistics
         protected override bool CanReceive(Cargo cargo, Interactor who)
             => cargo.Item == shelf.Item
                && (cargo.Origin == CargoOrigin.Storage // 분류대에서 온 상자 — D도 보라 분류대 → 지게차 (M31-8, 옛 M11-8: 트럭 → 랙 바로)
-                   || (cargo.Origin == CargoOrigin.Shelf && !Economy.PartService.OutboundOpen)) // 상차 시간이 아니면 꺼낸 상자를 되돌림 (M17-1, GDD 7.6)
+                   || (cargo.Origin == CargoOrigin.Shelf && !Economy.PartService.OutboundOpen) // 상차 시간이 아니면 꺼낸 상자를 되돌림 (M17-1, GDD 7.6)
+                   || (cargo.Origin == CargoOrigin.Shelf && !who.RestrictToTarget && ReferenceEquals(cargo.TakenFrom, shelf))) // 플레이어는 이 선반에서 집은 상자를 되돌려 놓음 (2026-12-02)
                && cargo.State == CargoState.Normal
                && shelf.HasSpace;
 

@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using APC.Core;
+using APC.Data;
 using APC.Interaction;
 using APC.Logistics;
 using APC.Site;
 using APC.Staff;
+using DG.Tweening;
 using UnityEngine;
 
 namespace APC.UI
@@ -20,6 +22,7 @@ namespace APC.UI
         const float WalkStep = 0.5f;
 
         HashSet<InteractionZone> reachableBefore = new();
+        readonly List<Rect> blockedRects = new(); // [적용]이 막혔을 때 알바가 못 가게 된 작업 자리 (빨갛게 깜빡, 2026-12-02)
 
         bool HasChanges => edits.Count > 0;
 
@@ -38,7 +41,8 @@ namespace APC.UI
             }
             if (RouteBlocked(out var blocked))
             {
-                Hint("동선을 막을 수 없어요 — 알바가 갈 수 없는 작업 자리가 생겨요", true);
+                Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 알바가 갈 수 없어요", true);
+
                 if (blocked != null) rig.PanTopDown(Camera.main.WorldToScreenPoint(blocked.transform.position), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
                 return;
             }
@@ -58,6 +62,7 @@ namespace APC.UI
                 Destroy(edit.obj.gameObject);
             }
             edits.Clear();
+            blockedRects.Clear();
             Select(null);
             StaffNav.NotifyObstacleChanged(points, 3f);
             foreach (var worker in StaffWorker.All) worker.Replan();
@@ -90,30 +95,116 @@ namespace APC.UI
                 Visuals.PaletteShade.Refresh(edit.obj);
             }
             edits.Clear();
+            blockedRects.Clear();
             Select(null);
             Reshadow();
         }
 
-        /// <summary>시작할 때 닿던 존 · 오브젝트의 존 중 지금 못 가는 것이 있나. blocked = 그 존 하나.</summary>
+        /// <summary>시작할 때 닿던 존 · 오브젝트의 존 중 지금 못 가는 것이 있나. blocked = 첫 존 (카메라), 전부는 blockedRects (빨갛게).</summary>
         bool RouteBlocked(out InteractionZone blocked)
         {
             var after = ReachableZones();
+            blocked = null;
+            blockedRects.Clear();
             foreach (var zone in InteractionZone.Active)
             {
                 if (!Counts(zone)) continue;
                 var needed = reachableBefore.Contains(zone) || zone.GetComponentInParent<PlacedObject>() != null;
                 if (!needed || after.Contains(zone)) continue;
-                blocked = zone;
-                return true;
+                blocked ??= zone;
+                blockedRects.Add(zone.WorldRect);
             }
-            blocked = null;
-            return false;
+            return blocked != null;
         }
 
         static bool Counts(InteractionZone zone) => zone != null && zone.isActiveAndEnabled && !(zone is PurchasePad);
 
+        // ── 디버그 [최종 형태] (2026-12-03) ─────────────────────
+
+        static readonly float[] FillYaws = { 0f, 180f, 90f, 270f };
+
+        /// <summary>
+        /// 디버그 [최종 형태]: 열린 구역마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 최대 개수까지, 돈 없음 · 보관함에 있으면 거기서 꺼냄).
+        /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. 놓은 수.
+        /// </summary>
+        public static int DebugFill(IReadOnlyList<string> ids)
+        {
+            var grid = SiteGrid.Instance;
+            if (grid == null || ids.Count == 0) return 0;
+            var inventory = GameManager.Instance.Objects;
+            var definitions = new ObjectDefinition[ids.Count];
+            var left = new int[ids.Count];
+            for (var i = 0; i < ids.Count; i++)
+            {
+                definitions[i] = Catalog.Get(ids[i]);
+                left[i] = definitions[i] != null && definitions[i].prefab != null ? definitions[i].maxCount - PlacedObject.CountPlaced(ids[i]) : 0;
+            }
+            // 막 지은 구역은 팝(크기 0부터) 중 — 크기 0 부모 아래로는 놓을 수 없고 작업 자리 사각형도 틀어진다
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.instance != null) entry.instance.transform.DOKill(true);
+            }
+            var reachable = ReachableZones();
+            int placed = 0, next = 0;
+            foreach (var entry in grid.Entries)
+            {
+                var module = entry.instance;
+                if (module == null || !module.gameObject.activeInHierarchy || module.Kind == SiteModule.ModuleKind.Empty) continue;
+                var zone = ZoneOf(module);
+                var rect = ModuleRect(module);
+                for (var z = rect.yMin + 0.5f; z < rect.yMax; z += 1f)
+                {
+                    for (var x = rect.xMin + 0.5f; x < rect.xMax; x += 1f)
+                    {
+                        for (var k = 0; k < ids.Count; k++)
+                        {
+                            var i = (next + k) % ids.Count;
+                            // 구역이 안 맞는 것은 판정 전에 거른다 (CanPlaceAt을 다 돌리면 15초 — 2026-12-03)
+                            if (left[i] <= 0 || (definitions[i].zones & zone) == 0 || !TryFill(definitions[i], module, new Vector3(x, 0f, z), ref reachable)) continue;
+                            inventory?.Take(ids[i]);
+                            left[i]--;
+                            placed++;
+                            next = i + 1; // 색을 고르게 섞는다
+                            break;
+                        }
+                    }
+                }
+            }
+            Reshadow();
+            return placed;
+        }
+
+        static bool TryFill(ObjectDefinition definition, SiteModule module, Vector3 point, ref HashSet<InteractionZone> reachable)
+        {
+            foreach (var yaw in FillYaws)
+            {
+                var center = Snap(point, RotatedSize(definition, yaw));
+                if (!CanPlaceAt(definition, null, center, yaw, out _)) continue;
+                var go = Instantiate(definition.prefab, center, Quaternion.Euler(0f, yaw, 0f), ContentOf(module));
+                var after = ReachableZones();
+                if (!LosesZone(reachable, after, go.transform))
+                {
+                    reachable = after;
+                    return true;
+                }
+                go.SetActive(false); // Destroy는 프레임 끝 — 바로 목록(PlacedObject.All · InteractionZone.Active)에서 빠지게
+                Destroy(go);
+            }
+            return false;
+        }
+
+        /// <summary>전에 닿던 존이나 added의 존 중 이제 못 가는 것이 있나.</summary>
+        static bool LosesZone(HashSet<InteractionZone> before, HashSet<InteractionZone> after, Transform added)
+        {
+            foreach (var zone in InteractionZone.Active)
+            {
+                if (Counts(zone) && !after.Contains(zone) && (before.Contains(zone) || zone.transform.IsChildOf(added))) return true;
+            }
+            return false;
+        }
+
         /// <summary>사람이 설 수 있는 가장 큰 덩어리에 닿는 작업 존.</summary>
-        HashSet<InteractionZone> ReachableZones()
+        static HashSet<InteractionZone> ReachableZones()
         {
             var reached = new HashSet<InteractionZone>();
             var grid = SiteGrid.Instance;
@@ -139,23 +230,30 @@ namespace APC.UI
             var nx = Mathf.CeilToInt(area.width / WalkStep);
             var nz = Mathf.CeilToInt(area.height / WalkStep);
             var free = new bool[nx * nz];
+            Vector2 CellPoint(int x, int z) => new(area.xMin + (x + 0.5f) * WalkStep, area.yMin + (z + 0.5f) * WalkStep);
             for (var z = 0; z < nz; z++)
             {
                 for (var x = 0; x < nx; x++)
                 {
-                    var p = new Vector2(area.xMin + (x + 0.5f) * WalkStep, area.yMin + (z + 0.5f) * WalkStep);
+                    var p = CellPoint(x, z);
                     var ok = false;
                     foreach (var r in open) ok |= r.Contains(p);
-                    if (ok)
-                    {
-                        foreach (var b in blockers)
-                        {
-                            if (!b.Contains(p)) continue;
-                            ok = false;
-                            break;
-                        }
-                    }
                     free[z * nx + x] = ok;
+                }
+            }
+            // 장애물은 덮는 칸만 본다 (칸마다 모든 장애물을 돌면 [최종 형태] 자동 배치에서 한 번 10ms — 2026-12-03)
+            foreach (var b in blockers)
+            {
+                var x0 = Mathf.Max(0, Mathf.FloorToInt((b.xMin - area.xMin) / WalkStep) - 1);
+                var x1 = Mathf.Min(nx - 1, Mathf.CeilToInt((b.xMax - area.xMin) / WalkStep));
+                var z0 = Mathf.Max(0, Mathf.FloorToInt((b.yMin - area.yMin) / WalkStep) - 1);
+                var z1 = Mathf.Min(nz - 1, Mathf.CeilToInt((b.yMax - area.yMin) / WalkStep));
+                for (var z = z0; z <= z1; z++)
+                {
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        if (b.Contains(CellPoint(x, z))) free[z * nx + x] = false;
+                    }
                 }
             }
 

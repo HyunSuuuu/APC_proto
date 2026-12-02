@@ -79,6 +79,7 @@ namespace APC.UI
         {
             Select(null);
             draggingObject = false;
+            blockedRects.Clear();
             if (overlayRoot != null) Destroy(overlayRoot);
             if (overlayMaterial != null) Destroy(overlayMaterial);
             if (overlayMesh != null) Destroy(overlayMesh);
@@ -96,6 +97,7 @@ namespace APC.UI
                 Select(null);
                 return;
             }
+            blockedRects.Clear(); // 오브젝트를 다시 잡으면 막힘 표시를 지운다 (빈 곳 = 화면 이동은 그대로 둠)
             Select(hit);
             draggingObject = true;
             dragOffset = hit.transform.position - ground;
@@ -414,6 +416,7 @@ namespace APC.UI
         /// <summary>definition을 그 자리 · 방향에 놓을 수 있나 (self = 옮기는 오브젝트 자신, 새로 놓을 땐 null).</summary>
         static bool CanPlaceAt(ObjectDefinition definition, PlacedObject self, Vector3 center, float yaw, out string why)
         {
+            hasConflict = false;
             var rect = Body(definition, center, yaw);
             var module = ModuleAt(new Vector3(rect.center.x, 0f, rect.center.y));
             if (module == null) { why = "열린 구역 안에 놓으세요"; return false; }
@@ -429,6 +432,7 @@ namespace APC.UI
             {
                 if (other == self || !inner.Overlaps(BodyOf(other))) continue;
                 why = "다른 오브젝트와 겹쳐요";
+                SetConflict(BodyOf(other));
                 return false;
             }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
@@ -440,6 +444,7 @@ namespace APC.UI
                 if (owner != null && owner == self) continue;
                 if (!inner.Overlaps(zone.WorldRect)) continue;
                 why = "작업 자리를 막을 수 없어요";
+                SetConflict(zone.WorldRect);
                 return false;
             }
             // 내 작업 자리를 다른 몸체가 덮음
@@ -450,11 +455,22 @@ namespace APC.UI
                 {
                     if (other == self || !zoneRect.Overlaps(Shrink(BodyOf(other)))) continue;
                     why = "작업 자리가 다른 오브젝트에 막혀요";
+                    SetConflict(BodyOf(other));
                     return false;
                 }
             }
             why = null;
             return true;
+        }
+
+        // 마지막 CanPlaceAt이 걸린 상대 (다른 몸체 · 작업 자리) — 격자에 빨갛게 (2026-12-02, 어디가 문제인지 못 찾았음)
+        static Rect conflictRect;
+        static bool hasConflict;
+
+        static void SetConflict(Rect rect)
+        {
+            conflictRect = rect;
+            hasConflict = true;
         }
 
         /// <summary>벨트 경로가 지나는 1m 칸과 겹치나 (경로를 0.25m씩 따라가며 칸을 본다).</summary>
@@ -509,12 +525,33 @@ namespace APC.UI
                 {
                     for (var z = 0; z < Mathf.RoundToInt(body.height); z++) AddRect(new Vector2(body.xMin + x + 0.5f, body.yMin + z + 0.5f), new Vector2(0.92f, 0.92f), color);
                 }
+                if (!ok && hasConflict) AddFrame(conflictRect, Blink(badColor)); // 걸린 상대
+            }
+            // [적용]이 막힌 이유 = 알바가 못 가게 된 작업 자리 (ObjectPlacer.Apply)
+            foreach (var rect in blockedRects)
+            {
+                var blink = Blink(badColor);
+                AddRect(rect.center, rect.size, new Color(blink.r, blink.g, blink.b, blink.a * 0.5f));
+                AddFrame(rect, blink);
             }
             overlayMesh.Clear();
             overlayMesh.SetVertices(verts);
             overlayMesh.SetColors(colors);
             overlayMesh.SetTriangles(tris, 0);
         }
+
+        /// <summary>사각형 테두리 (두께 0.15m).</summary>
+        void AddFrame(Rect rect, Color color)
+        {
+            const float w = 0.15f;
+            AddRect(new Vector2(rect.center.x, rect.yMin), new Vector2(rect.width + w, w), color);
+            AddRect(new Vector2(rect.center.x, rect.yMax), new Vector2(rect.width + w, w), color);
+            AddRect(new Vector2(rect.xMin, rect.center.y), new Vector2(w, rect.height + w), color);
+            AddRect(new Vector2(rect.xMax, rect.center.y), new Vector2(w, rect.height + w), color);
+        }
+
+        /// <summary>깜빡임 (0.35~1 배 알파, 초당 2번).</summary>
+        static Color Blink(Color color) => new(color.r, color.g, color.b, Mathf.Lerp(0.35f, 1f, Mathf.PingPong(Time.unscaledTime * 4f, 1f)));
 
         void AddRect(Vector2 center, Vector2 size, Color color)
         {

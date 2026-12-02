@@ -70,6 +70,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.Shelf
   boxRoot: {fileID: 594153223113435702}
   countLabel: {fileID: 5268038624652141114}
+  boxScale: 0.8
 --- !u!114 &8958616128504649473
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -176,7 +177,7 @@ Transform:
   m_GameObject: {fileID: 4732854496848110628}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.5}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -662,6 +663,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8028698016716518543, guid: 946b36c6279924941ade71999b78811c, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -2088087525484183955, guid: 32d99935c83ae7d449186d80504387f0, type: 2}
     - target: {fileID: 8764840113866928770, guid: 946b36c6279924941ade71999b78811c, type: 3}
       propertyPath: m_Name
       value: ShelfModel_Blue

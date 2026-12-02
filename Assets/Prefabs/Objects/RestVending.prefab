@@ -166,6 +166,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -2626346644826241957, guid: e0b0939a14ca5bb4588ca8c02bea70be, type: 2}
     - target: {fileID: 919132149155446097, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
       propertyPath: m_Name
       value: vending_machine
