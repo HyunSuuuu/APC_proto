@@ -17,6 +17,9 @@ namespace APC.Offline
     public sealed class OfflineRewardService : MonoBehaviour
     {
         const string SnapshotKey = "APC.Offline.Snapshot";
+
+        /// <summary>임시 오프라인 이윤율 (2026-12-02): 지급 = Σ(알바 하루 월급 × 이 값). EconomyConfig는 다른 담당 파일이라 여기 둠.</summary>
+        const float TempProfitRate = 0.5f;
         const string ModeKey = "APC.Offline.Mode";
 
         public static OfflineRewardService Instance { get; private set; }
@@ -241,25 +244,25 @@ namespace APC.Offline
             var staff = StaffService.Instance;
             if (staff != null)
             {
+                // 간단 공식 (2026-12-02): 수익 = 월급 + 공과금 + 이윤, 이윤 = 알바 하루 월급 × 이윤율.
+                // 고용된 알바면 배치(대기실 · 근무 파트)와 무관하게 이윤 — 지급이 늘 양수, 알바가 많을수록 커진다.
+                // shortcut: 실제 처리량 · 배치와 무관 — 알바 AI가 온라인에서 제대로 돌면 처리량 기반(병목) 공식으로 바꾼다
+                var profit = 0f;
                 foreach (var worker in staff.Workers)
                 {
                     if (worker == null || worker.Fired) continue;
-                    var total = worker.Stats.Total;
-                    var workingParts = 0;
-                    for (var p = 1; p <= PartService.PartsPerDay; p++)
-                    {
-                        if (worker.GetRoleForPart(p) != null) workingParts++;
-                    }
-                    // 배치된 파트 비율만큼만 수익 발생 (보관함 대기 알바는 수익 0, 월급은 동일 차감)
-                    snapshot.grossPerDay += Mathf.RoundToInt(total * economy.OfflineIncomePerStat * ((float)workingParts / PartService.PartsPerDay));
-                    snapshot.wagePerDay += database.Staff.GetWage(total) * PartService.PartsPerDay;
+                    var wage = database.Staff.GetWage(worker.Stats.Total) * PartService.PartsPerDay;
+                    profit += wage * TempProfitRate;
+                    snapshot.wagePerDay += wage;
                     snapshot.workerCount++;
                 }
+                snapshot.grossPerDay = snapshot.wagePerDay + Mathf.FloorToInt(profit);
             }
 
             var utilityPerCycle = PartService.EstimateUtilityPerCycle();
             var intervalDays = Mathf.Max(1, economy.UtilityIntervalDays);
             snapshot.utilityPerDay = Mathf.RoundToInt((float)utilityPerCycle / intervalDays);
+            if (snapshot.workerCount > 0) snapshot.grossPerDay += snapshot.utilityPerDay; // 공과금도 수익으로 상쇄 — 알바가 있으면 적자 없음
             return snapshot;
         }
 
