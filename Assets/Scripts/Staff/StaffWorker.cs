@@ -133,25 +133,14 @@ namespace APC.Staff
             stress = Mathf.Min(StressMax, stress + boxes * rules.StressPerBox);
         }
 
-        /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 보관함/직무 배치와 동기화된다.</summary>
+        /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 카드에서 켜고 끈다.</summary>
         public int Shifts { get; internal set; } = 0b111;
 
-        readonly StaffRole?[] partRoles = new StaffRole?[3];
-
-        /// <summary>해당 파트(1~3)에 배치된 직무. null이면 알바 보관함에 대기 중.</summary>
-        public StaffRole? GetRoleForPart(int part) => part >= 1 && part <= 3 ? partRoles[part - 1] : Role;
-
-        /// <summary>해당 파트(1~3)의 직무(또는 null = 보관함)를 설정한다.</summary>
-        public void SetRoleForPart(int part, StaffRole? role)
-        {
-            if (part < 1 || part > 3) return;
-            partRoles[part - 1] = role;
-            if (role != null) Shifts |= 1 << (part - 1);
-            else Shifts &= ~(1 << (part - 1));
-        }
-
         /// <summary>그 파트에 근무하는가. 파트 0(사무실 전)은 모두 근무.</summary>
-        public bool WorksPart(int part) => part <= 0 || GetRoleForPart(part) != null;
+        public bool WorksPart(int part) => part <= 0 || (Shifts & (1 << (part - 1))) != 0;
+
+        /// <summary>그 파트 명부에 보일 직무: 대기(보관함)이거나 그 파트 근무가 아니면 null.</summary>
+        public StaffRole? GetRoleForPart(int part) => Role != StaffRole.Idle && WorksPart(part) ? Role : null;
 
         /// <summary>퇴근 중 · 퇴근함 (M26-2): 들고 있던 화물을 배달한 뒤 생성 지점으로 걸어가 꺼진다. 명단에는 남는다.</summary>
         public bool OffDuty { get; private set; }
@@ -331,12 +320,11 @@ namespace APC.Staff
             speed = rules.GetMoveSpeed(stats.moveSpeed);
             interactor.Configure(rules.PickInterval, rules.InteractionDelay);
             thinkTimer = Random.value * ThinkInterval; // 같은 프레임에 고용한 알바가 매번 같은 프레임에 판단하지 않게 (100명 = 90ms 끊김, 2026-11-25)
-            for (var i = 0; i < 3; i++) partRoles[i] = role;
-            ApplyRole(role);
+            SetRole(role);
         }
 
-        /// <summary>직무를 정한다 (고용 때 · 명부 배치 · 끌어다 놓기).</summary>
-        internal void ApplyRole(StaffRole role)
+        /// <summary>직무를 정한다 (고용 때 · 끌어다 놓기로 다시 배치 — M24-5, 엑셀 '배치').</summary>
+        void SetRole(StaffRole role)
         {
             Role = role;
             stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 반품 12 · 지게차 4는 스탯 무관 (GDD 11.3)
@@ -421,62 +409,40 @@ namespace APC.Staff
             if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
         }
 
-        /// <summary>플레이어가 끌고 있는 중 (M24-5, StaffDragger). 판단 · 이동을 멈춘다.</summary>
-        public bool Dragged { get; private set; }
-
-        /// <summary>세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다.</summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int part, int[] savedPartRoles = null)
+        /// <summary>세이브 불러오기 (M31-9): 근무 파트 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트가 근무가 아니면 퇴근 상태로.</summary>
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int part)
         {
             Shifts = shifts;
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
-            for (var i = 0; i < 3; i++)
-            {
-                if (savedPartRoles != null && savedPartRoles.Length > i)
-                    partRoles[i] = savedPartRoles[i] >= 0 ? (StaffRole?)savedPartRoles[i] : null;
-                else
-                    partRoles[i] = (shifts & (1 << i)) != 0 ? Role : null;
-            }
-            if (part >= 1 && part <= 3)
-            {
-                var r = GetRoleForPart(part);
-                if (r == null) SetOffDuty(true);
-                else ApplyRole(r.Value);
-            }
+            if (part >= 1 && (shifts & (1 << (part - 1))) == 0) SetOffDuty(true);
         }
 
         /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
         public void Replan()
         {
-            if (leaving || Dragged || State == Phase.Resting) return;
+            if (leaving || State == Phase.Resting) return;
             Abort();
             thinkTimer = 0f;
         }
 
-        /// <summary>끌기 시작: 하던 일을 멈춘다 (예약 풀기). 손에 든 화물은 그대로.</summary>
-        public void BeginDrag()
+        /// <summary>
+        /// 명부에서 직무를 바꾼다 (M35-1, StaffService.Assign — 옛 끌어서 배치 M24-5 삭제). 하던 일(예약 · 목표)을 풀고 바로 다시 판단한다.
+        /// 손에 든 화물은 그대로 — 배달부터 끝낸다. 쉬는 중 · 퇴근 중이면 직무만 바꾸고 돌아와서 따른다.
+        /// </summary>
+        public void Assign(StaffRole role)
         {
-            if (leaving) return;
+            SetRole(role);
+            lastZone = null; // 대기 위치를 옛 직무 존 옆에서 고르지 않게
+            if (leaving || State == Phase.Resting) return;
             Abort();
-            interactor.AllowDrop = interactor.AllowPick = false;
-            Dragged = true;
-        }
-
-        /// <summary>끄는 동안 바닥 위치로 옮긴다.</summary>
-        public void DragTo(Vector3 ground) => Warp(ground);
-
-        /// <summary>놓기 (M24-5): role이 있으면 그 직무로 바꾸고 바로 다시 판단한다.</summary>
-        public void EndDrag(StaffRole? role)
-        {
-            Dragged = false;
-            if (role.HasValue && role.Value != Role) ApplyRole(role.Value);
             thinkTimer = 0f;
         }
 
         void Update()
         {
             var deltaTime = Time.deltaTime;
-            if (rules == null || deltaTime <= 0f || Dragged) return;
+            if (rules == null || deltaTime <= 0f) return;
 
             TickRunaway(deltaTime);
 
@@ -643,7 +609,7 @@ namespace APC.Staff
         // 직무별로 볼 존을 미리 나눠 둔다 (2026-11-27). 판단마다 존 전체(TycoonTest 약 190개)를 돌며 직무와 상관없는 존까지 확인하던 것.
         // 종류(타입 · 보관 종류)만으로 나누고, 지금 상태에 따른 조건(랙 품목)은 IsRoleZone이 그대로 본다
         static readonly List<CargoZone> DropZones = new();
-        static readonly List<CargoZone>[] RoleZones = { new(), new(), new(), new(), new(), new(), new() }; // StaffRole 값 순서 (3 = 옛 반품 · 5 = 스캔 · 6 = 검수, 비어 있음 — TryScan)
+        static readonly List<CargoZone>[] RoleZones = { new(), new(), new(), new(), new(), new(), new(), new() }; // StaffRole 값 순서 (3 = 옛 반품 · 5 = 스캔 · 6 = 검수 · 7 = 대기실, 비어 있음 — TryScan · M35-1)
         static int zoneListVersion = -1;
 
         static void RefreshZoneLists()
@@ -735,7 +701,7 @@ namespace APC.Staff
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
                 var inspect = candidate is ShelfZone; // 선반 = 검수 알바만, 여럿이 같이 (M25-2)
                 if (inspect != (Role == StaffRole.Inspect)) continue;
-                if (!station.StaffScanWanted || (station.Scanner != null && station.Scanner != interactor) || (!inspect && ScanTakenByOther(candidate))) continue;
+                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || (!inspect && ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners)) continue;
                 var distance = NearestSlotDistance(candidate, from) + (inspect ? CountSameRoleAt(candidate) * rules.CrowdPenalty : 0f);
                 if (distance >= bestDistance) continue;
                 best = candidate;
@@ -744,13 +710,15 @@ namespace APC.Staff
             return best;
         }
 
-        bool ScanTakenByOther(InteractionZone target)
+        /// <summary>이 스캔 자리로 가거나 스캔 중인 다른 알바 수 (같이 스캔 최대 인원 확인).</summary>
+        int ScanTakersOther(InteractionZone target)
         {
+            var n = 0;
             foreach (var other in AllWorkers)
             {
-                if (other != this && other.scanning && other.scanStation == target) return true;
+                if (other != this && other.scanning && other.scanStation == target) n++;
             }
-            return false;
+            return n;
         }
 
         // 하차 칸 공간 빈자리 · 선반 빈자리 · 수요는 존 규칙(HasCargoFor)에 이미 들어 있다.
@@ -929,8 +897,8 @@ namespace APC.Staff
             candidates.Clear();
             var from = transform.position;
             point = default;
-            if (lastZone != null && lastZone.isActiveAndEnabled && !IsSettled(lastZone)) return false; // 팝 연출 중 → 잠깐 그 자리에서, 다음 판단 때 다시
-            if (lastZone != null && lastZone.isActiveAndEnabled)
+            if (Role != StaffRole.Idle && lastZone != null && lastZone.isActiveAndEnabled && !IsSettled(lastZone)) return false; // 팝 연출 중 → 잠깐 그 자리에서, 다음 판단 때 다시
+            if (Role != StaffRole.Idle && lastZone != null && lastZone.isActiveAndEnabled) // 대기실 알바는 늘 인사실(생성 지점) 근처 (M35-1)
             {
                 // 존 네 변 바깥 (내 위치에서 가장 가까운 변 위 점부터), 변을 따라 waitSpacing씩 옆으로
                 var t = lastZone.transform;
@@ -1019,7 +987,7 @@ namespace APC.Staff
         /// <summary>가는 중인 목표가 아직 유효한가. 존은 자기 예약을 더해서 보므로(OwnReserved) 풀지 않고 그대로 확인한다.</summary>
         bool StillValid()
         {
-            if (scanning) return scanStation != null && scanStation.isActiveAndEnabled && scanStation is IScanStation scanZone && scanZone.StaffScanWanted && (scanZone.Scanner == null || scanZone.Scanner == interactor);
+            if (scanning) return scanStation != null && scanStation.isActiveAndEnabled && scanStation is IScanStation scanZone && scanZone.StaffScanWanted && scanZone.HasScanRoom(interactor);
             if (zone == null || !zone.isActiveAndEnabled) return false;
             if (dropping) return zone.CanReceiveAny(interactor);
 
@@ -1047,8 +1015,7 @@ namespace APC.Staff
             {
                 var scanZone = scanStation as IScanStation;
                 var stuckAtScan = workTime >= rules.InteractionDelay + StuckTimeout && interactor.CurrentZone != scanStation && !repathPending;
-                var mine = scanZone != null && scanZone.Scanner == interactor;
-                if (scanZone == null || stuckAtScan || !scanZone.StaffScanWanted || (!mine && scanZone.Scanner != null)) FinishWork();
+                if (scanZone == null || stuckAtScan || !scanZone.StaffScanWanted || !scanZone.HasScanRoom(interactor)) FinishWork();
                 return;
             }
             var count = stack.Count.CurrentValue;

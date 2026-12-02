@@ -5,7 +5,7 @@ namespace APC.Data
 {
     /// <summary>알바 직무 5개 (GDD 11.3). 하차 = 트럭 → 하차 칸 공간, 보관(Sort) = 공간 → 선반, 상차(Pick) = 선반 → 상차 트럭, 반품 = 반품 구역 (M13-12), 지게차 = D 가구만 (M11-8). 숫자 고정 — 끝에만 더한다.</summary>
     // Sort = 운반 · Pick = 상차 (이름은 옛 그대로, M24-4). 3 = 옛 반품 (M23-1 삭제) — 저장된 숫자를 지키려고 비워 둠
-    public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5, Inspect = 6 } // 6 = 검수 (M25-2)
+    public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5, Inspect = 6, Idle = 7 } // 6 = 검수 (M25-2), 7 = 대기실 (M35-1: 일 안 함, 인사실 근처에서 쉼)
 
     /// <summary>
     /// 알바 스탯 4종 (M24-6, 콘텐츠 기획 엑셀): 이동속도 · 힘(필드 이름은 옛 `carry`, 1~10 = 한 번에 드는 상자 수) · 정확도(80~100%, 스캔 오분류 M25) · 스트레스 최대치(M27).
@@ -87,6 +87,7 @@ namespace APC.Data
         [SerializeField] Color forkliftColor = new(0.95f, 0.8f, 0.15f);
         [SerializeField] Color scanColor = new(0.3f, 0.6f, 0.95f);
         [SerializeField] Color inspectColor = new(0.3f, 0.8f, 0.35f);
+        [SerializeField, Tooltip("대기실 알바 (M35-1)")] Color idleColor = new(0.6f, 0.6f, 0.6f);
 
         public float StressPerBox => stressPerBox;
         public float RunawaySeconds => runawaySeconds;
@@ -134,6 +135,7 @@ namespace APC.Data
             StaffRole.Pick => pickColor,
             StaffRole.Scan => scanColor,
             StaffRole.Inspect => inspectColor,
+            StaffRole.Idle => idleColor,
             _ => forkliftColor,
         };
 
