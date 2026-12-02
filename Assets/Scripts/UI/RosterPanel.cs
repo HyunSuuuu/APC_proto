@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using APC.Core;
+using APC.Data;
 using APC.Staff;
 using R3;
 using TMPro;
@@ -9,17 +10,40 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 인사 담당실 컴퓨터 `명부` 탭 = 알바 대기실 + 직무 배치칸 (GDD 11.3, M35-1 2026-12-02).
-    /// 맨 위 `대기실` 칸(새로 고용한 알바) + 하차 · 스캔 · 운반 · 검수 · 상차 · 지게차 칸(둥근 상자, 제목에 인원 수)에 알바 줄(스탯 게이지 · 시급 · [해고]). 세로 스크롤.
-    /// **배치**: 알바 줄을 누르면 고름(크게 · 테두리) → 옮길 칸(제목 · 빈 곳)을 누르면 그 직무로 (StaffService.Assign). 같은 줄을 다시 누르면 취소. 칸 수 제한 없음.
-    /// 지게차 칸은 지게차를 산 뒤에 열리고, 빈 지게차가 있어야 옮겨진다. 옛 끌어서 배치(StaffDragger, M24-5)는 삭제.
-    /// [해고] → 확인 창 → [해고] (고용금은 돌려받지 않음). 명단 규칙은 StaffService가 정한다.
+    /// 클립보드 책상 팝업의 배치 탭 = 알바 명부 (GDD 11.3).
+    /// 파트 탭(오전 · 오후 · 새벽) 아래 직무별 인덱스(하차 · 스캔 · 운반 · 상차 · 검수 · 지게차)가 있다.
+    /// 보관함은 파트 구분 없이 미배치 알바를 이름 사각형으로 표시하며, 클릭(터치) 시 동일 가로의 스테이터스 UI를 띄운다.
+    /// 드래그 앤 드롭으로 보관함 ↔ 직무, 직무 → 직무 인덱스로 배치·이동한다.
     /// </summary>
     public sealed class RosterPanel : MonoBehaviour
     {
-        [SerializeField, Tooltip("직군 칸 (하차 · 보관 · 상차 · 반품 · 지게차)")] RosterColumn[] columns;
+        [SerializeField, Tooltip("보관함 · 직군 칸")] RosterColumn[] columns;
         [SerializeField, Tooltip("카드 템플릿 (가로 · 세로 화면이 각자 다른 모양으로 씬에 둔다)")] RosterCard cardTemplate;
         [SerializeField, Tooltip("알바 n/최대")] TMP_Text headerLabel;
+
+        [Header("파트 탭 (오전 · 오후 · 새벽)")]
+        [SerializeField] Button[] partButtons;
+        [SerializeField] Color partOnColor = new(0.31f, 0.62f, 0.45f);
+        [SerializeField] Color partOffColor = new(0.93f, 0.88f, 0.80f);
+        [SerializeField] Color[] partColors =
+        {
+            new(0.29f, 0.64f, 0.90f), // 오전: 푸른 하늘색
+            new(0.91f, 0.45f, 0.24f), // 오후: 저무는 노을색
+            new(0.18f, 0.24f, 0.44f), // 새벽: 어두운 밤하늘색
+        };
+
+        [Header("직무별 인덱스 (파트 아래)")]
+        [SerializeField] RosterRoleTab[] roleTabs;
+        [SerializeField] Image activeRoleBar;
+        [SerializeField] RectTransform activeRoleDropArea;
+
+        [Header("보관함 (이름 사각형 + 클릭 스테이터스 팝업)")]
+        [SerializeField] RosterReserveChip reserveChipTemplate;
+        [SerializeField] RectTransform reserveContent;
+        [SerializeField] GameObject inspectOverlay;
+        [SerializeField] RosterCard inspectCard;
+        [SerializeField] Button inspectCloseButton;
+        [SerializeField] Button inspectBackdropButton;
 
         [Header("해고 확인")]
         [SerializeField] GameObject confirm;
@@ -28,36 +52,40 @@ namespace APC.UI
         [SerializeField] Button cancelButton;
 
         readonly List<RosterCard> cards = new();
+        readonly List<RosterReserveChip> reserveChips = new();
         StaffWorker pendingFire;
-        StaffWorker selected; // 배치할 알바 (M35-1)
+        StaffWorker selectedWorker;
+        StaffWorker inspectingWorker;
+        int selectedPart = 1;
+        StaffRole selectedRole = StaffRole.Unload;
+
+        bool UsesIndexedLayout => roleTabs != null && roleTabs.Length > 0 && reserveChipTemplate != null && reserveContent != null;
 
         void Awake()
         {
-            cardTemplate.gameObject.SetActive(false);
-            confirm.SetActive(false);
-            confirmButton.onClick.AddListener(ConfirmFire);
-            cancelButton.onClick.AddListener(CloseConfirm);
-            foreach (var column in columns)
+            if (headerLabel != null) headerLabel.gameObject.SetActive(false);
+            if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
+            if (reserveChipTemplate != null) reserveChipTemplate.gameObject.SetActive(false);
+            if (inspectOverlay != null) inspectOverlay.SetActive(false);
+            if (inspectCard != null)
             {
-                var c = column;
-                c.Clicked += () => MoveSelectedTo(c.Role);
+                inspectCard.SetDraggable(false);
+                inspectCard.SetOwner(this);
             }
-        }
+            if (inspectCloseButton != null) inspectCloseButton.onClick.AddListener(CloseInspect);
+            if (inspectBackdropButton != null) inspectBackdropButton.onClick.AddListener(CloseInspect);
 
-        /// <summary>알바 줄을 눌렀다: 고르기 · 같은 줄이면 취소.</summary>
-        internal void Select(StaffWorker worker)
-        {
-            selected = selected == worker ? null : worker;
-            Refresh();
-        }
-
-        /// <summary>칸을 눌렀다: 고른 알바를 그 직무로 (실패하면 그대로, 고른 상태는 풂).</summary>
-        void MoveSelectedTo(Data.StaffRole role)
-        {
-            if (selected == null || StaffService.Instance == null) return;
-            StaffService.Instance.Assign(selected, role);
-            selected = null;
-            Refresh();
+            if (confirm != null) confirm.SetActive(false);
+            if (confirmButton != null) confirmButton.onClick.AddListener(ConfirmFire);
+            if (cancelButton != null) cancelButton.onClick.AddListener(CloseConfirm);
+            if (partButtons != null)
+            {
+                for (var i = 0; i < partButtons.Length; i++)
+                {
+                    var part = i + 1;
+                    if (partButtons[i] != null) partButtons[i].onClick.AddListener(() => SelectPart(part));
+                }
+            }
         }
 
         void Start()
@@ -65,18 +93,137 @@ namespace APC.UI
             if (StaffService.Instance != null) StaffService.Instance.OnWorkersChanged.Subscribe(_ => Refresh()).AddTo(this);
         }
 
-        void OnEnable() => Refresh();
+        void OnEnable()
+        {
+            var cur = Economy.PartService.Instance != null ? Economy.PartService.Instance.Part.CurrentValue : 1;
+            selectedPart = cur >= 1 && cur <= 3 ? cur : 1;
+            selectedWorker = null;
+            inspectingWorker = null;
+            if (inspectOverlay != null) inspectOverlay.SetActive(false);
+            Refresh();
+        }
 
         void OnDisable()
         {
+            selectedWorker = null;
+            inspectingWorker = null;
+            if (inspectOverlay != null) inspectOverlay.SetActive(false);
             CloseConfirm();
-            selected = null;
+        }
+
+        void SelectPart(int part)
+        {
+            if (selectedPart == part) return;
+            selectedPart = part;
+            selectedWorker = null;
+            Refresh();
+        }
+
+        internal void SelectRole(StaffRole role)
+        {
+            if (selectedRole == role) return;
+            selectedRole = role;
+            selectedWorker = null;
+            Refresh();
+        }
+
+        internal void ToggleInspect(StaffWorker worker)
+        {
+            if (worker == null || inspectOverlay == null || inspectCard == null) return;
+            selectedWorker = null;
+            if (inspectingWorker == worker && inspectOverlay.activeSelf)
+            {
+                CloseInspect();
+                return;
+            }
+            inspectingWorker = worker;
+            var gm = GameManager.Instance;
+            if (gm != null) inspectCard.Bind(worker, gm.Database.Staff, selectedPart, false);
+            inspectOverlay.SetActive(true);
+            Refresh();
+        }
+
+        void CloseInspect()
+        {
+            inspectingWorker = null;
+            if (inspectOverlay != null) inspectOverlay.SetActive(false);
+            Refresh();
+        }
+
+        internal void SelectCard(RosterCard card, bool forceSelect = false)
+        {
+            if (card == null || card.Worker == null) return;
+            selectedWorker = !forceSelect && selectedWorker == card.Worker ? null : card.Worker;
+            Refresh();
+        }
+
+        internal void SelectColumn(RosterColumn column)
+        {
+            if (column == null || selectedWorker == null) return;
+            Assign(selectedWorker, column);
+        }
+
+        internal void DropCard(RosterCard card, RosterColumn column)
+        {
+            if (card == null || card.Worker == null || column == null) return;
+            Assign(card.Worker, column);
+        }
+
+        internal bool IsOverActiveRoleArea(UnityEngine.EventSystems.PointerEventData eventData)
+            => activeRoleDropArea != null && activeRoleDropArea.gameObject.activeInHierarchy &&
+               RectTransformUtility.RectangleContainsScreenPoint(activeRoleDropArea, eventData.position, eventData.pressEventCamera);
+
+        internal void DropWorkerToSelectedRole(StaffWorker worker) => DropWorkerToRole(worker, selectedRole);
+
+        internal void DropWorkerToRole(StaffWorker worker, StaffRole role)
+        {
+            var staff = StaffService.Instance;
+            if (staff == null || worker == null) return;
+            if (staff.AssignRole(worker, selectedPart, role))
+            {
+                selectedWorker = null;
+                if (inspectingWorker == worker) CloseInspect();
+            }
+            else
+            {
+                Refresh();
+            }
+        }
+
+        internal void RefreshNow() => Refresh();
+
+        void Assign(StaffWorker worker, RosterColumn column)
+        {
+            var staff = StaffService.Instance;
+            if (staff == null) return;
+            if (column.IsReserve)
+            {
+                if (UsesIndexedLayout ? staff.MoveToReserve(worker) : staff.AssignRole(worker, selectedPart, null))
+                {
+                    selectedWorker = null;
+                }
+                else
+                {
+                    Refresh();
+                }
+                return;
+            }
+            if (staff.AssignRole(worker, selectedPart, column.Role))
+            {
+                selectedWorker = null;
+                if (inspectingWorker == worker) CloseInspect();
+            }
+            else
+            {
+                Refresh();
+            }
         }
 
         /// <summary>줄의 [해고]를 눌렀다.</summary>
         internal void AskFire(StaffWorker worker)
         {
             if (worker == null) return;
+            if (inspectOverlay != null && inspectOverlay.activeSelf) inspectOverlay.SetActive(false);
             pendingFire = worker;
             confirmLabel.text = $"{worker.DisplayName}을(를) 해고할까요?\n<size=75%>고용금은 돌려받지 않습니다</size>";
             confirm.SetActive(true);
@@ -84,7 +231,11 @@ namespace APC.UI
 
         void ConfirmFire()
         {
-            if (pendingFire != null && StaffService.Instance != null) StaffService.Instance.Fire(pendingFire);
+            if (pendingFire != null && StaffService.Instance != null)
+            {
+                if (inspectingWorker == pendingFire) CloseInspect();
+                StaffService.Instance.Fire(pendingFire);
+            }
             CloseConfirm();
         }
 
@@ -100,11 +251,111 @@ namespace APC.UI
             var gm = GameManager.Instance;
             if (staff == null || gm == null) return;
 
+            if (partButtons != null)
+            {
+                for (var i = 0; i < partButtons.Length; i++)
+                {
+                    if (partButtons[i] == null) continue;
+                    var active = selectedPart == i + 1;
+                    var theme = partColors != null && i < partColors.Length ? partColors[i] : partOnColor;
+                    partButtons[i].image.color = active ? theme : Color.Lerp(partOffColor, theme, 0.16f);
+                    if (partButtons[i].GetComponentInChildren<TMP_Text>(true) is { } t)
+                        t.color = active ? Color.white : new Color(0.24f, 0.16f, 0.09f);
+                }
+            }
+
+            if (UsesIndexedLayout) RefreshIndexed(staff, gm);
+            else RefreshLegacy(staff, gm);
+        }
+
+        void RefreshIndexed(StaffService staff, GameManager gm)
+        {
+            var rules = gm.Database.Staff;
+
+            for (var i = 0; i < roleTabs.Length; i++)
+            {
+                var tab = roleTabs[i];
+                if (tab == null) continue;
+                var open = staff.IsRoleOpen(tab.Role);
+                var count = staff.CountRoleForPart(tab.Role, selectedPart);
+                tab.Bind(rules.GetRoleColor(tab.Role), count, open, tab.Role == selectedRole);
+            }
+
+            foreach (var col in columns)
+            {
+                if (col == null) continue;
+                if (col.IsReserve)
+                {
+                    col.gameObject.SetActive(true);
+                    col.SetCount(staff.CountReserve(), true);
+                }
+                else
+                {
+                    var isSelected = col.Role == selectedRole;
+                    col.gameObject.SetActive(isSelected);
+                    if (isSelected)
+                    {
+                        col.SetCount(staff.CountRoleForPart(col.Role, selectedPart), staff.IsRoleOpen(col.Role));
+                        if (activeRoleBar != null) activeRoleBar.color = rules.GetRoleColor(col.Role);
+                    }
+                }
+            }
+
+            var activeColumn = ActiveRoleColumn();
             var workers = staff.Workers;
-            if (selected != null && (selected.Fired || !selected)) selected = null; // 해고 · 퇴사
-            headerLabel.text = selected != null
-                ? $"<color=#D9662B>{selected.DisplayName}</color> — 옮길 칸을 누르세요"
-                : $"알바 {workers.Count}/{staff.MaxStaff}  <size=70%>알바를 누르고 칸을 누르면 배치</size>";
+            var roleWorkers = 0;
+            var reserveCount = 0;
+
+            for (var i = 0; i < workers.Count; i++)
+            {
+                var w = workers[i];
+                if (staff.IsInReserve(w))
+                {
+                    while (reserveChips.Count <= reserveCount) reserveChips.Add(Instantiate(reserveChipTemplate, reserveContent));
+                    var chip = reserveChips[reserveCount++];
+                    chip.gameObject.SetActive(true);
+                    chip.Bind(w, inspectingWorker == w);
+                    chip.transform.SetAsLastSibling();
+                }
+                else if (w.GetRoleForPart(selectedPart) == selectedRole && activeColumn != null)
+                {
+                    while (cards.Count <= roleWorkers) cards.Add(Instantiate(cardTemplate, activeColumn.Content));
+                    var card = cards[roleWorkers++];
+                    card.gameObject.SetActive(true);
+                    card.Bind(w, rules, selectedPart, selectedWorker == w);
+                    card.transform.SetParent(activeColumn.Content, worldPositionStays: false);
+                    card.transform.SetAsLastSibling();
+                }
+            }
+
+            for (var i = roleWorkers; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
+            for (var i = reserveCount; i < reserveChips.Count; i++) reserveChips[i].gameObject.SetActive(false);
+
+            if (activeColumn != null && activeColumn.Content != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(activeColumn.Content);
+                if (activeColumn.Content.parent is RectTransform colRt) LayoutRebuilder.ForceRebuildLayoutImmediate(colRt);
+                if (activeColumn.Content.parent != null && activeColumn.Content.parent.parent is RectTransform listContentRt)
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(listContentRt);
+            }
+
+            if (inspectingWorker != null && inspectOverlay != null && inspectOverlay.activeSelf)
+            {
+                if (!staff.IsInReserve(inspectingWorker))
+                {
+                    inspectingWorker = null;
+                    inspectOverlay.SetActive(false);
+                }
+                else if (inspectCard != null)
+                {
+                    inspectCard.Bind(inspectingWorker, rules, selectedPart, false);
+                }
+            }
+        }
+
+        void RefreshLegacy(StaffService staff, GameManager gm)
+        {
+            var workers = staff.Workers;
             while (cards.Count < workers.Count) cards.Add(Instantiate(cardTemplate, cardTemplate.transform.parent));
 
             for (var i = 0; i < cards.Count; i++)
@@ -114,20 +365,35 @@ namespace APC.UI
                 card.gameObject.SetActive(visible);
                 if (!visible) continue;
                 var worker = workers[i];
-                card.Bind(worker, gm.Database.Staff);
-                card.SetSelected(worker == selected);
+                card.Bind(worker, gm.Database.Staff, selectedPart, selectedWorker == worker);
                 card.transform.SetParent(ColumnFor(worker).Content, worldPositionStays: false);
                 card.transform.SetAsLastSibling();
             }
 
-            foreach (var column in columns) column.SetCount(staff.CountRole(column.Role), staff.IsRoleOpen(column.Role), selected != null && selected.Role != column.Role);
+            foreach (var column in columns)
+            {
+                if (column.IsReserve) column.SetCount(staff.CountReserveForPart(selectedPart), true);
+                else column.SetCount(staff.CountRoleForPart(column.Role, selectedPart), staff.IsRoleOpen(column.Role));
+            }
+        }
+
+        RosterColumn ActiveRoleColumn()
+        {
+            foreach (var column in columns)
+            {
+                if (column != null && !column.IsReserve && column.Role == selectedRole) return column;
+            }
+            return null;
         }
 
         RosterColumn ColumnFor(StaffWorker worker)
         {
+            var role = worker.GetRoleForPart(selectedPart);
             foreach (var column in columns)
             {
-                if (column.Role == worker.Role) return column;
+                if (column == null) continue;
+                if (role == null && column.IsReserve) return column;
+                if (role != null && !column.IsReserve && column.Role == role.Value) return column;
             }
             return columns[0];
         }

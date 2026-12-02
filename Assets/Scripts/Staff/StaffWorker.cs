@@ -139,6 +139,9 @@ namespace APC.Staff
         /// <summary>그 파트에 근무하는가. 파트 0(사무실 전)은 모두 근무.</summary>
         public bool WorksPart(int part) => part <= 0 || (Shifts & (1 << (part - 1))) != 0;
 
+        /// <summary>그 파트 명부에 보일 직무: 대기(보관함)이거나 그 파트 근무가 아니면 null.</summary>
+        public StaffRole? GetRoleForPart(int part) => Role != StaffRole.Idle && WorksPart(part) ? Role : null;
+
         /// <summary>퇴근 중 · 퇴근함 (M26-2): 들고 있던 화물을 배달한 뒤 생성 지점으로 걸어가 꺼진다. 명단에는 남는다.</summary>
         public bool OffDuty { get; private set; }
 

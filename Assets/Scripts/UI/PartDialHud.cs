@@ -1,0 +1,110 @@
+using APC.Economy;
+using DG.Tweening;
+using R3;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace APC.UI
+{
+    /// <summary>
+    /// 우측 상단(Right Top) 상시 시간 HUD: 상단 현재 파트 텍스트 + 중앙 파트 이미지 + 하단 남은 시간 텍스트.
+    /// 패널 배경색은 회전 다이얼 호의 파트별 배경색(오전 #F5C242 · 오후 #EA7628 · 새벽 #2E4A62)과 동일하게 바뀐다.
+    /// </summary>
+    public sealed class PartDialHud : MonoBehaviour
+    {
+        [SerializeField] GameObject root;
+        [SerializeField] Image panelBg;
+        [SerializeField] TMP_Text partLabel;
+        [SerializeField] Image partIcon;
+        [SerializeField] TMP_Text timeLabel;
+
+        [Header("파트별 시간 이미지")]
+        [SerializeField] Sprite morningIcon;
+        [SerializeField] Sprite afternoonIcon;
+        [SerializeField] Sprite dawnIcon;
+
+        [Header("텍스트 색")]
+        [SerializeField] Color warningColor = new(1f, 0.35f, 0.28f, 1f);
+        [SerializeField, Min(0f)] float warningSeconds = 10f;
+
+        int shownPart;
+
+        void Start()
+        {
+            var parts = PartService.Instance;
+            if (parts == null)
+            {
+                if (root != null) root.SetActive(false);
+                return;
+            }
+
+            parts.Part.Subscribe(p => OnPartChanged(parts, p)).AddTo(this);
+            parts.Remaining.Subscribe(_ => RefreshTime(parts)).AddTo(this);
+        }
+
+        void OnPartChanged(PartService parts, int number)
+        {
+            if (root != null) root.SetActive(number > 0);
+            if (number <= 0)
+            {
+                shownPart = 0;
+                return;
+            }
+
+            var changed = shownPart > 0 && shownPart != number;
+            shownPart = number;
+
+            var bgColor = number == 1 ? PartDialArt.PhaseAm
+                : number == 2 ? PartDialArt.PhasePm
+                : PartDialArt.PhaseDawn;
+            var fgColor = number == 1 ? PartDialArt.InkBrown : PartDialArt.PanelIvory;
+
+            if (panelBg != null)
+            {
+                panelBg.DOKill();
+                if (changed) panelBg.DOColor(bgColor, 0.28f).SetEase(Ease.OutQuad).SetLink(gameObject);
+                else panelBg.color = bgColor;
+            }
+
+            if (partLabel != null)
+            {
+                partLabel.text = parts.Tutorial ? "튜토리얼" : PartService.PartName(number);
+                partLabel.color = fgColor;
+            }
+
+            if (partIcon != null)
+            {
+                partIcon.sprite = number == 1 ? morningIcon
+                    : number == 2 ? afternoonIcon
+                    : dawnIcon;
+                partIcon.preserveAspect = true;
+
+                if (changed)
+                {
+                    partIcon.rectTransform.DOKill();
+                    partIcon.rectTransform.localScale = Vector3.one * 0.8f;
+                    partIcon.rectTransform.DOScale(1f, 0.28f).SetEase(Ease.OutBack).SetLink(gameObject);
+                }
+            }
+
+            RefreshTime(parts);
+        }
+
+        void RefreshTime(PartService parts)
+        {
+            var number = parts.Part.CurrentValue;
+            if (number <= 0 || timeLabel == null) return;
+
+            var seconds = Mathf.CeilToInt(parts.Remaining.CurrentValue);
+            var kind = number == PartService.InboundPart ? "하차" : "상차";
+            timeLabel.text = parts.Tutorial
+                ? kind
+                : $"{seconds / 60:00}:{seconds % 60:00}";
+
+            var isWarning = !parts.Tutorial && parts.Remaining.CurrentValue <= warningSeconds;
+            var normalColor = number == 1 ? PartDialArt.InkBrown : PartDialArt.PanelIvory;
+            timeLabel.color = isWarning ? warningColor : normalColor;
+        }
+    }
+}

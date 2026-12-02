@@ -1532,7 +1532,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - 모듈 재배치(GDD 4.4): `SiteGrid.OnMoved` → `Repath()`. 가던(`Moving`) · 기다리던(`Parked`) · 일하던(`Working`) 작업 지점이 1m 넘게 옮겨갔으면 그 지점으로 다시 간다 (`Working`이면 `Moving`으로). 예약 · 대상 존은 모듈과 같이 옮겨지므로 그대로.
 
-  - 알바비 · 근무 (M26): `PartShare`(이번 파트 비율, 고용 파트는 남은 시간 비율) · `DayShare`(오늘 근무 파트 수) · `Shifts`(근무 파트 비트 0 오전 · 1 오후 · 2 새벽, 고용한 파트만으로 시작) · `WorksPart(n)`. `SetOffDuty(true)` = 퇴근 — 배달 중이면 끝내고 빈손이면 `Leave`(생성 지점) → 도착하면 꺼짐(명단 유지, `OnDisable`이 `OffDuty`면 `Remove` 안 함), `false` = 켜고 팝 연출 · 다시 판단. 꺼진 알바를 `Fire`하면 바로 지움. `Quit()` = 탈주(알바비 미지급 · 파산) — `Fire()` + 몸통 빨간 깜빡임 · 두 번 점프. 옛 `Owed` · 미지급 ₩ 표시 삭제.
+  - 알바비 · 근무 (M26 · 2026-12-01 개편): `PartShare`(이번 파트 비율, 고용 파트는 남은 시간 비율) · `DayShare`(오늘 근무 파트 수) · `partRoles`(`StaffRole?[3]`, 오전·오후·새벽 파트별 직무 또는 `null` 보관함). `GetRoleForPart(part)` / `SetRoleForPart(part, role)` / `ApplyRole(role)`. `SetOffDuty(true)` = 퇴근(생성 지점 복귀 후 비활성), `false` = 켜고 팝 연출 · 다시 판단. 보관함 대기 중(`null`)일 때도 비활성이지만 일급은 동일하게 정산(`CountPartWorked`). `Quit()` = 탈주.
+
+  - 후보 및 고용 (2026-12-01 개편): `Candidates`(`StaffCandidate` — 초기/추천 직무 없이 스탯 + `Costume` + `Hired` + `Free`). `TryHire(candidate, out block)` = 막히지 않으면 `StaffRole.Idle`(대기실 = 명부 보관함)로 생성, 인사실 근처에서 기다림. 명부 UI용 (2026-12-02 머지): `AssignRole(worker, part, role)` = `Assign`(직무 변경) + 그 파트 근무(`Shifts`) 켬, `null`이면 `MoveToReserve`(= Idle). `IsInReserve` · `CountReserve` · `CountReserveForPart`(파트 구분 없음) · `CountRoleForPart(role, part)`(`StaffWorker.GetRoleForPart` 기준). 팀원 UI의 파트별 직무 저장(`partRoles`)은 쓰지 않음 — 직무는 하루 하나.
 
   - 프리팹에 충돌체가 없고 회피를 끈다 (`StaffWorkerPrefab`, 머리 위 `UnpaidIcon` 꺼진 채). 플레이어 · 알바와 겹쳐 지나간다.
 
@@ -2126,9 +2128,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/PartShiftBanner.cs](../Scripts/UI/PartShiftBanner.cs)
 
-- **M26**: 아랫줄 `detailLabel`(씬 `Banner/Sub`)을 `오전 → 오후` · `오후 → 새벽`(튜토리얼 `하차 → 상차`)으로 바꿈.
+- **2026-12-02 개편 (회전 다이얼 Concept A · 하이어라키 정적 배치)**: `Assets/Art/Temp/PartDial/*.png` 스프라이트와 프로젝트 파트 아이콘(`PartMorningIcon`, `PartAfternoonIcon`, `PartDawnIcon`)으로 `PartShiftBanner/Banner`(Middle Center, 폭 `880` 좌우 여백 `100`, 기존 `Title` · `Sub` 유지) 위에 `DialStage`(폭 `880`)를 하이어라키에 정적 배치. `PartService.OnShift`(하루 내 전환 및 일일 정산 `Confirm()` 후 `새벽 → 오전`) 시 `SetActive`와 DOTween 무료 API(`DOVirtual.Float` + `DOTween.Sequence`)로 `Anticipation 12°` · `Spring Bounce 40%` · `Duration 0.4s` 2단계 물리 회전 후 배지 팝업(`오전 · AM` / `오후 · PM` / `새벽 · DAWN`)을 재생한다. 우측 상단 상시 시간 HUD([PartDialHud.cs](../Scripts/UI/PartDialHud.cs))는 `HUD Canvas/PartDialHud`(Right Top `(-50, -50)`)에 현재 파트 이미지(`200×200` 비례) + 아래 시간 텍스트(`60pt`)로 표시.
 
-- **역할**: 파트 교대 배너 (2026-11-20) — 1파트가 끝나 정산 없이 2파트로 넘어갈 때(`PartService.OnShift`) 화면 위 `파트 교대 / 파트1(하차) → 파트2(상차)`가 납작 → OutBack으로 커지며 1.8초 떴다 사라진다. 게임을 멈추지 않고 입력도 막지 않는다 (CanvasGroup `blocksRaycasts = false`). 글자는 씬에 고정, HUD Canvas `PartShiftBanner/Banner`(튜토리얼 안내 글자 아래 y −330).
+- **역할**: 파트 교대 배너 — 파트 전환(`PartService.OnShift`) 시 게임을 멈추지 않고(CanvasGroup `blocksRaycasts = false`) 화면 상단에 회전 다이얼 패널을 잠깐 띄웠다 사라진다. HUD Canvas `PartShiftBanner`(항상 활성) 아래 `Banner`(평소 비활성).
 
 
 
@@ -2450,9 +2452,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/HireCard.cs](../Scripts/UI/HireCard.cs)
 
-- **바뀜** (2026-12-02, M34-3): 제목 `후보 N`(직무 이름 없음), 아바타 글자 `알`, `이동 속도 n/5` · `힘 n/5`만 — m/s · 적재 개수 · 정확도 · 스트레스 작은 글씨 삭제. `roleIcon`(지게차)은 늘 꺼짐.
+- **역할**: 후보 이력서 1줄 (`StampCard`, 모양 = UI 샘플 `ClipboardScene` 이력서 2026-11-19): 왼쪽 범용 색 둥근 `avatar` + `알`(`avatarLabel`) · 제목 `후보 N`(추천/초기 직무 제거 2026-12-01) · 상태(`statusLabel`), 가운데 이동 속도(`이동 속도 n/10`, `speedBar`) · 정확도(`정확도 n%`, `accuracyBar` 0~100% 비율, 2026-12-01 추가) · 적재량, 오른쪽 고용금 · 시급(`시급 n`, `/ 파트` 제거). 고용되면 `[ 고용 ]` 자국 + 회색 필터.
 
-- **역할**: 후보 이력서 1줄 (`StampCard`, 모양 = UI 샘플 `ClipboardScene` 이력서 2026-11-19): 왼쪽 직무 색 둥근 `avatar` + 직무 첫 글자(`avatarLabel`, 지게차는 그 안에 `roleIcon`) · 제목 `후보 N · 직무` · 상태(`statusLabel` 도장 대기중 / 재화 부족 / 채용 확정), 가운데 이동 속도 · 적재량 글자 + 게이지(`speedBar` · `carryBar`, 값/`StatMax`, 반품 · 지게차 적재는 `N개 고정` · 게이지 가득), 오른쪽 고용금(모자라면 빨강 + 바탕 `shortTint` 회색) · 시급. 고용되면 `[ 고용 ]` 자국 + 회색 필터. 세로 카드(338 × 600) 3장이 `Candidates`의 가로 레이아웃으로 나란히, 오른쪽은 도장 자리. 스탯 아이콘 (2026-11-26): `Speed` · `Carry` 글자의 자식 `Icon`(Resources `MoveSpeed` · `Stack`, 42, 글자 왼쪽 8 바깥 · 글자와 게이지 사이 높이) — 글자 · 게이지는 그만큼 오른쪽(가로 폭 242, 세로는 `LayoutCard`가 칸 폭 − 50).
+- **바뀜** (2026-12-02, M34-3): 힘 옆 적재 개수 `(n개)` 작은 글씨 삭제(`valuesOnly` 꺼짐일 때도). 후보 직무 이름은 없음(`StaffRole.Idle` = `대기`).
 
 - **동작**: `Bind(번호, 후보, rules, canAfford)` — 같은 후보가 방금 고용됐으면 찍는 연출을 끊지 않는다. `TryStamp()` → 부모 `HirePanel.TryHire(this)`. 사유: 이미 고용함 / 최대 인원 / 보유 재화 부족.
 
@@ -2474,15 +2476,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/RosterPanel.cs](../Scripts/UI/RosterPanel.cs)
 
-- **역할**: 클립보드 책상 팝업의 `명부` 탭 (GDD 11.3, UI 샘플 직원 명부 방식 2026-11-19 — 끌어서 옮기기 · 해고 칸 삭제). 위 왼쪽 `알바 n/최대`, 아래 세로 스크롤 `List`에 직군 칸 6개(`RosterColumn` 하차 · 운반 · **검수**(M25, `Column_Inspect`) · 상차 · 스캔 · 지게차 — 옛 하차 · 보관 · 상차 · 반품 · 지게차, 둥근 상자, 제목에 인원 수, 열리지 않은 칸은 어둡게 `(잠김)`) + 해고 확인 창.
+- **역할**: 클립보드 책상 팝업의 `명부` 탭 (2026-12-01 인덱스 개편). 상단 `PartTabs`(오전·오후·새벽) 아래 직무별 인덱스 `RoleIndexBar`(`RosterRoleTab` × 6: 하차·스캔·운반·상차·검수·지게차)를 두고, 선택된 직무 칸(`PartBox/List`)만 표시한다. 보관함(`Column_Reserve`)은 파트 구분 없이 미배치 알바(`StaffService.IsInReserve`)를 이름 사각형(`RosterReserveChip`)으로 표시하며, 클릭(터치) 시 동일 가로의 스테이터스 팝업(`InspectOverlay` + `InspectCard`)을 연다.
 
-- **동작**: `StaffService.OnWorkersChanged` · `OnEnable`마다 `Refresh` — 줄(`RosterCard`)을 명단 수만큼 만들어 두고 `Workers[i]`에 묶어 그 직군 칸 `Content`(2열 격자)로 옮긴다. 줄의 [해고] → `AskFire` → 확인 창 → [해고] `StaffService.Fire` / [취소]. 가로(`Body`) · 세로(`BodyPortrait`) 화면에 하나씩 있고 각자 자기 카드 템플릿을 쓴다 (2026-11-27).
+- **동작**: `StaffService.OnWorkersChanged` · `OnEnable`마다 `Refresh` — `StaffService.IsInReserve`인 알바는 `RosterReserveChip`으로 보관함에, `GetRoleForPart(selectedPart) == selectedRole`인 알바는 활성 직무 칸에 `RosterCard`로 배치한다. 드래그 앤 드롭으로 보관함 → 직무 인덱스/직무 칸(`DropWorkerToRole`), 직무 카드 → 다른 직무 인덱스(`DropWorkerToRole`) 또는 보관함(`StaffService.MoveToReserve`) 이동을 지원한다.
 
-- **연결**: `RosterColumn` × 6, `RosterCard` 템플릿 `CardTemplate`(하차 칸 `Content` 안, 꺼진 채 — 가로 645×180 · 세로 398×230 2열, 격자 칸 크기 · 열 수는 각 화면의 `GridLayoutGroup` 씬 값). 씬에서 MCP로 바꿈 — `SiteBuilder.BuildRosterPage`는 옛 열 · 해고 칸 · `dragLayer`를 만들어 지금 코드와 안 맞는다 (shortcut: Build Site 금지 중이라 빌더는 안 고침).
+- **연결**: `RosterRoleTab` × 6, `RosterColumn` × 7(`Column_Reserve` + 직무 6개), `CardTemplate` / `InspectCard` (세로 `820 × 218`, 가로 `790 × 218`), `ReserveChipTemplate` (`RosterReserveChip`), `InspectOverlay`, 해고 확인 `Confirm`.
 
-- **주의**: 탭이 꺼지면 확인 창도 닫힌다.
+- **주의**: 탭이 꺼지면 확인 창과 `InspectOverlay`도 닫힌다.
 
-- **대기실 · 배치** (M35-1, 2026-12-02): 맨 위 `Column_Idle`(`대기실`, `StaffRole.Idle`) 칸 추가(가로 · 세로 둘 다, 하차 칸 복제). 줄 누름 → `Select`(같은 줄 = 취소, 머리글 `알바 N — 옮길 칸을 누르세요`) → 칸 누름(`RosterColumn.Clicked`) → `StaffService.Assign`. 탭이 꺼지면 고른 것도 풂.
+- **대기실 연결** (M35-1 + UI 개편 머지, 2026-12-02): 보관함 = 대기실(`StaffRole.Idle`). 직무는 알바당 하나 + 근무 파트(`Shifts`)라서, 파트 탭은 '그 파트 근무 중인 알바'만 보여 준다(`StaffWorker.GetRoleForPart`). 파트 탭에서 직무에 놓으면 `StaffService.AssignRole` = 직무 변경(`Assign`) + 그 파트 근무 켬, 보관함에 놓으면 `MoveToReserve` = 대기. 칸 고르고 누르기(`SelectCard` → `SelectColumn`)와 끌어 놓기 둘 다 된다.
 
 
 
@@ -2490,13 +2492,23 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/RosterCard.cs](../Scripts/UI/RosterCard.cs)
 
-- **역할**: 명부 탭 알바 한 칸 (가로 645 × 180 = 직군 칸 안쪽 1306을 두 장이 채움, Grid `cellSize` · 가운데 정렬 `UpperCenter`, 2026-11-26): 윗줄 직무 색 막대 · `알바 N`(퇴근 중이면 회색 `퇴근`) · 근무 파트 토글 `shiftButtons` [오전][오후][새벽](M26-2, 켬 초록 · 끔 회색, [해고] 복제 — 가로는 이름 오른쪽 64 × 44, 세로는 아래 줄 왼쪽 62%에 3칸 · [해고]는 오른쪽 38%) · 시급 · [해고](`fireButton` → 부모 `RosterPanel.AskFire`), 아래 두 줄 = 아이콘(`SpeedIcon` · `CarryIcon`, Resources `MoveSpeed` · `Stack`) + 이동 속도 · 적재 글자 + 게이지.
+- **역할**: 명부 탭 직무 목록 및 보관함 팝업의 알바 스테이터스 카드. 정사각형 `Avatar`(`150×150`), 이름(`36pt`) + 3행 스탯 게이지(`Speed` · `Accuracy` · `Carry`, `30pt`), 우측 상단 코인 아이콘(`money.png`) 포함 시급 패널(`WagePanel`, `32pt`, `wageValueOnly`), 우측 하단 정사각형 `FireButton`(`96×96`, `32pt`). `InspectCard`로 쓸 때는 `SetDraggable(false)`로 드래그를 끈다.
 
-- **선택** (M35-1): 카드 바탕에 `Button`(Awake, 없으면) → `RosterPanel.Select`. `SetSelected` = 1.04배 + 주황 `Outline`.
 
-- **주의**: [해고]는 오른쪽 끝 폭 110 · 위아래 여백 14로 카드 세로를 채움(글자 32), 시급은 그 왼쪽. 글자 · 게이지는 왼쪽 84 ~ 오른쪽 136 앞까지 가로로 늘어나고 [해고] · 시급은 오른쪽 끝 기준.
 
-- **세로 카드** (2026-11-27, `BodyPortrait` 명부의 `CardTemplate`): 398 × 230(한 줄 2장 = 812), 캐릭터 이미지 자리 `Avatar`(직무 색 + 첫 글자 `Initial`, 고용 카드 Avatar 복제), 이름 · 시급, 아이콘 + 수치만(`valuesOnly`) · [해고]. 게이지 · 색 막대 없음(필드 비움 = null 허용). 자식은 카드 왼쪽 아래 기준이라 높이를 줄이면 위가 넘친다. 카드 크기를 바꾸면 그 화면 직군 칸 `Content`의 Grid `cellSize`도 같이 바꾼다.
+#### RosterRoleTab
+
+[UI/RosterRoleTab.cs](../Scripts/UI/RosterRoleTab.cs)
+
+- **역할**: `PartTabs` 아래 직무별 인덱스 탭 1개. 직무 이름·인원 수(`(잠김)` 포함)를 표시하고, 클릭 시 `RosterPanel.SelectRole`로 직무를 전환하며 드래그 중 호버 하이라이트(`SetDropHover`)와 드롭 대상 역할을 한다.
+
+
+
+#### RosterReserveChip
+
+[UI/RosterReserveChip.cs](../Scripts/UI/RosterReserveChip.cs)
+
+- **역할**: 보관함 내 이름만 표시되는 직사각형 칩 (`32pt`). 클릭 시 `RosterPanel.ToggleInspect`로 동일 가로 스테이터스 팝업을 열고, 드래그 시 `RosterRoleTab` 또는 활성 직무 칸으로 배치한다.
 
 
 
@@ -2504,7 +2516,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/RosterColumn.cs](../Scripts/UI/RosterColumn.cs)
 
-- **역할**: 명부 탭의 직군 칸 (`role`, 제목 · 구분선 · `Content` 2열 격자, 세로 레이아웃으로 높이가 줄 수에 맞춰짐). `SetCount(count, open, target)` — 닫힌 직군은 제목 `(잠김)` · 배경 어둡게, 알바를 고른 동안 옮길 수 있는 칸은 `◀ 여기로`. **추가** (M35-1): 칸 바탕에 `Button`을 붙여(Awake, 없으면) `Clicked` 이벤트.
+- **역할**: 명부 탭의 직군 칸 (`role`, 제목 · 구분선 · `Content` 2열 격자, 세로 레이아웃으로 높이가 줄 수에 맞춰짐). `SetCount(count, open, target)` — 닫힌 직군은 제목 `(잠김)` · 배경 어둡게, 알바를 고른 동안 옮길 수 있는 칸은 `◀ 여기로`.
 
 
 

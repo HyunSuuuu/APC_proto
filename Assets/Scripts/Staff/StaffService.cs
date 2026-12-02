@@ -249,6 +249,38 @@ namespace APC.Staff
             return n;
         }
 
+        // ── 명부 UI(파트 탭 · 직무 탭 · 보관함, 2026-12-02 UI 개편)용. 직무는 하루 하나 + 근무 파트(Shifts), 보관함 = 대기실(Idle) ──
+
+        /// <summary>명부 파트 탭에서 직무 칸에 놓았다: 직무를 바꾸고 그 파트 근무를 켠다. role null = 보관함(대기실).</summary>
+        public bool AssignRole(StaffWorker worker, int part, StaffRole? role)
+        {
+            if (role == null) return MoveToReserve(worker);
+            if (worker == null || (worker.Role != role.Value && !Assign(worker, role.Value))) return false;
+            if (part >= 1 && part <= PartService.PartsPerDay && !worker.WorksPart(part)) SetShift(worker, part, true);
+            else workersChanged.OnNext(Unit.Default);
+            return true;
+        }
+
+        /// <summary>보관함(대기실)으로 돌린다 = 대기(Idle) 직무.</summary>
+        public bool MoveToReserve(StaffWorker worker) => Assign(worker, StaffRole.Idle);
+
+        public bool IsInReserve(StaffWorker worker) => worker != null && !worker.Fired && worker.Role == StaffRole.Idle;
+
+        public int CountReserve() => CountRole(StaffRole.Idle);
+
+        /// <summary>보관함은 파트 구분 없음.</summary>
+        public int CountReserveForPart(int part) => CountReserve();
+
+        public int CountRoleForPart(StaffRole role, int part)
+        {
+            var n = 0;
+            foreach (var worker in workers)
+            {
+                if (worker.GetRoleForPart(part) == role) n++;
+            }
+            return n;
+        }
+
         /// <summary>디버그용: 무작위 스탯으로 바로 만든다 (고용금 · 최대 인원 없음).</summary>
         /// <summary>세이브 불러오기 (M31-9): 지원자 목록을 저장한 그대로.</summary>
         public void RestoreCandidates(IEnumerable<StaffCandidate> saved)

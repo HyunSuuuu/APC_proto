@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>구역 구매 UI 샘플 (4열 세로 통합 카드)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #F4E8D1;
+      --paper-ivory: #FFFDF6;
+      --panel-beige: #EFE0C2;
+      --panel-kraft: #D9A76A;
+      --ink-brown: #3B271A;
+      --accent-green: #589A48;
+      --accent-orange: #EA7628;
+      --accent-yellow: #F5C242;
+      --accent-blue: #3B7EA1;
+      --accent-purple: #7B5EA7;
+      --locked-bg: #D5C8B5;
+      --locked-text: #7A6855;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    body {
+      background-color: var(--bg-cream);
+      background-image: radial-gradient(#DFCEAE 2px, transparent 2px);
+      background-size: 20px 20px;
+      color: var(--ink-brown);
+      font-family: 'Noto Sans KR', sans-serif;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .font-toon {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .toon-box {
+      background: var(--paper-ivory);
+      border: 4px solid var(--ink-brown);
+      box-shadow: 5px 5px 0 var(--ink-brown);
+    }
+
+    .toon-card {
+      background: var(--paper-ivory);
+      border: 3.5px solid var(--ink-brown);
+      box-shadow: 4px 4px 0 var(--ink-brown);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .toon-card.locked {
+      background: #EFE7DA;
+    }
+
+    .toon-card.pop {
+      animation: cardPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes cardPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .toon-btn {
+      border: 3px solid var(--ink-brown);
+      box-shadow: 0 4px 0 var(--ink-brown);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+    }
+
+    .toon-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 var(--ink-brown);
+    }
+
+    .toon-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--ink-brown);
+    }
+
+    .toon-btn:disabled {
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: translateY(2px);
+    }
+
+    /* 가로 기준 클립보드 시뮬레이션 (4열 세로 카드, 카드 높이 ~400px) */
+    .zone-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .zone-card-frame {
+      height: 400px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 20px;
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chip-toggle {
+      border: 2.5px solid var(--ink-brown);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .chip-toggle.on {
+      background: var(--accent-yellow);
+      color: var(--ink-brown);
+    }
+
+    .chip-toggle.off {
+      background: #E8DEC9;
+      color: #8A7764;
+    }
+  </style>
+</head>
+<body>
+  <div class="max-w-[1380px] mx-auto space-y-5">
+
+    <!-- 상단 시뮬레이션 컨트롤 바 -->
+    <header class="toon-box rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 text-xs font-black rounded-lg bg-[#EA7628] text-[#FFFDF6] border-2 border-[#3B271A]">구역 구매 UI 샘플</span>
+          <span class="px-2.5 py-0.5 text-xs font-black rounded-lg bg-[#EFE0C2] text-[#3B271A] border-2 border-[#3B271A]">가로 4열 · 카드 높이 400px</span>
+        </div>
+        <h1 class="font-toon text-2xl mt-1">같은 구역 통합 · 단계별 교체형 구역 구매 패널</h1>
+      </div>
+
+      <!-- 레벨 & 재화 & 리셋 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="bg-[#EFE0C2] border-2 border-[#3B271A] rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+          <span class="text-xs font-black">테스트 레벨</span>
+          <input id="lvSlider" type="range" min="1" max="28" value="6" class="w-32 accent-[#EA7628]" />
+          <span id="lvVal" class="font-toon text-lg w-12 text-center bg-[#FFFDF6] border-2 border-[#3B271A] rounded-lg">Lv.6</span>
+        </div>
+
+        <div class="bg-[#EFE0C2] border-2 border-[#3B271A] rounded-xl px-3 py-1.5 flex items-center gap-2">
+          <span class="text-xs font-black">보유 재화</span>
+          <span id="cashVal" class="font-toon text-lg text-[#589A48]">₩5,000</span>
+          <button id="addCashBtn" class="px-2 py-0.5 text-xs font-black rounded bg-[#F5C242] border-2 border-[#3B271A] cursor-pointer">+₩1,000</button>
+        </div>
+
+        <button id="resetBtn" class="toon-btn rounded-xl bg-[#FFFDF6] px-3.5 py-1.5 font-toon text-sm">↻ 초기화</button>
+      </div>
+    </header>
+
+    <!-- 추가 정보 제안 토글 바 -->
+    <section class="bg-[#EFE0C2] border-3 border-[#3B271A] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3" style="border-width:3px;">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-toon text-base mr-1">추가 정보 제안 ON/OFF:</span>
+        <button id="togStep" class="chip-toggle on" type="button">① 단계 진행도 (1/4 · 도트)</button>
+        <button id="togTag" class="chip-toggle on" type="button">② 핵심 역할 칩 (예: 입차 +1)</button>
+        <button id="togInv" class="chip-toggle on" type="button">③ 보관함 미배치 뱃지</button>
+        <button id="togNext" class="chip-toggle off" type="button">④ 다음 단계 예고 (Lv.9)</button>
+      </div>
+      <span class="text-xs font-bold text-[#6E533B]">※ 카드를 구매하면 해당 슬롯이 자동으로 다음 구역으로 교체됩니다.</span>
+    </section>
+
+    <!-- 클립보드 구역 구매 페이지 (가로 기준 4열) -->
+    <main class="toon-box rounded-3xl p-6 bg-[#FBF4E4]">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b-4 border-[#3B271A]">
+        <h2 class="font-toon text-3xl">구역 구매</h2>
+        <span class="text-sm font-black text-[#6E533B]">구매한 구역은 보관함으로 들어가며, 같은 종류의 다음 구역이 바로 표시됩니다.</span>
+      </div>
+
+      <!-- 4열 세로 카드 그리드 -->
+      <div id="zoneGrid" class="zone-grid"></div>
+    </main>
+
+    <!-- 제안 요약 표 -->
+    <section class="toon-box rounded-2xl p-5 text-sm space-y-2">
+      <h3 class="font-toon text-xl">각 구역 카드 추가 요소 제안 요약</h3>
+      <ul class="list-disc pl-5 space-y-1 font-bold text-[#4D3423]">
+        <li><span class="text-[#EA7628]">① 단계 진행도 (예: 2/4 · 도트 바)</span> — 같은 구역을 하나로 통합했기 때문에 전체 몇 개 중 몇 번째인지, 끝까지 샀는지 직관적으로 파악할 수 있습니다.</li>
+        <li><span class="text-[#EA7628]">② 핵심 역할 칩 1줄 (예: 입차 +1 / 선반 설치 / 스트레스 회복)</span> — "트럭은 위에서", "선반은 따로 삼" 같은 긴 설명을 없애는 대신 2~4글자 키워드 칩으로 구역 성격을 즉시 전달합니다.</li>
+        <li><span class="text-[#EA7628]">③ 보관함 대기 뱃지 (우측 상단 `보관함 1`)</span> — 구매 후 바로 다음 구역으로 넘어가므로, 방금 산 구역이 아직 배치 전 보관함에 몇 개 있는지 알려주면 혼동을 줄입니다.</li>
+        <li><span class="text-[#EA7628]">④ 다음 단계 예고 (선택)</span> — 현재 구역을 살 수 있을 때 하단/상단에 다음 해금 레벨(`다음 Lv.9`)을 작게 보여주면 성장 목표가 보입니다.</li>
+      </ul>
+    </section>
+  </div>
+
+  <script>
+    // 실제 프로젝트(SiteLayout) 데이터 기반 6개 통합 구역 그룹
+    const ZONE_GROUPS = [
+      {
+        key: 'inbound',
+        category: '하차 구역',
+        color: '#EA7628',
+        bgTint: '#FDE8D7',
+        tag: '🚚 입차 라인 +1',
+        svg: `<svg viewBox="0 0 80 80" class="w-24 h-24">
+          <rect x="10" y="26" width="42" height="28" rx="6" fill="#EA7628" stroke="#3B271A" stroke-width="3.5"/>
+          <path d="M52 34 H64 L70 44 V54 H52 Z" fill="#F5C242" stroke="#3B271A" stroke-width="3.5" stroke-linejoin="round"/>
+          <circle cx="24" cy="56" r="7" fill="#3B271A"/><circle cx="24" cy="56" r="3" fill="#FFFDF6"/>
+          <circle cx="60" cy="56" r="7" fill="#3B271A"/><circle cx="60" cy="56" r="3" fill="#FFFDF6"/>
+          <path d="M24 14 V22 M18 18 L24 23 L30 18" stroke="#3B271A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>`,
+        tiers: [
+          { id: 'In2', name: '하차 2', lv: 4, cost: 200 },
+          { id: 'In3', name: '하차 3', lv: 9, cost: 400 },
+          { id: 'In4', name: '하차 4', lv: 21, cost: 700 },
+        ]
+      },
+      {
+        key: 'outbound',
+        category: '상차 구역',
+        color: '#3B7EA1',
+        bgTint: '#D9EDF7',
+        tag: '📤 출고 라인 +1',
+        svg: `<svg viewBox="0 0 80 80" class="w-24 h-24">
+          <rect x="28" y="26" width="42" height="28" rx="6" fill="#3B7EA1" stroke="#3B271A" stroke-width="3.5"/>
+          <path d="M28 34 H16 L10 44 V54 H28 Z" fill="#F5C242" stroke="#3B271A" stroke-width="3.5" stroke-linejoin="round"/>
+          <circle cx="20" cy="56" r="7" fill="#3B271A"/><circle cx="20" cy="56" r="3" fill="#FFFDF6"/>
+          <circle cx="56" cy="56" r="7" fill="#3B271A"/><circle cx="56" cy="56" r="3" fill="#FFFDF6"/>
+          <path d="M56 23 V14 M50 19 L56 13 L62 19" stroke="#3B271A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>`,
+        tiers: [
+          { id: 'Out2', name: '상차 2', lv: 5, cost: 250 },
+          { id: 'Out3', name: '상차 3', lv: 15, cost: 600 },
+          { id: 'Out4', name: '상차 4', lv: 22, cost: 800 },
+        ]
+      },
+      {
+        key: 'storage',
+        category: '보관 구역',
+        color: '#589A48',
+        bgTint: '#DFF2D8',
+        tag: '📦 선반 배치 공간',
+        svg: `<svg viewBox="0 0 80 80" class="w-24 h-24">
+          <rect x="14" y="16" width="52" height="48" rx="6" fill="#EFE0C2" stroke="#3B271A" stroke-width="3.5"/>
+          <line x1="14" y1="32" x2="66" y2="32" stroke="#3B271A" stroke-width="3.5"/>
+          <line x1="14" y1="48" x2="66" y2="48" stroke="#3B271A" stroke-width="3.5"/>
+          <rect x="20" y="20" width="14" height="10" rx="2" fill="#D9A76A" stroke="#3B271A" stroke-width="2.5"/>
+          <rect x="40" y="20" width="18" height="10" rx="2" fill="#589A48" stroke="#3B271A" stroke-width="2.5"/>
+          <rect x="24" y="36" width="16" height="10" rx="2" fill="#3B7EA1" stroke="#3B271A" stroke-width="2.5"/>
+          <rect x="44" y="52" width="14" height="10" rx="2" fill="#EA7628" stroke="#3B271A" stroke-width="2.5"/>
+        </svg>`,
+        tiers: [
+          { id: 'Store2', name: '보관 구역 2', lv: 6, cost: 300 },
+          { id: 'Store3', name: '보관 구역 3', lv: 13, cost: 500 },
+          { id: 'Store4', name: '보관 구역 4', lv: 19, cost: 800 },
+          { id: 'Store5', name: '보관 구역 5', lv: 25, cost: 900 },
+          { id: 'Store6', name: '보관 구역 6', lv: 26, cost: 900 },
+        ]
+      },
+      {
+        key: 'rest',
+        category: '휴게실',
+        color: '#E07A5F',
+        bgTint: '#FBE4DC',
+        tag: '🛋️ 알바 스트레스 회복',
+        svg: `<svg viewBox="0 0 80 80" class="w-24 h-24">
+          <rect x="14" y="34" width="52" height="24" rx="8" fill="#E07A5F" stroke="#3B271A" stroke-width="3.5"/>
+          <rect x="20" y="22" width="40" height="18" rx="6" fill="#F2A68D" stroke="#3B271A" stroke-width="3.5"/>
+          <rect x="10" y="38" width="10" height="20" rx="4" fill="#E07A5F" stroke="#3B271A" stroke-width="3.5"/>
+          <rect x="60" y="38" width="10" height="20" rx="4" fill="#E07A5F" stroke="#3B271A" stroke-width="3.5"/>
+          <path d="M32 14 Q36 8 40 14 T48 14" stroke="#3B271A" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+        </svg>`,
+        tiers: [
+          { id: 'Rest1', name: '휴게실 1', lv: 12, cost: 500 },
+          { id: 'Rest2', name: '휴게실 2', lv: 24, cost: 800 },
+        ]
+      },
+      {
+        key: 'scan',
+        category: '스캔 구역',
+        color: '#F5C242',
+        bgTint: '#FEF5D6',
+        tag: '🔍 분류 스캔 +1',
+        svg: `<svg viewBox="0 0 80 80" class="w-24 h-24">
+          <rect x="16" y="20" width="48" height="40" rx="8" fill="#FFFDF6" stroke="#3B271A" stroke-width="3.5"/>
+          <path d="M24 32 V26 H30 M50 26 H56 V32 M56 48 V54 H50 M30 54 H24 V48" stroke="#3B271A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <line x1="22" y1="40" x2="58" y2="40" stroke="#D94E3B" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+        tiers: [
+          { id: 'Scan2', name: '스캔 구역 2', lv: 14, cost: 500 },
+        ]
+      },
+      {
+        key: 'forklift',
+        category: '지게차 구역',
+        color: '#7B5EA7',
+        bgTint: '#ECE4F7',
+        tag: '🚜 지게차 주차 4대',
+        svg: `<svg viewBox="0 0 80 80" class="w-24 h-24">
+          <rect x="16" y="30" width="32" height="24" rx="6" fill="#7B5EA7" stroke="#3B271A" stroke-width="3.5"/>
+          <path d="M24 30 V18 H44 V30" fill="none" stroke="#3B271A" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M52 20 V56 H68" fill="none" stroke="#3B271A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="24" cy="56" r="7" fill="#3B271A"/><circle cx="24" cy="56" r="3" fill="#F5C242"/>
+          <circle cx="44" cy="56" r="7" fill="#3B271A"/><circle cx="44" cy="56" r="3" fill="#F5C242"/>
+        </svg>`,
+        tiers: [
+          { id: 'ForkliftZone', name: '지게차 구역', lv: 18, cost: 600 },
+        ]
+      }
+    ];
+
+    let playerLv = 6;
+    let playerCash = 5000;
+    const boughtCount = {}; // key -> purchased tier count
+    const opts = { step: true, tag: true, inv: true, next: false };
+
+    function initState() {
+      ZONE_GROUPS.forEach(g => boughtCount[g.key] = 0);
+    }
+
+    function render(popKey = null) {
+      const grid = document.getElementById('zoneGrid');
+      document.getElementById('lvVal').textContent = `Lv.${playerLv}`;
+      document.getElementById('cashVal').textContent = `₩${playerCash.toLocaleString()}`;
+
+      grid.innerHTML = ZONE_GROUPS.map(g => {
+        const bought = boughtCount[g.key] || 0;
+        const total = g.tiers.length;
+        const isAllBought = bought >= total;
+        const current = isAllBought ? g.tiers[total - 1] : g.tiers[bought];
+        const nextTier = (!isAllBought && bought + 1 < total) ? g.tiers[bought + 1] : null;
+        const isLocked = !isAllBought && playerLv < current.lv;
+        const canAfford = !isAllBought && !isLocked && playerCash >= current.cost;
+
+        // 단계 진행도 도트
+        const dotsHtml = opts.step ? `
+          <div class="flex items-center justify-between text-xs font-black text-[#6E533B] mb-1.5">
+            <div class="flex items-center gap-1">
+              ${g.tiers.map((_, idx) => `<span class="w-2.5 h-2.5 rounded-full border-2 border-[#3B271A]" style="background:${idx < bought ? g.color : '#FFFDF6'}"></span>`).join('')}
+            </div>
+            <span>${bought} / ${total}</span>
+          </div>
+        ` : '';
+
+        // 보관함 뱃지
+        const invBadgeHtml = (opts.inv && bought > 0) ? `
+          <span class="absolute top-3 right-3 px-2 py-0.5 text-[11px] font-black rounded-lg bg-[#3B271A] text-[#F5C242]">보관함 ${bought}</span>
+        ` : '';
+
+        // 핵심 역할 칩
+        const tagHtml = opts.tag ? `
+          <div class="flex justify-center">
+            <span class="px-2.5 py-1 rounded-lg text-xs font-black border-2 border-[#3B271A]" style="background:${g.bgTint}">
+              ${g.tag}
+            </span>
+          </div>
+        ` : '';
+
+        // 다음 단계 예고
+        const nextHtml = (opts.next && nextTier && !isLocked) ? `
+          <div class="text-center text-[11px] font-black text-[#8A7764]">다음: ${nextTier.name} (Lv.${nextTier.lv})</div>
+        ` : '';
+
+        // 하단 구매/잠금 패널 (높이 넉넉하게, 잠김 시 중앙 정렬 "잠김\nLv.nn에 열림")
+        let actionHtml = '';
+        if (isAllBought) {
+          actionHtml = `
+            <div class="w-full h-[84px] rounded-2xl border-3 border-[#3B271A] bg-[#DFD5C3] flex flex-col items-center justify-center text-center" style="border-width:3px;">
+              <span class="font-toon text-xl text-[#6E533B]">모두 구매 완료</span>
+            </div>
+          `;
+        } else if (isLocked) {
+          actionHtml = `
+            <div class="w-full h-[84px] rounded-2xl border-3 border-[#3B271A] bg-[#D5C8B5] flex flex-col items-center justify-center text-center leading-tight" style="border-width:3px;">
+              <span class="font-toon text-xl text-[#5C4B3B]">잠김</span>
+              <span class="text-sm font-black text-[#7A6855] mt-0.5">Lv.${current.lv}에 열림</span>
+            </div>
+          `;
+        } else {
+          actionHtml = `
+            <button data-buy="${g.key}" ${canAfford ? '' : 'disabled'}
+              class="toon-btn w-full h-[84px] rounded-2xl flex flex-col items-center justify-center text-center"
+              style="background:${canAfford ? '#589A48' : '#C7BBAE'}; color:${canAfford ? '#FFFDF6' : '#6E5E4E'};">
+              <span class="font-toon text-2xl">₩${current.cost.toLocaleString()}</span>
+              <span class="text-xs font-black opacity-90">${canAfford ? '구매하기' : '재화 부족'}</span>
+            </button>
+          `;
+        }
+
+        return `
+          <article class="toon-card zone-card-frame ${isLocked ? 'locked' : ''} ${popKey === g.key ? 'pop' : ''}">
+            ${invBadgeHtml}
+
+            <!-- 상단: 진행도 + 구역 이미지 -->
+            <div>
+              ${dotsHtml}
+              <div class="w-full h-[142px] rounded-2xl border-3 border-[#3B271A] flex items-center justify-center relative"
+                   style="border-width:3px; background:${isLocked ? '#E0D6C6' : g.bgTint}; filter:${isLocked ? 'grayscale(0.65) opacity(0.8)' : 'none'};">
+                ${g.svg}
+              </div>
+            </div>
+
+            <!-- 중앙: 구역 이름 (+ 선택 칩) -->
+            <div class="text-center space-y-1.5 my-1">
+              <h3 class="font-toon text-2xl leading-tight">${isAllBought ? g.category : current.name}</h3>
+              ${tagHtml}
+              ${nextHtml}
+            </div>
+
+            <!-- 하단: 구매 / 잠금 패널 -->
+            <div>
+              ${actionHtml}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-buy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.buy;
+          const group = ZONE_GROUPS.find(x => x.key === key);
+          const idx = boughtCount[key] || 0;
+          const tier = group.tiers[idx];
+          if (!tier || playerLv < tier.lv || playerCash < tier.cost) return;
+          playerCash -= tier.cost;
+          boughtCount[key] = idx + 1;
+          render(key);
+        });
+      });
+    }
+
+    document.getElementById('lvSlider').addEventListener('input', e => {
+      playerLv = Number(e.target.value);
+      render();
+    });
+    document.getElementById('addCashBtn').addEventListener('click', () => {
+      playerCash += 1000;
+      render();
+    });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      playerLv = 6;
+      playerCash = 5000;
+      document.getElementById('lvSlider').value = 6;
+      initState();
+      render();
+    });
+
+    const toggleMap = [
+      ['togStep', 'step'],
+      ['togTag', 'tag'],
+      ['togInv', 'inv'],
+      ['togNext', 'next'],
+    ];
+    toggleMap.forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      el.addEventListener('click', () => {
+        opts[key] = !opts[key];
+        el.className = `chip-toggle ${opts[key] ? 'on' : 'off'}`;
+        render();
+      });
+    });
+
+    initState();
+    render();
+  </script>
+</body>
+</html>
