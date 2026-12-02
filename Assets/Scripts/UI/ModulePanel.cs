@@ -549,20 +549,21 @@ namespace APC.UI
             Render();
         }
 
-        /// <summary>[회전]: 고른 모듈을 시계 방향 90°. 하차 · 상차 모듈은 트럭 쪽이 바깥인 다음 방향으로 (없으면 흔들림 + 사유).</summary>
+        /// <summary>
+        /// [회전]: 고른 모듈을 90°만 돌린다 — 시계 방향 우선. 하차 · 상차 모듈은 트럭 쪽이 바깥이어야 해서,
+        /// 시계 방향이 안 되면 반시계 방향 90°, 둘 다 안 되면 흔들림 + 사유 (180°는 돌리지 않음, 2026-12-02).
+        /// </summary>
         void Rotate()
         {
             if (selected is not { } cell) return;
             if (placing.TryGetValue(cell, out var pending))
             {
                 if (!GameManager.Instance.Database.Site.TryGetPlacement(pending.id, out var placement)) return;
-                for (var step = 1; step < 4; step++)
+                if (TryQuarterTurn(cell, pending.yaw, placement.module, out var next, out var clockwise))
                 {
-                    var next = (pending.yaw + step * 90) % 360;
-                    if (!Fits(placement.module, cell, next)) continue;
                     placing[cell] = (pending.id, next);
                     Render();
-                    Punch(cell);
+                    SpinCell(cell, clockwise);
                     return;
                 }
                 Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
@@ -570,18 +571,29 @@ namespace APC.UI
             }
             if (!SelectedMovable) return;
             var module = staged[cell];
-            var yaw = stagedYaw[module];
-            for (var step = 1; step < 4; step++)
+            if (TryQuarterTurn(cell, stagedYaw[module], module, out var nextYaw, out var cw))
             {
-                var next = (yaw + step * 90) % 360;
-                if (!Fits(module, cell, next)) continue;
-                stagedYaw[module] = next;
+                stagedYaw[module] = nextYaw;
                 Render();
                 WarnBelts();
-                Punch(cell);
+                SpinCell(cell, cw);
                 return;
             }
             Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
+        }
+
+        /// <summary>90° 회전 방향 고르기: 시계(+90) → 반시계(+270). 하차 · 상차는 트럭 쪽이 바깥, 사무실은 문 앞이 열린 방향만 (Fits).</summary>
+        bool TryQuarterTurn(Vector2Int cell, int yaw, SiteModule module, out int next, out bool clockwise)
+        {
+            foreach (var step in new[] { 1, 3 })
+            {
+                next = (yaw + step * 90) % 360;
+                clockwise = step == 1;
+                if (Fits(module, cell, next)) return true;
+            }
+            next = yaw;
+            clockwise = true;
+            return false;
         }
 
         /// <summary>[보관함]: 배치 예정 칸은 즉시 보관함으로, 이미 지어진 구매 구역은 회수 예약 후 그리드에서 빈 칸으로 표시.</summary>
@@ -791,6 +803,40 @@ namespace APC.UI
             var rect = cells[cell].Rect;
             rect.DOKill(true);
             rect.DOPunchScale(Vector3.one * 0.12f, 0.25f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
+        }
+
+        /// <summary>
+        /// [회전] 연출 (2026-12-02, DOTween 무료 기능만): 칸을 이전 방향(±90°)에서 시작해
+        /// 반대로 살짝 젖힘(Anticipate) → 90° 회전(지나침) → 튕김(Bounce) → 정지. 0.5초. 글자는 돌지 않게 반대로 돌려 둔다.
+        /// </summary>
+        void SpinCell(Vector2Int cell, bool clockwise)
+        {
+            var rect = cells[cell].Rect;
+            var texts = rect.GetComponentsInChildren<TMP_Text>(true);
+            rect.DOKill(true);
+            var s = clockwise ? 1f : -1f; // UI z+ = 반시계 → 시계 회전이면 이전 방향은 +90
+            rect.localEulerAngles = new Vector3(0f, 0f, 90f * s);
+            KeepTextsUpright(rect, texts);
+            DOTween.Sequence()
+                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, 102f * s), 0.10f).SetEase(Ease.OutSine)) // Anticipate
+                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, -10f * s), 0.24f).SetEase(Ease.InOutQuad)) // 회전 (0을 지나침) — 112°라 최단 경로 = 맞는 방향
+                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, 4f * s), 0.08f).SetEase(Ease.OutSine)) // Bounce
+                .Append(rect.DOLocalRotate(Vector3.zero, 0.08f).SetEase(Ease.OutSine)) // 정지
+                .OnUpdate(() => KeepTextsUpright(rect, texts))
+                .OnKill(() => KeepTextsUpright(rect, texts))
+                .SetTarget(rect) // rect.DOKill로 함께 정리
+                .SetUpdate(true)
+                .SetLink(gameObject);
+        }
+
+        static void KeepTextsUpright(RectTransform rect, TMP_Text[] texts)
+        {
+            if (rect == null) return;
+            var upright = rect.parent != null ? rect.parent.rotation : Quaternion.identity; // 칸이 돌기 전 화면 기준
+            foreach (var text in texts)
+            {
+                if (text != null) text.rectTransform.rotation = upright;
+            }
         }
 
         void Fail(ModuleCell source, string reason)

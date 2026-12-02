@@ -1756,7 +1756,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: 씬에 두지 않는다 — `RuntimeInitializeOnLoadMethod(AfterSceneLoad)`에서 GameManager가 있으면 스스로 생긴다. `OnApplicationPause(true)` · `OnApplicationQuit` → `SaveSnapshot`(현재 알바 명단으로 하루 수익 · 하루 월급 + 종료 시각 + 모드, PlayerPrefs `APC.Offline.Snapshot` JSON). `Start` · `OnApplicationPause(false)` → `ClaimAsync`(스냅샷의 모드 시계로 지금 시각 → `OfflineFormula` → 스냅샷 삭제 → 지급 → `OnGranted`). 모드는 PlayerPrefs `APC.Offline.Mode`에 기억.
 
-- **연결**: `EconomyConfig` '오프라인 수익'(`offlineMaxHours` 5 · `offlineMinSeconds` 60 · `offlineIncomePerStat` 10 · `offlineTimeUrl`), `StaffRules.GetWage`, `StaffService.Workers`. `OnGranted`는 복귀 팝업이 구독할 자리 (팝업은 아직 없음, 로그 `[Offline] 정산 …`).
+- **연결**: `EconomyConfig` '오프라인 수익'(`offlineMaxHours` 5 · `offlineMinSeconds` 60 · `offlineIncomePerStat` 10 — 2026-12-02부터 안 씀, 임시 이윤율은 `OfflineRewardService.TempProfitRate` 0.5 · `offlineTimeUrl`), `StaffRules.GetWage`, `StaffService.Workers`. `OnGranted`는 복귀 팝업이 구독할 자리 (팝업은 아직 없음, 로그 `[Offline] 정산 …`).
 
 - **주의**: 스냅샷은 지급 **전에** 지워 두 번 받지 않는다. 2번은 서버 시각이 없으면 종료 상태를 저장하지 않고, 복귀 때 못 받으면 스냅샷을 남겨 다음 복귀 때 다시 시도(그사이 다시 종료하면 덮어씀). Windows 빌드는 `runInBackground`라 포커스를 잃어도 Pause가 오지 않는다 — PC에선 종료 → 재실행 경로와 디버그로 테스트. 에디터는 Play 정지 = Quit라 다음 Play에서 정산된다.
 
@@ -2129,6 +2129,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: HUD 좌상단 `Lv.N`(줄바꿈 없이 자동 크기) + 경험치 아이콘(`Art/Temp/Star`, Build Site, **XP가 오를 때마다 통통 튐** `xpIconPunch`) + 경험치 바 + **누적** `TotalXp/NextLevelXp` (Lv.1 `0/30` → Lv.2 `30/80`). 바는 이번 레벨 안에서 찬 비율로 부드럽게 차고, 레벨이 오르면 패널이 튄다.
 
+#### CapsuleFillBar
+
+[UI/CapsuleFillBar.cs](../Scripts/UI/CapsuleFillBar.cs)
+
+- **역할**: 부모 Filled Image의 `fillAmount`를 폭으로 바꿔 그리는 캡슐 막대 (2026-12-02). Filled는 스프라이트를 늘린 뒤 잘라 끝 반원이 찌그러지므로, 부모는 투명하게 두고 이 Sliced 캡슐의 폭을 바꾼다. 0보다 크면 폭 ≥ 높이.
+- **연결**: `LevelHud/XpBack/XpFill/Bar`. `XpFill`(투명, `LevelView`가 `fillAmount`를 트윈) → `source`, 자기 Image → `bar`. 스프라이트 `Resources/HUD_Capsule`(64×32, Sliced 좌우 16) — `XpBack` · `Bar` 모두 PPU 배율 = 32 ÷ 막대 높이(22 → 1.4545)라 끝이 높이를 지름으로 하는 반원.
+- **연결 (2)**: 플레이어 머리 위 게이지 `Player/…/HeadGauge/Fill/Bar` — `Fill`(투명, `HeadGaugeBar`가 `fillAmount`)이 `source`. `Back` 지름 18(PPU 배율 32 ÷ 18), `Bar` 지름 = 여백 뺀 높이 12(32 ÷ 12). Game 씬만.
+- **주의**: 막대 높이를 바꾸면 PPU 배율도 32 ÷ 새 높이로 맞춘다.
+
 - **M23-4 (2026-11-28)**: 진행 글자 = `₩누적/₩다음 단계`(XP 대신 번 돈).
 
 
@@ -2317,6 +2326,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
 - **역할**: B책상 `구역` 탭 (M28-2, 옛 `모듈` 탭 자리). 아직 안 지은 구역을 레벨 순서로 `maxRows` 5줄(스크롤 없음 `임시`) — 이름 = 배치 `content`(예: `보관 (초록 선반)`), 값 = `Lv.N에 열림` / `구매하면 보관함으로` / `보관함에 있음`, 버튼 = `잠김` / `₩가격` / `구매함`. 사면 `SiteExpansion.Buy`.
 - **연결**: 씬 `ZoneShopPage`(가로 · 세로, `FacilityPage` 복제 — 같은 줄 템플릿), `ContractPopupView.zoneShopPage`. 레벨 · 산 상태가 바뀌면 줄을 다시 만든다.
+- **바뀜** (2026-12-02, 통합 카드 UI): 같은 종류 구역을 카드 1장(`CardTemplate` = `Dots` · `IconBox` · `Name` · `Buy`)으로 묶는다. 이름 = `{종류} +1`(예: `하차 구역 +1`, 지게차 구매 단계는 `지게차 +1`), 다 사면 종류 이름. 역할 칩(`RoleChip`)은 삭제하고 그 자리에 구매 단계 `Dots`(30 × 30 둥근 사각 = `RoundedPanel` Sliced, PPU 배율 4). `IconBox`는 위 안쪽 여백 = 좌우 여백.
 
 #### ObjectShopPanel
 [UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)

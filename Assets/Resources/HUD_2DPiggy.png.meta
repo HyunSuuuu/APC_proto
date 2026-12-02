@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: d71f4ec7474b2874da199c3bd6d99a88
+guid: a3598c260ebaf2745af784405125be8c
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 1653499409446976492
-    second: UIMoney_0
+      213: 5110691514591108173
+    second: HUD_2DPiggy_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -109,52 +109,17 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
-  - serializedVersion: 4
-    buildTarget: iOS
-    maxTextureSize: 2048
-    resizeAlgorithm: 0
-    textureFormat: -1
-    textureCompression: 1
-    compressionQuality: 50
-    crunchedCompression: 0
-    allowsAlphaSplitting: 0
-    overridden: 0
-    ignorePlatformSupport: 0
-    androidETC2FallbackOverride: 0
-    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: UIMoney_0
+      name: HUD_2DPiggy_4
       rect:
         serializedVersion: 2
-        x: 32
-        y: 36
-        width: 114
-        height: 99
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: -1
-      bones: []
-      spriteID: cebb768c3f862f610800000000000000
-      internalID: 1653499409446976492
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: UIMoney_2
-      rect:
-        serializedVersion: 2
-        x: 519
-        y: 88
-        width: 275
-        height: 73
+        x: 992
+        y: 298
+        width: 766
+        height: 947
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -163,30 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: f6a80cde5d9c3ab4fb80396e02d49fb1
-      internalID: 451008109
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: UIMoney_3
-      rect:
-        serializedVersion: 2
-        x: 518
-        y: 6
-        width: 276
-        height: 73
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 5cf3f925c42fa0348abbbfe60cad37ee
-      internalID: 404168205
+      spriteID: 2e9fb5d7df6dda94fb3363ec70304e2b
+      internalID: -1887748717
       vertices: []
       indices: 
       edges: []
@@ -195,7 +138,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 45c2d7fdbf1e0ae4187696fc83ee5297
+    spriteID: baa8951a4bdccf54fb4289b98f96c575
     internalID: 0
     vertices: []
     indices: 
@@ -207,10 +150,15 @@ TextureImporter:
       - key: SpriteEditor.SliceSettings
         value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
     nameFileIdTable:
-      UIMoney_0: 1653499409446976492
-      UIMoney_1: 277723361
-      UIMoney_2: 451008109
-      UIMoney_3: 404168205
+      HUD_2DPiggy_0: 5110691514591108173
+      HUD_2DPiggy_1: 1793033278
+      HUD_2DPiggy_2: 1236464014
+      HUD_2DPiggy_3: -1943937981
+      HUD_2DPiggy_4: -1887748717
+      HUD_2DPiggy_5: 310067592
+      HUD_2DPiggy_6: -2040764021
+      HUD_2DPiggy_7: 1460665152
+      HUD_2DPiggy_8: 982799419
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
