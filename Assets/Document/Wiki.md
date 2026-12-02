@@ -2317,6 +2317,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
 - **역할**: B책상 `구역` 탭 (M28-2, 옛 `모듈` 탭 자리). 아직 안 지은 구역을 레벨 순서로 `maxRows` 5줄(스크롤 없음 `임시`) — 이름 = 배치 `content`(예: `보관 (초록 선반)`), 값 = `Lv.N에 열림` / `구매하면 보관함으로` / `보관함에 있음`, 버튼 = `잠김` / `₩가격` / `구매함`. 사면 `SiteExpansion.Buy`.
 - **연결**: 씬 `ZoneShopPage`(가로 · 세로, `FacilityPage` 복제 — 같은 줄 템플릿), `ContractPopupView.zoneShopPage`. 레벨 · 산 상태가 바뀌면 줄을 다시 만든다.
+- **바뀜** (2026-12-02, 통합 카드 UI): 같은 종류 구역을 카드 1장(`CardTemplate` = `Dots` · `IconBox` · `Name` · `Buy`)으로 묶는다. 이름 = `{종류} +1`(예: `하차 구역 +1`, 지게차 구매 단계는 `지게차 +1`), 다 사면 종류 이름. 역할 칩(`RoleChip`)은 삭제하고 그 자리에 구매 단계 `Dots`(30 × 30 둥근 사각 = `RoundedPanel` Sliced, PPU 배율 4). `IconBox`는 위 안쪽 여백 = 좌우 여백.
 
 #### ObjectShopPanel
 [UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)

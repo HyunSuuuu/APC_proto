@@ -14,7 +14,7 @@ namespace APC.UI
     /// 사무실 `구역` 탭 (통합 4열 세로 카드 UI):
     /// 같은 종류의 구역(하차 · 상차 · 보관 · 휴게실 · 스캔 · 지게차)을 1개 카드로 통합해,
     /// 해금 레벨이 낮은 구역을 구매하면 같은 카드에 다음 구역이 표시된다.
-    /// Dot(20x20) 단계 진행도 · 핵심 역할 칩 · 보관함 개수 뱃지 · 구매/잠금 패널을 표시한다.
+    /// Dot(30x30 둥근 사각) 단계 진행도 · 보관함 개수 뱃지 · 구매/잠금 패널을 표시한다.
     /// </summary>
     public sealed class ZoneShopPanel : MonoBehaviour
     {
@@ -44,7 +44,6 @@ namespace APC.UI
         {
             public ZoneGroupKind Kind;
             public string CategoryName;
-            public string RoleTag;
             public Color AccentColor;
             public Color TintColor;
             public Sprite Icon;
@@ -140,42 +139,42 @@ namespace APC.UI
         {
             ZoneGroupKind.Inbound => new ZoneGroup
             {
-                Kind = kind, CategoryName = "하차 구역", RoleTag = "입차 +1",
+                Kind = kind, CategoryName = "하차 구역",
                 AccentColor = new Color(0.918f, 0.463f, 0.157f, 1f),
                 TintColor = new Color(0.992f, 0.910f, 0.843f, 1f),
                 Icon = inboundIcon
             },
             ZoneGroupKind.Outbound => new ZoneGroup
             {
-                Kind = kind, CategoryName = "상차 구역", RoleTag = "출고 +1",
+                Kind = kind, CategoryName = "상차 구역",
                 AccentColor = new Color(0.231f, 0.494f, 0.631f, 1f),
                 TintColor = new Color(0.851f, 0.929f, 0.969f, 1f),
                 Icon = outboundIcon
             },
             ZoneGroupKind.Storage => new ZoneGroup
             {
-                Kind = kind, CategoryName = "보관 구역", RoleTag = "선반 공간",
+                Kind = kind, CategoryName = "보관 구역",
                 AccentColor = new Color(0.345f, 0.604f, 0.282f, 1f),
                 TintColor = new Color(0.875f, 0.949f, 0.847f, 1f),
                 Icon = storageIcon
             },
             ZoneGroupKind.Rest => new ZoneGroup
             {
-                Kind = kind, CategoryName = "휴게실", RoleTag = "휴식 회복",
+                Kind = kind, CategoryName = "휴게실",
                 AccentColor = new Color(0.878f, 0.478f, 0.373f, 1f),
                 TintColor = new Color(0.984f, 0.894f, 0.863f, 1f),
                 Icon = restIcon
             },
             ZoneGroupKind.Scan => new ZoneGroup
             {
-                Kind = kind, CategoryName = "스캔 구역", RoleTag = "스캔 +1",
+                Kind = kind, CategoryName = "스캔 구역",
                 AccentColor = new Color(0.961f, 0.761f, 0.259f, 1f),
                 TintColor = new Color(0.996f, 0.961f, 0.839f, 1f),
                 Icon = scanIcon
             },
             _ => new ZoneGroup
             {
-                Kind = kind, CategoryName = "지게차 구역", RoleTag = "대형 화물",
+                Kind = kind, CategoryName = "지게차 구역",
                 AccentColor = new Color(0.482f, 0.369f, 0.655f, 1f),
                 TintColor = new Color(0.925f, 0.894f, 0.969f, 1f),
                 Icon = forkliftIcon
@@ -245,7 +244,7 @@ namespace APC.UI
                 {
                     totalSteps = shop.ForkliftMax;
                     filledSteps = shop.Forklifts;
-                    displayName = "지게차";
+                    displayName = "지게차 +1";
                     allDone = !shop.CanBuyForklift;
                     isLocked = false;
                     price = shop.ForkliftCost;
@@ -264,7 +263,7 @@ namespace APC.UI
                     if (TryGetNextTier(group, shop, out var next, out var nextIndex))
                     {
                         allDone = false;
-                        displayName = FormatCleanName(group, next, nextIndex);
+                        displayName = $"{group.CategoryName} +1"; // 옛 '하차 2' 같은 칸 번호 대신 (2026-12-02)
                         unlockLv = next.unlockLevel;
                         price = next.cost;
                         isLocked = level < unlockLv;
@@ -283,7 +282,7 @@ namespace APC.UI
                 var cardBg = card.GetComponent<Image>();
                 if (cardBg != null) cardBg.color = isLocked ? cardLockedColor : cardNormalColor;
 
-                // 1. Dot 진행도 (20 x 20)
+                // 1. Dot 진행도 (30 x 30 둥근 사각, 옛 역할 칩 자리)
                 UpdateDots(card.Find("Dots"), totalSteps, filledSteps, group.AccentColor);
 
                 // 2. 구역 이미지
@@ -305,17 +304,7 @@ namespace APC.UI
                 var nameTmp = card.Find("Name")?.GetComponent<TMP_Text>();
                 if (nameTmp != null) nameTmp.text = displayName;
 
-                // 4. 핵심 역할 칩
-                var roleChip = card.Find("RoleChip");
-                if (roleChip != null)
-                {
-                    var chipImg = roleChip.GetComponent<Image>();
-                    if (chipImg != null) chipImg.color = group.TintColor;
-                    var chipTxt = roleChip.GetComponentInChildren<TMP_Text>(true);
-                    if (chipTxt != null) chipTxt.text = forkliftVehicleMode ? "지게차 +1" : group.RoleTag;
-                }
-
-                // 5. 구매 / 잠금 패널
+                // 4. 구매 / 잠금 패널
                 var buyBtn = card.Find("Buy")?.GetComponent<Button>();
                 if (buyBtn != null)
                 {
@@ -379,7 +368,12 @@ namespace APC.UI
             {
                 var active = i < total;
                 existing[i].gameObject.SetActive(active);
-                if (active) existing[i].color = i < filled ? fillColor : dotEmptyColor;
+                if (!active) continue;
+                existing[i].color = i < filled ? fillColor : dotEmptyColor;
+                // 빈 칸도 보이게 종류 색 테두리 — 빈 칸 색이 카드 배경과 같아 안 보였음 (2026-12-02)
+                if (!existing[i].TryGetComponent(out Outline outline)) outline = existing[i].gameObject.AddComponent<Outline>();
+                outline.effectColor = fillColor;
+                outline.effectDistance = new Vector2(2f, -2f);
             }
         }
 
@@ -398,28 +392,6 @@ namespace APC.UI
             }
             next = default;
             index = -1;
-            return false;
-        }
-
-        /// <summary>괄호 설명('트럭은 위에서', '빈 칸 — 선반은 따로 삼' 등)을 전부 제거하고 깔끔한 구역 이름을 반환.</summary>
-        static string FormatCleanName(ZoneGroup group, SiteLayout.ModulePlacement placement, int tierIndex)
-        {
-            var raw = string.IsNullOrEmpty(placement.content) ? group.CategoryName : placement.content;
-            var paren = raw.IndexOf('(');
-            if (paren >= 0) raw = raw.Substring(0, paren);
-            raw = raw.Replace("②", "2").Replace("③", "3").Replace("④", "4").Trim();
-
-            if (group.Kind == ZoneGroupKind.Storage && !HasDigit(raw))
-                return $"{raw} {tierIndex + 1}";
-            if (group.Kind == ZoneGroupKind.Rest && !HasDigit(raw))
-                return $"{raw} {tierIndex + 1}";
-            return string.IsNullOrEmpty(raw) ? group.CategoryName : raw;
-        }
-
-        static bool HasDigit(string s)
-        {
-            for (var i = 0; i < s.Length; i++)
-                if (char.IsDigit(s[i])) return true;
             return false;
         }
     }
