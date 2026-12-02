@@ -407,6 +407,7 @@ namespace APC.Economy
             if (!result.Tutorial) settled++;
             dayTrucks = dayBoxes = dayStressRunaways = dayIncome = 0;
             BeginPart(1);
+            if (!result.Tutorial) shift.OnNext(Unit.Default);
         }
 
         /// <summary>파산 상태 (M26-6). 불 꺼짐 연출은 Visuals.DayLighting이 이 값을 보고 한다 (2026-11-30). public = 디버그 토글.</summary>
