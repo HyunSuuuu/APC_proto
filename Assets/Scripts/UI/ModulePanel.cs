@@ -73,6 +73,9 @@ namespace APC.UI
 
         // 모듈 로컬 −x(트럭 쪽)가 회전 0/90/180/270에서 가리키는 칸 방향 (x = 열, y = 행) — SiteLayout 회전 규칙: 0 = 서, 90 = 북, 180 = 동, 270 = 남
         static readonly Vector2Int[] TruckSide = { Vector2Int.left, Vector2Int.down, Vector2Int.right, Vector2Int.up };
+        // 사무실 방 문(모듈 로컬 −z, Wall_door)이 회전 0/90/180/270에서 가리키는 칸 방향 (M36-2 D2)
+        static readonly Vector2Int[] DoorSide = { Vector2Int.up, Vector2Int.left, Vector2Int.down, Vector2Int.right };
+        static readonly Color DoorBarColor = new(0.35f, 0.75f, 1f); // 문 쪽 막대 `임시`
 
         readonly Dictionary<Vector2Int, ModuleCell> cells = new();
         readonly List<ModuleCell> invCells = new();
@@ -210,6 +213,11 @@ namespace APC.UI
         {
             var changes = CountChanges();
             if (changes == 0) return;
+            if (BlockedDoor() is { } blocked)
+            {
+                Fail(cells[blocked], "사무실 문 앞이 막혀 있어요 (부지 밖 · 잠긴 칸 · 다른 사무실)");
+                return;
+            }
             Apply();
             Begin();
             ShowReason($"모듈 배치 {changes}건을 적용했어요", 1.5f);
@@ -334,7 +342,7 @@ namespace APC.UI
                 var newId = source.InventoryId;
                 if (placing.ContainsKey(target.Cell)) Fail(source, "놓을 구역이 이미 있는 칸이에요");
                 else if (!IsEmptyAt(target.Cell)) Fail(source, "빈 공간에만 놓을 수 있어요");
-                else if (!TryFitNew(newId, target.Cell, out var newYaw)) Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                else if (!TryFitNew(newId, target.Cell, out var newYaw)) Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
                 else
                 {
                     placing[target.Cell] = (newId, newYaw);
@@ -352,6 +360,17 @@ namespace APC.UI
                 return;
             }
 
+            // 맞바꾼 뒤 상태로 문 앞을 본다 — 옮기는 방이 자기 옛 칸(곧 비거나 상대가 옴)을 사무실로 보고 막히던 것 (2026-12-02 사용자)
+            var fromRoom = IsRoomAt(from);
+            var toRoom = IsRoomAt(to);
+            roomAfterDrop[from] = toRoom;
+            roomAfterDrop[to] = fromRoom;
+            try { MoveCell(source, from, to); }
+            finally { roomAfterDrop.Clear(); }
+        }
+
+        void MoveCell(ModuleCell source, Vector2Int from, Vector2Int to)
+        {
             var fromIsPlacing = placing.TryGetValue(from, out var fromPending);
             var toIsPlacing = placing.TryGetValue(to, out var toPending);
             staged.TryGetValue(from, out var fromStaged);
@@ -362,7 +381,7 @@ namespace APC.UI
                 if (!TryFitPlacing(fromPending.id, fromPending.yaw, to, out var newFromYaw)
                     || !TryFitPlacing(toPending.id, toPending.yaw, from, out var newToYaw))
                 {
-                    Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
                     return;
                 }
                 placing[to] = (fromPending.id, newFromYaw);
@@ -377,7 +396,7 @@ namespace APC.UI
                 {
                     if (!TryFitPlacing(fromPending.id, fromPending.yaw, to, out var newFromYaw))
                     {
-                        Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                        Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
                         return;
                     }
                     placing.Remove(from);
@@ -393,7 +412,7 @@ namespace APC.UI
                 if (!TryFitPlacing(fromPending.id, fromPending.yaw, to, out var newPlacingYaw)
                     || !TryFitInbound(toStaged, from, out var newOtherYaw))
                 {
-                    Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
                     return;
                 }
                 placing.Remove(from);
@@ -416,7 +435,7 @@ namespace APC.UI
                 if (!TryFitInbound(fromStaged, to, out var newMovingYaw)
                     || !TryFitPlacing(toPending.id, toPending.yaw, from, out var newPlacingYaw))
                 {
-                    Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
                     return;
                 }
                 placing.Remove(to);
@@ -431,7 +450,7 @@ namespace APC.UI
             if (toStaged == null) // 회수로 비워진 열린 빈 칸으로 이동
             {
                 if (!TryFitInbound(fromStaged, to, out var movingYaw))
-                    Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
                 else
                 {
                     staged[to] = fromStaged;
@@ -444,7 +463,7 @@ namespace APC.UI
 
             if (!CanMove(toStaged)) Fail(source, "고정 시설에는 놓을 수 없어요");
             else if (!TryFitInbound(fromStaged, to, out var swapMovingYaw) || !TryFitInbound(toStaged, from, out var swapOtherYaw))
-                Fail(source, "하차 · 상차는 트럭이 들어올 바깥 테두리 칸에만 놓을 수 있어요");
+                Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
             else
             {
                 staged[to] = fromStaged; // 빈 공간이면 이동, 옮길 수 있는 모듈이면 교체 (둘 다 자리 맞바꿈)
@@ -535,13 +554,13 @@ namespace APC.UI
                 for (var step = 1; step < 4; step++)
                 {
                     var next = (pending.yaw + step * 90) % 360;
-                    if (IsLot(placement.module) && !TruckSideOutside(cell, next)) continue;
+                    if (!Fits(placement.module, cell, next)) continue;
                     placing[cell] = (pending.id, next);
                     Render();
                     Punch(cell);
                     return;
                 }
-                Fail(cells[cell], "트럭이 들어올 바깥 변이 하나뿐이에요");
+                Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
                 return;
             }
             if (!SelectedMovable) return;
@@ -550,14 +569,14 @@ namespace APC.UI
             for (var step = 1; step < 4; step++)
             {
                 var next = (yaw + step * 90) % 360;
-                if (IsLot(module) && !TruckSideOutside(cell, next)) continue;
+                if (!Fits(module, cell, next)) continue;
                 stagedYaw[module] = next;
                 Render();
                 WarnBelts();
                 Punch(cell);
                 return;
             }
-            Fail(cells[cell], "트럭이 들어올 바깥 변이 하나뿐이에요");
+            Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
         }
 
         /// <summary>[보관함]: 배치 예정 칸은 즉시 보관함으로, 이미 지어진 구매 구역은 회수 예약 후 그리드에서 빈 칸으로 표시.</summary>
@@ -640,11 +659,11 @@ namespace APC.UI
         {
             yaw = currentYaw;
             if (!GameManager.Instance.Database.Site.TryGetPlacement(id, out var placement) || placement.module == null) return false;
-            if (!IsLot(placement.module)) return true;
+            if (!IsLot(placement.module) && !IsRoom(placement.module)) return true;
             for (var step = 0; step < 4; step++)
             {
                 var candidate = (currentYaw + step * 90) % 360;
-                if (!TruckSideOutside(cell, candidate)) continue;
+                if (!Fits(placement.module, cell, candidate)) continue;
                 yaw = candidate;
                 return true;
             }
@@ -658,11 +677,11 @@ namespace APC.UI
         bool TryFitInbound(SiteModule module, Vector2Int cell, out int yaw)
         {
             yaw = stagedYaw[module];
-            if (!IsLot(module)) return true;
+            if (!IsLot(module) && !IsRoom(module)) return true;
             for (var step = 0; step < 4; step++)
             {
                 var candidate = (yaw + step * 90) % 360;
-                if (!TruckSideOutside(cell, candidate)) continue;
+                if (!Fits(module, cell, candidate)) continue;
                 yaw = candidate;
                 return true;
             }
@@ -675,6 +694,47 @@ namespace APC.UI
             var next = cell + TruckSide[yaw / 90 % 4];
             return HasShop ? !SiteGrid.Instance.IsCellOpen(next) : !siteCells.Contains(next);
         }
+
+        /// <summary>사무실 방(계약 PC가 있는 모듈 — OPS · DEV · HR)인가.</summary>
+        static bool IsRoom(SiteModule module) => module != null && module.GetComponentInChildren<Contracts.ContractPC>(true) != null;
+
+        readonly Dictionary<Vector2Int, bool> roomAfterDrop = new(); // Drop 중에만: 맞바꾼 뒤 그 칸이 사무실인가
+
+        bool IsRoomAt(Vector2Int cell)
+            => roomAfterDrop.TryGetValue(cell, out var after) ? after
+            : placing.TryGetValue(cell, out var p)
+                ? GameManager.Instance.Database.Site.TryGetPlacement(p.id, out var placement) && IsRoom(placement.module)
+                : staged.TryGetValue(cell, out var m) && IsRoom(m);
+
+        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 · 상차 = 트럭 쪽이 바깥, 사무실 = 문 앞 칸이 열려 있고 다른 사무실이 아님 (M36-2 D2).</summary>
+        bool Fits(SiteModule module, Vector2Int cell, int yaw)
+        {
+            if (IsLot(module)) return TruckSideOutside(cell, yaw);
+            if (!IsRoom(module)) return true;
+            var front = cell + DoorSide[yaw / 90 % 4];
+            return IsOpenCell(front) && !IsRoomAt(front);
+        }
+
+        /// <summary>문 앞이 막힌 사무실 칸 (없으면 null). 다른 사무실을 문 앞으로 옮긴 경우를 [배치 적용]에서 막는다.</summary>
+        Vector2Int? BlockedDoor()
+        {
+            foreach (var pair in placing)
+            {
+                if (GameManager.Instance.Database.Site.TryGetPlacement(pair.Value.id, out var placement) && IsRoom(placement.module) && !Fits(placement.module, pair.Key, pair.Value.yaw)) return pair.Key;
+            }
+            foreach (var pair in staged)
+            {
+                if (!IsRoom(pair.Value)) continue;
+                // 처음 배치가 막혀 있어도 [적용]이 영영 막히지 않게, 방이나 문 앞 칸이 바뀐 경우만 본다
+                var front = pair.Key + DoorSide[stagedYaw[pair.Value] / 90 % 4];
+                if ((IsChanged(pair.Key) || IsChanged(front) || placing.ContainsKey(front)) && !Fits(pair.Value, pair.Key, stagedYaw[pair.Value])) return pair.Key;
+            }
+            return null;
+        }
+
+        /// <summary>도면 칸 막대: 하차 · 상차 = 트럭 쪽, 사무실 = 문 쪽.</summary>
+        static Vector2Int? SideOf(SiteModule module, int yaw)
+            => IsLot(module) ? TruckSide[yaw / 90 % 4] : IsRoom(module) ? DoorSide[yaw / 90 % 4] : null;
 
         void WarnBelts()
         {
@@ -791,11 +851,11 @@ namespace APC.UI
                 view.Rect.localScale = Vector3.one * (selected == cell ? selectedScale : 1f);
                 staged.TryGetValue(cell, out var module);
                 view.Draggable = IsMovableAt(cell);
-                view.ShowTruckSide(module != null && IsLot(module) && !placing.ContainsKey(cell) ? TruckSide[stagedYaw[module] / 90 % 4] : null, truckBarColor, barThickness);
+                view.ShowTruckSide(module != null && !placing.ContainsKey(cell) ? SideOf(module, stagedYaw[module]) : null, IsRoom(module) ? DoorBarColor : truckBarColor, barThickness);
                 if (placing.TryGetValue(cell, out var pending))
                 {
                     layout.TryGetPlacement(pending.id, out var placement);
-                    view.ShowTruckSide(IsLot(placement.module) ? TruckSide[pending.yaw / 90 % 4] : null, truckBarColor, barThickness);
+                    view.ShowTruckSide(SideOf(placement.module, pending.yaw), IsRoom(placement.module) ? DoorBarColor : truckBarColor, barThickness);
                     view.Show(layout.GetDisplayName(pending.id), NewColor(pending.id), darkText);
                 }
                 else if (!onSite) view.Show("<size=60%>ROAD</size>", RoadColor, RoadText);

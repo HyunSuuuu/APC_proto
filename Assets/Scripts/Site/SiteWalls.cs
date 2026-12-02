@@ -37,7 +37,11 @@ namespace APC.Site
             public float alpha = 1f;
             public bool hidden;   // 지금 플레이어를 가림
             public bool swapped;  // 반투명 재질로 바뀐 상태
+            public bool whole;    // 반투명 대신 통째로 숨김 (사무실 Wall_L 방 벽)
+            public Transform room; // whole: 같은 방(`Walls`) 벽은 하나로 본다 — 하나라도 가리면 다 숨김
         }
+
+        readonly HashSet<Transform> hiddenRooms = new();
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int GradientBottomId = Shader.PropertyToID("_WallGradientBottom");
@@ -154,6 +158,26 @@ namespace APC.Site
                 var keep = IsTruckSide(target.GetComponentInParent<SiteModule>(), north);
                 foreach (var r in target.Renderers)
                     if (r != null) r.renderingLayerMask = keep ? r.renderingLayerMask | Visuals.WallCutout.KeepLayerBit : r.renderingLayerMask & ~Visuals.WallCutout.KeepLayerBit;
+            }
+            MarkOfficeWalls(grid);
+        }
+
+        /// <summary>
+        /// 사무실 방 벽 (M36-2 D2, 2026-12-02 사용자): `wall_`로 시작하는 합친 벽(Wall_L 방만, OfficeWalls 메뉴)은 플레이어를 가리면 통째로 숨긴다 (Fade.whole).
+        /// 방향은 안 본다 — 플레이어보다 북 · 서쪽(x 작음 · z 큼)인 것은 CheckOcclusion · 셰이더가 뺀다.
+        /// **지금은 꺼 둠** (2026-12-02 사용자): KeepLayerBit만 켠다 — 컷아웃 · 숨김 둘 다 안 함.
+        /// </summary>
+        void MarkOfficeWalls(SiteGrid grid)
+        {
+            foreach (var cell in grid.OpenedCells)
+            {
+                var module = grid.ModuleAt(cell);
+                var walls = IsOffice(module) ? module.transform.Find("Walls") : null;
+                if (walls == null) continue;
+                foreach (var r in walls.GetComponentsInChildren<Renderer>(true))
+                    // 일단 사무실 벽은 컷아웃 · 통째로 숨김 둘 다 끔 (2026-12-02 사용자). 되살리려면 KeepLayerBit 대신 fades[r] = new Fade { ..., whole = true, room = walls }
+                    if (r.name.StartsWith("wall_", System.StringComparison.OrdinalIgnoreCase))
+                        r.renderingLayerMask |= Visuals.WallCutout.KeepLayerBit;
             }
         }
 
@@ -279,6 +303,11 @@ namespace APC.Site
                     continue;
                 }
                 var hidden = on && fade.hidden;
+                if (fade.whole)
+                {
+                    r.forceRenderingOff = hidden;
+                    continue;
+                }
                 var goal = hidden ? config.FadedAlpha : 1f;
                 if (Mathf.Approximately(fade.alpha, goal) && fade.swapped == hidden) continue;
 
@@ -302,8 +331,16 @@ namespace APC.Site
                 bounds.Expand(margin);
                 var hide = false;
                 for (var i = 0; i < heights.Length && !hide; i++) hide = Blocks(bounds, from, player.position + Vector3.up * heights[i], config.IgnoreNear);
+                // 통째로 숨기는 벽: 플레이어보다 북 · 서쪽(중심 x 작음 · z 큼)이면 안 가림 (2026-12-02 사용자)
+                if (pair.Value.whole) hide &= r.bounds.center.x >= player.position.x && r.bounds.center.z <= player.position.z;
                 pair.Value.hidden = hide;
             }
+            // 사무실 방 벽은 하나로: 한 조각이라도 가리면 그 방 벽 전부 숨김 (방 안에서 조각마다 따로 사라지던 것, 2026-12-02 사용자)
+            hiddenRooms.Clear();
+            foreach (var fade in fades.Values)
+                if (fade.whole && fade.hidden && fade.room != null) hiddenRooms.Add(fade.room);
+            foreach (var fade in fades.Values)
+                if (fade.whole) fade.hidden = fade.room != null && hiddenRooms.Contains(fade.room);
         }
 
         void Apply(Renderer r, Fade fade, Data.WallFadeConfig config)
