@@ -13,7 +13,8 @@ namespace APC.EditorTools
 {
     /// <summary>
     /// APC_Test Tool (2026-12-02, LightBaking.md 11절) — 팔레트 셰이딩을 한 번에 만들고 비교한다. 메뉴 `APC > APC_Test Tool`.
-    /// 라이트맵 · 새 텍스처 없음: 면 방향 × 고정 가상 빛으로 밝기를 정하고, 원래 색 × 밝기에 가장 가까운 `Color_Pallet` 칸으로 UV0만 옮긴다.
+    /// 라이트맵 · 새 텍스처 없음: 면이 화면에서 윗면 · 왼쪽 면 · 오른쪽 면 중 어디인지로 밝기 3단을 정하고,
+    /// 원래 색 × 밝기에 가장 가까운 `Color_Pallet` 칸으로 UV0만 옮긴다. 세 면은 서로 다른 칸을 강제 → 경계가 늘 보인다.
     /// 결과 = 오브젝트마다 UV0 전용 버퍼(회전 4개, `Art/PaletteShade/{프리팹}.asset`). 메시는 원본 fbx 그대로라 꼭짓점을 나눌 수 없다
     /// → 붙은 면들이 다른 칸을 원하는 꼭짓점(충돌)은 넓이가 큰 쪽을 따르고 표에 센다.
     /// [전체 적용] = 버퍼 + 비교 씬(원본 게임 조명 | 0 · 90 · 180 · 270°). 원본 프리팹은 [게임 프리팹에 적용]에서만 바뀐다.
@@ -32,10 +33,10 @@ namespace APC.EditorTools
         static readonly Vector3 ScreenRight = new Vector3(1f, 0f, 1f).normalized;  // Game 카메라 yaw -45°에서 화면 오른쪽
         static readonly Vector3 ScreenDown = new Vector3(1f, 0f, -1f).normalized;  // 화면 아래
 
-        [SerializeField] float lightPitch = 50f;   // Game 씬 해와 같게 `임시`
-        [SerializeField] float lightYaw = 330f;
-        [SerializeField] float bright = 1.15f;     // 빛을 정면으로 받는 면 배율 `임시`
-        [SerializeField] float dark = 0.65f;       // 빛을 등진 면 배율 `임시`
+        // 화면 기준 면 밝기 배율 `임시` — 해(yaw 330°)가 왼쪽 앞에서 오므로 왼쪽 면이 오른쪽 면보다 밝다
+        [SerializeField] float topTone = 1f;
+        [SerializeField] float leftTone = 0.82f;
+        [SerializeField] float rightTone = 0.64f;
         [SerializeField] string report = "";
         Vector2 scroll;
 
@@ -45,10 +46,9 @@ namespace APC.EditorTools
         void OnGUI()
         {
             EditorGUILayout.LabelField("팔레트 셰이딩 (UV 버퍼)", EditorStyles.boldLabel);
-            lightPitch = EditorGUILayout.Slider("빛 높이각", lightPitch, 10f, 90f);
-            lightYaw = EditorGUILayout.Slider("빛 방향", lightYaw, 0f, 360f);
-            bright = EditorGUILayout.Slider("밝은 면 배율", bright, 0.5f, 1.6f);
-            dark = EditorGUILayout.Slider("어두운 면 배율", dark, 0.2f, 1.2f);
+            topTone = EditorGUILayout.Slider("윗면 배율", topTone, 0.5f, 1.5f);
+            leftTone = EditorGUILayout.Slider("왼쪽 면 배율", leftTone, 0.3f, 1.2f);
+            rightTone = EditorGUILayout.Slider("오른쪽 면 배율", rightTone, 0.2f, 1.2f);
             EditorGUILayout.Space();
             if (GUILayout.Button("전체 적용 (UV 버퍼 + 비교 씬)", GUILayout.Height(30))) report = Build(false);
             if (GUILayout.Button("게임 프리팹에 적용")) report = Build(true);
@@ -93,13 +93,22 @@ namespace APC.EditorTools
 
             public Color Sample(Vector2 uv) => At(Mathf.FloorToInt(Mathf.Repeat(uv.x, 1f) * width), Mathf.FloorToInt(Mathf.Repeat(uv.y, 1f) * height));
 
-            /// <summary>sRGB 색에 가장 가까운 칸 (사람 눈 가중 거리).</summary>
-            public int Nearest(Color c)
+            /// <summary>원래 색(sRGB)의 면별 칸. 앞 면이 고른 칸은 빼고 고른다 → 배율이 가까워도 세 면이 같은 칸이 되지 않는다.</summary>
+            public int[] Tones(Color srgb, float[] k)
+            {
+                var cells = new int[k.Length];
+                for (var i = 0; i < k.Length; i++) cells[i] = Nearest((srgb.linear * k[i]).gamma, cells, i);
+                return cells;
+            }
+
+            /// <summary>sRGB 색에 가장 가까운 칸 (사람 눈 가중 거리). exclude 앞 count개는 뺀다.</summary>
+            int Nearest(Color c, int[] exclude, int count)
             {
                 var best = 0;
                 var bestD = float.MaxValue;
                 for (var i = 0; i < colors.Length; i++)
                 {
+                    if (System.Array.IndexOf(exclude, i, 0, count) >= 0) continue;
                     var dr = colors[i].r - c.r; var dg = colors[i].g - c.g; var db = colors[i].b - c.b;
                     var d = 2f * dr * dr + 4f * dg * dg + 3f * db * db;
                     if (d < bestD) { bestD = d; best = i; }
@@ -120,8 +129,14 @@ namespace APC.EditorTools
             var sourceUV = mesh.uv;
             var toRoot = root.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
             var positions = vertices.Select(v => toRoot.MultiplyPoint3x4(v)).ToArray();
-            var baseColor = sourceUV.Select(uv => palette.Sample(uv).linear).ToArray();
-            var light = -(Quaternion.Euler(lightPitch, lightYaw, 0f) * Vector3.forward);
+            var tones = new[] { topTone, leftTone, rightTone };
+            var cache = new Dictionary<Color, int[]>();
+            var toneCells = sourceUV.Select(uv =>
+            {
+                var c = palette.Sample(uv);
+                if (!cache.TryGetValue(c, out var cells)) cache[c] = cells = palette.Tones(c, tones);
+                return cells;
+            }).ToArray();
             var output = new Vector2[4][];
             var conflicts = 0;
             for (var rotation = 0; rotation < 4; rotation++)
@@ -136,11 +151,11 @@ namespace APC.EditorTools
                         var cross = Vector3.Cross(positions[tris[t + 1]] - positions[tris[t]], positions[tris[t + 2]] - positions[tris[t]]);
                         var area = cross.magnitude;
                         if (area < 1e-9f) continue;
-                        var k = Mathf.Lerp(dark, bright, Mathf.Max(0f, Vector3.Dot(turn * (cross / area), light)));
+                        var face = Face(turn * (cross / area));
                         for (var j = 0; j < 3; j++)
                         {
                             var v = tris[t + j];
-                            var cell = palette.Nearest((baseColor[v] * k).gamma);
+                            var cell = toneCells[v][face];
                             votes[v] ??= new Dictionary<int, float>();
                             votes[v].TryGetValue(cell, out var w);
                             votes[v][cell] = w + area;
@@ -161,6 +176,15 @@ namespace APC.EditorTools
             result.vertices += vertices.Length;
             result.conflicts += conflicts;
             return output;
+        }
+
+        /// <summary>월드 면 법선 → 0 윗면 · 1 화면 왼쪽 면 · 2 화면 오른쪽 면(아랫면 포함). 경사면은 가까운 쪽.</summary>
+        static int Face(Vector3 n)
+        {
+            var side = new Vector2(n.x, n.z).magnitude;
+            if (n.y >= side) return 0;
+            if (-n.y >= side) return 2;
+            return Vector3.Dot(n, ScreenRight) < 0f ? 1 : 2;
         }
 
         /// <summary>UV0 하나만 든 메시 (위치 없음) — additionalVertexStreams 용.</summary>
