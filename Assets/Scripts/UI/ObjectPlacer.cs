@@ -3,6 +3,7 @@ using APC.Cameras;
 using APC.Controls;
 using APC.Core;
 using APC.Site;
+using DG.Tweening;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -27,6 +28,20 @@ namespace APC.UI
         [SerializeField] Button applyButton;
         [SerializeField] Button closeButton;
         [SerializeField] TMP_Text hintLabel;
+        [Header("안내 토스트 (2026-12-02) — 캡슐 패널, 경고는 삼각 아이콘 · 연붉은 판 · 붉은 테두리 · 글로우")]
+        [SerializeField, Tooltip("토스트 루트 (CanvasGroup · 가로 레이아웃 · 크기 맞춤)")] RectTransform toast;
+        [SerializeField] Image toastBorder;
+        [SerializeField] Image toastFill;
+        [SerializeField] Image toastGlow;
+        [SerializeField] GameObject toastWarnIcon;
+        [SerializeField, Min(0.1f), Tooltip("토스트가 떠 있는 시간 (초)")] float toastSeconds = 2.2f;
+        [SerializeField] Color toastFillColor = new(1f, 0.992f, 0.965f, 0.96f);
+        [SerializeField] Color toastBorderColor = new(0.231f, 0.153f, 0.102f, 1f);
+        [SerializeField] Color toastTextColor = new(0.231f, 0.153f, 0.102f, 1f);
+        [SerializeField] Color warnFillColor = new(1f, 0.89f, 0.87f, 0.97f);
+        [SerializeField] Color warnBorderColor = new(0.86f, 0.22f, 0.18f, 1f);
+        [SerializeField] Color warnTextColor = new(0.55f, 0.10f, 0.07f, 1f);
+        [SerializeField] Color warnGlowColor = new(1f, 0.25f, 0.2f, 0.45f);
         [SerializeField, Tooltip("보관함 카드 원본 (꺼진 채, 가로 줄 Content 아래). 자식 Frame · Icon · Name · Count")] RectTransform cardTemplate;
         [SerializeField, Tooltip("보관함이 비었을 때 안내")] TMP_Text emptyLabel;
         [SerializeField, Tooltip("배치 화면 동안 숨길 HUD")] GameObject[] hideWhileActive;
@@ -129,7 +144,7 @@ namespace APC.UI
             var inventory = GameManager.Instance.Objects;
             inventorySub = inventory?.Changed.Subscribe(_ => BuildCards());
             BuildCards();
-            Hint("보관함 카드를 눌러 놓으세요 · 빈 곳을 끌면 화면 이동");
+            HideToast(); // 조작 방법은 왼쪽 위 안내 패널에 늘 보임
         }
 
         /// <summary>[닫기] — 게임으로. 적용 안 한 변경은 되돌린다 (확인은 ConfirmLeave가 먼저 받음).</summary>
@@ -145,6 +160,7 @@ namespace APC.UI
             inventorySub = null;
             uiPointers.Clear();
             EndEditing();
+            HideToast();
             ui.SetActive(false);
             for (var i = 0; i < hideWhileActive.Length; i++) hideWhileActive[i].SetActive(hiddenWasActive[i]);
             rig.EndTopDown();
@@ -205,9 +221,56 @@ namespace APC.UI
             }
         }
 
-        void Hint(string text)
+        /// <summary>안내 토스트: 팝 → toastSeconds 뒤 사라짐. warn = 경고 모양 (삼각 아이콘 · 연붉은 판 · 붉은 테두리 · 글로우).</summary>
+        void Hint(string text, bool warn = false)
         {
-            if (hintLabel != null) hintLabel.text = text;
+            text = text.Replace(" — ", "\n"); // 문장 사이는 하이픈 대신 줄바꿈 (2026-12-02)
+            if (hintLabel != null)
+            {
+                hintLabel.text = text;
+                hintLabel.color = warn ? warnTextColor : toastTextColor;
+            }
+            if (toast == null) return;
+            if (toastFill != null) toastFill.color = warn ? warnFillColor : toastFillColor;
+            if (toastBorder != null) toastBorder.color = warn ? warnBorderColor : toastBorderColor;
+            if (toastGlow != null)
+            {
+                toastGlow.gameObject.SetActive(warn);
+                toastGlow.color = warnGlowColor;
+            }
+            if (toastWarnIcon != null) toastWarnIcon.SetActive(warn);
+
+            var group = toast.GetComponent<CanvasGroup>();
+            toast.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(toast);
+            // 캡슐 끝 = 높이를 지름으로 하는 반원 (HUD_Capsule 32px · HUD_Glow 64px 기준)
+            var height = toast.rect.height;
+            if (toastBorder != null) toastBorder.pixelsPerUnitMultiplier = 32f / height;
+            if (toastFill != null) toastFill.pixelsPerUnitMultiplier = 32f / Mathf.Max(1f, height - 8f);
+            if (toastGlow != null) toastGlow.pixelsPerUnitMultiplier = 64f / (height + 48f);
+            toast.DOKill();
+            if (group != null) group.DOKill();
+            toast.localScale = Vector3.one * 0.9f;
+            if (group != null) group.alpha = 0f;
+            var seq = DOTween.Sequence()
+                .Append(toast.DOScale(1f, 0.22f).SetEase(Ease.OutBack))
+                .AppendInterval(toastSeconds)
+                .SetTarget(toast)
+                .SetUpdate(true)
+                .SetLink(gameObject)
+                .OnComplete(() => toast.gameObject.SetActive(false));
+            if (group != null)
+            {
+                seq.Insert(0f, group.DOFade(1f, 0.15f));
+                seq.Append(group.DOFade(0f, 0.25f));
+            }
+        }
+
+        void HideToast()
+        {
+            if (toast == null) return;
+            toast.DOKill();
+            toast.gameObject.SetActive(false);
         }
 
         void Update()

@@ -127,7 +127,7 @@ namespace APC.UI
             if (!ok) t.position = lastValid; // 못 놓는 자리 → 마지막으로 놓을 수 있던 자리
             var module = ModuleAt(t.position);
             if (module != null) t.SetParent(ContentOf(module), true); // 모듈을 옮기면 같이 감
-            Hint(ok ? "[적용]을 누르면 반영돼요" : $"{why} — 원래 자리로 돌렸어요");
+            if (!ok) Hint($"{why} — 원래 자리로 돌렸어요", true);
         }
 
         /// <summary>끄는 손가락이 화면 가장자리면 그쪽으로 카메라를 민다.</summary>
@@ -210,7 +210,7 @@ namespace APC.UI
             if (!rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center)) return;
             if (!FindSpot(definition, center, out var position))
             {
-                Hint($"화면 가운데 근처에 {definition.displayName}을(를) 놓을 자리가 없어요 — 놓을 구역으로 화면을 옮기세요");
+                Hint($"화면 가운데 근처에 {definition.displayName}을(를) 놓을 자리가 없어요 — 놓을 구역으로 화면을 옮기세요", true);
                 return;
             }
             if (!inventory.Take(id, stage)) return;
@@ -262,7 +262,7 @@ namespace APC.UI
             position.y = t.position.y;
             if (!CanPlace(selected, position, yaw, out var why))
             {
-                Hint($"돌리면 놓을 수 없어요 — {why}");
+                Hint($"돌리면 놓을 수 없어요 — {why}", true);
                 return;
             }
             Remember(selected);
@@ -293,7 +293,8 @@ namespace APC.UI
                 selected.gameObject.SetActive(false);
             }
             Select(null);
-            Hint(boxes > 0 ? $"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요" : "보관함에 넣었어요");
+            if (boxes > 0) Hint($"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요", true);
+            else Hint("보관함에 넣었어요");
         }
 
         /// <summary>구운 그림자를 다음 프레임에 한 번 다시 굽는다 (고르기 바뀜 · 되돌림 · 적용, 2026-12-01). 고른 오브젝트는 `BakedShadows.Excluded`로 빠진다.</summary>
