@@ -38,6 +38,6 @@ MonoBehaviour:
   bankruptMisses: 3
   bankruptLight: 0.3
   offlineMaxHours: 5
-  offlineMinSeconds: 60
+  offlineMinSeconds: 600
   offlineIncomePerStat: 10
   offlineTimeUrl: https://www.google.com
