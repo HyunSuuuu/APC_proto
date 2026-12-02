@@ -85,9 +85,12 @@ namespace APC.Logistics
         }
 
         /// <summary>그 사람이 지금 이 칸 스캔을 시작 · 계속할 수 있는가 (멈춘 시간은 따로 본다).</summary>
-        bool CanScanBy(Interactor who)
+        /// <param name="needRoom">false = 이미 스캔 중인 사람 확인 — 남은 빈자리가 0이 돼도 놓지 않고 게이지를 멈춰 둔다
+        /// (다른 스캔 구역이 먼저 끝나 자리를 다 쓰면 이쪽 게이지가 0으로 돌아갔다, 2026-12-02).</param>
+        bool CanScanBy(Interactor who, bool needRoom = true)
         {
             if (!who.AllowScan || who.CurrentZone != this) return false;
+            if (!needRoom) return storage.UnsortedCount > 0 && (!who.RestrictToTarget || who.Target == this);
             if (who.RestrictToTarget) return who.Target == this && StaffScanWanted;
             // 플레이어: 내려놓을 것이 남았으면 내려놓기부터
             if (who.Stack != null)
@@ -107,13 +110,13 @@ namespace APC.Logistics
             var config = Core.GameManager.Instance.Database.Logistics;
 
             // 스캔하던 사람이 움직이거나 떠나면 게이지 0 (GDD 7.2a)
-            if (scanner != null && (!scanner.isActiveAndEnabled || !scanner.IsStill || !CanScanBy(scanner)))
+            if (scanner != null && (!scanner.isActiveAndEnabled || !scanner.IsStill || !CanScanBy(scanner, needRoom: false)))
             {
                 // 같이 하던 사람이 남아 있으면 그 사람이 이어받는다 (게이지 유지)
                 scanner = null;
                 foreach (var helper in helpers)
                 {
-                    if (helper != null && helper.isActiveAndEnabled && helper.IsStill && CanScanBy(helper)) { scanner = helper; break; }
+                    if (helper != null && helper.isActiveAndEnabled && helper.IsStill && CanScanBy(helper, needRoom: false)) { scanner = helper; break; }
                 }
                 if (scanner == null) scanProgress = 0f;
             }
@@ -140,7 +143,7 @@ namespace APC.Logistics
                 for (var i = 0; i < occupants.Count && 1 + helpers.Count < config.MaxScanners; i++)
                 {
                     var who = occupants[i];
-                    if (who != scanner && who.IsStill && who.StillTime >= config.ScanStartDelay && CanScanBy(who)) helpers.Add(who);
+                    if (who != scanner && who.IsStill && who.StillTime >= config.ScanStartDelay && CanScanBy(who, needRoom: false)) helpers.Add(who);
                 }
             }
 

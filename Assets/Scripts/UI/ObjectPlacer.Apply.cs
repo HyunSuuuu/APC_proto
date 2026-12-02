@@ -20,6 +20,7 @@ namespace APC.UI
         const float WalkStep = 0.5f;
 
         HashSet<InteractionZone> reachableBefore = new();
+        readonly List<Rect> blockedRects = new(); // [적용]이 막혔을 때 알바가 못 가게 된 작업 자리 (빨갛게 깜빡, 2026-12-02)
 
         bool HasChanges => edits.Count > 0;
 
@@ -38,7 +39,7 @@ namespace APC.UI
             }
             if (RouteBlocked(out var blocked))
             {
-                Hint("동선을 막을 수 없어요 — 알바가 갈 수 없는 작업 자리가 생겨요");
+                Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 알바가 갈 수 없어요");
                 if (blocked != null) rig.PanTopDown(Camera.main.WorldToScreenPoint(blocked.transform.position), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
                 return;
             }
@@ -58,6 +59,7 @@ namespace APC.UI
                 Destroy(edit.obj.gameObject);
             }
             edits.Clear();
+            blockedRects.Clear();
             Select(null);
             StaffNav.NotifyObstacleChanged(points, 3f);
             foreach (var worker in StaffWorker.All) worker.Replan();
@@ -90,25 +92,27 @@ namespace APC.UI
                 Visuals.PaletteShade.Refresh(edit.obj);
             }
             edits.Clear();
+            blockedRects.Clear();
             Select(null);
             Reshadow();
             Hint("되돌렸어요");
         }
 
-        /// <summary>시작할 때 닿던 존 · 오브젝트의 존 중 지금 못 가는 것이 있나. blocked = 그 존 하나.</summary>
+        /// <summary>시작할 때 닿던 존 · 오브젝트의 존 중 지금 못 가는 것이 있나. blocked = 첫 존 (카메라), 전부는 blockedRects (빨갛게).</summary>
         bool RouteBlocked(out InteractionZone blocked)
         {
             var after = ReachableZones();
+            blocked = null;
+            blockedRects.Clear();
             foreach (var zone in InteractionZone.Active)
             {
                 if (!Counts(zone)) continue;
                 var needed = reachableBefore.Contains(zone) || zone.GetComponentInParent<PlacedObject>() != null;
                 if (!needed || after.Contains(zone)) continue;
-                blocked = zone;
-                return true;
+                blocked ??= zone;
+                blockedRects.Add(zone.WorldRect);
             }
-            blocked = null;
-            return false;
+            return blocked != null;
         }
 
         static bool Counts(InteractionZone zone) => zone != null && zone.isActiveAndEnabled && !(zone is PurchasePad);
