@@ -36,12 +36,13 @@ namespace APC.UI
             foreach (var definition in Catalog.Objects)
             {
                 if (!definition.required || PlacedObject.CountPlaced(definition.id) > 0) continue;
-                Hint($"필수 오브젝트 {definition.displayName}이(가) 빠져 있어요");
+                Hint($"필수 오브젝트 {definition.displayName}이(가) 빠져 있어요", true);
                 return;
             }
             if (RouteBlocked(out var blocked))
             {
-                Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 알바가 갈 수 없어요");
+                Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 알바가 갈 수 없어요", true);
+
                 if (blocked != null) rig.PanTopDown(Camera.main.WorldToScreenPoint(blocked.transform.position), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
                 return;
             }
@@ -97,7 +98,6 @@ namespace APC.UI
             blockedRects.Clear();
             Select(null);
             Reshadow();
-            Hint("되돌렸어요");
         }
 
         /// <summary>시작할 때 닿던 존 · 오브젝트의 존 중 지금 못 가는 것이 있나. blocked = 첫 존 (카메라), 전부는 blockedRects (빨갛게).</summary>

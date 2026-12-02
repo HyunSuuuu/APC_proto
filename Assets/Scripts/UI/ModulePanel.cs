@@ -198,6 +198,7 @@ namespace APC.UI
         public void ConfirmDiscard(System.Action onConfirm, System.Action onCancel = null)
         {
             if (confirm == null) { onConfirm?.Invoke(); return; }
+            BindConfirm(); // 가로 · 세로 패널이 확인창 하나를 같이 써서, 띄우는 패널이 버튼을 다시 잡는다 (2026-12-02 — 세로에서 [확인]이 다른 패널로 가 아무 일 없던 버그)
             onDiscard = onConfirm;
             onDiscardCancel = onCancel;
             confirm.transform.SetAsLastSibling();
@@ -814,6 +815,10 @@ namespace APC.UI
             var rect = cells[cell].Rect;
             var texts = rect.GetComponentsInChildren<TMP_Text>(true);
             rect.DOKill(true);
+            // 오른쪽 위 '바뀜' 점(ModuleCell `Changed`)은 도는 동안 숨겼다가 멈추면 다시 (2026-12-02)
+            var changedDot = rect.Find("Changed");
+            var showDot = changedDot != null && changedDot.gameObject.activeSelf;
+            if (showDot) changedDot.gameObject.SetActive(false);
             var s = clockwise ? 1f : -1f; // UI z+ = 반시계 → 시계 회전이면 이전 방향은 +90
             rect.localEulerAngles = new Vector3(0f, 0f, 90f * s);
             KeepTextsUpright(rect, texts);
@@ -823,7 +828,11 @@ namespace APC.UI
                 .Append(rect.DOLocalRotate(new Vector3(0f, 0f, 4f * s), 0.08f).SetEase(Ease.OutSine)) // Bounce
                 .Append(rect.DOLocalRotate(Vector3.zero, 0.08f).SetEase(Ease.OutSine)) // 정지
                 .OnUpdate(() => KeepTextsUpright(rect, texts))
-                .OnKill(() => KeepTextsUpright(rect, texts))
+                .OnKill(() =>
+                {
+                    KeepTextsUpright(rect, texts);
+                    if (showDot && changedDot != null) changedDot.gameObject.SetActive(true);
+                })
                 .SetTarget(rect) // rect.DOKill로 함께 정리
                 .SetUpdate(true)
                 .SetLink(gameObject);
