@@ -1,52 +1,190 @@
 using APC.Economy;
 using DG.Tweening;
 using R3;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace APC.UI
 {
     /// <summary>
-    /// 파트 교대 배너 (2026-11-20, M26-1): 하루 안에서 다음 파트로 넘어갈 때 화면 위쪽에
-    /// `파트 교대 / 오전 → 오후`를 잠깐 띄운다 (PartService.OnShift). 게임을 멈추지 않고 입력도 막지 않는다.
-    /// 아랫줄(detailLabel)만 코드가 바꾼다. 이 오브젝트는 항상 켜 두고 자식 banner만 켜고 끈다.
+    /// 파트 교대 배너 (기존 패널 + 상단 회전 다이얼 Concept A: 호 회전 + 중앙 상단 고정 삼각형 마커).
+    /// 하이어라키에 배치된 오브젝트를 SetActive와 DOTween(무료 API만 사용)으로 제어한다.
+    /// Anticipation(12°) → Snap → Spring Bounce(40%) · Duration(0.4s) 회전 애니메이션을 재생한다.
+    /// 이 오브젝트는 항상 켜 두고 자식 banner만 켜고 끈다.
     /// </summary>
     public sealed class PartShiftBanner : MonoBehaviour
     {
+        [Header("기존 배너 참조")]
         [SerializeField] RectTransform banner;
         [SerializeField] CanvasGroup group;
-        [SerializeField, Tooltip("아랫줄 `오전 → 오후`")] TMPro.TMP_Text detailLabel;
-        [SerializeField, Min(0.1f)] float holdSeconds = 1.8f;
+        [SerializeField, Tooltip("아랫줄 `오전 → 오후`")] TMP_Text detailLabel;
+        [SerializeField, Min(0.1f)] float holdSeconds = 1.6f;
+
+        [Header("회전 다이얼 하이어라키 참조")]
+        [SerializeField] RectTransform wheelRoot;
+        [SerializeField] RectTransform topMarker;
+        [SerializeField] RectTransform badgeRoot;
+        [SerializeField] Image badgeBg;
+        [SerializeField] TMP_Text badgeLabel;
+
+        [Header("회전 다이얼 물리 수치 (샘플 UI 기준)")]
+        [SerializeField, Range(0f, 30f)] float anticipationDeg = 12f;
+        [SerializeField, Range(0.1f, 1f)] float springBounce = 0.4f;
+        [SerializeField, Min(0.1f)] float dialDuration = 0.4f;
+
+        static readonly string[] BadgeNames = { "오전 · AM", "오후 · PM", "새벽 · DAWN" };
 
         Sequence sequence;
 
-        void Awake() => banner.gameObject.SetActive(false);
+        void Awake()
+        {
+            if (banner != null) banner.gameObject.SetActive(false);
+        }
 
         void Start()
         {
-            if (PartService.Instance != null) PartService.Instance.OnShift.Subscribe(_ => Show()).AddTo(this);
+            if (PartService.Instance != null)
+                PartService.Instance.OnShift.Subscribe(_ => Show()).AddTo(this);
         }
+
+        void OnDestroy() => sequence?.Kill();
 
         void Show()
         {
-            sequence?.Kill();
             var parts = PartService.Instance;
-            if (detailLabel != null && parts != null)
+            if (parts == null) return;
+            var toPart = Mathf.Clamp(parts.Part.CurrentValue, 1, PartService.PartsPerDay);
+            var fromPart = toPart > 1 ? toPart - 1 : PartService.PartsPerDay;
+
+            if (detailLabel != null)
             {
-                var now = parts.Part.CurrentValue;
-                var before = parts.Tutorial ? "하차" : PartService.PartName(now - 1);
-                detailLabel.text = $"{before} → {(parts.Tutorial ? "상차" : PartService.PartName(now))}";
+                var before = parts.Tutorial ? "하차" : PartService.PartName(fromPart);
+                var after = parts.Tutorial ? "상차" : PartService.PartName(toPart);
+                detailLabel.text = $"{before} → {after}";
             }
+
+            PlayShift(fromPart, toPart);
+        }
+
+        /// <summary>파트 변경 회전 다이얼 애니메이션 재생 (1=오전, 2=오후, 3=새벽).</summary>
+        public void PlayShift(int fromPart, int toPart)
+        {
+            if (banner == null) return;
+
+            sequence?.Kill();
+
+            var fromIdx = Mathf.Clamp(fromPart - 1, 0, 2);
+            var toIdx = Mathf.Clamp(toPart - 1, 0, 2);
+
+            if (detailLabel != null && (PartService.Instance == null || !PartService.Instance.Tutorial))
+                detailLabel.text = $"{PartService.PartName(fromIdx + 1)} → {PartService.PartName(toIdx + 1)}";
+
+            // Unity Z 양수 = 반시계 회전 (오전 0° → 오후 +120° → 새벽 +240° → 다음날 오전 +360°)
+            var startAngle = fromIdx * 120f;
+            var step = (toIdx - fromIdx + 3) % 3;
+            if (step == 0) step = 1;
+            var targetAngle = startAngle + step * 120f;
+
+            if (wheelRoot != null) wheelRoot.localEulerAngles = new Vector3(0f, 0f, startAngle);
+            if (topMarker != null) topMarker.localScale = Vector3.one;
+            if (badgeRoot != null) badgeRoot.localScale = Vector3.one;
+            ApplyBadge(fromIdx);
+
             banner.gameObject.SetActive(true);
-            group.alpha = 0f;
-            banner.localScale = new Vector3(1.25f, 0.6f, 1f);
-            sequence = DOTween.Sequence()
-                .Append(group.DOFade(1f, 0.2f))
-                .Join(banner.DOScale(1f, 0.35f).SetEase(Ease.OutBack))
-                .AppendInterval(holdSeconds)
-                .Append(group.DOFade(0f, 0.35f))
-                .Join(banner.DOScale(0.9f, 0.35f))
+            if (group != null) group.alpha = 0f;
+            banner.localScale = new Vector3(1.12f, 0.85f, 1f);
+
+            var latched = false;
+            var dialTween = DOVirtual.Float(0f, 1f, dialDuration, t =>
+            {
+                var angle = EvaluateToonSpringAngle(t, startAngle, targetAngle, anticipationDeg, springBounce);
+                if (wheelRoot != null) wheelRoot.localEulerAngles = new Vector3(0f, 0f, angle);
+
+                if (!latched && t >= 0.56f)
+                {
+                    latched = true;
+                    ApplyBadge(toIdx);
+                    if (badgeRoot != null)
+                    {
+                        badgeRoot.DOKill();
+                        badgeRoot.localScale = Vector3.one * 0.86f;
+                        DOTween.Sequence()
+                            .Append(badgeRoot.DOScale(1.08f, 0.12f).SetEase(Ease.OutQuad))
+                            .Append(badgeRoot.DOScale(1f, 0.14f).SetEase(Ease.OutBack))
+                            .SetLink(gameObject);
+                    }
+
+                    if (topMarker != null)
+                    {
+                        topMarker.DOKill();
+                        topMarker.localScale = Vector3.one;
+                        DOTween.Sequence()
+                            .Append(topMarker.DOScale(new Vector3(1.16f, 0.88f, 1f), 0.06f).SetEase(Ease.OutQuad))
+                            .Append(topMarker.DOScale(Vector3.one, 0.14f).SetEase(Ease.OutBack))
+                            .SetLink(gameObject);
+                    }
+                }
+            }).SetEase(Ease.Linear);
+
+            sequence = DOTween.Sequence();
+            if (group != null) sequence.Append(group.DOFade(1f, 0.16f).SetEase(Ease.OutQuad));
+            sequence.Join(banner.DOScale(1f, 0.22f).SetEase(Ease.OutBack))
+                .AppendInterval(0.08f)
+                .Append(dialTween)
+                .AppendInterval(holdSeconds);
+            if (group != null) sequence.Append(group.DOFade(0f, 0.28f).SetEase(Ease.InQuad));
+            sequence.Join(banner.DOScale(0.92f, 0.28f).SetEase(Ease.InQuad))
                 .OnComplete(() => banner.gameObject.SetActive(false))
                 .SetLink(gameObject);
+        }
+
+        /// <summary>
+        /// HTML 샘플 UI의 evaluateToonSpringAngle 2단계 물리 커브:
+        /// Stage 1 (0 ~ 0.24): Anticipation (반대 방향 뒤로 땡김, EaseOutQuad)
+        /// Stage 2 (0.24 ~ 1.0): 급회전 + 감쇠 조화 진동(Spring Bounce)
+        /// </summary>
+        static float EvaluateToonSpringAngle(float t, float startAngle, float targetAngle, float antDeg, float bounce)
+        {
+            var delta = targetAngle - startAngle;
+            if (Mathf.Abs(delta) < 0.001f) return targetAngle;
+
+            var dir = delta >= 0f ? 1f : -1f;
+            var scaleFactor = Mathf.Clamp(Mathf.Abs(delta) / 90f, 0.75f, 1.35f);
+            var pullBack = startAngle - dir * (antDeg * scaleFactor);
+
+            const float split = 0.24f;
+            if (t < split)
+            {
+                var u = t / split;
+                var easeOut = 1f - (1f - u) * (1f - u);
+                return startAngle + (pullBack - startAngle) * easeOut;
+            }
+
+            var u2 = (t - split) / (1f - split);
+            var travel = targetAngle - pullBack;
+            var zeta = 0.42f - bounce * 0.20f;
+            var omega = 9.5f + bounce * 6.5f;
+            var decay = Mathf.Exp(-zeta * omega * u2);
+            var springWave = decay * Mathf.Cos(omega * u2);
+            var endCorrection = Mathf.Exp(-zeta * omega) * Mathf.Cos(omega) * u2;
+            var progress = 1f - (springWave - endCorrection);
+            return pullBack + travel * progress;
+        }
+
+        void ApplyBadge(int phaseIdx)
+        {
+            var bgColor = phaseIdx == 0 ? PartDialArt.PhaseAm
+                : phaseIdx == 1 ? PartDialArt.PhasePm
+                : PartDialArt.PhaseDawn;
+            var textColor = phaseIdx == 0 ? PartDialArt.InkBrown : PartDialArt.PanelIvory;
+
+            if (badgeBg != null) badgeBg.color = bgColor;
+            if (badgeLabel != null)
+            {
+                badgeLabel.text = BadgeNames[phaseIdx];
+                badgeLabel.color = textColor;
+            }
         }
     }
 }

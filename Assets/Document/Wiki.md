@@ -2120,9 +2120,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/PartShiftBanner.cs](../Scripts/UI/PartShiftBanner.cs)
 
-- **M26**: 아랫줄 `detailLabel`(씬 `Banner/Sub`)을 `오전 → 오후` · `오후 → 새벽`(튜토리얼 `하차 → 상차`)으로 바꿈.
+- **2026-12-02 개편 (회전 다이얼 Concept A · 하이어라키 정적 배치)**: `Assets/Art/Temp/PartDial/*.png` 스프라이트와 프로젝트 파트 아이콘(`PartMorningIcon`, `PartAfternoonIcon`, `PartDawnIcon`)으로 `PartShiftBanner/Banner`(Middle Center, 폭 `880` 좌우 여백 `100`, 기존 `Title` · `Sub` 유지) 위에 `DialStage`(폭 `880`)를 하이어라키에 정적 배치. `PartService.OnShift`(하루 내 전환 및 일일 정산 `Confirm()` 후 `새벽 → 오전`) 시 `SetActive`와 DOTween 무료 API(`DOVirtual.Float` + `DOTween.Sequence`)로 `Anticipation 12°` · `Spring Bounce 40%` · `Duration 0.4s` 2단계 물리 회전 후 배지 팝업(`오전 · AM` / `오후 · PM` / `새벽 · DAWN`)을 재생한다. 우측 상단 상시 시간 HUD([PartDialHud.cs](../Scripts/UI/PartDialHud.cs))는 `HUD Canvas/PartDialHud`(Right Top `(-50, -50)`)에 현재 파트 이미지(`200×200` 비례) + 아래 시간 텍스트(`60pt`)로 표시.
 
-- **역할**: 파트 교대 배너 (2026-11-20) — 1파트가 끝나 정산 없이 2파트로 넘어갈 때(`PartService.OnShift`) 화면 위 `파트 교대 / 파트1(하차) → 파트2(상차)`가 납작 → OutBack으로 커지며 1.8초 떴다 사라진다. 게임을 멈추지 않고 입력도 막지 않는다 (CanvasGroup `blocksRaycasts = false`). 글자는 씬에 고정, HUD Canvas `PartShiftBanner/Banner`(튜토리얼 안내 글자 아래 y −330).
+- **역할**: 파트 교대 배너 — 파트 전환(`PartService.OnShift`) 시 게임을 멈추지 않고(CanvasGroup `blocksRaycasts = false`) 화면 상단에 회전 다이얼 패널을 잠깐 띄웠다 사라진다. HUD Canvas `PartShiftBanner`(항상 활성) 아래 `Banner`(평소 비활성).
 
 
 
