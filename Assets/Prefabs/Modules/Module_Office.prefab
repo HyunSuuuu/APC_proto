@@ -1201,7 +1201,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 2365587455
   m_fontColor: {r: 1, g: 1, b: 1, a: 0.55}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -1214,7 +1214,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2774,7 +2774,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -2926,7 +2926,6 @@ Transform:
   - {fileID: 4725189513716267337}
   - {fileID: 5756332011059363341}
   - {fileID: 1711205255592959187}
-  - {fileID: 7303593807105186224}
   - {fileID: 2957419439595988668}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -11424,84 +11423,6 @@ PrefabInstance:
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: c89d17bed7923f845a891b266ef5f580, type: 3}
   m_PrefabInstance: {fileID: 7064017262967880449}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &7120519362842345051
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 8764895815392033711}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 1.125775
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 1.125775
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 1.125775
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.548
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.72
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 1.8
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: -90
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 180
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -7511558181221131132, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 2ac7f5c151b81d14baf51e5544ee48b9, type: 2}
-    - target: {fileID: 919132149155446097, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-      propertyPath: m_Name
-      value: DeskShelf (1)
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
---- !u!4 &7303593807105186224 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e64e206ee5f9e5840ace5b637369a609, type: 3}
-  m_PrefabInstance: {fileID: 7120519362842345051}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &7170840013515890343
 PrefabInstance:

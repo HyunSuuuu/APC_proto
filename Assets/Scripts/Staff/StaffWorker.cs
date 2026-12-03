@@ -285,6 +285,13 @@ namespace APC.Staff
             if (State == Phase.Moving) SetPath(destination);
         }
 
+        /// <summary>재배치로 갇혀 밖으로 꺼냄 (StaffNav.RescueTrapped): 옮긴 뒤 지금 할 일(작업 · 대기 · 주차)로 다시 길을 찾는다.</summary>
+        internal void Rescue(Vector3 position)
+        {
+            Warp(position);
+            repathPending = true;
+        }
+
         /// <summary>A* 격자를 다시 구운 뒤 (StaffNav): 같은 목적지로 길을 다시 찾는다.</summary>
         internal void RefreshPath()
         {

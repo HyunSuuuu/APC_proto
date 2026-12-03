@@ -124,10 +124,10 @@ namespace APC.UI
         static readonly float[] FillYaws = { 0f, 180f, 90f, 270f };
 
         /// <summary>
-        /// 디버그 [최종 형태]: 열린 구역마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 최대 개수까지, 돈 없음 · 보관함에 있으면 거기서 꺼냄).
+        /// 디버그 [최종 형태]: 열린 구역마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 최대 개수 × share까지(올림), 돈 없음 · 보관함에 있으면 거기서 꺼냄).
         /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. 놓은 수.
         /// </summary>
-        public static int DebugFill(IReadOnlyList<string> ids)
+        public static int DebugFill(IReadOnlyList<string> ids, float share = 1f)
         {
             var grid = SiteGrid.Instance;
             if (grid == null || ids.Count == 0) return 0;
@@ -137,7 +137,7 @@ namespace APC.UI
             for (var i = 0; i < ids.Count; i++)
             {
                 definitions[i] = Catalog.Get(ids[i]);
-                left[i] = definitions[i] != null && definitions[i].prefab != null ? definitions[i].maxCount - PlacedObject.CountPlaced(ids[i]) : 0;
+                left[i] = definitions[i] != null && definitions[i].prefab != null ? Mathf.CeilToInt(definitions[i].maxCount * share) - PlacedObject.CountPlaced(ids[i]) : 0;
             }
             // 막 지은 구역은 팝(크기 0부터) 중 — 크기 0 부모 아래로는 놓을 수 없고 작업 자리 사각형도 틀어진다
             foreach (var entry in grid.Entries)

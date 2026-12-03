@@ -46,6 +46,16 @@ namespace APC.Controls
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
+            // 씬을 다시 열면(세이브 지우고 다시 시작) 옛 씬과 함께 지워지고 AfterSceneLoad는 다시 안 불린다 (2026-12-03)
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            Create();
+        }
+
+        static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => Create();
+
+        static void Create()
+        {
             if (instance != null || GameManager.Instance == null) return;
             instance = new GameObject(nameof(StaffDragger)).AddComponent<StaffDragger>();
         }

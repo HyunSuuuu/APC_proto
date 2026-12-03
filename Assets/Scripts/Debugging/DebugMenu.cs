@@ -396,7 +396,7 @@ namespace APC.Debugging
         /// <summary>
         /// [최종 형태] (치트, 2026-12-03): 최대 레벨 · 플레이어 업그레이드 최대 → 장마다 제 칸(SiteLayout 행 · 열)이 빈 구역부터 짓고 넓히기를 마지막 장까지
         /// (넓힐 때 가장자리 하차 · 상차가 밀려나 다음 구역 자리가 빈다) → 남은 구역은 가까운 빈 칸 → 기능 오브젝트(선반 · 분류 팔레트 · 스캔 작업대 · 휴게)를
-        /// 최대 개수까지 동선 검사하며 놓기(ObjectPlacer.DebugFill) → 지게차 최대 → 알바 파트마다 40명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로 (지게차 값은 넣고 뺌).
+        /// 최대 개수까지 동선 검사하며 놓기(ObjectPlacer.DebugFill) → 지게차 최대 → 알바 파트마다 20명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로 (지게차 값은 넣고 뺌).
         /// </summary>
         IEnumerator FinalForm(GameManager gm)
         {
@@ -432,7 +432,7 @@ namespace APC.Debugging
             // 늦게 열리는 것(보라 = D)부터 — 스캔 구역 자리가 모자라도 보라 팔레트가 먼저 들어가야 D 물류가 돈다
             definitions.Sort((a, b) => b.unlockLevel.CompareTo(a.unlockLevel));
             var ids = definitions.ConvertAll(d => d.id);
-            var placed = APC.UI.ObjectPlacer.DebugFill(ids);
+            var placed = APC.UI.ObjectPlacer.DebugFill(ids, 0.5f); // 절반 — 최대 개수는 S20에서 너무 무겁다 (2026-12-03)
             while (expansion.CanBuyForklift)
             {
                 gm.Wallet.Add(expansion.ForkliftCost);
@@ -452,12 +452,12 @@ namespace APC.Debugging
             Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
         }
 
-        const int CrewPerPart = 40;
-        // 파트마다 직무 인원 `임시` — 하차 4곳 · 스캔 작업대 · 상차 4곳 기준. 남는 인원(40 − 지게차 − 이 합)은 운반(분류)
-        static readonly (StaffRole role, int count)[] CrewPerRole = { (StaffRole.Unload, 8), (StaffRole.Scan, 6), (StaffRole.Inspect, 4), (StaffRole.Pick, 8) };
+        const int CrewPerPart = 20; // 40은 S20에서 너무 무겁다 (2026-12-03)
+        // 파트마다 직무 인원 `임시` — 하차 4곳 · 스캔 작업대 · 상차 4곳 기준. 남는 인원(20 − 지게차 − 이 합)은 운반(분류)
+        static readonly (StaffRole role, int count)[] CrewPerRole = { (StaffRole.Unload, 4), (StaffRole.Scan, 3), (StaffRole.Inspect, 2), (StaffRole.Pick, 4) };
 
         /// <summary>
-        /// [최종 형태] 알바: 지금 알바를 모두 내보내고 파트(교대)마다 40명. 지게차 알바는 지게차 대수만큼 세 파트 모두 근무
+        /// [최종 형태] 알바: 지금 알바를 모두 내보내고 파트(교대)마다 20명. 지게차 알바는 지게차 대수만큼 세 파트 모두 근무
         /// (지게차 알바 수 ≤ 지게차 대수 — 파트를 안 가림), 나머지는 그 파트만 근무. 고용금 · 최대 인원 없음 (StaffService.Spawn).
         /// </summary>
         static void HireFinalCrew(APC.Staff.StaffService staff, int forklifts)

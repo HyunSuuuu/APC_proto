@@ -167,11 +167,90 @@ namespace APC.Staff
         {
             unlockedIds.Clear();
             rebuildAll = false;
+            if (all) RescueTrapped();
             foreach (var worker in StaffWorker.All)
             {
                 if (worker.CrowdId < 0 || !crowd.IsMoving(worker.CrowdId)) continue;
                 if (all || crowd.PathTouchesRooms(worker.CrowdId, site.World.Grid, changedRooms)) worker.RefreshPath();
             }
+        }
+
+        /// <summary>
+        /// 재배치로 벽 안에 갇힌 알바 꺼내기 (2026-12-03, 사용자): 알바 출입구(`StaffSpawnPoint`)에서 걸어서 닿는 칸을 칠하고,
+        /// 거기 없는 알바는 가장 가까운 닿는 칸으로 순간 이동 → 지금 할 일로 다시 길을 찾는다.
+        /// </summary>
+        void RescueTrapped()
+        {
+            var spawn = StaffSpawnPoint.Current;
+            if (spawn == null) return;
+            var grid = site.World.Grid;
+            var start = grid.WorldToCell(spawn.transform.position);
+            if (!grid.TryNearestWalkable(start.x, start.y, GameManager.Instance.Database.NavGrid.SnapCells, out var seed)) return;
+
+            var reached = Reachable(grid, seed);
+            foreach (var worker in StaffWorker.All)
+            {
+                if (worker.CrowdId < 0) continue;
+                var position = crowd.Position(worker.CrowdId);
+                var cell = grid.WorldToCell(position);
+                // 선반 옆 작업 자리는 키운 장애물에 덮여 막힌 칸일 수 있다 → 길찾기처럼 붙인 칸으로 판단
+                if (grid.TryNearestWalkable(cell.x, cell.y, GameManager.Instance.Database.NavGrid.SnapCells, out var snapped) && reached[snapped]) continue;
+                var nearest = Nearest(grid, reached, cell);
+                if (nearest < 0) continue;
+                var center = grid.CellCenter(nearest);
+                worker.Rescue(new Vector3(center.x, position.y, center.z));
+            }
+        }
+
+        /// <summary>seed에서 4방향으로 걸어서 닿는 칸 (열린 방만).</summary>
+        internal static bool[] Reachable(NavGrid grid, int seed)
+        {
+            var reached = new bool[grid.Width * grid.Height];
+            var queue = new Queue<int>();
+            reached[seed] = true;
+            queue.Enqueue(seed);
+            while (queue.Count > 0)
+            {
+                var index = queue.Dequeue();
+                int x = index % grid.Width, z = index / grid.Width;
+                Visit(x + 1, z);
+                Visit(x - 1, z);
+                Visit(x, z + 1);
+                Visit(x, z - 1);
+            }
+            return reached;
+
+            void Visit(int x, int z)
+            {
+                if (!grid.IsWalkable(x, z)) return;
+                var index = grid.Index(x, z);
+                if (reached[index] || !grid.IsRoomOpen(grid.RoomOfCell(index))) return;
+                reached[index] = true;
+                queue.Enqueue(index);
+            }
+        }
+
+        /// <summary>cell에서 가장 가까운 닿는 칸 (고리를 넓혀 가며, 고리 안에선 직선 거리). 없으면 -1.</summary>
+        internal static int Nearest(NavGrid grid, bool[] reached, Vector2Int cell)
+        {
+            var maxRadius = Mathf.Max(grid.Width, grid.Height);
+            for (var r = 1; r <= maxRadius; r++)
+            {
+                int best = int.MaxValue, found = -1;
+                for (var dz = -r; dz <= r; dz++)
+                for (var dx = -r; dx <= r; dx++)
+                {
+                    if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue;
+                    int x = cell.x + dx, z = cell.y + dz;
+                    if (!grid.InBounds(x, z) || !reached[grid.Index(x, z)]) continue;
+                    var d = dx * dx + dz * dz;
+                    if (d >= best) continue;
+                    best = d;
+                    found = grid.Index(x, z);
+                }
+                if (found >= 0) return found;
+            }
+            return -1;
         }
 
         static SiteModule FindModule(SiteGrid grid, string id)
