@@ -21,7 +21,8 @@ namespace APC.Staff
             var shop = Site.SiteExpansion.Instance;
             var staff = StaffService.Instance;
             if (shop == null || spots == null || forkliftModel == null) return;
-            var idle = Mathf.Clamp(shop.Forklifts - (staff != null ? staff.CountRole(Data.StaffRole.Forklift) : 0), 0, spots.Length);
+            var part = Economy.PartService.Instance != null ? Economy.PartService.Instance.Part.CurrentValue : 0;
+            var idle = Mathf.Clamp(shop.Forklifts - (staff != null ? staff.CountRoleForPart(Data.StaffRole.Forklift, part) : 0), 0, spots.Length); // 지금 파트 지게차 알바만 (M37)
             if (idle == shown) return;
             shown = idle;
             parked ??= new GameObject[spots.Length];

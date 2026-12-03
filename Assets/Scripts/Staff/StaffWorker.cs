@@ -133,14 +133,41 @@ namespace APC.Staff
             stress = Mathf.Min(StressMax, stress + boxes * rules.StressPerBox);
         }
 
-        /// <summary>근무 파트 (M26-2): 비트 0 오전 · 1 오후 · 2 새벽. 명부 카드에서 켜고 끈다.</summary>
-        public int Shifts { get; internal set; } = 0b111;
+        /// <summary>
+        /// 파트별 직무 (M37, 사용자 2026-12-03): [0] 오전 · [1] 오후 · [2] 새벽. null = 그 파트엔 일 안 함(퇴근).
+        /// 셋 다 null = 보관함(대기실, 인사실 근처에서 대기). 지금 직무(`Role`)는 StaffService가 파트가 바뀔 때 이 칸에서 정한다.
+        /// </summary>
+        readonly StaffRole?[] partRoles = { null, null, null };
+
+        /// <summary>그 파트(1~3)의 직무. 파트 0(사무실 전)이면 첫 칸의 직무.</summary>
+        public StaffRole? GetRoleForPart(int part)
+        {
+            if (part >= 1 && part <= partRoles.Length) return partRoles[part - 1];
+            foreach (var r in partRoles) if (r != null) return r;
+            return null;
+        }
+
+        internal void SetRoleForPart(int part, StaffRole? role)
+        {
+            if (part >= 1 && part <= partRoles.Length) partRoles[part - 1] = role == StaffRole.Idle ? null : role;
+        }
+
+        /// <summary>어느 파트에도 직무가 없다 = 보관함(대기실).</summary>
+        public bool InReserve => partRoles[0] == null && partRoles[1] == null && partRoles[2] == null;
+
+        /// <summary>근무 파트 비트 (M26-2 호환 — 세이브 · 디버그): 비트 0 오전 · 1 오후 · 2 새벽 = 그 파트 직무가 있음.</summary>
+        public int Shifts
+        {
+            get
+            {
+                var bits = 0;
+                for (var i = 0; i < partRoles.Length; i++) if (partRoles[i] != null) bits |= 1 << i;
+                return bits;
+            }
+        }
 
         /// <summary>그 파트에 근무하는가. 파트 0(사무실 전)은 모두 근무.</summary>
-        public bool WorksPart(int part) => part <= 0 || (Shifts & (1 << (part - 1))) != 0;
-
-        /// <summary>그 파트 명부에 보일 직무: 대기(보관함)이거나 그 파트 근무가 아니면 null.</summary>
-        public StaffRole? GetRoleForPart(int part) => Role != StaffRole.Idle && WorksPart(part) ? Role : null;
+        public bool WorksPart(int part) => part <= 0 || GetRoleForPart(part) != null;
 
         /// <summary>퇴근 중 · 퇴근함 (M26-2): 들고 있던 화물을 배달한 뒤 생성 지점으로 걸어가 꺼진다. 명단에는 남는다.</summary>
         public bool OffDuty { get; private set; }
@@ -321,6 +348,7 @@ namespace APC.Staff
             speed = rules.GetMoveSpeed(stats.moveSpeed);
             interactor.Configure(rules.PickInterval, rules.InteractionDelay);
             thinkTimer = Random.value * ThinkInterval; // 같은 프레임에 고용한 알바가 매번 같은 프레임에 판단하지 않게 (100명 = 90ms 끊김, 2026-11-25)
+            for (var p = 1; p <= partRoles.Length; p++) SetRoleForPart(p, role); // 대기(Idle)면 셋 다 비어 보관함 (M37)
             SetRole(role);
         }
 
@@ -410,13 +438,29 @@ namespace APC.Staff
             if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
         }
 
-        /// <summary>세이브 불러오기 (M31-9): 근무 파트 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트가 근무가 아니면 퇴근 상태로.</summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int part)
+        /// <summary>
+        /// 세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트 출근 · 퇴근은 StaffService.ApplyPart가.
+        /// 파트별 직무가 없는 옛 세이브(M37 전)는 '그때 직무 + 근무 파트 비트'로 채운다.
+        /// </summary>
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles)
         {
-            Shifts = shifts;
+            for (var i = 0; i < partRoles.Length; i++)
+            {
+                if (savedPartRoles != null && savedPartRoles.Length == partRoles.Length)
+                    partRoles[i] = savedPartRoles[i] >= 0 ? (StaffRole?)savedPartRoles[i] : null;
+                else
+                    partRoles[i] = Role != StaffRole.Idle && (shifts & (1 << i)) != 0 ? Role : null;
+            }
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
-            if (part >= 1 && (shifts & (1 << (part - 1))) == 0) SetOffDuty(true);
+        }
+
+        /// <summary>세이브용 파트별 직무 (−1 = 없음).</summary>
+        internal int[] SavePartRoles()
+        {
+            var saved = new int[partRoles.Length];
+            for (var i = 0; i < saved.Length; i++) saved[i] = partRoles[i] is { } r ? (int)r : -1;
+            return saved;
         }
 
         /// <summary>오브젝트 배치를 [적용]한 뒤 (M31-5): 하던 일(예약 · 목표 존)을 풀고 바로 다시 판단한다. 쉬는 중 · 퇴근 중이면 그대로.</summary>
