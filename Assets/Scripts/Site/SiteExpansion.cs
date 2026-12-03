@@ -219,7 +219,7 @@ namespace APC.Site
             }
             ShiftEdgeLots(before, after);
             var background = GetComponent<SiteBackground>();
-            if (background != null) background.Rebuild();
+            if (background != null) background.RequestRebuild(); // 프레임 끝에 한 번 (불러오기는 Expand를 여러 번 연달아 부른다)
             SpawnPad();
         }
 

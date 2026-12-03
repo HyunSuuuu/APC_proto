@@ -10,7 +10,10 @@ namespace APC.Site
     ///   하차 · 상차 구역이 바깥을 보는 칸 = 주차장 바닥(`parking`, 그 구역과 같은 회전), 위 · 아래 두 번째 줄 = 도로(`road`), 나머지 = 잔디.
     /// - 장이 없으면 옛 방식: `SiteLayout.Background` 표 그대로 처음 한 번.
     /// 걸을 수 없고 충돌체 · 해금 없음.
+    /// 해금 · 이동 · 장 확장은 `RequestRebuild`로 표시만 하고 LateUpdate에서 프레임당 한 번 다시 깐다 (2026-12-03 — 세이브 불러오기 한 프레임에 약 40번 다시 깔아 11초 · 메시 +1.3GB).
+    /// 실행 순서 −10: 같은 프레임 WallCutout.LateUpdate 스캔보다 먼저 깔아야 새 나무 · 가로등이 컷아웃 재질로 바뀐다.
     /// </summary>
+    [DefaultExecutionOrder(-10)]
     public sealed class SiteBackground : MonoBehaviour
     {
         [Header("장 확장 둘레 (M28-1)")]
@@ -23,20 +26,31 @@ namespace APC.Site
         [SerializeField, Min(2), Tooltip("부지 밖 몇 칸까지 깔까")] int ringDepth = 3;
 
         Transform root;
+        bool dirty;
 
         void Start()
         {
             Rebuild();
             // 하차 · 상차 구역을 옮기면 주차장 바닥도 따라간다
             if (GameManager.Instance.Database.Site.Stages.Count > 0 && SiteGrid.Instance != null)
-                SiteGrid.Instance.OnMoved.Subscribe(_ => Rebuild()).AddTo(this);
+                SiteGrid.Instance.OnMoved.Subscribe(_ => RequestRebuild()).AddTo(this);
             if (GameManager.Instance.Database.Site.Stages.Count > 0 && SiteGrid.Instance != null)
-                SiteGrid.Instance.OnUnlocked.Subscribe(_ => Rebuild()).AddTo(this); // 구역을 지으면 (M28-2 배치)
+                SiteGrid.Instance.OnUnlocked.Subscribe(_ => RequestRebuild()).AddTo(this); // 구역을 지으면 (M28-2 배치)
+        }
+
+        /// <summary>이번 프레임 끝(LateUpdate)에 한 번 다시 깐다. 한 프레임에 여러 번 불러도 한 번.</summary>
+        public void RequestRebuild() => dirty = true;
+
+        void LateUpdate()
+        {
+            if (!dirty) return;
+            Rebuild();
         }
 
         /// <summary>배경을 지우고 다시 깐다 (장 확장 · 시작).</summary>
         public void Rebuild()
         {
+            dirty = false;
             var layout = GameManager.Instance.Database.Site;
             if (root != null) Destroy(root.gameObject);
             foreach (var mesh in merged) Destroy(mesh);

@@ -26,6 +26,7 @@ namespace APC.UI
         Vector2 grabOffset;
         bool dragging;
         RosterRoleTab hoveredTab;
+        RosterPanel ghostPanel;
 
         public StaffWorker Worker { get; private set; }
 
@@ -58,9 +59,16 @@ namespace APC.UI
             var panel = GetComponentInParent<RosterPanel>();
             if (panel == null || Worker == null) return;
             dragging = true;
+            group.blocksRaycasts = false;
+            ghostPanel = panel.ShowDragGhost(Worker, eventData.position) ? panel : null;
+            if (ghostPanel != null)
+            {
+                // 칩은 제자리에 흐리게 두고, 고스트가 마스크 밖까지 손가락을 따라간다
+                group.alpha = 0.4f;
+                return;
+            }
             originalParent = transform.parent;
             originalSibling = transform.GetSiblingIndex();
-            group.blocksRaycasts = false;
             group.alpha = 0.85f;
             transform.SetParent(panel.transform, true);
             transform.SetAsLastSibling();
@@ -70,7 +78,8 @@ namespace APC.UI
         public void OnDrag(PointerEventData eventData)
         {
             if (!dragging) return;
-            transform.position = eventData.position + grabOffset;
+            if (ghostPanel != null) ghostPanel.MoveDragGhost(eventData.position);
+            else transform.position = eventData.position + grabOffset;
             UpdateHover(eventData);
         }
 
@@ -93,6 +102,11 @@ namespace APC.UI
         {
             dragging = false;
             ClearHover();
+            if (ghostPanel != null)
+            {
+                ghostPanel.HideDragGhost();
+                ghostPanel = null;
+            }
             if (group != null) { group.blocksRaycasts = true; group.alpha = 1f; }
             if (originalParent != null && transform.parent != originalParent)
             {

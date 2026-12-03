@@ -37,6 +37,7 @@ namespace APC.UI
         static readonly Color SelectedTint = new(1f, 0.94f, 0.76f);
         static readonly List<RaycastResult> Hits = new();
         const float DragThreshold = 12f;
+        const float GhostSourceAlpha = 0.4f;
 
         CanvasGroup group;
         Graphic bg;
@@ -50,6 +51,7 @@ namespace APC.UI
         ScrollRect forwardTo;
         RosterRoleTab hoveredTab;
         RosterPanel ownerPanel;
+        RosterPanel ghostPanel;
 
         public StaffWorker Worker { get; private set; }
 
@@ -134,16 +136,26 @@ namespace APC.UI
             {
                 if (Vector2.Distance(pressPos, eventData.position) < DragThreshold) return;
                 dragging = true;
-                originalParent = transform.parent;
-                originalSibling = transform.GetSiblingIndex();
                 group.blocksRaycasts = false;
-                group.alpha = 0.85f;
-                transform.SetParent(panel.transform, true);
-                transform.SetAsLastSibling();
-                grabOffset = (Vector2)transform.position - eventData.position;
+                ghostPanel = panel.ShowDragGhost(Worker, eventData.position) ? panel : null;
+                if (ghostPanel != null)
+                {
+                    // 카드는 제자리에 흐리게 두고, 작은 이름 사각형 고스트가 손가락을 따라간다
+                    group.alpha = GhostSourceAlpha;
+                }
+                else
+                {
+                    originalParent = transform.parent;
+                    originalSibling = transform.GetSiblingIndex();
+                    group.alpha = 0.85f;
+                    transform.SetParent(panel.transform, true);
+                    transform.SetAsLastSibling();
+                    grabOffset = (Vector2)transform.position - eventData.position;
+                }
                 panel.SelectCard(this, true);
             }
-            transform.position = eventData.position + grabOffset;
+            if (ghostPanel != null) ghostPanel.MoveDragGhost(eventData.position);
+            else transform.position = eventData.position + grabOffset;
             UpdateHover(eventData);
         }
 
@@ -166,6 +178,11 @@ namespace APC.UI
             dragging = false;
             forwardTo = null;
             ClearHover();
+            if (ghostPanel != null)
+            {
+                ghostPanel.HideDragGhost();
+                ghostPanel = null;
+            }
             if (group != null) { group.blocksRaycasts = true; group.alpha = 1f; }
             if (originalParent != null)
             {

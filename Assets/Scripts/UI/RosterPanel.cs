@@ -45,6 +45,10 @@ namespace APC.UI
         [SerializeField] Button inspectCloseButton;
         [SerializeField] Button inspectBackdropButton;
 
+        [Header("드래그 고스트 (최상위 Canvas 맨 아래에 비활성으로 둔다)")]
+        [SerializeField, Tooltip("드래그 중 손가락을 따라다니는 작은 이름 사각형. 마스크 밖으로 나가도 보이도록 Canvas 직속에 둔다")] RectTransform dragGhost;
+        [SerializeField] TMP_Text dragGhostLabel;
+
         [Header("해고 확인")]
         [SerializeField] GameObject confirm;
         [SerializeField] TMP_Text confirmLabel;
@@ -67,6 +71,11 @@ namespace APC.UI
             if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
             if (reserveChipTemplate != null) reserveChipTemplate.gameObject.SetActive(false);
             if (inspectOverlay != null) inspectOverlay.SetActive(false);
+            if (dragGhost != null)
+            {
+                foreach (var g in dragGhost.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+                dragGhost.gameObject.SetActive(false);
+            }
             if (inspectCard != null)
             {
                 inspectCard.SetDraggable(false);
@@ -108,7 +117,29 @@ namespace APC.UI
             selectedWorker = null;
             inspectingWorker = null;
             if (inspectOverlay != null) inspectOverlay.SetActive(false);
+            HideDragGhost();
             CloseConfirm();
+        }
+
+        /// <summary>드래그 시작: 하이어라키에 둔 고스트를 켜고 이름을 넣는다. 고스트가 없으면 false.</summary>
+        internal bool ShowDragGhost(StaffWorker worker, Vector2 screenPos)
+        {
+            if (dragGhost == null || worker == null) return false;
+            if (dragGhostLabel != null) dragGhostLabel.text = worker.DisplayName;
+            dragGhost.gameObject.SetActive(true);
+            dragGhost.SetAsLastSibling();
+            dragGhost.position = screenPos;
+            return true;
+        }
+
+        internal void MoveDragGhost(Vector2 screenPos)
+        {
+            if (dragGhost != null) dragGhost.position = screenPos;
+        }
+
+        internal void HideDragGhost()
+        {
+            if (dragGhost != null) dragGhost.gameObject.SetActive(false);
         }
 
         void SelectPart(int part)
