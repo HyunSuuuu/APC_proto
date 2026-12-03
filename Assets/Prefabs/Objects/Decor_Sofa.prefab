@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2953356807283976660}
   - component: {fileID: 6650576840526661869}
+  - component: {fileID: 7951579515292141640}
   m_Layer: 0
   m_Name: Decor_Sofa
   m_TagString: Untagged
@@ -46,6 +47,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: DecorSofa
+--- !u!114 &7951579515292141640
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8906790317906466058}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
+  renderers:
+  - {fileID: 158759091358381401}
+  uvStreams:
+  - {fileID: -6292705444587051975, guid: 35f0e36d7230afd40b2be3120f62be7a, type: 2}
+  - {fileID: 6082027202955162319, guid: 35f0e36d7230afd40b2be3120f62be7a, type: 2}
+  - {fileID: -9125577284685517662, guid: 35f0e36d7230afd40b2be3120f62be7a, type: 2}
+  - {fileID: -6009663195040957299, guid: 35f0e36d7230afd40b2be3120f62be7a, type: 2}
 --- !u!1001 &1582332664497908189
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -97,7 +117,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 6a6daca920c3e324097fa75a7e21edc5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
+      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
     - target: {fileID: 919132149155446097, guid: 6a6daca920c3e324097fa75a7e21edc5, type: 3}
       propertyPath: m_Name
       value: Sofa
@@ -110,6 +130,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1323008004831622416}
   m_SourcePrefab: {fileID: 100100000, guid: 6a6daca920c3e324097fa75a7e21edc5, type: 3}
+--- !u!23 &158759091358381401 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 6a6daca920c3e324097fa75a7e21edc5, type: 3}
+  m_PrefabInstance: {fileID: 1582332664497908189}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1332830545349463606 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 6a6daca920c3e324097fa75a7e21edc5, type: 3}

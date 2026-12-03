@@ -167,7 +167,8 @@ namespace APC.Interaction
             lastPosition = position;
             stillTime = moved.magnitude / deltaTime <= StillSpeed ? stillTime + deltaTime : 0f;
 
-            SetZone(InteractionZone.FindAt(position));
+            // 존이 겹친 곳에 선 알바는 자기 목표 존을 먼저 — 이웃 선반 존에 잡혀 영영 못 내려놓았다 (2026-12-02)
+            SetZone(RestrictToTarget && Target != null && Target.isActiveAndEnabled && Target.Contains(position) ? Target : InteractionZone.FindAt(position));
 
             if (zone == null || IsBlockedHere || !(zone.TicksWhileMoving || (zone.WaitsForReadyDelay ? IsReady : IsStill)))
             {
@@ -177,9 +178,14 @@ namespace APC.Interaction
             zone.Tick(this, deltaTime);
         }
 
+        /// <summary>이번에 들어온 존에서 집었다 / 거기서 집은 종류를 되돌려 놓았다 — 서 있는 동안 집고 놓기를 반복하지 않게 (CargoZone, 2026-12-02). 존이 바뀌면 지운다.</summary>
+        internal bool PickedHere { get; set; }
+        internal bool ReturnedHere { get; set; }
+
         void SetZone(InteractionZone next)
         {
             if (next == zone) return;
+            PickedHere = ReturnedHere = false;
             var previous = zone;
             zone = next;
             if (previous != null) previous.Exit(this);

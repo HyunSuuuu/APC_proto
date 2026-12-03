@@ -15,6 +15,8 @@ namespace APC.Visuals
     /// 캐릭터(스킨) · 상자 · 트럭(그림자 끔) · 바닥 타일은 빠진다. 그림자는 바닥에만 생긴다 (물체 옆면 · 위에는 없음).
     /// **바뀜** (2026-11-30, 해금 때 Profiler 튐): 2초 동안 0.1초마다 굽던 것 → 다음 프레임(WallCutout 스캔과 겹치지 않게) · 팝 끝 · 2초 뒤 3번.
     /// 씬 전체 찾기는 다음 프레임 · 2초 뒤에만 하고 후보 목록을 캐시, 카메라 Render 대신 CommandBuffer로 후보만 그린다(나머지 렌더러를 껐다 켜지 않음).
+    /// **바뀜** (2026-12-02, 사용자): 벽(SiteWalls) 그림자는 마스크 R, 그 밖은 A로 나눠 찍어 덮개가 공장 안에는 벽 그림자를 안 깐다(바깥은 둠).
+    /// 파산(공장 불 꺼짐)이면 덮개 · 블롭 셰이더가 공장 안 그림자를 모두 안 깐다 — DayLighting 칸 마스크 · `_DayInteriorShade`를 읽음, 다시 굽지 않음.
     /// SiteGrid가 붙인다.
     /// </summary>
     public sealed class BakedShadows : MonoBehaviour
@@ -32,8 +34,10 @@ namespace APC.Visuals
 
         readonly List<Renderer> casters = new();
         readonly List<int> subMeshes = new();
+        readonly List<bool> walls = new(); // 벽 그림자는 마스크 R — 공장 안에는 안 깐다 (2026-12-02)
         CommandBuffer commands;
         Material material;
+        Material wallMaterial;
         RenderTexture mask;
         Transform overlay;
         int scanFrame = -1;     // 이 프레임에 다시 찾고 굽는다
@@ -95,6 +99,9 @@ namespace APC.Visuals
         {
             casters.Clear();
             subMeshes.Clear();
+            walls.Clear();
+            var wallsComponent = FindFirstObjectByType<SiteWalls>();
+            var wallRoot = wallsComponent != null ? wallsComponent.Root : null; // SiteWalls는 부지 루트에 붙어 있어 부모 검사로는 전부 걸린다
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
             {
                 if (r.shadowCastingMode == ShadowCastingMode.Off) continue;
@@ -106,6 +113,7 @@ namespace APC.Visuals
                 if (mesh == null) continue;
                 casters.Add(r);
                 subMeshes.Add(mesh.subMeshCount);
+                walls.Add(wallRoot != null && r.transform.IsChildOf(wallRoot));
             }
         }
 
@@ -114,6 +122,11 @@ namespace APC.Visuals
             var sun = Sun();
             if (material == null) material = Resources.Load<Material>("M_BakedShadow");
             if (sun == null || material == null) return;
+            if (wallMaterial == null)
+            {
+                wallMaterial = new Material(material) { name = "M_BakedShadow (Wall)" };
+                wallMaterial.SetColor("_CasterColor", new Color(1f, 0f, 0f, 0f));
+            }
 
             var bounds = new Bounds();
             var any = false;
@@ -178,7 +191,8 @@ namespace APC.Visuals
             for (var i = 0; i < casters.Count; i++)
             {
                 if (!IsCasting(casters[i])) continue;
-                for (var s = 0; s < subMeshes[i]; s++) commands.DrawRenderer(casters[i], material, s, CasterPass);
+                var caster = walls[i] ? wallMaterial : material;
+                for (var s = 0; s < subMeshes[i]; s++) commands.DrawRenderer(casters[i], caster, s, CasterPass);
             }
             Graphics.ExecuteCommandBuffer(commands);
 
@@ -217,6 +231,7 @@ namespace APC.Visuals
         {
             if (mask != null) mask.Release();
             commands?.Release();
+            if (wallMaterial != null) Destroy(wallMaterial);
             if (overlay != null) Destroy(overlay.gameObject);
         }
     }

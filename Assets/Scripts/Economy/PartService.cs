@@ -377,6 +377,9 @@ namespace APC.Economy
         static int UtilityWater()
             => StaffService.Instance != null ? StaffService.Instance.Workers.Count * GameManager.Instance.Database.Economy.WaterPerStaff : 0;
 
+        /// <summary>현재 부지 · 벨트 · 알바 기준 1회 공과금 총액 (오프라인 일평균 공과금 계산용).</summary>
+        public static int EstimateUtilityPerCycle() => UtilityLand() + UtilityElectricity() + UtilityWater();
+
         /// <summary>영수증 [확인]: 계산한 대로 지갑 · 알바 · 미납 · 파산을 적용하고 다음 날 오전을 시작한다.</summary>
         public void Confirm()
         {

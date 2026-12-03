@@ -33,9 +33,11 @@ namespace APC.Interaction
 
             if (who.CanTransfer(drop: true))
             {
-                var dropped = stack.TakeTopMatching(cargo => CanReceive(cargo, who));
+                // 이 존에서 집은 종류는 이번에 집었으면 되돌려 놓지 않는다 (나갔다 오면 됨)
+                var dropped = stack.TakeTopMatching(cargo => CanReceive(cargo, who) && !(who.PickedHere && cargo.Origin == GiveOrigin));
                 if (dropped != null)
                 {
+                    if (dropped.Origin == GiveOrigin) who.ReturnedHere = true; // 되돌려 놓았으면 이번엔 다시 집지 않는다
                     Receive(dropped, who);
                     who.NotifyTransfer(drop: true);
                     return true;
@@ -43,9 +45,10 @@ namespace APC.Interaction
                 if (stack.Count.CurrentValue > 0) OnNothingDropped(who);
             }
 
-            if ((stack.IsFull && !IgnoresCarryCapacity) || !who.CanTransfer(drop: false) || !who.CanPickOrigin(GiveOrigin)) return false;
+            if (who.ReturnedHere || (stack.IsFull && !IgnoresCarryCapacity) || !who.CanTransfer(drop: false) || !who.CanPickOrigin(GiveOrigin)) return false;
             if (!TryGive(who, out var given)) return false;
             stack.TryAdd(given, IgnoresCarryCapacity);
+            who.PickedHere = true;
             who.NotifyTransfer(drop: false);
             return true;
         }

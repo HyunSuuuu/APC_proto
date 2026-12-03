@@ -89,6 +89,10 @@ namespace APC.Logistics
 
         /// <summary>더미 · 선반에 착지하는 게임 시각 (CargoPile.Add). 벨트는 착지 후 잠깐 지난 상자만 가져간다 (GDD 7.10).</summary>
         public float LandedAt { get; set; }
+
+        /// <summary>마지막으로 꺼낸 더미 · 선반 (SharedStorage · Shelf). 플레이어가 같은 곳에 되돌려 놓을 수 있다 (2026-12-02).</summary>
+        public UnityEngine.Object TakenFrom { get; set; }
+
         public Transform Visual => visual;
 
         /// <summary>
@@ -164,6 +168,7 @@ namespace APC.Logistics
             Origin = CargoOrigin.None;
             Home = null;
             LandedAt = 0f;
+            TakenFrom = null;
             Unsorted = false;
             Inspected = false;
             TrueItem = null;

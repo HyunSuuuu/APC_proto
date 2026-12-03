@@ -1,4 +1,5 @@
 using APC.Data;
+using DG.Tweening;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace APC.Logistics
 
         [SerializeField, Tooltip("상자 부모 (Shelf 로컬 원점 · 회전 · 크기 그대로인 자식)")] Transform boxRoot;
         [SerializeField] TMP_Text countLabel;
+        [SerializeField, Range(0.3f, 1f), Tooltip("선반에 올라간 상자 크기 배율 (선반 칸 밖으로 안 튀어나오게, 2026-12-02)")] float boxScale = 0.8f;
 
         readonly ReactiveProperty<int> count = new(0);
         CargoPile pile;
@@ -85,7 +87,19 @@ namespace APC.Logistics
         public void Store(Cargo cargo)
         {
             pile.Add(cargo);
+            cargo.transform.DOScale(boxScale, Core.GameManager.Instance.Database.Carry.FlyDuration);
             count.Value = pile.Count;
+        }
+
+        // 꺼낸 상자는 원래 크기로, 남은 상자는 당겨지며 크기 트윈이 끊겼으니 선반 크기로 맞춘다
+        Cargo Remove(int index)
+        {
+            var cargo = pile.RemoveAt(index);
+            cargo.transform.localScale = Vector3.one;
+            cargo.TakenFrom = this;
+            foreach (var rest in pile.Items) rest.transform.localScale = Vector3.one * boxScale;
+            count.Value = pile.Count;
+            return cargo;
         }
 
         /// <summary>올라간 상자를 모두 없앤다 (배치에서 빼고 [적용], M31-5 — 남은 상자는 삭제).</summary>
@@ -99,9 +113,7 @@ namespace APC.Logistics
         public Cargo TakeOne()
         {
             if (pile.Count == 0) return null;
-            var cargo = pile.RemoveAt(pile.Count - 1);
-            count.Value = pile.Count;
-            return cargo;
+            return Remove(pile.Count - 1);
         }
 
         /// <summary>검수 안 된 상자 수 (M25-2).</summary>
@@ -182,9 +194,7 @@ namespace APC.Logistics
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 if (!match(pile.Items[i])) continue;
-                var cargo = pile.RemoveAt(i);
-                count.Value = pile.Count;
-                return cargo;
+                return Remove(i);
             }
             return null;
         }

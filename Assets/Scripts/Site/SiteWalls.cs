@@ -37,7 +37,11 @@ namespace APC.Site
             public float alpha = 1f;
             public bool hidden;   // 지금 플레이어를 가림
             public bool swapped;  // 반투명 재질로 바뀐 상태
+            public bool whole;    // 반투명 대신 통째로 숨김 (사무실 Wall_L 방 벽)
+            public Transform room; // whole: 같은 방(`Walls`) 벽은 하나로 본다 — 하나라도 가리면 다 숨김
         }
+
+        readonly HashSet<Transform> hiddenRooms = new();
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int GradientBottomId = Shader.PropertyToID("_WallGradientBottom");
@@ -46,6 +50,10 @@ namespace APC.Site
         static readonly int GradientEndId = Shader.PropertyToID("_WallGradientEnd");
 
         Transform root;
+
+        /// <summary>벽 조각을 담는 `Walls` (BakedShadows가 벽 그림자를 따로 찍는다). 다시 지으면 바뀐다.</summary>
+        public Transform Root => root;
+
         readonly Dictionary<Renderer, Fade> fades = new();
         readonly List<Renderer> stale = new();
         MaterialPropertyBlock block;
@@ -113,18 +121,19 @@ namespace APC.Site
                     var yaw = Quaternion.LookRotation(outward);
                     // 창문(window_outside)은 8m짜리라 낮은 벽(남 · 동)에는 넣지 않는다 — wall_outside_S 조각으로 (2026-12-01 사용자)
                     var office = !truck && high && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
+                    var cutout = d != Vector2Int.down; // 북쪽(화면 위) 벽 · 창문은 컷아웃 안 함 (2026-12-02 사용자)
                     for (var i = 0; i < pieces; i++)
                     {
                         if (truck && i != 0 && i != pieces - 1) continue;
                         // 사무실 바깥 벽: 조각 2개 자리마다 창문 하나 (windowStarts, 2026-11-19)
                         if (office && i + 1 < pieces && System.Array.IndexOf(windowStarts, i) >= 0)
                         {
-                            Place(windowPrefab, middle + along * ((i + 1f) * pieceLength - cellSize * 0.5f), yaw);
+                            Place(windowPrefab, middle + along * ((i + 1f) * pieceLength - cellSize * 0.5f), yaw, material, cutout);
                             i++;
                             continue;
                         }
                         var position = middle + along * ((i + 0.5f) * pieceLength - cellSize * 0.5f);
-                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material);
+                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material, cutout);
                     }
 
                     foreach (var end in ends)
@@ -140,6 +149,62 @@ namespace APC.Site
                 var prefab = pillar.high ? highPillar : lowPillar;
                 // 북 · 서쪽 변에 붙은 기둥(남서 · 북동 모서리 포함)은 플레이어를 안 가림 → 컷아웃 제외 (2026-12-01 사용자)
                 if (prefab != null) Place(prefab, pillar.position, Quaternion.identity, material, !backCorners.Contains(key));
+            }
+
+            // 북쪽을 보는 하차 · 상차장 주차장(WallFadeTarget — truck_parking · 기둥)도 컷아웃 제외. 모듈 이동 · 회전 때 다시 정한다 (2026-12-02 사용자)
+            var north = (grid.CellCenter(Vector2Int.down) - grid.CellCenter(Vector2Int.zero)).normalized;
+            foreach (var target in WallFadeTarget.All)
+            {
+                var keep = IsTruckSide(target.GetComponentInParent<SiteModule>(), north);
+                foreach (var r in target.Renderers)
+                    if (r != null) r.renderingLayerMask = keep ? r.renderingLayerMask | Visuals.WallCutout.KeepLayerBit : r.renderingLayerMask & ~Visuals.WallCutout.KeepLayerBit;
+            }
+            MarkOfficeWalls(grid);
+        }
+
+        /// <summary>
+        /// 사무실 방 벽 (M36-2 D2, 2026-12-02 사용자): `wall_`로 시작하는 합친 벽(Wall_L 방만, OfficeWalls 메뉴)은 플레이어를 가리면 통째로 숨긴다 (Fade.whole).
+        /// 방향은 안 본다 — 플레이어보다 북 · 서쪽(x 작음 · z 큼)인 것은 CheckOcclusion · 셰이더가 뺀다.
+        /// **지금은 꺼 둠** (2026-12-02 사용자): KeepLayerBit만 켠다 — 컷아웃 · 숨김 둘 다 안 함.
+        /// </summary>
+        void MarkOfficeWalls(SiteGrid grid)
+        {
+            foreach (var cell in grid.OpenedCells)
+            {
+                var module = grid.ModuleAt(cell);
+                var walls = IsOffice(module) ? module.transform.Find("Walls") : null;
+                if (walls == null) continue;
+                ShowOfficeWalls(grid, module, walls);
+                foreach (var r in walls.GetComponentsInChildren<Renderer>(true))
+                    // 일단 사무실 벽은 컷아웃 · 통째로 숨김 둘 다 끔 (2026-12-02 사용자). 되살리려면 KeepLayerBit 대신 fades[r] = new Fade { ..., whole = true, room = walls }
+                    if (r.name.StartsWith("wall_", System.StringComparison.OrdinalIgnoreCase))
+                        r.renderingLayerMask |= Visuals.WallCutout.KeepLayerBit;
+            }
+        }
+
+        static readonly (char side, Vector3 local)[] OfficeSides = { ('N', Vector3.forward), ('E', Vector3.right), ('S', Vector3.back), ('W', Vector3.left) };
+
+        /// <summary>
+        /// 사무실 방 변이 바깥 벽(열리지 않은 칸 쪽)에 닿으면 그 변 · 양 모서리를 끄고 바깥 벽만 남긴다. 옆 변은 꺼 둔 늘림 조각 `cap_{변}_{쪽}`을 켜
+        /// 바깥 벽 안쪽 면까지 잇는다 (2026-12-02 사용자). 이름 규칙(side_X · corner_XY · cap_X_Y, 막기도 같은 이름 꼬리)은 OfficeWalls 메뉴가 만든다.
+        /// </summary>
+        void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls)
+        {
+            var cellSize = GameManager.Instance.Database.Site.CellSize;
+            var cell = grid.WorldToCell(module.transform.position);
+            var outer = new HashSet<char>();
+            foreach (var (side, local) in OfficeSides)
+                if (!grid.IsCellOpen(grid.WorldToCell(grid.CellCenter(cell) + module.transform.TransformDirection(local) * cellSize))) outer.Add(side);
+            foreach (Transform child in walls)
+            {
+                var name = child.name;
+                int i;
+                if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0)
+                    child.gameObject.SetActive(!outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]));
+                else if ((i = name.IndexOf("corner_", System.StringComparison.Ordinal)) >= 0)
+                    child.gameObject.SetActive(!outer.Contains(name[i + 7]) && !outer.Contains(name[i + 8]));
+                else if ((i = name.IndexOf("side_", System.StringComparison.Ordinal)) >= 0)
+                    child.gameObject.SetActive(!outer.Contains(name[i + 5]));
             }
         }
 
@@ -168,8 +233,20 @@ namespace APC.Site
         void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true)
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
-            if (!cutout) piece.name = "BackPillar"; // WallCutout은 이름(pillar_)으로 찾는다 — 바꿔서 스캔에서도 빠지게
-            if (prefab == lowWall || prefab == lowPillar) ScaleHeight(piece.transform, lowHeightScale);
+            if (prefab == lowWall || prefab == lowPillar) ScaleAlong(piece.transform, Vector3.up, lowHeightScale);
+            // 기둥 옆면(반 폭 0.6)이 바깥 벽까지 이은 사무실 벽(Wall 두께 0.6) 옆면과 같은 평면 → z-fighting. 가로 · 세로만 조금 키워 뗀다 (2026-12-02 사용자)
+            if (prefab == lowPillar || prefab == highPillar)
+            {
+                ScaleAlong(piece.transform, Vector3.right, PillarGrow);
+                ScaleAlong(piece.transform, Vector3.forward, PillarGrow);
+            }
+            // 창문 몸통 두께 0.6m < 벽(wall_l) 0.7m → 벽 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. 두께를 벽에 맞춘다 (2026-12-02 사용자)
+            if (prefab == windowPrefab)
+            {
+                ScaleAlong(piece.transform, yaw * Vector3.forward, WallDepth / WindowDepth);
+                piece.transform.position += yaw * Vector3.forward * WindowInset; // 몸통 중심을 벽 선에 (안 맞으면 안쪽 이음매에 벽 끝면이 1~2mm 보임)
+            }
+            SinkBelowFloor(piece.transform);
             foreach (var r in piece.GetComponentsInChildren<Renderer>())
             {
                 if (pieceMaterial != null)
@@ -179,14 +256,37 @@ namespace APC.Site
                     r.sharedMaterials = shared;
                 }
                 fades[r] = new Fade { original = r.sharedMaterials };
+                if (!cutout) r.renderingLayerMask |= Visuals.WallCutout.KeepLayerBit; // 스캔도 건너뛰고, 처음부터 컷아웃 셰이더인 M_Wall도 안 뚫림
                 if (cutout) Visuals.WallCutout.Adopt(r); // 바로 컷아웃 재질로 — 해금 프레임 스캔이 벽을 다시 찾지 않게 (2026-11-30)
             }
         }
 
-        /// <summary>월드 위쪽을 가리키는 로컬 축만 늘이거나 줄인다 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
-        static void ScaleHeight(Transform t, float factor)
+        const float WallDepth = 0.7f, WindowDepth = 0.6f; // wall_l · window_outside 메시 두께 (MCP 측정 2026-12-02)
+        const float WindowInset = 0.0018f; // 늘린 창문 몸통 중심이 벽 선보다 안쪽으로 1.8mm 치우침 → 바깥으로 옮기면 몸통 면 ±0.35 = 벽 (MCP 측정 2026-12-02)
+        const float PillarGrow = 1.01f; // 기둥 가로 · 세로 배율 (1.2m → 1.212m)
+        const float FloorTop = -0.04f; // 바닥 타일 윗면 −0.02 (ModuleFloorEditor.ArtY, 2026-12-02) 조금 아래
+
+        /// <summary>
+        /// 벽 · 창문 · 기둥 밑면(y 0)을 바닥 타일 윗면 아래까지 늘인다 (윗면 높이는 그대로).
+        /// 밑면이 바닥보다 0.4m 떠 있어 그 틈으로 건너편 바닥 타일 가장자리가 보였다 — 밤엔 안쪽 빛이 밖으로, 아침 · 파산엔 바깥 빛이 안으로 새는 줄 (2026-12-02 사용자).
+        /// </summary>
+        static void SinkBelowFloor(Transform t)
         {
-            var up = t.InverseTransformDirection(Vector3.up);
+            var renderers = t.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            var height = bounds.max.y - bounds.min.y;
+            if (bounds.min.y <= FloorTop || height <= 0f) return;
+            var add = bounds.min.y - FloorTop;
+            ScaleAlong(t, Vector3.up, (height + add) / height);
+            t.position += Vector3.down * add;
+        }
+
+        /// <summary>월드 축 axis에 가장 가까운 로컬 축만 factor배 (fbx는 x −90°로 들어와 로컬 z가 위).</summary>
+        static void ScaleAlong(Transform t, Vector3 axis, float factor)
+        {
+            var up = t.InverseTransformDirection(axis);
             var scale = t.localScale;
             var ax = Mathf.Abs(up.x);
             var ay = Mathf.Abs(up.y);
@@ -237,6 +337,11 @@ namespace APC.Site
                     continue;
                 }
                 var hidden = on && fade.hidden;
+                if (fade.whole)
+                {
+                    r.forceRenderingOff = hidden;
+                    continue;
+                }
                 var goal = hidden ? config.FadedAlpha : 1f;
                 if (Mathf.Approximately(fade.alpha, goal) && fade.swapped == hidden) continue;
 
@@ -260,8 +365,16 @@ namespace APC.Site
                 bounds.Expand(margin);
                 var hide = false;
                 for (var i = 0; i < heights.Length && !hide; i++) hide = Blocks(bounds, from, player.position + Vector3.up * heights[i], config.IgnoreNear);
+                // 통째로 숨기는 벽: 플레이어보다 북 · 서쪽(중심 x 작음 · z 큼)이면 안 가림 (2026-12-02 사용자)
+                if (pair.Value.whole) hide &= r.bounds.center.x >= player.position.x && r.bounds.center.z <= player.position.z;
                 pair.Value.hidden = hide;
             }
+            // 사무실 방 벽은 하나로: 한 조각이라도 가리면 그 방 벽 전부 숨김 (방 안에서 조각마다 따로 사라지던 것, 2026-12-02 사용자)
+            hiddenRooms.Clear();
+            foreach (var fade in fades.Values)
+                if (fade.whole && fade.hidden && fade.room != null) hiddenRooms.Add(fade.room);
+            foreach (var fade in fades.Values)
+                if (fade.whole) fade.hidden = fade.room != null && hiddenRooms.Contains(fade.room);
         }
 
         void Apply(Renderer r, Fade fade, Data.WallFadeConfig config)

@@ -95,12 +95,24 @@ namespace APC.Logistics
                 yield return arrive
                     .Append(t.DOLocalMove(parkPoint.localPosition, config.TruckReverseDuration).SetEase(Ease.OutCubic))
                     .WaitForCompletion();
+                // 주차 → 뒷문이 다 열린 뒤에 쏟기 시작 (M36-2, 사용자 2026-12-02)
+                truck.TryGetComponent<TruckRig>(out var rig);
+                if (rig != null)
+                {
+                    rig.SetDoorsOpen(true);
+                    yield return new WaitUntil(() => rig.DoorsOpen);
+                }
                 DockedTruck = truck;
 
                 // 황금 트럭이면 TruckPickupZone이 금을 존 바닥에 쏟는다 (GDD 6.4)
                 yield return new WaitUntil(() => !truck.HasCargo);
                 if (truck.Golden) yield return new WaitForSeconds(GameManager.Instance.Database.GoldenTruck.LeaveDelay);
                 DockedTruck = null;
+                if (rig != null) // 다 쏟으면 문을 닫고 나서 출발
+                {
+                    rig.SetDoorsOpen(false);
+                    yield return new WaitUntil(() => rig.DoorsClosed);
+                }
 
                 // 앞으로 나가 칸 앞 도로에서 왼쪽으로 꺾어 도로를 따라 떠난다 (대기 줄은 도로 너머라 안 부딪침)
                 var road = spawnPoint.localPosition + Outward * roadOffset;

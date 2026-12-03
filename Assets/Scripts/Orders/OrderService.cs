@@ -10,7 +10,7 @@ namespace APC.Orders
 {
     /// <summary>
     /// 상차 트럭 주문 (GDD 8.1~8.4, 변경사항 2). 주문서 큐 · 생성 간격은 없다: **상차 칸이 비면** 그 칸이 `CreateForTruck`으로 새 주문을 바로 만든다.
-    /// 주문 = 색(회사)별 필요 개수, 합계 3~6 · 색 최대 2. **선반에 주문 수량만큼 있을 때만** 주문(= 트럭)이 생긴다 (2026-11-19).
+    /// 주문 = 색(회사)별 필요 개수, 합계 3~6 · 색 최대 2. 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
     /// 다 실으면 Complete로 보상을 받는다. 씬에 하나 둔다 (Site/Logistics).
     /// </summary>
     public sealed class OrderService : MonoBehaviour
@@ -63,7 +63,7 @@ namespace APC.Orders
             if (pendingQuantity <= 0) pendingQuantity = GameManager.Instance.Database.Orders.RollQuantity();
             var sum = 0;
             var contracted = contracts.Contracted;
-            for (var i = 0; i < contracted.Count; i++) sum += Mathf.Max(0, ShelfFree(contracted[i].Items[0]));
+            for (var i = 0; i < contracted.Count; i++) sum += Mathf.Max(0, Free(contracted[i].Items[0], pendingQuantity));
             return firstOrderMade ? sum >= pendingQuantity : sum > 0;
         }
 
@@ -88,7 +88,7 @@ namespace APC.Orders
             for (var i = 0; i < contracted.Count; i++) // foreach는 IReadOnlyList 열거자 박싱 (매 프레임 호출)
             {
                 var company = contracted[i];
-                var n = ShelfFree(company.Items[0]);
+                var n = Free(company.Items[0], total);
                 if (n <= 0) continue;
                 candidates.Add(company);
                 free[company] = n;
@@ -188,6 +188,12 @@ namespace APC.Orders
             reserved.TryGetValue(item, out var current);
             reserved[item] = Mathf.Max(0, current - count);
         }
+
+        /// <summary>
+        /// 새 주문에 그 색을 몇 개까지 넣을 수 있나. 튜토리얼 첫 주문만 선반 여유까지, 그 밖에는 **선반 재고와 상관없이** 선반이 있는 색이면 주문 수량 전부 (2026-12-02 —
+        /// 선반에 있을 때만 트럭이 와서 시스템이 답을 아는 것처럼 보였다).
+        /// </summary>
+        int Free(ItemDefinition item, int total) => !firstOrderMade && Economy.PartService.TutorialPhase ? ShelfFree(item) : Warehouse.Instance.HasShelf(item) ? total : 0;
 
         /// <summary>
         /// 새 주문에 쓸 수 있는 선반 여유 = 선반(랙 포함)에 있는 수 + 이미 꺼내 상차하러 가는 수 − 출발 안 한 주문들의 남은 수량.

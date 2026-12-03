@@ -8,6 +8,7 @@
 
 #define WALL_CUTOUT_MAX 8 // WallCutout.cs MaxTargets와 같아야 한다
 #define WALL_CUTOUT_WHOLE_BIT (1u << 7) // WallCutout.cs WholeLayerBit와 같아야 한다 — 기둥: 물체 피벗 하나로 앞뒤를 정함
+#define WALL_CUTOUT_KEEP_BIT (1u << 6)  // WallCutout.cs KeepLayerBit와 같아야 한다 — 이 물체는 뚫지 않음 (북쪽 벽, 2026-12-02)
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
@@ -17,6 +18,7 @@ void WallCutoutClip(float4 positionCS)
 {
     int count = (int)_WallCutoutCount;
     if (count <= 0) return;
+    if ((asuint(unity_RenderingLayer.x) & WALL_CUTOUT_KEEP_BIT) != 0) return;
 
     float2 uv = GetNormalizedScreenSpaceUV(positionCS);
     float3 positionWS = ComputeWorldSpacePosition(uv, positionCS.z, UNITY_MATRIX_I_VP);
@@ -35,6 +37,9 @@ void WallCutoutClip(float4 positionCS)
         // 직교 카메라는 카메라 앞 방향, 원근은 카메라 → 대상 방향을 원기둥 축으로 쓴다
         float3 axis = ortho ? -UNITY_MATRIX_V[2].xyz : normalize(center.xyz - _WorldSpaceCameraPos);
         float3 offset = positionWS - center.xyz;
+        // 대상보다 x가 작거나 z가 큰 곳 = 북 · 서쪽 → 대상을 안 가리므로 안 뚫음. 기둥은 피벗으로 (2026-12-02 사용자)
+        float2 side = whole ? pivot - center.xz : offset.xz;
+        if (side.x < 0 || side.y > 0) continue;
         float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.

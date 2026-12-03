@@ -20,6 +20,8 @@ namespace APC.UI
         [SerializeField] TMP_Text label;
         [SerializeField] string followLabel = "카메라";
         [SerializeField] string freeLabel = "내 캐릭터로";
+        [SerializeField, Tooltip("추적 모드 아이콘 (카메라) — 자식, 크기 · 위치는 씬에서")] GameObject followIcon;
+        [SerializeField, Tooltip("자유 모드 '내 캐릭터로' 아이콘 (사람) — 자식, 크기 · 위치는 씬에서")] GameObject freeIcon;
 
         void Start()
         {
@@ -31,6 +33,8 @@ namespace APC.UI
                     var free = mode == CameraMode.Free;
                     joystick.InputEnabled = !free;
                     if (label != null) label.text = free ? freeLabel : followLabel;
+                    if (followIcon != null) followIcon.SetActive(!free);
+                    if (freeIcon != null) freeIcon.SetActive(free);
                 })
                 .AddTo(this);
 

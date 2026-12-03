@@ -55,6 +55,7 @@ GameObject:
   - component: {fileID: 8457024902029214977}
   - component: {fileID: 4384133195613808547}
   - component: {fileID: 1852831094558118734}
+  - component: {fileID: 7164722737049346431}
   m_Layer: 0
   m_Name: ScanTable
   m_TagString: Untagged
@@ -115,6 +116,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: ScanTable
+--- !u!114 &7164722737049346431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3213553751522689369}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
+  renderers:
+  - {fileID: 3041844663067019497}
+  uvStreams:
+  - {fileID: -2457368202320547520, guid: b122115e659119a4e94c5175b99a5d9c, type: 2}
+  - {fileID: 9008981875400749809, guid: b122115e659119a4e94c5175b99a5d9c, type: 2}
+  - {fileID: -3089418120009670836, guid: b122115e659119a4e94c5175b99a5d9c, type: 2}
+  - {fileID: -1396430865477001529, guid: b122115e659119a4e94c5175b99a5d9c, type: 2}
 --- !u!1 &3739698234749139421
 GameObject:
   m_ObjectHideFlags: 0
@@ -325,7 +345,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -5361539746963470247, guid: 27d82efa9c8c056498d77d4332e16d79, type: 3}
+  - {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
