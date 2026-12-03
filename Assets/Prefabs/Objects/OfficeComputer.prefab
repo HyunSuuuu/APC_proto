@@ -319,7 +319,7 @@ MonoBehaviour:
   activeColor: {r: 1, g: 0.85, b: 0.3, a: 1}
   duration: 1
   room: 1
-  unlockLevel: 3
+  unlockLevel: 1
 --- !u!1001 &328628726396673799
 PrefabInstance:
   m_ObjectHideFlags: 0
