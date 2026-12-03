@@ -100,21 +100,19 @@ namespace APC.Staff
             if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
         }
 
-        /// <summary>파트가 바뀌면: 그 파트 근무가 아닌 알바는 퇴근, 근무인 알바는 출근 (M26-2). 파트 0(사무실 전)은 모두 근무.</summary>
+        /// <summary>파트가 바뀌면: 알바마다 그 파트 직무로 바꿔 출근, 그 파트 직무가 없으면 퇴근 (M37 — 옛 M26-2 근무 파트 비트). 파트 0(사무실 전)은 첫 직무로 모두 근무.</summary>
         void ApplyDuty(int part)
         {
-            foreach (var worker in workers) SetDuty(worker, worker.WorksPart(part));
+            foreach (var worker in workers) ApplyPart(worker, part);
             workersChanged.OnNext(Unit.Default); // 명부 '퇴근' 표시
         }
 
-        /// <summary>근무 파트 토글 (명부 카드, M26-2). 지금 파트를 바꾸면 바로 출근 · 퇴근.</summary>
+        /// <summary>근무 파트 켜기 · 끄기 (디버그 [최종 형태]): 켜면 그 파트 직무 = 지금 직무, 끄면 그 파트 직무 없음.</summary>
         public void SetShift(StaffWorker worker, int part, bool on)
         {
-            if (worker == null || part < 1 || part > PartService.PartsPerDay) return;
-            var bit = 1 << (part - 1);
-            worker.Shifts = on ? worker.Shifts | bit : worker.Shifts & ~bit;
-            if (PartService.Instance != null) SetDuty(worker, worker.WorksPart(PartService.Instance.Part.CurrentValue));
-            workersChanged.OnNext(Unit.Default);
+            if (worker == null) return;
+            var role = worker.Role != StaffRole.Idle ? worker.Role : worker.GetRoleForPart(0);
+            AssignRole(worker, part, on ? role : null);
         }
 
         void SetDuty(StaffWorker worker, bool onDuty)
@@ -222,22 +220,27 @@ namespace APC.Staff
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetAssigned() => Assigned = 0;
 
+        static int CurrentPart => PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
+
         /// <summary>
-        /// 명부(대기실 · 직무 칸)에서 직무를 바꾼다 (M35-1, 옛 끌어서 배치 M24-5 대신). 잠긴 직무 · 빈 지게차 없음이면 false.
-        /// 대기(Idle)로 돌리면 하던 일을 끝내고 인사실 근처로 간다.
+        /// 지금 파트의 직무를 바꾼다 (끌어서 배치 StaffDragger · 튜토리얼). 사무실 전(파트 0)이면 세 파트 모두.
+        /// 대기(Idle) = 보관함(모든 파트에서 뺌). 잠긴 직무 · 빈 지게차 없음이면 false.
         /// </summary>
         public bool Assign(StaffWorker worker, StaffRole role)
         {
-            if (worker == null || !workers.Contains(worker) || worker.Role == role) return false;
-            if (!IsRoleOpen(role) || (role == StaffRole.Forklift && !HasFreeForklift)) return false;
-            worker.Assign(role);
-            if (role != StaffRole.Idle) Assigned++;
-            workersChanged.OnNext(Unit.Default);
-            return true;
+            if (role == StaffRole.Idle) return MoveToReserve(worker);
+            var part = CurrentPart;
+            if (part >= 1) return AssignRole(worker, part, role);
+            var ok = false;
+            for (var p = 1; p <= PartService.PartsPerDay; p++) ok |= AssignRole(worker, p, role);
+            return ok;
         }
 
-        /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>
-        public bool HasFreeForklift => SiteExpansion.Instance == null || CountRole(StaffRole.Forklift) < SiteExpansion.Instance.Forklifts;
+        /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지금 파트 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>
+        public bool HasFreeForklift => HasFreeForkliftForPart(CurrentPart);
+
+        /// <summary>그 파트에 빈 지게차가 있는가 (지게차는 파트마다 다른 알바가 탈 수 있다, M37).</summary>
+        public bool HasFreeForkliftForPart(int part) => SiteExpansion.Instance == null || CountRoleForPart(StaffRole.Forklift, part) < SiteExpansion.Instance.Forklifts;
 
         public int CountRole(StaffRole role)
         {
@@ -249,27 +252,73 @@ namespace APC.Staff
             return n;
         }
 
-        // ── 명부 UI(파트 탭 · 직무 탭 · 보관함, 2026-12-02 UI 개편)용. 직무는 하루 하나 + 근무 파트(Shifts), 보관함 = 대기실(Idle) ──
+        // ── 파트별 직무 (M37, 사용자 2026-12-03): 알바마다 오전 · 오후 · 새벽 직무 칸. 명부 파트 탭 · 끌어서 배치가 그 칸을 바꾼다 ──
 
-        /// <summary>명부 파트 탭에서 직무 칸에 놓았다: 직무를 바꾸고 그 파트 근무를 켠다. role null = 보관함(대기실).</summary>
+        /// <summary>그 파트(1~3)의 직무를 바꾼다. role null = 그 파트엔 일 안 함. 지금 파트면 바로 출근 · 퇴근 · 직무 변경.</summary>
         public bool AssignRole(StaffWorker worker, int part, StaffRole? role)
         {
-            if (role == null) return MoveToReserve(worker);
-            if (worker == null || (worker.Role != role.Value && !Assign(worker, role.Value))) return false;
-            if (part >= 1 && part <= PartService.PartsPerDay && !worker.WorksPart(part)) SetShift(worker, part, true);
-            else workersChanged.OnNext(Unit.Default);
+            if (worker == null || worker.Fired || !workers.Contains(worker) || part < 1 || part > PartService.PartsPerDay) return false;
+            if (role == StaffRole.Idle) role = null;
+            if (role != null)
+            {
+                if (!IsRoleOpen(role.Value)) return false;
+                if (role == StaffRole.Forklift && worker.GetRoleForPart(part) != StaffRole.Forklift && !HasFreeForkliftForPart(part)) return false;
+                Assigned++;
+            }
+            worker.SetRoleForPart(part, role);
+            ApplyPart(worker, CurrentPart);
+            workersChanged.OnNext(Unit.Default);
             return true;
         }
 
-        /// <summary>보관함(대기실)으로 돌린다 = 대기(Idle) 직무.</summary>
-        public bool MoveToReserve(StaffWorker worker) => Assign(worker, StaffRole.Idle);
+        /// <summary>보관함(대기실)으로 돌린다 = 모든 파트에서 뺌 → 인사실 근처에서 대기.</summary>
+        public bool MoveToReserve(StaffWorker worker)
+        {
+            if (worker == null || worker.Fired || !workers.Contains(worker) || worker.InReserve) return false;
+            for (var p = 1; p <= PartService.PartsPerDay; p++) worker.SetRoleForPart(p, null);
+            ApplyPart(worker, CurrentPart);
+            workersChanged.OnNext(Unit.Default);
+            return true;
+        }
 
-        public bool IsInReserve(StaffWorker worker) => worker != null && !worker.Fired && worker.Role == StaffRole.Idle;
+        /// <summary>
+        /// 그 파트에 맞춰 알바를 둔다: 보관함 = 대기(Idle) 출근(인사실 근처), 그 파트 직무가 있으면 그 직무로 출근, 없으면 퇴근.
+        /// </summary>
+        internal void ApplyPart(StaffWorker worker, int part)
+        {
+            if (worker == null || worker.Fired) return;
+            var role = worker.InReserve ? StaffRole.Idle : worker.GetRoleForPart(part);
+            if (role == null)
+            {
+                SetDuty(worker, false);
+                return;
+            }
+            if (worker.Role != role.Value) worker.Assign(role.Value);
+            SetDuty(worker, true);
+        }
 
-        public int CountReserve() => CountRole(StaffRole.Idle);
+        public bool IsInReserve(StaffWorker worker) => worker != null && !worker.Fired && worker.InReserve;
 
-        /// <summary>보관함은 파트 구분 없음.</summary>
-        public int CountReserveForPart(int part) => CountReserve();
+        public int CountReserve()
+        {
+            var n = 0;
+            foreach (var worker in workers)
+            {
+                if (worker.InReserve) n++;
+            }
+            return n;
+        }
+
+        /// <summary>그 파트에 직무가 없는 알바 수 (옛 명부 칸 배치용).</summary>
+        public int CountReserveForPart(int part)
+        {
+            var n = 0;
+            foreach (var worker in workers)
+            {
+                if (worker.GetRoleForPart(part) == null) n++;
+            }
+            return n;
+        }
 
         public int CountRoleForPart(StaffRole role, int part)
         {
@@ -314,7 +363,11 @@ namespace APC.Staff
             worker.Setup(role, stats, costume);
             worker.PartShare = CurrentPartShare();
             var parts = PartService.Instance;
-            if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial) worker.Shifts = 1 << (parts.Part.CurrentValue - 1); // 고용한 파트만 근무 (M26-2, 명부에서 더 켬)
+            if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial) // 고용한 파트만 그 직무 (M26-2 → M37 파트별 직무). 대기(Idle)면 원래 보관함
+            {
+                for (var p = 1; p <= PartService.PartsPerDay; p++)
+                    if (p != parts.Part.CurrentValue) worker.SetRoleForPart(p, null);
+            }
             workers.Add(worker);
             FacilityPop.Play(worker.transform);
             workersChanged.OnNext(Unit.Default);
