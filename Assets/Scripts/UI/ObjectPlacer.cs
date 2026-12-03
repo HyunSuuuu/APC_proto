@@ -165,6 +165,7 @@ namespace APC.UI
             for (var i = 0; i < hideWhileActive.Length; i++) hideWhileActive[i].SetActive(hiddenWasActive[i]);
             rig.EndTopDown();
             GameManager.Instance.ClosePopup();
+            ScheduleWallPush(); // 벽에 박히게 놓은 것은 배치 화면을 나간 뒤 안쪽 격자로 (ObjectPlacer.Walls)
         }
 
         /// <summary>[구역 배치] — 칸 지도(구역 배치) 팝업으로.</summary>
