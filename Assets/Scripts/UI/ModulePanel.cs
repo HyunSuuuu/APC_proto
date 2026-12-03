@@ -551,8 +551,9 @@ namespace APC.UI
         }
 
         /// <summary>
-        /// [회전]: 고른 모듈을 90°만 돌린다 — 시계 방향 우선. 하차 · 상차 모듈은 트럭 쪽이 바깥이어야 해서,
-        /// 시계 방향이 안 되면 반시계 방향 90°, 둘 다 안 되면 흔들림 + 사유 (180°는 돌리지 않음, 2026-12-02).
+        /// [회전]: 고른 모듈을 돌린다 — 시계 90° 우선. 하차 · 상차 모듈은 트럭 쪽이 바깥, 사무실은 문 앞이 열려 있어야 해서,
+        /// 시계 90°가 안 되면 시계 180°, 둘 다 안 되면 반시계 90°, 셋 다 안 되면 흔들림 + 사유 (2026-12-03 사용자 — 옛 90°만은
+        /// 시계 · 반시계 90°만 오가 반대편(180°)에 되는 방향이 있어도 못 놓았다).
         /// </summary>
         void Rotate()
         {
@@ -564,7 +565,7 @@ namespace APC.UI
                 {
                     placing[cell] = (pending.id, next);
                     Render();
-                    SpinCell(cell, clockwise);
+                    SpinCell(cell, clockwise, TurnQuarters(pending.yaw, next));
                     return;
                 }
                 Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
@@ -572,30 +573,34 @@ namespace APC.UI
             }
             if (!SelectedMovable) return;
             var module = staged[cell];
-            if (TryQuarterTurn(cell, stagedYaw[module], module, out var nextYaw, out var cw))
+            var yawBefore = stagedYaw[module];
+            if (TryQuarterTurn(cell, yawBefore, module, out var nextYaw, out var cw))
             {
                 stagedYaw[module] = nextYaw;
                 Render();
                 WarnBelts();
-                SpinCell(cell, cw);
+                SpinCell(cell, cw, TurnQuarters(yawBefore, nextYaw));
                 return;
             }
             Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
         }
 
-        /// <summary>90° 회전 방향 고르기: 시계(+90) → 반시계(+270). 하차 · 상차는 트럭 쪽이 바깥, 사무실은 문 앞이 열린 방향만 (Fits).</summary>
+        /// <summary>회전 방향 고르기: 시계 90°(+90) → 시계 180°(+180) → 반시계 90°(+270). 하차 · 상차는 트럭 쪽이 바깥, 사무실은 문 앞이 열린 방향만 (Fits).</summary>
         bool TryQuarterTurn(Vector2Int cell, int yaw, SiteModule module, out int next, out bool clockwise)
         {
-            foreach (var step in new[] { 1, 3 })
+            foreach (var step in new[] { 1, 2, 3 })
             {
                 next = (yaw + step * 90) % 360;
-                clockwise = step == 1;
+                clockwise = step != 3;
                 if (Fits(module, cell, next)) return true;
             }
             next = yaw;
             clockwise = true;
             return false;
         }
+
+        /// <summary>돌린 칸 연출 횟수: 180°면 2(90°씩 두 번), 시계 · 반시계 90°면 1.</summary>
+        static int TurnQuarters(int from, int to) => ((to - from) % 360 + 360) % 360 == 180 ? 2 : 1;
 
         /// <summary>[보관함]: 배치 예정 칸은 즉시 보관함으로, 이미 지어진 구매 구역은 회수 예약 후 그리드에서 빈 칸으로 표시.</summary>
         void ReturnToInventory()
@@ -810,7 +815,7 @@ namespace APC.UI
         /// [회전] 연출 (2026-12-02, DOTween 무료 기능만): 칸을 이전 방향(±90°)에서 시작해
         /// 반대로 살짝 젖힘(Anticipate) → 90° 회전(지나침) → 튕김(Bounce) → 정지. 0.5초. 글자는 돌지 않게 반대로 돌려 둔다.
         /// </summary>
-        void SpinCell(Vector2Int cell, bool clockwise)
+        void SpinCell(Vector2Int cell, bool clockwise, int quarters = 1)
         {
             var rect = cells[cell].Rect;
             var texts = rect.GetComponentsInChildren<TMP_Text>(true);
@@ -820,11 +825,15 @@ namespace APC.UI
             var showDot = changedDot != null && changedDot.gameObject.activeSelf;
             if (showDot) changedDot.gameObject.SetActive(false);
             var s = clockwise ? 1f : -1f; // UI z+ = 반시계 → 시계 회전이면 이전 방향은 +90
-            rect.localEulerAngles = new Vector3(0f, 0f, 90f * s);
+            var start = 90f * Mathf.Clamp(quarters, 1, 2);
+            rect.localEulerAngles = new Vector3(0f, 0f, start * s);
             KeepTextsUpright(rect, texts);
-            DOTween.Sequence()
-                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, 102f * s), 0.10f).SetEase(Ease.OutSine)) // Anticipate
-                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, -10f * s), 0.24f).SetEase(Ease.InOutQuad)) // 회전 (0을 지나침) — 112°라 최단 경로 = 맞는 방향
+            var spin = DOTween.Sequence()
+                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, (start + 12f) * s), 0.10f).SetEase(Ease.OutSine)); // Anticipate
+            // 180°는 90°씩 두 번 — 한 번에 180°면 최단 경로가 정해지지 않아 반대로 돌 수 있다 (2026-12-03)
+            if (start > 90f) spin.Append(rect.DOLocalRotate(new Vector3(0f, 0f, 90f * s), 0.16f).SetEase(Ease.InQuad));
+            spin
+                .Append(rect.DOLocalRotate(new Vector3(0f, 0f, -10f * s), start > 90f ? 0.18f : 0.24f).SetEase(start > 90f ? Ease.OutQuad : Ease.InOutQuad)) // 회전 (0을 지나침) — 100°↑라 최단 경로 = 맞는 방향
                 .Append(rect.DOLocalRotate(new Vector3(0f, 0f, 4f * s), 0.08f).SetEase(Ease.OutSine)) // Bounce
                 .Append(rect.DOLocalRotate(Vector3.zero, 0.08f).SetEase(Ease.OutSine)) // 정지
                 .OnUpdate(() => KeepTextsUpright(rect, texts))

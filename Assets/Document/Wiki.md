@@ -2411,7 +2411,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - 하차장(`InboundBay`가 있는 모듈, prefab Kind는 Fixed 그대로)도 끌 수 있다. 트럭 쪽(로컬 −x: yaw 0 서 · 90 북 · 180 동 · 270 남) 이웃 칸이 `siteCells`(잠긴 칸 포함 부지) 밖이어야 하고, 지금 방향이 안 되면 시계 방향으로 되는 첫 방향으로 자동 회전 `임시`, 아무 방향도 안 되면 실패. 맞바꾸는 상대가 하차장이어도 같은 검사.
 
-  - `Select(cell)`(ModuleCell 누르기) = 빈 공간이 아닌 옮길 수 있는 칸을 고름(`selectedScale` 1.08). `Rotate`([회전]) = 시계 방향 90°, 하차장은 바깥이 되는 다음 방향만 — 없으면 흔들림 + `트럭이 들어올 바깥 변이 하나뿐이에요`. `rotateButton`이 비면 [되돌리기]를 복사해 왼쪽에 만든다 (shortcut). 스캔 모듈(`Module_Scan`, 2026-11-26부터 Kind Movable) = `scanColor`. 하차장 칸 = 이름 + 색 `inboundColor` + 주차장 쪽 변 바깥에 붉은 바(`ModuleCell.ShowTruckSide`, `truckBarColor` · `truckBarThickness` 14px). 사유 글자(`Reason`)는 미니맵 위 (0, 372) · 폭 1100 · 줄바꿈 없음 (2026-11-26, [회전]과 겹침 · 두 줄 방지).
+  - `Select(cell)`(ModuleCell 누르기) = 빈 공간이 아닌 옮길 수 있는 칸을 고름(`selectedScale` 1.08). `Rotate`([회전]) = 시계 90° → 안 되면 시계 180° → 둘 다 안 되면 반시계 90°(`TryQuarterTurn`, 2026-12-03 — 옛 시계 · 반시계 90°만은 반대편 방향만 될 때 못 돌렸다), 하차 · 상차는 트럭 쪽이 바깥, 사무실 방은 문 앞이 열린 방향만(`Fits`) — 없으면 흔들림 + 사유. 180°는 칸 연출이 90°씩 두 번(`SpinCell` quarters). `rotateButton`이 비면 [되돌리기]를 복사해 왼쪽에 만든다 (shortcut). 스캔 모듈(`Module_Scan`, 2026-11-26부터 Kind Movable) = `scanColor`. 하차장 칸 = 이름 + 색 `inboundColor` + 주차장 쪽 변 바깥에 붉은 바(`ModuleCell.ShowTruckSide`, `truckBarColor` · `truckBarThickness` 14px). 사유 글자(`Reason`)는 미니맵 위 (0, 372) · 폭 1100 · 줄바꿈 없음 (2026-11-26, [회전]과 겹침 · 두 줄 방지).
 
   - 옮기거나 **돌린** 모듈에 걸친 벨트도 안내 · 철거 · 전액 환불 (`BeltsOnMoved`).
 
