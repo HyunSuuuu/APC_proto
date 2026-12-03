@@ -1884,6 +1884,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteBackground
 
 - **M28-1 (2026-11-29)**: 장 확장이 있으면 `Rebuild()`(시작 · 장 확장 · 구역 이동 `OnMoved`) — 지금 장 크기 둘레 `ringDepth` 3칸: 하차 · 상차 구역이 바깥을 보는 칸 = `parking`(같은 회전), 위 · 아래 두 번째 줄 = `road`(`roadTopYaw` 270 · `roadBottomYaw` 90), 나머지 = `grass`. 장이 없으면 옛 `SiteLayout.Background` 표.
+- **디바운스 (2026-12-03)**: `OnUnlocked` · `OnMoved` · `SiteExpansion.Expand`는 `RequestRebuild()`(dirty)만 하고 `LateUpdate`에서 프레임당 한 번 `Rebuild()`. `Start`의 첫 배치는 즉시. `[DefaultExecutionOrder(-10)]` — 같은 프레임 `WallCutout.LateUpdate` 스캔보다 먼저 깔아야 새 `tree_*` · `street_lamp`가 컷아웃 재질로 바뀐다. 세이브 불러오기(5장 · 알바 112명, PC 에디터): 불러오기 프레임 11.1초 → 1.8초, 메시 메모리 최고 1,476MB → 192MB (한 프레임에 약 40번 다시 깔던 것).
 
 [Site/SiteBackground.cs](../Scripts/Site/SiteBackground.cs)
 
@@ -1923,7 +1924,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 장 확장 (M28-1, 2026-11-29, 기획 발표 PPT 지역 1). SiteGrid 오브젝트에 붙는다. `SiteLayout.Stages`(1장 3×3 → 4×3 → 4×4 → 5×4 → 5×5, 장마다 누적 금액 · 확장 비용 `임시`).
 
-- **동작**: 사무실 저금통(`PiggyBankView`) 옆(`padOffset`)에 장 확장 발판(`ExpansionPad`, 배치 id 없음) — 돈은 나눠 · 미리 넣을 수 있고, 누적 번 돈(`LevelProgress.TotalXp`) ≥ `earnedRequired`가 될 때까지 99%에서 기다림(`FinishGate`), 이름에 `누적 ₩a / ₩b`. 다 되면 `Expand()`: 장 +1 → 그 장의 빈 공간 칸(배치 `stage`) `Unlock` → 넓어진 쪽 옛 가장자리에서 바깥을 보던 하차 · 상차 구역(회전 180 동 · 270 남)을 새 가장자리 빈 칸과 맞바꿈(`ApplyArrangement`) → `SiteBackground.Rebuild` → 다음 발판. `Stage`(R3) · `IsMaxStage` · `NextStage` · `Pad` · `EarnedReady`. 디버그 CHEAT `Expand → stage N`.
+- **동작**: 사무실 저금통(`PiggyBankView`) 옆(`padOffset`)에 장 확장 발판(`ExpansionPad`, 배치 id 없음) — 돈은 나눠 · 미리 넣을 수 있고, 누적 번 돈(`LevelProgress.TotalXp`) ≥ `earnedRequired`가 될 때까지 99%에서 기다림(`FinishGate`), 이름에 `누적 ₩a / ₩b`. 다 되면 `Expand()`: 장 +1 → 그 장의 빈 공간 칸(배치 `stage`) `Unlock` → 넓어진 쪽 옛 가장자리에서 바깥을 보던 하차 · 상차 구역(회전 180 동 · 270 남)을 새 가장자리 빈 칸과 맞바꿈(`ApplyArrangement`) → `SiteBackground.RequestRebuild`(프레임 끝 한 번) → 다음 발판. `Stage`(R3) · `IsMaxStage` · `NextStage` · `Pad` · `EarnedReady`. 디버그 CHEAT `Expand → stage N`.
 
 
 
