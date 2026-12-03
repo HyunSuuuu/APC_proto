@@ -56,6 +56,7 @@ namespace APC.Visuals
                 grid.OnMoved.Subscribe(_ => Schedule()).AddTo(this);
             }
             if (GameManager.Instance != null) GameManager.Instance.Level.Level.Subscribe(_ => Schedule()).AddTo(this);
+            Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => Schedule()).AddTo(this); // 시점 회전 = 빛 방향이 바뀜 (M38-1)
             Schedule();
         }
 

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using APC.Core;
 using APC.Data;
+using DG.Tweening;
 using R3;
 using TMPro;
 using UnityEngine;
@@ -65,7 +66,36 @@ namespace APC.Logistics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
-        void Awake() => pile = new CargoPile(pileRoot, layout.GetLocalPosition);
+        const float LargePalletScale = 0.5f; // 팔레트 위 보라(D) 상자 = 원래의 절반 (M38-2, GDD 5.1) `임시`
+
+        void Awake() => pile = new CargoPile(pileRoot, SlotPosition);
+
+        // 보라(D) 상자는 가운데 한 줄로 위로 쌓는다 (M38-2). 일반 상자는 격자. shortcut: 같은 팔레트에 섞이면 겹침 — 지금 D는 보라 분류대에만 쌓임
+        Vector3 SlotPosition(int index)
+        {
+            var items = pile.Items;
+            if (index >= items.Count || !Warehouse.IsLarge(items[index].Item)) return layout.GetLocalPosition(index);
+            var y = 0f;
+            for (var i = 0; i < index; i++)
+                if (Warehouse.IsLarge(items[i].Item)) y += items[i].HeightScale * GameManager.Instance.Database.Carry.BoxHeight * LargePalletScale;
+            return new Vector3(0f, y, 0f);
+        }
+
+        /// <summary>더미에 얹고, 보라(D) 상자는 절반 크기로 (M38-2).</summary>
+        void Put(Cargo cargo)
+        {
+            pile.Add(cargo);
+            if (Warehouse.IsLarge(cargo.Item)) cargo.transform.DOScale(LargePalletScale, GameManager.Instance.Database.Carry.FlyDuration);
+            count.Value = pile.Count;
+        }
+
+        /// <summary>더미에서 빼고 원래 크기로 (M38-2).</summary>
+        Cargo Take(int index)
+        {
+            var cargo = pile.RemoveAt(index);
+            cargo.transform.localScale = Vector3.one;
+            return cargo;
+        }
 
         // 쌓이는 자리 (첫 두 층, 실행 중엔 용량만큼)
         void OnDrawGizmos()
@@ -151,7 +181,7 @@ namespace APC.Logistics
                 var wanted = end.Wants(candidate);
                 candidate.Origin = before;
                 if (!wanted) continue;
-                var cargo = pile.RemoveAt(i);
+                var cargo = Take(i);
                 cargo.Origin = OriginOnTake(cargo);
                 count.Value = pile.Count;
                 return cargo;
@@ -177,12 +207,10 @@ namespace APC.Logistics
             // 스캔 작업대에 색이 정해진 상자가 오면(스캔 완료 · 벨트 스캔 구역) 그 색 분류대로 (M24-2). 분류대가 없으면 작업대에 남김
             if (kind == StorageKind.Scan && !cargo.Unsorted && cargo.State == CargoState.Normal && SortedNear(cargo.Item) is { } sorted)
             {
-                sorted.pile.Add(cargo);
-                sorted.count.Value = sorted.pile.Count;
+                sorted.Put(cargo);
                 return;
             }
-            pile.Add(cargo);
-            count.Value = pile.Count;
+            Put(cargo);
         }
 
         /// <summary>
@@ -195,7 +223,7 @@ namespace APC.Logistics
             var i = FindForShelves(who, at);
             if (i < 0) return null;
 
-            var cargo = pile.RemoveAt(i);
+            var cargo = Take(i);
             cargo.Origin = OriginOnTake(cargo);
             cargo.TakenFrom = this;
             count.Value = pile.Count;
@@ -430,8 +458,7 @@ namespace APC.Logistics
                 var cargo = pile.Items[i];
                 if (cargo.Unsorted || cargo.State != CargoState.Normal || SortedNear(cargo.Item) is not { } sorted) continue;
                 pile.RemoveAt(i);
-                sorted.pile.Add(cargo);
-                sorted.count.Value = sorted.pile.Count;
+                sorted.Put(cargo);
             }
             count.Value = pile.Count;
         }

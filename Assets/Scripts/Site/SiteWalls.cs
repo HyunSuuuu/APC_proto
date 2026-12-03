@@ -68,6 +68,26 @@ namespace APC.Site
             Build();
             grid.OnUnlocked.Subscribe(_ => Build()).AddTo(this);
             grid.OnMoved.Subscribe(_ => Build()).AddTo(this); // 하차 모듈 이동 · 회전 → 트럭 쪽 벽 틈이 바뀜 (M20-3)
+            Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => Build()).AddTo(this); // 시점 회전 → 화면 아래 두 변이 낮은 벽 (M38-1)
+        }
+
+        /// <summary>
+        /// 그 변이 처음 시점(회전 0)으로 치면 어느 쪽인가 (M38-1). 카메라를 돌린 만큼 바깥 방향을 되돌려 가장 가까운 칸 방향을 고른다 —
+        /// 이 값으로 앞(낮은 벽) · 뒤(컷아웃 제외)를 정하면 늘 화면 아래 두 변이 낮은 벽이다.
+        /// </summary>
+        static Vector2Int ViewDir(SiteGrid grid, Vector2Int d)
+        {
+            var back = Quaternion.Euler(0f, -Cameras.CameraRig.QuarterYaw, 0f) * (grid.CellCenter(d) - grid.CellCenter(Vector2Int.zero)).normalized;
+            var best = d;
+            var bestDot = float.MinValue;
+            foreach (var c in Directions)
+            {
+                var dot = Vector3.Dot(back, (grid.CellCenter(c) - grid.CellCenter(Vector2Int.zero)).normalized);
+                if (dot <= bestDot) continue;
+                bestDot = dot;
+                best = c;
+            }
+            return best;
         }
 
         void OnValidate() => ApplyGradient(); // 인스펙터에서 바꾸면 Play 중에도 바로 반영
@@ -111,17 +131,18 @@ namespace APC.Site
                     var middle = center + outward * (cellSize * 0.5f);
                     var along = new Vector3(-outward.z, 0f, outward.x);
                     var ends = new[] { middle - along * (cellSize * 0.5f), middle + along * (cellSize * 0.5f) };
-                    if (d != Vector2Int.up && d != Vector2Int.right) // 카메라 반대쪽(북 · 서)을 보는 변
+                    var view = ViewDir(grid, d); // 시점 회전 기준 방향 (M38-1)
+                    if (view != Vector2Int.up && view != Vector2Int.right) // 카메라 반대쪽(북 · 서)을 보는 변
                         foreach (var end in ends) backCorners.Add(PillarKey(end));
                     // 트럭 쪽 변: 주차장 모델(가운데 10m)이 못 덮는 양 끝 조각만 높은 벽으로 메운다 (2026-12-01 사용자 — 틈이 보였음)
                     var truck = IsTruckSide(grid.ModuleAt(cell), outward);
 
-                    var high = truck || !IsFrontSide(d); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01, 모든 단계)
+                    var high = truck || !IsFrontSide(view); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01, 모든 단계)
                     var prefab = high ? highWall : lowWall;
                     var yaw = Quaternion.LookRotation(outward);
                     // 창문(window_outside)은 8m짜리라 낮은 벽(남 · 동)에는 넣지 않는다 — wall_outside_S 조각으로 (2026-12-01 사용자)
                     var office = !truck && high && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
-                    var cutout = d != Vector2Int.down; // 북쪽(화면 위) 벽 · 창문은 컷아웃 안 함 (2026-12-02 사용자)
+                    var cutout = view != Vector2Int.down; // 북쪽(화면 위) 벽 · 창문은 컷아웃 안 함 (2026-12-02 사용자)
                     for (var i = 0; i < pieces; i++)
                     {
                         if (truck && i != 0 && i != pieces - 1) continue;
@@ -152,7 +173,7 @@ namespace APC.Site
             }
 
             // 북쪽을 보는 하차 · 상차장 주차장(WallFadeTarget — truck_parking · 기둥)도 컷아웃 제외. 모듈 이동 · 회전 때 다시 정한다 (2026-12-02 사용자)
-            var north = (grid.CellCenter(Vector2Int.down) - grid.CellCenter(Vector2Int.zero)).normalized;
+            var north = Quaternion.Euler(0f, Cameras.CameraRig.QuarterYaw, 0f) * (grid.CellCenter(Vector2Int.down) - grid.CellCenter(Vector2Int.zero)).normalized; // 화면 위쪽 (M38-1)
             foreach (var target in WallFadeTarget.All)
             {
                 var keep = IsTruckSide(target.GetComponentInParent<SiteModule>(), north);

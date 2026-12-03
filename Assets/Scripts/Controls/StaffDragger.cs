@@ -209,8 +209,18 @@ namespace APC.Controls
         {
             var worker = dragged;
             var role = RoleFor(InteractionZone.FindAt(lastGround), worker);
+            Transform forklift = null;
+            // 주차 지게차 위에 놓으면 지게차 직무 + 그 자리에서 탐 (M38-3, GDD 5.1)
+            if (role == null && worker != null && worker.Role != StaffRole.Forklift && StaffService.Instance.IsRoleOpen(StaffRole.Forklift)
+                && StaffService.Instance.HasFreeForklift && ForkliftYard.TryBoard(lastGround, out forklift))
+                role = StaffRole.Forklift;
             if (worker != null)
             {
+                if (forklift != null)
+                {
+                    worker.DragTo(forklift.position);
+                    worker.transform.rotation = forklift.rotation;
+                }
                 worker.EndDrag();
                 // 명부와 같은 길로 바꾼다 (명부 갱신 · 빈 지게차 확인). 같은 직무면 그대로 일하러 간다
                 var assigned = role.HasValue && (role.Value == worker.Role || StaffService.Instance.Assign(worker, role.Value));

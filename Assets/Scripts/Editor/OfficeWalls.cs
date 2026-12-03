@@ -8,7 +8,7 @@ namespace APC.EditorTools
 {
     /// <summary>
     /// 사무실 방 3곳 벽 다시 세우기 (M36-2 D2, 2026-12-02). 메뉴 `APC/Setup/Office Walls (벽 비교)`.
-    /// 방마다 다른 벽 세트로 비교: 사장실(OPS) = Wall + Wall_curve, 사무실(DEV) = Wall_S + Wall_curve_S, 인사 담당실(HR) = Wall_L + Wall_curve_L.
+    /// 세 방(사장실 OPS · 사무실 DEV · 인사 담당실 HR) 모두 Wall_L + Wall_curve_L (M38-4 — 옛 방마다 다른 벽 비교).
     /// 프리팹 자식 `Walls`를 비우고 다시 만든다: 모서리 4개(회전 0 = +x+z), 변은 직선 조각을 길이에 맞게 늘여 이음, 앞(−z) 가운데 `Wall_door`, 문 위 · 바닥 방 이름.
     /// 조각 크기는 fbx에서 잰다 — 바깥 면이 칸 경계(±CellSize/2)에 닿게. 막기는 조각 메시와 따로, 변 · 모서리마다 높이 BlockHeight 상자
     /// (낮은 Wall은 CharacterController가 계단처럼 넘고 길찾기 높이 띠에도 안 걸렸다).
@@ -30,8 +30,9 @@ namespace APC.EditorTools
 
         static readonly (string prefab, string label, string straight, string curve)[] Rooms =
         {
-            ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall", "Wall_curve"),
-            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_S", "Wall_curve_S"),
+            // 세 방 모두 높은 벽 Wall_L (M38-4, 2026-12-03 사용자 — 옛 비교: 사장실 Wall · 사무실 Wall_S)
+            ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall_L", "Wall_curve_L"),
+            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_L", "Wall_curve_L"),
             ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall_L", "Wall_curve_L"),
         };
 

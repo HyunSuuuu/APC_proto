@@ -49,11 +49,23 @@ namespace APC.Cameras
         float topDownPitch = 90f; // 벨트 = 수직 90, 오브젝트 배치 = PlacementCameraConfig (M31-5)
         float topDownYaw;
         float topDownMaxDistance;
+        float yawOffset; // 시점 회전 (M38-1): 0 → 90 → 180 → 270, 도는 동안은 사이 값
+        Tween rotateTween;
+        Transform sun;
+        Quaternion sunBase;
+
+        const float RotateDuration = 0.3f; // `임시` (GDD 3.2)
 
         public ReadOnlyReactiveProperty<CameraMode> Mode => mode;
 
         /// <summary>카메라 Yaw. 조이스틱 입력을 화면 기준 방향으로 바꿀 때 쓴다.</summary>
-        public float Yaw => config != null ? config.Yaw : transform.eulerAngles.y;
+        public float Yaw => config != null ? config.Yaw + yawOffset : transform.eulerAngles.y;
+
+        /// <summary>시점 회전 단계 0~3 (시계 방향 90°씩, M38-1). 다 돈 뒤에 바뀐다 — 셰이딩 · 바깥 벽 · 구운 그림자가 따라 바뀐다.</summary>
+        public static ReactiveProperty<int> Quarter { get; } = new(0);
+
+        /// <summary>단계만큼 돌린 각도 (도).</summary>
+        public static float QuarterYaw => Quarter.Value * 90f;
 
         /// <summary>Play 중인 메인 카메라 리그. 없으면 null.</summary>
         public static CameraRig Instance { get; private set; }
@@ -80,7 +92,37 @@ namespace APC.Cameras
             config = GameManager.Instance.Database.Controls;
             distance = config.DefaultDistance;
             focus = target != null ? target.position : Vector3.zero;
+            Quarter.Value = 0; // 세이브에 안 남김 `임시` — 씬을 다시 열면 처음 방향
+            var light = RenderSettings.sun;
+            if (light != null)
+            {
+                sun = light.transform;
+                sunBase = sun.rotation;
+            }
             ApplyCamera();
+        }
+
+        /// <summary>HUD [↻] 버튼 (M38-1, GDD 3.2): 시계 방향 90°. 빛도 같이 돌고, 다 돈 뒤 Quarter가 바뀐다.</summary>
+        public void RotateClockwise()
+        {
+            if (config == null || rotateTween != null) return;
+            var next = (Quarter.Value + 1) & 3;
+            var from = yawOffset;
+            rotateTween = DOVirtual.Float(from, from + 90f, RotateDuration, v =>
+                {
+                    yawOffset = v;
+                    if (sun != null) sun.rotation = Quaternion.Euler(0f, v, 0f) * sunBase;
+                })
+                .SetEase(Ease.InOutCubic)
+                .SetUpdate(true)
+                .SetLink(gameObject)
+                .OnComplete(() =>
+                {
+                    yawOffset = next * 90f;
+                    rotateTween = null;
+                    Quarter.Value = next;
+                    foreach (var shade in FindObjectsByType<Visuals.PaletteShade>(FindObjectsInactive.Include, FindObjectsSortMode.None)) shade.Apply();
+                });
         }
 
         void OnDestroy()
@@ -335,7 +377,7 @@ namespace APC.Cameras
 
         void ApplyCamera()
         {
-            var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, topDownPitch, topDownBlend), Mathf.LerpAngle(config.Yaw, topDownYaw, topDownBlend), 0f);
+            var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, topDownPitch, topDownBlend), Mathf.LerpAngle(config.Yaw + yawOffset, topDownYaw, topDownBlend), 0f);
             var position = focus + Vector3.up * config.FocusHeight + rotation * new Vector3(0f, 0f, -distance);
             var limit = config.LabelHideDistance;
             if (zoomedOut.Value ? distance < limit - LabelShowMargin : distance > limit) zoomedOut.Value = !zoomedOut.Value;

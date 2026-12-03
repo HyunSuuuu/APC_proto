@@ -28,7 +28,7 @@ namespace APC.Visuals
         public void Apply()
         {
             if (renderers == null || uvStreams == null) return;
-            var rotation = Rotation(transform.eulerAngles.y);
+            var rotation = Rotation(transform.eulerAngles.y - Cameras.CameraRig.QuarterYaw); // 빛이 카메라와 같이 도니 카메라 기준 회전 (M38-1)
             for (var i = 0; i < renderers.Length; i++)
                 if (renderers[i] != null) renderers[i].additionalVertexStreams = uvStreams[i * 4 + rotation];
         }
