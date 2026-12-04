@@ -235,13 +235,11 @@ namespace APC.UI
             var grid = SiteGrid.Instance;
             if (grid == null || staged.Count == 0) return;
 
-            var belts = BeltsOnMoved();
-            for (var i = 0; i < belts.Count; i++) // 옮기거나 회수하기 전에: 위 물건은 Start로(모듈과 같이 옮겨짐), 전액 환불
-            {
-                var belt = belts[i];
-                GameManager.Instance.Wallet.Add(belt.Cost);
-                belt.Dismantle();
-            }
+            // 옮기거나 회수하기 전에: 걸친 구간 + 끊기는 구간(M40-6), 위 물건은 처음 하차 팔레트로(모듈과 같이 옮겨짐), 지점 값까지 전액 환불
+            var belts = new List<ConveyorBelt>();
+            var junctions = new List<BeltJunction>();
+            ConveyorBelt.CollectRemoval(BeltsOnMoved(), belts, junctions);
+            GameManager.Instance.Wallet.Add(ConveyorBelt.Remove(belts, junctions, 1f));
 
             foreach (var module in stagedReturn)
             {
@@ -800,7 +798,9 @@ namespace APC.UI
 
         void WarnBelts()
         {
-            var belts = BeltsOnMoved().Count;
+            var list = new List<ConveyorBelt>();
+            ConveyorBelt.CollectRemoval(BeltsOnMoved(), list, new List<BeltJunction>()); // 끊기는 구간까지 (M40-6)
+            var belts = list.Count;
             if (belts > 0) ShowReason($"연결된 벨트 {belts}개가 철거됩니다 (전액 환불)", 2.5f);
         }
 

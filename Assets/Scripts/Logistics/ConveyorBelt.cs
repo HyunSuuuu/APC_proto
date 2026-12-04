@@ -227,24 +227,140 @@ namespace APC.Logistics
             a.lastFeed = lastFeed;
             a.Cost = Mathf.RoundToInt(Cost * along / Mathf.Max(0.01f, length)); // shortcut: 게이트 값도 길이 비율로 나뉨 — 환불 몇 원 차이
             b.Cost = Cost - a.Cost;
-            for (var i = 0; i < cargos.Count; i++) // 순서(0 = End 쪽) 그대로
+            MoveContents(b, d => d >= along, -along); // 0 = End 쪽 순서 그대로
+            MoveContents(a, d => d < along, 0f);
+            Retire();
+        }
+
+        /// <summary>
+        /// 지점에 줄이 2개(들어옴 1 · 나감 1)만 남았을 때 (M40-6, GDD 7.10a): 두 구간을 한 벨트로 다시 잇고 지점을 없앤다.
+        /// 위 상자 · 게이트 · 설치비는 그대로 옮긴다. 지점 값 환불은 부르는 쪽.
+        /// </summary>
+        public static ConveyorBelt JoinAt(BeltJunction junction)
+        {
+            var a = junction.Inputs[0];
+            var b = junction.Outputs[0];
+            var path = new List<Vector3>(a.points);
+            for (var i = 1; i < b.points.Count; i++) path.Add(b.points[i]);
+            var k = a.points.Count - 1; // 지점 점 — 곧게 이어지면 빼서 꺾임으로 안 남김
+            if (k > 0 && k + 1 < path.Count && Vector3.Cross(path[k] - path[k - 1], path[k + 1] - path[k]).sqrMagnitude < 0.0001f) path.RemoveAt(k);
+            junction.Detach(a);
+            junction.Detach(b);
+            if (a.start is BeltJunction from && from != null) from.Detach(a);
+            if (b.end is BeltJunction to && to != null) to.Detach(b);
+            var joined = Create(a.start, b.end, path);
+            joined.Cost = a.Cost + b.Cost;
+            joined.lastFeed = a.lastFeed;
+            b.MoveContents(joined, _ => true, a.length); // End 쪽(b) 먼저 — 0 = End 쪽 순서
+            a.MoveContents(joined, _ => true, 0f);
+            a.Retire();
+            b.Retire();
+            junction.gameObject.SetActive(false);
+            Destroy(junction.gameObject);
+            return joined;
+        }
+
+        /// <summary>
+        /// 철거 묶음 (M40-6, GDD 7.10a): seeds + 그 바람에 하차 팔레트나 스캔 작업대에 안 닿게 된 구간(지점 너머로 이어 따라감).
+        /// junctions = 남는 줄이 0개(없앰)이거나 들어옴 1 · 나감 1(한 줄로 이음)이 되어 값을 돌려줄 지점.
+        /// </summary>
+        public static void CollectRemoval(IEnumerable<ConveyorBelt> seeds, List<ConveyorBelt> belts, List<BeltJunction> junctions)
+        {
+            belts.Clear();
+            junctions.Clear();
+            foreach (var seed in seeds)
             {
-                var onFirst = distances[i] < along;
-                var target = onFirst ? a : b;
+                if (seed != null && !belts.Contains(seed)) belts.Add(seed);
+            }
+            for (var changed = true; changed;)
+            {
+                changed = false;
+                foreach (var belt in Registered)
+                {
+                    if (belts.Contains(belt) || (!Cut(belt.start, belts, true) && !Cut(belt.end, belts, false))) continue;
+                    belts.Add(belt);
+                    changed = true;
+                }
+            }
+            foreach (var junction in BeltJunction.All)
+            {
+                int inputs = Alive(junction.Inputs, belts), outputs = Alive(junction.Outputs, belts);
+                if (inputs + outputs < junction.Inputs.Count + junction.Outputs.Count && (inputs + outputs == 0 || inputs == 1 && outputs == 1)) junctions.Add(junction);
+            }
+        }
+
+        /// <summary>그 끝이 끊겼나: 없어졌거나, 지점인데 (Start 쪽이면) 남는 들어오는 줄 · (End 쪽이면) 남는 나가는 줄이 없음.</summary>
+        static bool Cut(object part, List<ConveyorBelt> removed, bool isStart)
+        {
+            if ((part as Object) == null) return true;
+            return part is BeltJunction junction && Alive(isStart ? junction.Inputs : junction.Outputs, removed) == 0;
+        }
+
+        static int Alive(IReadOnlyList<ConveyorBelt> lines, List<ConveyorBelt> removed)
+        {
+            var n = 0;
+            foreach (var line in lines)
+            {
+                if (line != null && !removed.Contains(line)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// 철거 묶음을 실제로 철거하고 돌려줄 돈을 센다 (구간 Cost · 지점 Cost × rate, 내림 — 설치 화면 50% · 모듈 재배치 100%).
+        /// 구간 위 상자는 처음 하차 팔레트로. 남는 줄 0개 지점은 없애고, 1 · 1 남은 지점은 한 줄로 이음(`JoinAt`).
+        /// </summary>
+        public static int Remove(List<ConveyorBelt> belts, List<BeltJunction> junctions, float rate)
+        {
+            var refund = 0;
+            foreach (var belt in belts)
+            {
+                if (belt == null) continue;
+                refund += Mathf.FloorToInt(belt.Cost * rate);
+                belt.Dismantle();
+            }
+            foreach (var junction in junctions)
+            {
+                if (junction == null) continue;
+                refund += Mathf.FloorToInt(junction.Cost * rate);
+                if (junction.Inputs.Count == 1 && junction.Outputs.Count == 1) JoinAt(junction);
+                else
+                {
+                    junction.gameObject.SetActive(false);
+                    Destroy(junction.gameObject);
+                }
+            }
+            return refund;
+        }
+
+        /// <summary>위 상자 · 게이트 중 keep(거리)인 것을 target으로 (target 거리 = 거리 + shift). 이 벨트 순서(0 = End 쪽)대로 붙인다.</summary>
+        void MoveContents(ConveyorBelt target, System.Func<float, bool> keep, float shift)
+        {
+            for (var i = 0; i < cargos.Count; i++)
+            {
+                if (!keep(distances[i])) continue;
                 cargos[i].transform.SetParent(target.transform, true);
                 target.cargos.Add(cargos[i]);
-                target.distances.Add(onFirst ? distances[i] : distances[i] - along);
+                target.distances.Add(distances[i] + shift);
             }
+            foreach (var gate in gates)
+            {
+                if (gate != null && keep(gate.Distance)) BeltGate.Create(target, gate.Distance + shift);
+            }
+        }
+
+        /// <summary>내용을 옮긴 뒤 이 벨트만 없앤다 (상자는 되돌리지 않음 — 이미 옮김).</summary>
+        void Retire()
+        {
             cargos.Clear();
             distances.Clear();
             foreach (var gate in new List<BeltGate>(gates))
             {
-                if (gate == null) continue;
-                var onFirst = gate.Distance < along;
-                BeltGate.Create(onFirst ? a : b, onFirst ? gate.Distance : gate.Distance - along);
-                Destroy(gate.gameObject);
+                if (gate != null) Destroy(gate.gameObject);
             }
             gates.Clear();
+            if (start is BeltJunction from && from != null) from.Detach(this);
+            if (end is BeltJunction to && to != null) to.Detach(this);
             gameObject.SetActive(false);
             Destroy(gameObject);
         }

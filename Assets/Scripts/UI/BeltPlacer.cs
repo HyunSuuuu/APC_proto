@@ -422,20 +422,26 @@ namespace APC.UI
             return best;
         }
 
-        int Refund(ConveyorBelt belt) => Mathf.FloorToInt(belt.Cost * Config.BeltRefundRate);
+        readonly List<ConveyorBelt> removalBelts = new();      // 철거 묶음: 누른 구간 + 끊기는 구간 (M40-6)
+        readonly List<BeltJunction> removalJunctions = new();  // 없어지거나 한 줄로 이어질 지점
 
         void SelectForRemoval(ConveyorBelt belt)
         {
             selected = belt;
-            removeLabel.text = $"이 벨트를 철거할까요?\n₩{Refund(belt):N0} 돌려받음";
+            ConveyorBelt.CollectRemoval(new[] { belt }, removalBelts, removalJunctions);
+            var refund = 0;
+            foreach (var b in removalBelts) refund += Mathf.FloorToInt(b.Cost * Config.BeltRefundRate); // 벨트 Cost에 게이트 값도 들어 있음 (같은 비율)
+            foreach (var j in removalJunctions) refund += Mathf.FloorToInt(j.Cost * Config.BeltRefundRate);
+            var extra = removalBelts.Count > 1 ? $"\n끊기는 벨트 {removalBelts.Count - 1}개도 함께" : "";
+            removeLabel.text = $"이 벨트를 철거할까요?{extra}\n₩{refund:N0} 돌려받음";
             removePanel.SetActive(true);
         }
 
         void ConfirmRemove()
         {
             if (selected == null) return;
-            GameManager.Instance.Wallet.Add(Refund(selected)); // 벨트 Cost에 게이트 값도 들어 있음 (같은 비율)
-            selected.Dismantle(); // 위 물건은 Start로 (바로 꺼져 아래 수집에서 빠짐)
+            ConveyorBelt.CollectRemoval(new[] { selected }, removalBelts, removalJunctions); // 창을 띄운 뒤 바뀌었을 수 있음
+            GameManager.Instance.Wallet.Add(ConveyorBelt.Remove(removalBelts, removalJunctions, Config.BeltRefundRate)); // 위 물건은 처음 하차 팔레트로 (바로 꺼져 아래 수집에서 빠짐)
             CloseRemove();
             CollectArea(out siteArea); // 철거한 벨트 자리가 다시 비었음
             BuildGrid();
@@ -1117,8 +1123,12 @@ namespace APC.UI
             for (var i = 1; i < path.Count; i++) AddSegment(path[i - 1], path[i], width, color);
             if (selected != null)
             {
-                var line = selected.Points;
-                for (var i = 1; i < line.Count; i++) AddSegment(line[i - 1], line[i], width, noMoneyColor);
+                foreach (var belt in removalBelts)
+                {
+                    if (belt == null) continue;
+                    var line = belt.Points;
+                    for (var i = 1; i < line.Count; i++) AddSegment(line[i - 1], line[i], width, noMoneyColor);
+                }
             }
             previewMesh.Clear();
             previewMesh.SetVertices(verts);

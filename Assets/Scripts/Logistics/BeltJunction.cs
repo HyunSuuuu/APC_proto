@@ -173,9 +173,17 @@ namespace APC.Logistics
         /// <summary>지점은 들어온 상자를 바로 넘기므로(ReceiveFromBelt) 따로 꺼내 주지 않는다.</summary>
         public Cargo TakeForBelt(IBeltEnd end) => null;
 
-        /// <summary>철거로 나가는 줄 위 상자를 되돌릴 때: 들어오는 줄을 거슬러 처음 하차 팔레트로 (없으면 없앰).</summary>
+        /// <summary>
+        /// 철거로 나가는 줄 위 상자를 되돌릴 때: 그 상자의 처음 하차 팔레트(`Cargo.Home`)로 — 철거 묶음에서 들어오는 줄이 먼저 없어져도 잃지 않게 (M40-6).
+        /// Home이 없으면 들어오는 줄을 거슬러, 그것도 없으면 없앰.
+        /// </summary>
         public void ReturnFromBelt(Cargo cargo)
         {
+            if (cargo.Home != null && cargo.Home.isActiveAndEnabled)
+            {
+                cargo.Home.ReturnFromBelt(cargo);
+                return;
+            }
             foreach (var input in inputs)
             {
                 if (input == null || (input.Start as Object) == null) continue;
