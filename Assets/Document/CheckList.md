@@ -8,6 +8,7 @@
 > 이 절은 사용자가 지시할 때만 **통째로 새로 쓴다** (지난 이력은 아래 작업 항목 메모 · git에). 목적: 새 대화가 **이미 답을 받은 질문을 다시 묻지 않고** 이어가는 것. 아래 "이미 정해진 것"은 다시 묻지 말 것.
 
 ### 1. 지금 상태
+- **2026-12-04 최신**: 브랜치 `rendering-test`(main `7bc40ab` 위) — 렌더링 원인 가르기. `Scenes/RenderingTest.unity` = Game 씬 복사 + 모듈 · 선반 Static 실험(Game 씬에서는 Static 되돌림, Parking이 안 따라오는 버그 때문). 계획 [docs/superpowers/plans/2026-12-04-rendering-test.md](../../docs/superpowers/plans/2026-12-04-rendering-test.md) — 트럭 모드 Normal · NoRig · Plain(큐브) · Hidden A/B. **Task 1 끝** (`TruckRig.DebugView` + `Debugging/RenderingProbe`, 4모드 모두 주차 → 하차 → 출발 · 풀 재사용 Play 확인, 트럭 Animator 0개 · 트럭 렌더러 약 15 / 씬 1,318). 다음 = Task 2 4모드 측정(사람 손 Profiler). 커밋 안 함
 - **2026-12-02 최신**: 브랜치 `bugfix/playtest-6`(`m36-office-walls` `27abde3` 위)에서 플레이 버그 6건 + 2차 5건 수정, 커밋 안 함 — [M36 아래 메모](#m36-캐릭터--소품-새-모델-2026-12-02-추가-사용자). 다음 = 사람 손 테스트 → M36-2 C(벨트 모델 대기). 아래 11-26 내용은 옛 상태
 - **브랜치 `m20-layout-scan-shelf`** (main `b80526a` 위). 커밋: `e7f011b` M19-1 + M20-1 + M20-2 → `f2787b0` 인수인계 → 이번 커밋 M20-3. **아직 push 안 함** → 다른 컴퓨터에서 이어가려면 이 컴퓨터에서 먼저 push (push는 사용자 지시가 있을 때만).
 - 커밋 안 한 것: `.claude/settings.json`(로컬 설정). 폰트 `LiberationSans SDF - Fallback.asset`은 늘 되돌림.
