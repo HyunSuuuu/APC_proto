@@ -121,7 +121,7 @@
 | `UI` | 팝업, 월드 글자 정렬, HUD 초기화 (`UiBootstrap`) |
 
 | `Offline` | 오프라인 수익 — 종료 상태 저장 · 복귀 정산 (GDD 9.7, 방식 1 · 2) |
-
+| `Server` | 서버 연결 — 뒤끝(메인) · Firebase(서브) 구현을 `ServerConfig`로 바꿔 끼움 (`ServerService`, 씬에 두지 않고 스스로 생김) |
 | `Debugging` | 치트 메뉴 (에디터 · 개발 빌드 전용) |
 
 | `Editor` | 씬 · 프리팹 · 데이터 자동 생성 메뉴 (빌드에 포함 안 됨) |
@@ -1798,7 +1798,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **주의**: 정밀도 ±1초. 뒤끝 `GetServerTime` · Firebase로 바꿀 때 이 클래스만 교체한다.
 
+### 4.7d Server — 서버 연결 (2026-12-04)
 
+게임 코드는 SDK를 직접 부르지 않고 `ServerService.Server`(`IGameServer`)로만 접근한다. 뒤끝(메인) · Firebase(서브) · 자체 서버(나중).
+
+#### ServerService · IGameServer · ServerConfig · Providers
+[Server/](../Scripts/Server/)
+- **동작**: `ServerService`는 씬에 두지 않는다 — `BeforeSceneLoad`에서 1개 만들고 `DontDestroyOnLoad`. `ServerConfig`(`Assets/Resources/ServerConfig.asset`, 없으면 뒤끝)에서 고른 구현(`BackendServer` · `FirebaseServer`)의 `InitializeAsync()` 결과를 `IsInitialized`에.
+- **주의**: 뒤끝 키 파일 `TheBackendSettings.asset`은 git에 안 올린다(.gitignore) — 키는 따로 받아 넣는다. `FirebaseServer`는 `#if APC_FIREBASE` 안(SDK 넣고 정의 추가해야 동작). 자세한 정리는 나중에.
 
 ### 4.8 Site — 부지 모듈
 

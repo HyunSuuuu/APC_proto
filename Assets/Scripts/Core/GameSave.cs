@@ -1,8 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using APC.Economy;
+using APC.Server;
 using APC.Site;
 using R3;
 using UnityEngine;
@@ -10,7 +10,7 @@ using UnityEngine;
 namespace APC.Core
 {
     /// <summary>
-    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): **구조 · 경제만** JSON 파일 하나(`persistentDataPath/save.json`)에 저장한다.
+    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): JSON 한 덩어리로 저장한다. **2026-12-04 로컬 파일(`save.json`) → 뒤끝 서버**(`ServerService`, 게스트 로그인 · 테이블 `Save`).
     /// 상자 · 트럭 · 벨트 위 물건은 저장하지 않는다(불러오면 빈 상태). 저장 = 파트가 바뀔 때마다 + 앱을 내리거나 닫을 때.
     /// 불러오기 = 시작할 때 파일이 있으면, 저장한 파트를 남은 시간부터. 새로 시작 = 디버그 패널 · 에디터 메뉴 `DeleteAndRestart` · `Delete`.
     /// 경제(돈 · 레벨 · 날짜 · 파트 · 공과금 · 오브젝트 보관함)는 Start에서 바로, 구조(장 · 산 구역 · 구역 배치 · 지게차 · 발판 돈 · 놓인 오브젝트)는
@@ -97,8 +97,6 @@ namespace APC.Core
 
         public static GameSave Instance { get; private set; }
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
-
         /// <summary>이번 실행에서 세이브를 불러왔나.</summary>
         public bool Loaded { get; private set; }
 
@@ -117,7 +115,16 @@ namespace APC.Core
 
         void Start()
         {
-            var data = loadOnStart && File.Exists(FilePath) ? Read() : null;
+            DeleteLegacyLocalSave();
+
+            // 서버 세이브 (2026-12-04, 뒤끝): ServerService가 씬 로드 전에 로그인 · 불러오기를 끝내 둔다.
+            // 불러오기에 실패했으면 새 게임으로 하되, 서버 세이브를 덮지 않게 이번 실행은 저장하지 않는다
+            if (ServerService.SaveStatus != SaveStatus.Ready)
+            {
+                blocked = true;
+                Debug.LogWarning($"[GameSave] 서버 세이브를 불러오지 못해({ServerService.SaveStatus}) 새 게임으로 시작합니다 — 이번 실행은 저장하지 않습니다.");
+            }
+            var data = loadOnStart && ServerService.SaveStatus == SaveStatus.Ready && ServerService.LoadedSave != null ? Read(ServerService.LoadedSave) : null;
             if (data != null) LoadEconomy(data);
             StartCoroutine(Finish(data));
         }
@@ -159,14 +166,7 @@ namespace APC.Core
             };
             CaptureStructure(data);
             CaptureStaff(data);
-            try
-            {
-                File.WriteAllText(FilePath, JsonUtility.ToJson(data, true));
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[GameSave] 저장 실패: {e.Message}");
-            }
+            ServerService.WriteSave(JsonUtility.ToJson(data)); // 서버에 통째로 (실패는 ServerService가 로그)
         }
 
         static void CaptureStructure(Data data)
@@ -303,11 +303,30 @@ namespace APC.Core
             return content != null ? content : module.transform;
         }
 
-        Data Read()
+        /// <summary>
+        /// 로컬 세이브 정리 (2026-12-04): 서버 세이브로 바꾸기 전 `persistentDataPath/save.json`이 남아 있으면 지운다 (옮기지 않음).
+        /// 모든 기기에서 한 번씩 지워진 뒤에는 이 함수를 빼도 된다.
+        /// </summary>
+        static void DeleteLegacyLocalSave()
+        {
+            var path = System.IO.Path.Combine(Application.persistentDataPath, "save.json");
+            try
+            {
+                if (!System.IO.File.Exists(path)) return;
+                System.IO.File.Delete(path);
+                Debug.Log($"[GameSave] 예전 로컬 세이브를 지웠습니다: {path}");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[GameSave] 예전 로컬 세이브를 지우지 못했습니다: {e.Message}");
+            }
+        }
+
+        static Data Read(string json)
         {
             try
             {
-                var data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath));
+                var data = JsonUtility.FromJson<Data>(json);
                 return data != null && data.version == Version ? data : null;
             }
             catch (Exception e)
@@ -385,13 +404,18 @@ namespace APC.Core
             shelf.SetCapacity(shelf.CapacityAt(stage));
         }
 
-        /// <summary>세이브 파일을 지운다 (에디터 메뉴 · 디버그).</summary>
+        /// <summary>서버 세이브를 지운다 (에디터 메뉴 · 디버그). 서버 로그인이 필요해 Play 중에만 된다.</summary>
         public static void Delete()
         {
-            if (File.Exists(FilePath)) File.Delete(FilePath);
+            if (!Application.isPlaying)
+            {
+                Debug.LogWarning("[GameSave] 세이브는 서버에 있어 Play 중에만 지울 수 있습니다 — Play 후 디버그 메뉴 [세이브 지우고 다시 시작]");
+                return;
+            }
+            ServerService.DeleteSave();
         }
 
-        /// <summary>디버그 [세이브 지우고 다시 시작]: 파일을 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
+        /// <summary>디버그 [세이브 지우고 다시 시작]: 서버 세이브를 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
         public void DeleteAndRestart()
         {
             blocked = true;
@@ -402,11 +426,7 @@ namespace APC.Core
 
 #if UNITY_EDITOR
         [UnityEditor.MenuItem("APC/Save/Delete Save")]
-        static void DeleteFromMenu()
-        {
-            Delete();
-            Debug.Log($"[GameSave] 세이브를 지웠습니다: {FilePath}");
-        }
+        static void DeleteFromMenu() => Delete();
 #endif
     }
 }
