@@ -617,7 +617,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
 
-- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
+- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **M40-7**: 합류 · 분리 지점은 `junctions`(위치 · 값)에 따로, 벨트 끝이 지점이면 `startNode` · `endNode` = 지점 번호 + 1(0 = 보관소 찾기, 옛 세이브도 0). 불러올 때 지점부터 `BeltJunction.Create` → 벨트 → `ConveyorBelt.CollectRemoval(빈 목록)` + `Remove(1f)`로 끊긴 구간 · 줄 모자란 지점 정리(전액, 경고 로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
 
 - **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 다르면 불러오지 않음.
 
@@ -1119,6 +1119,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **2026-12-02 (플레이 버그 2차)**: `FindForShelves` — 최근 것부터 찾되 **착지한 상자**(`Time.time >= LandedAt`)를 먼저, 날아오는 상자는 쌓인 상자가 없을 때만. `TakeForShelves`가 `Cargo.TakenFrom = this`, `CanTakeBack(상자)` = 자리 있음 + 여기서 집었음 + 출처가 집을 때 그대로 (플레이어 되돌려놓기, `StorageZone.CanReceive`).
 
+- **2026-12-04 (M40-4)**: `BeltRoom` = 용량 − 위 − 이 더미로 바로 들어오는 벨트 위 상자. 벨트 End `Wants` = `CanAccept && BeltRoom > 0`, 분리 지점(`BeltJunction.RoomVia`)이 줄 고를 때도 같은 값.
+
 - **스캔 구역 여러 개** (2026-12-02): 스캔한 상자를 보낼 분류대 = `SortedNear`(인스턴스) — 작업대와 같은 `SiteModule`의 그 색 분류대(자리 있는 것 먼저), 같은 모듈에 그 색이 없을 때만 모든 모듈(`Serves` · `HasOwnSorted`). `ScanRoom(item, station)` · `AnyScanRoom(station)` · `SortedFree(item, station)`도 같은 기준(`CanScan` · `RevealUnsorted`가 this를 넘김, 벨트 `RevealOne`은 null = 전체). 옛 정적 `SortedFor`는 등록 순서로 첫 분류대를 골라 두 번째 스캔 구역 상자가 첫 번째 구역 분류대로 갔다. 선반 빈자리 한도는 그대로 창고 전체.
 
 - **M25-1 (2026-11-29)**: `RevealUnsorted(정확도)` · `RevealOne(상자, 정확도)` — 진짜 색을 뽑은 뒤 `MisscanColor`가 (100 − 정확도)% 확률로 빈자리 있는 다른 색으로 바꾸고 `RevealAs`가 `Cargo.Reveal(보이는 색, …, 진짜 색)`. 빈자리 계산은 보이는 색 기준(실제로 그 분류대 · 선반에 감).
@@ -1172,9 +1174,25 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - `ConveyorBelt`: `ScanZone`(벨트당 1개), 미분류 상자는 `ScanZone.Distance`에서 멈춤(뒤 상자 줄지어), `CargoAtScan`(지점에 멈춘 미분류) · `UnsortedBeforeScan`(오는 중 + 기다림) · `Length` · `PoseAt` · `DistanceAlong`. 스캔 구역 값은 저장 때 `Cost`에 더해 철거 · 재배치 환불에 같이 들어감.
 
+  - **M40-1 (2026-12-04) 벨트 망**: `ConveyorBelt` 1개 = **구간**. 양 끝이 `BeltJunction`일 수 있음(`CanConnect` = 하차 팔레트 · 지점 → 스캔 작업대(1줄) · 지점). `Create`가 지점에 `Attach`, `Dismantle`이 `Detach`. 지점용 `ReadyToFeed`(첫 칸 빔, internal) · `Arrived`(End에 닿은 맨 앞 상자) · `PushFromStart`(지점이 넘긴 상자를 거리 0에 바로 놓음 — 점프 없음).
+
+  - **M40-2 (2026-12-04) 설치 화면 합류 · 분리**: `ConveyorBelt.SplitAt(along, junction)` = 깔린 구간을 그 자리에서 Start → 지점 · 지점 → End 둘로 새로 만들고 위 상자(거리대로) · 게이트(다시 만듦) · `Cost`(길이 비율)를 나눈 뒤 옛 구간을 없앰. `BeltPlacer`: 벨트 모드에서 하차 팔레트 대신 깔린 벨트를 누르면 **분리 시작**(`startTap`), 하차 팔레트에서 그린 줄을 깔린 벨트 위로 가져가면 **합류 끝**(`endTap`). `TryTap` = 이미 있는 지점(섞임 · 3줄 검사) 또는 구간 위 1m 칸 가운데(꺾인 점 포함, 끝 · 게이트에서 1m — 꺾인 점은 2026-12-04 허용, `SplitAt`이 그 점을 자른 점으로), 못 붙으면 이유를 `Reason`으로 안내(바뀔 때만 고침). `NearTap` = 붙는 점에서 벨트 폭 안 표본은 `SegmentFree` 교차 검사 예외 — 나란히 가면 폭 밖에서 막혀 직각만 됨. 합류 끝은 `TryConnectTap`(두 꺾는 방법 중 막히지 않는 것). [저장] = `Cost`(길이 + 새 지점 × `beltJunctionCost`) 지불 → `MakeJunction`(새 지점이면 `BeltJunction.Create` + `SplitAt`) → 새 구간. 벨트 철거는 새 **[철거] 모드**(`removeModeButton`, 씬 `UI/RemoveMode`)로 옮김.
+
+  - **M40-6 (2026-12-04) 철거 묶음**: `ConveyorBelt.CollectRemoval(seeds, belts, junctions)` = seeds + 끊기는 구간(Start가 지점인데 남는 들어오는 줄 없음 · End가 지점인데 남는 나가는 줄 없음, 고정점까지 반복) + 값 돌려줄 지점(남는 줄 0 · 또는 1 · 1). `Remove(belts, junctions, rate)` = 철거 + 환불 합 반환(설치 화면 `beltRefundRate`, `ModulePanel.Apply` 재배치 1). `JoinAt(junction)` = 두 토막을 한 벨트로(곧으면 지점 점 뺌). `SplitAt` · `JoinAt` 공통 `MoveContents`(상자 · 게이트를 거리 + shift로) · `Retire`(옮긴 뒤 이 벨트만 없앰). `BeltPlacer` 철거 확인 = 묶음 전체 빨강 · "끊기는 벨트 n개도 함께" · 환불 합, `ModulePanel.WarnBelts` 수도 묶음.
+
   - `BeltPlacer`: 오른쪽 모드 버튼 `BeltMode` · `ScanMode`(지금 모드는 꺼진 모양), [저장]해도 화면 유지(벨트 모드 = 벨트 생성 후 `CollectArea` 다시), [나가기](옛 `Cancel`) = `RevertScans` 후 끝. 스캔 모드 `ScanClick` = 구역 누르기 → 선택(노란 아웃라인), 선택된 것 다시 → `Flip`(반대편), 누른 채 끌기 → `MoveScan`(벨트 따라 0.5m, 양 끝 1m 피함), 빈 벨트 → 새 구역(`WorkFree`: 작업 존 1.6m가 열린 칸 · 시설 · 벨트 · 존과 안 겹치는 쪽, 누른 쪽 먼저). 저장 안 한 것 = `createdScans`(새 구역) · `savedScans`(옮기기 전 자리). 선택 중 `ScanRemove` → 철거 확인 창 재사용 → 저장된 것만 `beltRefundRate` 환불. 스캔 모드 그리기는 벨트 윗면 위(`ScanDrawHeight`), 포인터 자리 미리보기 `AddScanGhost`(진한 초록 + 흰 테두리 / 빨강). 벨트 폭 = `LogisticsConfig.beltWidth`(1.0m, `ConveyorBelt.Width`).
 
 
+
+#### BeltJunction
+
+[Logistics/BeltJunction.cs](../Scripts/Logistics/BeltJunction.cs)
+
+- **역할**: 컨베이어 합류 · 분리 지점 (M40, GDD 7.10a). 벨트 구간의 End이자 Start(`IBeltEnd` · `IBeltStart`). 들어온 상자를 멈추지 않고 나가는 구간 첫 칸에 바로 넘긴다(`ConveyorBelt.PushFromStart`).
+- **동작**: `Create(point)` = 지점 오브젝트 + 임시 사각판(벨트 폭 · 벨트 재질, T · + 모델 오면 교체). `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 합류(나감 1)면 첫 칸이 빈 그 줄, 분리면 끝이 `Wants`하는 줄 중 빈자리(`RoomVia`) 가장 많은 줄(같으면 `nextOutput`부터 = 번갈아), 그 줄 첫 칸이 차 있으면 기다림(M40-4). `RoomVia` = 끝이 작업대면 `SharedStorage.BeltRoom`, 지점이면 `RoomExcept`(그 지점 나가는 줄 빈자리 합 − 다른 들어오는 줄 위 상자) − 구간 위 상자. `Wants` = 지점 뒤 빈자리 합 − 들어오는 줄 위 상자 모두(`RoomExcept(null)`) > 0 이고 나가는 줄 끝 중 하나라도 원함 — 하차 팔레트가 지점 쪽 벨트에 넘치게 올리지 않음(M40-5). `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
+- **연결**: 설치 화면(`BeltPlacer.MakeJunction`)이 [저장] 때 만든다 (M40-2).
+- **철거 (M40-6)**: `ConveyorBelt.CollectRemoval` · `Remove`가 줄 0개 지점은 없애고 들어옴 1 · 나감 1 지점은 `ConveyorBelt.JoinAt`으로 한 벨트로. `ReturnFromBelt` = `Cargo.Home`(처음 하차 팔레트) 먼저, 없으면 들어오는 줄 Start, 그것도 없으면 없앰.
+- **세이브 (M40-7)**: `GameSave`가 지점 위치 · 값을 저장하고 벨트는 지점 번호로 가리킴. 합류/분리 종류는 줄 수로 정해져 따로 안 씀. 지점이 여러 번 겹친 망의 빈자리는 어림(`RoomExcept` — 뒤 합류 지점의 다른 줄 상자를 다 뺌).
 
 #### BeltGate
 [Logistics/BeltGate.cs](../Scripts/Logistics/BeltGate.cs)
