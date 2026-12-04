@@ -20,18 +20,18 @@ namespace APC.Offline
 
         /// <summary>임시 오프라인 이윤율 (2026-12-02): 지급 = Σ(알바 하루 월급 × 이 값). EconomyConfig는 다른 담당 파일이라 여기 둠.</summary>
         const float TempProfitRate = 0.5f;
-        const string ModeKey = "APC.Offline.Mode";
+        const string ModeKey = "APC.Offline.Mode.v2"; // 2026-12-04 기본값을 ServerTime으로 바꾸며 키 교체 — 예전 키(Local 선택)는 무시
 
         public static OfflineRewardService Instance { get; private set; }
 
         readonly Subject<OfflineResult> rewardReady = new();
         readonly Subject<OfflineResult> granted = new();
         readonly DeviceClock deviceClock = new();
-        HttpDateClock serverClock;
+        GameServerClock serverClock;
         OfflineMode mode;
         bool claiming;
 
-        /// <summary>다음 종료에 쓸 정산 방식 (기본 Local, 디버그에서 ServerTime 전환 가능).</summary>
+        /// <summary>다음 종료에 쓸 정산 방식 (기본 ServerTime = 뒤끝 서버 시계 — 2026-12-04, 디버그에서 Local 전환 가능).</summary>
         public OfflineMode Mode
         {
             get => mode;
@@ -70,6 +70,17 @@ namespace APC.Offline
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
+            // 씬을 다시 열면(세이브 지우고 다시 시작 · Firebase 세이브 받은 뒤 다시 열기) 옛 씬과 함께 지워지고
+            // AfterSceneLoad는 다시 안 불린다 — 씬이 열릴 때마다 만든다 (2026-12-04, StaffDragger와 같은 방식)
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            Create();
+        }
+
+        static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => Create();
+
+        static void Create()
+        {
             if (!Enabled || Instance != null || GameManager.Instance == null) return;
             new GameObject(nameof(OfflineRewardService)).AddComponent<OfflineRewardService>();
         }
@@ -82,8 +93,8 @@ namespace APC.Offline
                 return;
             }
             Instance = this;
-            mode = (OfflineMode)PlayerPrefs.GetInt(ModeKey, (int)OfflineMode.Local);
-            serverClock = new HttpDateClock(GameManager.Instance.Database.Economy.OfflineTimeUrl);
+            mode = (OfflineMode)PlayerPrefs.GetInt(ModeKey, (int)OfflineMode.ServerTime);
+            serverClock = new GameServerClock(); // 게임 서버(뒤끝) 시각 (2026-12-04, 예전 google Date 헤더 · EconomyConfig.offlineTimeUrl 삭제)
         }
 
         void Start()

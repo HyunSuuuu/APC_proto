@@ -147,7 +147,7 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 0.1.0
+  bundleVersion: 1.10.51
   preloadedAssets:
   - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   metroInputSource: 0
@@ -266,18 +266,18 @@ PlayerSettings:
   templateDefaultScene: Assets/Scenes/SampleScene.unity
   useCustomMainManifest: 0
   useCustomLauncherManifest: 0
-  useCustomMainGradleTemplate: 0
+  useCustomMainGradleTemplate: 1
   useCustomLauncherGradleManifest: 0
   useCustomBaseGradleTemplate: 0
-  useCustomGradlePropertiesTemplate: 0
-  useCustomGradleSettingsTemplate: 0
+  useCustomGradlePropertiesTemplate: 1
+  useCustomGradleSettingsTemplate: 1
   useCustomProguardFile: 0
   AndroidTargetArchitectures: 2
   AndroidAllowedArchitectures: -13
   AndroidSplashScreenScale: 0
   androidSplashScreen: {fileID: 0}
-  AndroidKeystoreName: 
-  AndroidKeyaliasName: 
+  AndroidKeystoreName: '{inproject}: user.keystore'
+  AndroidKeyaliasName: apc
   AndroidEnableArmv9SecurityFeatures: 0
   AndroidEnableArm64MTE: 0
   AndroidBuildApkPerCpuArchitecture: 0
@@ -289,7 +289,7 @@ PlayerSettings:
   AndroidEnableTango: 0
   androidEnableBanner: 1
   androidUseLowAccuracyLocation: 0
-  androidUseCustomKeystore: 0
+  androidUseCustomKeystore: 1
   m_AndroidBanners:
   - width: 320
     height: 180
@@ -837,7 +837,7 @@ PlayerSettings:
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
+    Android: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO;APC_FIREBASE
     EmbeddedLinux: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
     GameCoreScarlett: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
     GameCoreXboxOne: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
@@ -848,7 +848,7 @@ PlayerSettings:
     PS4: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
     PS5: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
     QNX: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
-    Standalone: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
+    Standalone: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO;APC_FIREBASE
     VisionOS: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
     WebGL: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
     Windows Store Apps: DOTWEEN;DOTWEENPRO;DOTWEEN_TEXTMESHPRO
