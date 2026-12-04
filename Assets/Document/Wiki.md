@@ -2887,7 +2887,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Debugging/RenderingProbe.cs](../Scripts/Debugging/RenderingProbe.cs)
 
-- **역할**: 렌더링 원인 가르기 (2026-12-04, 브랜치 `rendering-test`). `Scenes/RenderingTest.unity`(Game 씬 복사 + 모듈 · 선반 Static 실험)에만 있다.
+- **역할**: 렌더링 원인 가르기 (2026-12-04, 브랜치 `rendering-test`). `Scenes/RenderingTest.unity`(Game 씬 복사, Static 실험은 뺌)에만 있다. `mobilePipeline`(= `Mobile_RPAsset`)을 F5 · `startMobile` · 실행 인수 `-rp=mobile`로 바꿔 끼우고(오른쪽 위 IMGUI 한 줄에 지금 에셋) OnDestroy에서 되돌린다. 실행 인수 `-measureView` = 5초 뒤 에디터 측정과 같은 시점(카메라 모드 · 최대 거리 · 초점 (24, 0, −10), `CameraRig` 비공개 값을 리플렉션). 결과 줄은 빌드에선 Player.log, `api=`(그래픽 API)도 남긴다. 결과 줄에 `rp=` · `editorLoop` · `presentSpikesWithEditorLoop>5ms`도 남긴다.
 - **동작**: `[DefaultExecutionOrder(-1000)]` Awake에서 `TruckRig.DebugView = truckMode`, OnDestroy에서 `Normal`로 되돌림. 모드는 트럭이 모델을 처음 만들 때 적용 → 모드를 바꾸면 Play를 다시 한다. `measure`(기본 켬)면 Play `settleSeconds`(30초) 뒤 `frames`(600)프레임을 ProfilerRecorder로 재서 콘솔 한 줄 `[RenderingProbe] mode=… batches setPass verts mainMs gpuMs present · presentGpu · targetFps(평균 · 최대 · 10ms 넘은 수)` + static `LastResult`. 마커 = `GfxDeviceD3D12.WaitForLastPresentation`(.WaitForGPU), `WaitForTargetFPS` — D3D12 아니면 n/a.
 - **연결**: `TruckRig` (모드 뜻은 그 항목). 계획 `docs/superpowers/plans/2026-12-04-rendering-test.md`.
 
@@ -2951,7 +2951,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: 메뉴는 바로 끝나고 다음 에디터 틱(`delayCall`)에 빌드. Game = 지금 패키지 ID · 이름 그대로, Tycoon = ID + `.tycoon` · 이름 + ` Tycoon`. 씬은 빌드 설정 목록과 상관없이 하나씩 넘긴다. 끝나면 ID · 이름을 되돌린다. 결과 `Builds/Android/APC_Game.apk` · `APC_Tycoon.apk`(git 제외), 콘솔 `[AndroidBuilds]` 줄. 메뉴 `APC > Build > Android — GameVertical` = GameVertical 씬 하나만 `APC_Vertical.apk`(ID + `.vertical`, 이름 + ` Vertical`) (2026-11-27).
 
-- **주의**: TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 8x8`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
+- **Windows 측정 빌드** (2026-12-04): 메뉴 `APC > Build > Windows — RenderingTest (Development)` = RenderingTest 씬 하나만 Windows 64 Development(렌더 카운터가 나오게) → `Builds/Windows/RenderingTest/APC_RenderingTest.exe`. 에디터 탓인지 가르는 용도 — 실행 인수 · F5는 `RenderingProbe` 항목.
+- **주의**: 메뉴를 스크립트 컴파일 · 다시 불러오기 도중에 부르면 `delayCall` 예약이 사라져 빌드가 안 돈다(콘솔에 `[AndroidBuilds]` 줄이 안 나옴) → 끝난 뒤 다시 부른다. TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 8x8`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
 
 
 

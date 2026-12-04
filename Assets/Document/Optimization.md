@@ -94,6 +94,31 @@ RenderingTest 씬(Game 복사 + 모듈 · 선반 Static), 에디터 D3D12, Lv.1 
 - Static이 1,364 → 506으로 줄인 것은 정적 배칭이 이 타일들을 이어 그렸기 때문 — 같은 효과를 Read/Write 한 줄로 얻고 Parking 버그(정적 배칭이 위치를 굳힘)는 없다 → **Static은 쓰지 않는다**(2절 그대로). `Floor.fbx` Read/Write 켬 ✅(이 브랜치).
 - **에디터는 PC 렌더 에셋으로 그린다** (빌드 대상 Windows → 품질 `PC`): SSAO · Depth-Normal 프리패스 · 화면 복사(CopyColor) · DayTint가 돈다. 기기(Android = 품질 `Mobile`)에는 SSAO · 프리패스가 없다. GPU 모듈에서 Opaque · Shadow는 멀쩡하고 **Other만 튀던 것 = 이 SSAO · 복사 패스**로 추정. 3절 측정 규칙 참고.
 
+#### 1.2f Present 스파이크 = 에디터 PC 렌더 에셋의 GPU 대기 (2026-12-04, 브랜치 `rendering-test`)
+
+RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최대 줌아웃 · Game 뷰 996 × 915, `RenderingProbe` 600프레임.
+
+| 실행 | 렌더 에셋 | Profiler 창 | Batches | 정점 | GPU 평균 ms | Present 10ms 넘은 프레임 |
+|---|---|---|---|---|---|---|
+| A | PC (에디터 기본) | 닫음 | 523 | 225만 | **29.7** | 0 |
+| C | PC | 열고 기록 | 523 | 225만 | 29.6 | 0 |
+| B | **Mobile** (기기와 같음) | 닫음 | **289** | **113만** | **10.0** | 2 |
+
+- 게임 자체 CPU(`PlayerLoop`, Profiler 기록 600프레임) **평균 2.3ms · 최대 4.8ms** — 메인 33ms는 30fps 고정 대기 + 에디터.
+- PC 렌더 에셋(SSAO · Depth-Normal 프리패스 · CopyColor)이 GPU를 **약 3배**(29.7 vs 10.0ms) 써서 30fps 예산 33ms에 닿는다 → GPU가 밀리는 프레임에 `WaitForLastPresentation.WaitForGPU`로 튄다. GPU 모듈 "Other" = 이 패스들. **기기(Mobile)에는 없는 비용**.
+- 스파이크 자체는 통제한 실행에서 600프레임 중 0~2번 — 사용자 화면처럼 잦게 재현되지 않음(Profiler 창을 열어도 0). 남은 차이 후보: 세이브(모듈 · 알바 수) · 카메라 · Game 뷰 크기(SSAO는 픽셀 수에 비례).
+- ProfilerRecorder 주의: 같은 설정에서도 실행마다 대기가 `EditorLoop` 쪽 또는 `WaitForLastPresentation` 쪽에 잡혀 한쪽이 0으로 나온다 → 대기 마커는 GPU ms와 같이 본다.
+- **Static 쓰지 않음 확정 (사용자 2026-12-04)**: 모듈 바닥 · 안 오브젝트가 모두 회전 · 재배치되므로 움직이지 않는 물체가 없다. RenderingTest에서도 뺐다.
+- **빌드로 확인 — 에디터 문제 확정** (사용자 요청으로 Windows Development 빌드, `APC > Build > Windows — RenderingTest (Development)`, 실행 인수 `-measureView` · `-rp=mobile`, 창 996 × 915, 같은 세이브):
+
+| | 렌더 에셋 | Batches | 정점 | GPU 평균 ms | 메인 최대 ms | 30fps 대기(`WaitForTargetFPS`) 평균 | Present 대기 |
+|---|---|---|---|---|---|---|---|
+| 에디터 A | PC | 523 | 225만 | 29.7 | 48.1 | — | 있음(실행마다 다름) |
+| **빌드** | PC | 513 | 210만 | **7.7** | 45.2 | 29.2ms | **한 번도 없음** |
+| **빌드** | Mobile | 293 | 112만 | **7.0** | 35.0 | 29.1ms | 한 번도 없음 |
+
+같은 화면 · 같은 드로인데 GPU 29.7 → 7.7ms — 차이는 에디터(Game · Scene 뷰 · 창 그리기)가 같은 GPU를 쓰는 몫. 빌드는 프레임마다 약 29ms를 30fps 고정으로 쉬고 GPU를 기다리지 않는다 → **`WaitForLastPresentation` 스파이크는 에디터에서만**. 기기(Android) 확인은 다음 APK 때.
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
 1. 알바 링 · 블롭 그림자 · 먼지 합치기 (각 55~69 드로). `RenderMeshInstanced`로 해 봤는데 안 그려졌다. 그 원인부터 찾아야 한다.
@@ -168,7 +193,7 @@ RenderingTest 씬(Game 복사 + 모듈 · 선반 Static), 에디터 D3D12, Lv.1 
 ## 2. 옮길 때 함정 (실제로 터진 것)
 
 - **fbx Read/Write**: 바닥 타일 fbx(30개) · 알바 fbx(5개)는 Import 설정 Read/Write를 켜야 기기에서 합치기가 된다. 꺼져 있으면 조용히 따로 그림. **실제로 빠졌던 것**: 사무실 바닥 `Floor.fbx` → 타일 432개가 따로 그려져 Batches 1,364 (2026-12-04, 1.2e). 새 바닥 fbx를 넣으면 Read/Write부터 확인.
-- **정적 배칭 · Static 쓰지 않음**: 모듈은 재배치로 움직이므로 런타임 합치기(`CombineTiles`)만 쓴다.
+- **정적 배칭 · Static 쓰지 않음**: 모듈은 재배치로 움직이므로 런타임 합치기(`CombineTiles`)만 쓴다. 2026-12-04 다시 확인: 켜면 Batches는 줄지만 모듈 이동 때 `Parking`이 안 따라온다(정적 배칭이 위치를 굳힘). 바닥 · 안 오브젝트도 회전되므로 대상 없음 (사용자 결정).
 - **스킨 합친 뒤 `Animator.Rebind()`** 필수: Animator가 꺼진 원래 부품으로 보임을 판단해 애니가 멈춘다(🟡).
 - **아틀라스 전에 `SystemInfo.IsFormatSupported`**: 에디터 플랫폼이 Android면 텍스처가 ASTC라 PC GPU에서 아틀라스 생성이 예외 → 알바 초기화가 끊겨 "유령 알바"로 추정(🟡).
 - **블롭 그림자는 GPU 인스턴싱 안 됨**(SRP Batcher로 하나씩).

@@ -105,9 +105,11 @@
 - 에디터는 PC 렌더 에셋(SSAO · Depth-Normal 프리패스 · CopyColor) → 같은 화면 Mobile 에셋이면 Batches 285 · 정점 절반. GPU "Other" 스파이크 후보.
 - `MaterialPropertyBlock` 렌더러는 화면에 3개뿐(Lv.1 세이브) — 이 조건에서는 원인 아님.
 
-### Task 4: `WaitForLastPresentation` 스파이크가 에디터 탓인지
+### Task 4: `WaitForLastPresentation` 스파이크가 에디터 탓인지 — Step 1 · 2 완료 2026-12-04 (결과 Optimization.md 1.2f)
 
-- [ ] **Step 1: Task 2 `Normal` 기록에서 Timeline 뷰로 스파이크 프레임 1개를 열어 Render Thread의 `Gfx.PresentFrame` · `Gfx.WaitForPresentOnGfxThread` 길이와 Main Thread `EditorLoop` 길이를 적는다.** `EditorLoop`가 같이 튀면 에디터 원인 (Optimization.md 3절: 에디터 스파이크는 게임 문제 아님).
-- [ ] **Step 2: Game 뷰 VSync 끔 · Play Focused로 다시 600프레임.** 스파이크 수가 줄면 Present/VSync 대기.
+- [x] **Step 1: Task 2 `Normal` 기록에서 Timeline 뷰로 스파이크 프레임 1개를 열어 Render Thread의 `Gfx.PresentFrame` · `Gfx.WaitForPresentOnGfxThread` 길이와 Main Thread `EditorLoop` 길이를 적는다.** `EditorLoop`가 같이 튀면 에디터 원인 (Optimization.md 3절: 에디터 스파이크는 게임 문제 아님).
+- [x] **Step 2 (바뀜: VSync 대신 PC ↔ Mobile 렌더 에셋 · Profiler 창 열고 닫기 A/B): Game 뷰 VSync 끔 · Play Focused로 다시 600프레임.** 스파이크 수가 줄면 Present/VSync 대기.
 - [ ] **Step 3 (사용자 허락 후): PC Development 빌드(Autoconnect Profiler)로 `Normal` 600프레임.** 빌드에서 스파이크가 없으면 에디터 전용 문제로 닫는다. 있으면 기기(APK)로 확인 — 역시 허락 후.
 - [ ] **Step 4: 결론 한 줄을 `Optimization.md` 3절에 추가하고 CheckList 인수인계를 갱신, 커밋.**
+
+**결과 요약**: 같은 화면 GPU PC 에셋 29.7ms · Mobile 10.0ms, 게임 CPU 2.3ms. 에디터 스파이크 = PC 에셋(SSAO · 프리패스)의 GPU 대기. 잦은 스파이크는 재현 안 됨. Static은 사용자 결정으로 안 씀(바닥 · 안 오브젝트 모두 회전) — RenderingTest에서도 뺌. Step 3(PC 빌드)은 **안 함 (사용자 2026-12-04)**.
