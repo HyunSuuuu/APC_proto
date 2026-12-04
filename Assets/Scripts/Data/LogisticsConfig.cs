@@ -41,6 +41,7 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("벨트가 막는 높이 (m) — 사람이 못 넘게, 판 두께와 별개")] float beltBlockHeight = 1f;
         [SerializeField, Min(0f), Tooltip("길 막힘 검사 · 밀어내기에서 사람 반지름 (m)")] float beltWalkerRadius = 0.4f;
         [SerializeField, Min(0), Tooltip("컨베이어 게이트 설치비 — 누르면 바로 냄, 철거 환불은 벨트와 같은 비율 (M28-4 임시 30)")] int beltGateCost = 30;
+        [SerializeField, Min(0), Tooltip("합류 · 분리 지점이 새로 생길 때 설치비 — [저장] 때 벨트 값과 같이 냄 (GDD 7.10a 임시 30)")] int beltJunctionCost = 30;
         [SerializeField, Range(0f, 1f), Tooltip("설치 상태에서 철거할 때 돌려받는 비율 (GDD 7.10 임시 50%). 모듈 재배치 철거는 항상 전액")] float beltRefundRate = 0.5f;
         [SerializeField, Min(0f), Tooltip("더미 · 선반에 착지한 뒤 이만큼(초) 지나야 벨트가 가져감 — 쌓이는 모습이 보이게 (GDD 7.10 임시 0.3)")] float beltPickupDelay = 0.3f;
         [SerializeField, Tooltip("설치 상태 격자 · 미리보기 재질 (정점 색 · 반투명, Sprites/Default)")] Material beltOverlayMaterial;
@@ -97,6 +98,7 @@ namespace APC.Data
         public float BeltBlockHeight => beltBlockHeight;
         public float BeltWalkerRadius => beltWalkerRadius;
         public int BeltGateCost => beltGateCost;
+        public int BeltJunctionCost => beltJunctionCost;
         public float BeltWidth => beltWidth;
         public float BeltRefundRate => beltRefundRate;
         public float BeltPickupDelay => beltPickupDelay;

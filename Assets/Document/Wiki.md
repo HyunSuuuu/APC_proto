@@ -1174,6 +1174,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - **M40-1 (2026-12-04) 벨트 망**: `ConveyorBelt` 1개 = **구간**. 양 끝이 `BeltJunction`일 수 있음(`CanConnect` = 하차 팔레트 · 지점 → 스캔 작업대(1줄) · 지점). `Create`가 지점에 `Attach`, `Dismantle`이 `Detach`. 지점용 `ReadyToFeed`(첫 칸 빔, internal) · `Arrived`(End에 닿은 맨 앞 상자) · `PushFromStart`(지점이 넘긴 상자를 거리 0에 바로 놓음 — 점프 없음).
 
+  - **M40-2 (2026-12-04) 설치 화면 합류 · 분리**: `ConveyorBelt.SplitAt(along, junction)` = 깔린 구간을 그 자리에서 Start → 지점 · 지점 → End 둘로 새로 만들고 위 상자(거리대로) · 게이트(다시 만듦) · `Cost`(길이 비율)를 나눈 뒤 옛 구간을 없앰. `BeltPlacer`: 벨트 모드에서 하차 팔레트 대신 깔린 벨트를 누르면 **분리 시작**(`startTap`), 하차 팔레트에서 그린 줄을 깔린 벨트 위로 가져가면 **합류 끝**(`endTap`). `TryTap` = 이미 있는 지점(섞임 · 3줄 검사) 또는 구간 위 1m 칸 가운데(끝 · 꺾임 · 게이트에서 1m), 못 붙으면 이유를 `Reason`으로 안내(바뀔 때만 고침). `NearTap` = 붙는 점에서 벨트 폭 안 표본은 `SegmentFree` 교차 검사 예외 — 나란히 가면 폭 밖에서 막혀 직각만 됨. 합류 끝은 `TryConnectTap`(두 꺾는 방법 중 막히지 않는 것). [저장] = `Cost`(길이 + 새 지점 × `beltJunctionCost`) 지불 → `MakeJunction`(새 지점이면 `BeltJunction.Create` + `SplitAt`) → 새 구간. 벨트 철거는 새 **[철거] 모드**(`removeModeButton`, 씬 `UI/RemoveMode`)로 옮김.
+
   - `BeltPlacer`: 오른쪽 모드 버튼 `BeltMode` · `ScanMode`(지금 모드는 꺼진 모양), [저장]해도 화면 유지(벨트 모드 = 벨트 생성 후 `CollectArea` 다시), [나가기](옛 `Cancel`) = `RevertScans` 후 끝. 스캔 모드 `ScanClick` = 구역 누르기 → 선택(노란 아웃라인), 선택된 것 다시 → `Flip`(반대편), 누른 채 끌기 → `MoveScan`(벨트 따라 0.5m, 양 끝 1m 피함), 빈 벨트 → 새 구역(`WorkFree`: 작업 존 1.6m가 열린 칸 · 시설 · 벨트 · 존과 안 겹치는 쪽, 누른 쪽 먼저). 저장 안 한 것 = `createdScans`(새 구역) · `savedScans`(옮기기 전 자리). 선택 중 `ScanRemove` → 철거 확인 창 재사용 → 저장된 것만 `beltRefundRate` 환불. 스캔 모드 그리기는 벨트 윗면 위(`ScanDrawHeight`), 포인터 자리 미리보기 `AddScanGhost`(진한 초록 + 흰 테두리 / 빨강). 벨트 폭 = `LogisticsConfig.beltWidth`(1.0m, `ConveyorBelt.Width`).
 
 
@@ -1184,7 +1186,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 컨베이어 합류 · 분리 지점 (M40, GDD 7.10a). 벨트 구간의 End이자 Start(`IBeltEnd` · `IBeltStart`). 들어온 상자를 멈추지 않고 나가는 구간 첫 칸에 바로 넘긴다(`ConveyorBelt.PushFromStart`).
 - **동작**: `Create(point)` = 지점 오브젝트 + 임시 사각판(벨트 폭 · 벨트 재질, T · + 모델 오면 교체). `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 첫 칸이 빈 나가는 줄 중 `nextOutput`부터(분리면 그 끝이 `Wants`하는 줄만) — 지금은 번갈아, '빈자리 많은 쪽'은 M40-4. `Wants` = 나가는 줄 끝 중 하나라도 원함. `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
-- **주의**: 설치 화면 연결 · 세이브 · 철거 연쇄는 아직 없음(M40-2 · 6 · 7). '찼다' 계산이 지점 앞 상자를 아직 못 셈 → 하차 팔레트가 작업대 빈자리보다 많이 올려 벨트에 줄 설 수 있음(M40-5).
+- **연결**: 설치 화면(`BeltPlacer.MakeJunction`)이 [저장] 때 만든다 (M40-2).
+- **주의**: 세이브 · 철거 연쇄는 아직 없음(M40-6 · 7) — 지금 지점 망을 저장하고 불러오면 지점 쪽 구간이 빠질 수 있음. '찼다' 계산이 지점 앞 상자를 아직 못 셈 → 하차 팔레트가 작업대 빈자리보다 많이 올려 벨트에 줄 설 수 있음(M40-5).
 
 #### BeltGate
 [Logistics/BeltGate.cs](../Scripts/Logistics/BeltGate.cs)

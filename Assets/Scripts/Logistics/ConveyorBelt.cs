@@ -202,6 +202,54 @@ namespace APC.Logistics
         }
 
         /// <summary>
+        /// 경로 위 거리 along 자리에서 둘로 자른다 (M40-2): Start → junction, junction → End. 위 상자 · 게이트 · 설치비를 나눠 옮기고 이 벨트는 없앤다.
+        /// along은 꺾임 점 · 양 끝과 겹치지 않아야 한다 (설치 화면이 1m 떨어진 곳만 고름).
+        /// </summary>
+        public void SplitAt(float along, BeltJunction junction)
+        {
+            var first = new List<Vector3> { points[0] };
+            var second = new List<Vector3>();
+            var walked = 0f;
+            for (var i = 1; i < points.Count; i++)
+            {
+                walked += Vector3.Distance(points[i - 1], points[i]);
+                (walked < along ? first : second).Add(points[i]);
+            }
+            Pose(along, out var cut, out _);
+            cut.y = 0f;
+            first.Add(cut);
+            second.Insert(0, cut);
+
+            if (start is BeltJunction from && from != null) from.Detach(this);
+            if (end is BeltJunction to && to != null) to.Detach(this);
+            var a = Create(start, junction, first);
+            var b = Create(junction, end, second);
+            a.lastFeed = lastFeed;
+            a.Cost = Mathf.RoundToInt(Cost * along / Mathf.Max(0.01f, length)); // shortcut: 게이트 값도 길이 비율로 나뉨 — 환불 몇 원 차이
+            b.Cost = Cost - a.Cost;
+            for (var i = 0; i < cargos.Count; i++) // 순서(0 = End 쪽) 그대로
+            {
+                var onFirst = distances[i] < along;
+                var target = onFirst ? a : b;
+                cargos[i].transform.SetParent(target.transform, true);
+                target.cargos.Add(cargos[i]);
+                target.distances.Add(onFirst ? distances[i] : distances[i] - along);
+            }
+            cargos.Clear();
+            distances.Clear();
+            foreach (var gate in new List<BeltGate>(gates))
+            {
+                if (gate == null) continue;
+                var onFirst = gate.Distance < along;
+                BeltGate.Create(onFirst ? a : b, onFirst ? gate.Distance : gate.Distance - along);
+                Destroy(gate.gameObject);
+            }
+            gates.Clear();
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
+        /// <summary>
         /// 모듈 재배치 때 같이 철거할 벨트인가 (GDD 7.10): Start · End가 그 모듈 안이거나, 경로가 그 모듈 바닥을 지나감.
         /// </summary>
         public bool Touches(Site.SiteModule module)

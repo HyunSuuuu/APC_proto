@@ -23,6 +23,8 @@ namespace APC.UI
     /// PC: 마우스 이동 = 미리보기, 클릭 = 점, 끌기 = 화면 이동, 휠 = 줌. 모바일: 한 손가락 끌기 = 미리보기, 떼기 = 점, 두 손가락 = 이동 · 줌.
     /// [나가기](옛 [취소]) = 저장 안 한 것 버리고 나감, [저장]해도 설치 화면은 남는다 (M20-5).
     /// [게이트] 모드 (M28-4): 벨트 칸을 누르면 게이트 설치 · 게이트를 누르면 철거. 옛 [테이블](벨트 옆 스캔 구역)은 M32-2에서 삭제.
+    /// M40-2 (GDD 7.10a): 하차 팔레트에서 시작한 줄을 깔린 벨트 위에서 끝내면 합류, 깔린 벨트 위에서 시작해 스캔 작업대로 끝내면 분리 —
+    /// [저장] 때 그 자리에 지점(`BeltJunction`)을 만들고 깔린 구간을 둘로 자른다(`ConveyorBelt.SplitAt`). 벨트 철거는 [철거] 모드로 옮김.
     /// </summary>
     public sealed class BeltPlacer : MonoBehaviour
     {
@@ -47,6 +49,7 @@ namespace APC.UI
         [Header("모드")]
         [SerializeField, Tooltip("벨트 설치 모드")] Button beltModeButton;
         [SerializeField, Tooltip("게이트 모드 (M28-4, 옛 스캔 구역 버튼)"), UnityEngine.Serialization.FormerlySerializedAs("scanModeButton")] Button gateModeButton;
+        [SerializeField, Tooltip("철거 모드 (M40-2): 벨트 누르기 = 철거 확인 — 벨트 모드에서 벨트 누르기는 분리 시작")] Button removeModeButton;
 
         [Header("색")]
         [SerializeField] Color gridColor = new(1f, 1f, 1f, 0.3f);
@@ -101,6 +104,23 @@ namespace APC.UI
         bool multiTouch;
 
         bool gateMode; // [게이트] 모드 (M28-4)
+        bool removeMode; // [철거] 모드 (M40-2)
+
+        /// <summary>깔린 벨트에 붙는 자리 (M40-2, GDD 7.10a): 이미 있는 지점, 또는 깔린 구간 위 한 점(저장 때 새 지점으로 자름).</summary>
+        struct Tap
+        {
+            public BeltJunction Junction;
+            public ConveyorBelt Belt;
+            public float Along;
+            public Vector3 Point;
+        }
+
+        Tap? startTap;  // 분리: 깔린 벨트 위에서 시작
+        Tap? endTap;    // 합류: 깔린 벨트 위에서 끝남
+        Tap? hoverTap;  // 시작 전: 누르면 분리 시작이 될 자리
+        string drawHint;
+
+        bool Started => start != null || startTap != null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
@@ -117,6 +137,7 @@ namespace APC.UI
             removeCancelButton.onClick.AddListener(CloseRemove);
             beltModeButton.onClick.AddListener(() => SetMode(false));
             gateModeButton.onClick.AddListener(() => SetMode(true));
+            if (removeModeButton != null) removeModeButton.onClick.AddListener(() => SetMode(false, true));
             removePanel.SetActive(false);
             ui.SetActive(false);
         }
@@ -159,15 +180,19 @@ namespace APC.UI
             SetMode(false);
         }
 
-        /// <summary>[벨트 설치] · [게이트] 모드. 바꾸면 그리던 벨트 · 선택은 지운다.</summary>
-        void SetMode(bool gate)
+        /// <summary>[벨트 설치] · [게이트] · [철거] 모드. 바꾸면 그리던 벨트 · 선택은 지운다.</summary>
+        void SetMode(bool gate, bool remove = false)
         {
             gateMode = gate;
+            removeMode = remove;
             ResetDrawing();
             CloseRemove();
             Hint(gateMode ? $"벨트 칸을 누르면 게이트 ₩{Config.BeltGateCost:N0} (플레이어만 지나감) · 게이트를 누르면 철거"
-                : "하차 팔레트를 누르세요 · 깔린 벨트를 누르면 철거");
+                : removeMode ? "철거할 벨트를 누르세요"
+                : StartHint);
         }
+
+        const string StartHint = "하차 팔레트를 누르세요 · 깔린 벨트를 누르면 거기서 나눔(분리)";
 
         /// <summary>[나가기]: 저장 안 한 그리던 벨트는 버리고 게임으로 (M20-5).</summary>
         void Finish()
@@ -189,10 +214,12 @@ namespace APC.UI
         /// <summary>[저장] = 그린 벨트 설치, 설치 화면은 그대로 (M20-5). 게이트는 누를 때 바로 설치.</summary>
         void Save()
         {
-            if (gateMode || !done || pathBlocked) return;
+            if (gateMode || removeMode || !done || pathBlocked) return;
             var cost = Cost;
             if (!GameManager.Instance.Wallet.TrySpend(cost)) return;
-            ConveyorBelt.Create(start, end, path).Cost = cost;
+            var from = startTap is { } s ? MakeJunction(s) : start;
+            var to = endTap is { } e ? MakeJunction(e) : end;
+            ConveyorBelt.Create(from, to, path).Cost = cost - NewJunctions * Config.BeltJunctionCost;
             PushPeopleOff(path);
             ResetDrawing();
             CollectArea(out siteArea); // 새 벨트가 막는 자리 · 교차 금지에 들어감
@@ -200,13 +227,28 @@ namespace APC.UI
             Hint("저장했어요 · 이어서 설치하거나 [나가기]");
         }
 
-        int Cost => path.Count < 2 ? 0 : ConveyorBelt.CostOf(path);
+        int Cost => path.Count < 2 ? 0 : ConveyorBelt.CostOf(path) + NewJunctions * Config.BeltJunctionCost;
+
+        /// <summary>저장하면 새로 생길 지점 수 (깔린 구간 위에 붙는 끝마다 1, 이미 있는 지점은 0).</summary>
+        int NewJunctions => (startTap is { Junction: null } ? 1 : 0) + (endTap is { Junction: null } ? 1 : 0);
+
+        /// <summary>붙는 자리 → 지점: 이미 있으면 그것, 아니면 그 자리에 새 지점을 만들고 깔린 구간을 둘로 자른다.</summary>
+        static BeltJunction MakeJunction(Tap tap)
+        {
+            if (tap.Junction != null) return tap.Junction;
+            var junction = BeltJunction.Create(tap.Point);
+            junction.Cost = Config.BeltJunctionCost;
+            tap.Belt.SplitAt(tap.Along, junction);
+            return junction;
+        }
 
         void ResetDrawing()
         {
             points.Clear();
             path.Clear();
             startZone = hoverZone = endZone = null;
+            startTap = endTap = hoverTap = null;
+            shownReason = null;
             start = null;
             end = null;
             pathValid = done = pathBlocked = false;
@@ -225,12 +267,17 @@ namespace APC.UI
             ReadPointer(out var hover, out var click);
             if (hover.HasValue && rig.ScreenToGround(hover.Value, out var ground))
             {
-                if (!gateMode) UpdatePreview(ground);
+                if (!gateMode && !removeMode) UpdatePreview(ground);
                 else lastGround = ground;
             }
             if (click.HasValue && rig.ScreenToGround(click.Value, out var target))
             {
                 if (gateMode) GateClick(target);
+                else if (removeMode)
+                {
+                    var belt = BeltAt(target);
+                    if (belt != null) SelectForRemoval(belt);
+                }
                 else
                 {
                     UpdatePreview(target);
@@ -308,38 +355,48 @@ namespace APC.UI
             if (done)
             {
                 done = false;
-                Hint("가로 · 세로로 늘여 꺾을 곳을 누르고, 스캔 팔레트를 누르세요");
+                Hint(drawHint);
             }
             else if (points.Count > 1) points.RemoveAt(points.Count - 1);
-            else if (start != null) ResetDrawing();
-            if (start == null) Hint("하차 칸 공간(팔레트)을 누르세요 · 깔린 벨트를 누르면 철거");
+            else if (Started) ResetDrawing();
+            if (!Started) Hint(StartHint);
             path.Clear();
             path.AddRange(points);
             end = null;
             endZone = null;
+            endTap = null;
             pathValid = false;
         }
 
         void Click()
         {
             if (done) return;
-            if (start == null)
+            if (!Started)
             {
-                if (hoverZone == null)
+                if (hoverZone != null)
                 {
-                    var belt = BeltAt(lastGround);
-                    if (belt != null) SelectForRemoval(belt);
-                    else Hint("여기서는 벨트를 시작할 수 없어요");
-                    return;
+                    startZone = hoverZone;
+                    start = AsStart(startZone);
+                    points.Add(TileCenter(Center(startZone))); // 시작도 1m 칸 가운데 (M28-3)
+                    drawHint = "가로 · 세로로 늘여 꺾을 곳을 누르고, 스캔 작업대나 깔린 벨트(합류)를 누르세요";
                 }
-                startZone = hoverZone;
-                start = AsStart(startZone);
-                points.Add(TileCenter(Center(startZone))); // 시작도 1m 칸 가운데 (M28-3)
-                Hint("가로 · 세로로 늘여 꺾을 곳을 누르고, 보낼 곳을 누르세요");
+                else if (hoverTap != null)
+                {
+                    startTap = hoverTap; // 분리 (M40-2): 깔린 벨트에서 직각으로 나가 스캔 작업대로
+                    points.Add(hoverTap.Value.Point);
+                    drawHint = "깔린 벨트와 직각으로 늘여 꺾을 곳을 누르고, 스캔 작업대를 누르세요";
+                }
+                else
+                {
+                    if (BeltAt(lastGround) == null) Hint("여기서는 벨트를 시작할 수 없어요");
+                    return; // 벨트 위 못 붙는 자리: 이유는 미리보기가 안내
+                }
+                hoverTap = null;
+                Hint(drawHint);
                 return;
             }
             if (!pathValid) return;
-            if (end != null)
+            if (end != null || endTap != null)
             {
                 done = true;
                 Hint(pathBlocked ? "길이 막힙니다 — 다른 길로 이어 주세요" : "[저장]을 누르면 설치돼요");
@@ -447,10 +504,14 @@ namespace APC.UI
         {
             lastGround = ground;
             if (done) return;
-            if (start == null)
+            if (!Started)
             {
                 var zone = InteractionZone.FindAt(ground);
                 hoverZone = AsStart(zone) != null ? zone : null;
+                hoverTap = null;
+                string why = null;
+                if (hoverZone == null && TryTap(ground, true, out var tap, out why)) hoverTap = tap;
+                Reason(hoverZone == null && hoverTap == null ? why : null, StartHint);
                 return;
             }
 
@@ -458,11 +519,12 @@ namespace APC.UI
             path.AddRange(points);
             endZone = null;
             end = null;
+            endTap = null;
             pathValid = false;
 
             var target = InteractionZone.FindAt(ground);
             var candidate = AsEnd(target);
-            if (candidate != null && target != startZone && ConveyorBelt.CanConnect(start, candidate))
+            if (candidate != null && target != startZone && !ConveyorBelt.HasBeltInto(candidate)) // 스캔 작업대 1줄 (M28-3) — 분리 줄들도 서로 다른 작업대로
             {
                 endZone = target;
                 if (TryConnect(target, tail))
@@ -473,8 +535,32 @@ namespace APC.UI
                 }
                 TrimStart();
                 if (end != null) CheckBlocked();
+                Reason(null, drawHint);
                 return;
             }
+
+            // 합류 (M40-2): 하차 팔레트에서 시작한 줄의 끝을 깔린 벨트 위에 — 벨트 → 벨트는 안 됨
+            string reason = null;
+            if (start != null && (BeltAt(ground) != null || NearJunction(ground) != null))
+            {
+                if (TryTap(ground, false, out var tap, out reason))
+                {
+                    endTap = tap;
+                    if (TryConnectTap(tap.Point, tail))
+                    {
+                        path.AddRange(tail);
+                        pathValid = true;
+                        TrimStart();
+                        CheckBlocked();
+                        Reason(null, drawHint);
+                        return;
+                    }
+                    endTap = null;
+                    reason = "거기로는 직각으로 이을 길이 없어요";
+                }
+            }
+            else if (startTap != null && BeltAt(ground) is { } other && other != startTap.Value.Belt) reason = "깔린 벨트끼리는 이을 수 없어요 — 스캔 작업대로 보내세요";
+            Reason(reason, drawHint);
 
             // 마지막 점에서 가로 또는 세로(움직인 거리가 큰 쪽)로 beltSnap(1m) 칸 가운데(n + 0.5)마다 늘인다. 막히면 멈춤 (M28-3 — 바닥 1m 타일 칸)
             var last = points[^1];
@@ -526,7 +612,7 @@ namespace APC.UI
                     ? new Vector3(c.x + sign * rect.width * 0.5f, 0f, axis.z)
                     : new Vector3(axis.x, 0f, c.z + sign * rect.height * 0.5f);
                 var corner = horizontal ? new Vector3(p.x, 0f, axis.z) : new Vector3(axis.x, 0f, p.z);
-                if (points.Count == 1 && startZone.Contains(corner))
+                if (points.Count == 1 && startZone != null && startZone.Contains(corner))
                 {
                     // Start 변 ~ End 변 사이 가운데에서 꺾기
                     var startRect = startZone.WorldRect;
@@ -556,12 +642,109 @@ namespace APC.UI
         /// <summary>경로 첫 점(Start 존 중심)을 첫 구간 방향의 존 변으로 옮긴다 — 벨트는 존 가장자리에서 나간다.</summary>
         void TrimStart()
         {
-            if (path.Count < 2) return;
+            if (path.Count < 2 || startZone == null) return; // 분리는 지점 점에서 바로 나감
             var rect = startZone.WorldRect;
             var offset = path[1] - path[0];
             var dir = offset.normalized;
             var extent = Mathf.Abs(dir.x) > 0.5f ? rect.width * 0.5f : rect.height * 0.5f;
             if (offset.magnitude > extent) path[0] += dir * extent; // shortcut: 첫 꺾임이 존 안이면 중심에서 시작 — 존이 2m 넘게 크면 그때 처리
+        }
+
+        // ── 깔린 벨트에 붙기 (합류 · 분리, M40-2) ─────────────────
+
+        /// <summary>
+        /// 그 바닥 점에서 깔린 벨트에 붙을 자리 (GDD 7.10a `임시` 규칙): 이미 있는 지점(합류/분리 섞임 금지 · 3줄까지) 또는
+        /// 구간의 곧은 부분 1m 칸 가운데 — 양 끝(하차 팔레트 · 스캔 작업대 · 지점) · 꺾임 · 게이트에서 1m 이상. reason = 벨트 위인데 못 붙는 이유.
+        /// asStart = 분리(나가는 줄 추가), 아니면 합류(들어오는 줄 추가).
+        /// </summary>
+        bool TryTap(Vector3 ground, bool asStart, out Tap tap, out string reason)
+        {
+            tap = default;
+            reason = null;
+            var junction = NearJunction(ground);
+            if (junction != null)
+            {
+                if (asStart ? junction.IsMerge : junction.IsSplit)
+                {
+                    reason = asStart ? "합류 지점에서는 나눌 수 없어요 — 뒤 벨트에서 나누세요" : "분리 지점으로는 합칠 수 없어요 — 앞 벨트에 이으세요";
+                    return false;
+                }
+                if ((asStart ? junction.Outputs.Count : junction.Inputs.Count) >= BeltJunction.MaxLines)
+                {
+                    reason = "한 지점에 줄은 3개까지예요";
+                    return false;
+                }
+                var p = junction.transform.position;
+                tap = new Tap { Junction = junction, Point = new Vector3(p.x, 0f, p.z) };
+                return true;
+            }
+            var belt = BeltAt(ground);
+            if (belt == null || (belt.Start as Object) == null || (belt.End as Object) == null) return false;
+            belt.PoseAt(belt.DistanceAlong(ground), out var point, out var dir);
+            var snapped = TileCenter(point);
+            var q = Mathf.Abs(dir.x) > 0.5f ? new Vector3(snapped.x, 0f, point.z) : new Vector3(point.x, 0f, snapped.z);
+            var along = belt.DistanceAlong(q);
+            const float Gap = 1f - 0.01f;
+            if (belt.DistanceTo(q) > 0.01f || along < Gap || along > belt.Length - Gap)
+            {
+                reason = "벨트 끝 · 지점에서 1m 떨어진 곳에 이어 주세요";
+                return false;
+            }
+            var walked = 0f;
+            var line = belt.Points;
+            for (var i = 1; i < line.Count - 1; i++)
+            {
+                walked += Vector3.Distance(line[i - 1], line[i]);
+                if (Mathf.Abs(walked - along) >= Gap) continue;
+                reason = "꺾인 곳에서 1m 떨어진 곳에 이어 주세요";
+                return false;
+            }
+            foreach (var gate in belt.Gates)
+            {
+                if (gate == null || Mathf.Abs(gate.Distance - along) >= Gap) continue;
+                reason = "게이트에서 1m 떨어진 곳에 이어 주세요";
+                return false;
+            }
+            tap = new Tap { Belt = belt, Along = along, Point = q };
+            return true;
+        }
+
+        static BeltJunction NearJunction(Vector3 ground)
+        {
+            foreach (var junction in BeltJunction.All)
+            {
+                var p = junction.transform.position;
+                if (Vector2.Distance(new Vector2(p.x, p.z), new Vector2(ground.x, ground.z)) < ConveyorBelt.Width * 0.75f) return junction;
+            }
+            return null;
+        }
+
+        /// <summary>붙는 자리에서 벨트 폭 안 — 깔린 벨트와 닿는 그 칸은 교차 금지 예외. 깔린 벨트를 따라 나란히 가면 폭 밖에서 막힌다 (= 직각만).</summary>
+        static bool NearTap(Tap? tap, Vector3 point)
+            => tap is { } t && Vector2.Distance(new Vector2(t.Point.x, t.Point.z), new Vector2(point.x, point.z)) < ConveyorBelt.Width - 0.01f;
+
+        /// <summary>합류 끝 잇기: 마지막 점 P에서 붙는 점 q로 한 번 꺾어(또는 일직선) 들어간다. 두 꺾는 방법 중 막히지 않는 것.</summary>
+        bool TryConnectTap(Vector3 q, List<Vector3> tail)
+        {
+            var p = points[^1];
+            for (var i = 0; i < 2; i++)
+            {
+                tail.Clear();
+                var corner = i == 0 ? new Vector3(q.x, 0f, p.z) : new Vector3(p.x, 0f, q.z);
+                if ((corner - p).sqrMagnitude > 0.0001f && (corner - q).sqrMagnitude > 0.0001f) tail.Add(corner);
+                tail.Add(q);
+                if ((q - p).sqrMagnitude < 0.0001f) break;
+                var free = true;
+                var drawn = new List<Vector3>(points);
+                foreach (var next in tail)
+                {
+                    free &= SegmentFree(drawn[^1], next, null) && !OverlapsSelf(drawn[^1], next, drawn);
+                    drawn.Add(next);
+                }
+                if (free) return true;
+            }
+            tail.Clear();
+            return false;
         }
 
         /// <summary>
@@ -604,7 +787,8 @@ namespace APC.UI
             var half = ConveyorBelt.Width * 0.5f - 0.02f; // 경계에 딱 닿는 것은 겹침 아님
             foreach (var point in samples)
             {
-                if (startZone.Contains(point) || (allowedEnd != null && allowedEnd.Contains(point))) continue;
+                if ((startZone != null && startZone.Contains(point)) || (allowedEnd != null && allowedEnd.Contains(point))) continue;
+                if (NearTap(startTap, point) || NearTap(endTap, point)) continue; // 붙는 칸만 교차 금지 예외 (GDD 7.10a)
                 var footprint = new Rect(point.x - half, point.z - half, half * 2f, half * 2f);
                 if (!IsOpen(footprint.min) || !IsOpen(footprint.max) || !IsOpen(new Vector2(footprint.xMin, footprint.yMax)) || !IsOpen(new Vector2(footprint.xMax, footprint.yMin))) return false;
                 foreach (var rect in facilityRects)
@@ -824,6 +1008,15 @@ namespace APC.UI
             if (hintLabel != null) hintLabel.text = text;
         }
 
+        string shownReason; // 미리보기가 띄운 '못 붙는 이유' — 바뀔 때만 안내를 고친다 (저장 · 클릭 안내를 매 프레임 덮지 않게)
+
+        void Reason(string why, string fallback)
+        {
+            if (why == shownReason) return;
+            shownReason = why;
+            Hint(why ?? fallback);
+        }
+
         // ── 격자 · 막힌 칸 ───────────────────────────────────
 
         /// <summary>열린 모듈 칸 + 시설 · 깔린 벨트 사각형을 모은다 (M20-4: 2m 격자 없음 — 판정은 사각형으로).</summary>
@@ -911,10 +1104,15 @@ namespace APC.UI
             var zone = startZone != null ? startZone : hoverZone;
             if (zone != null) AddRect(Center(zone), zone.WorldRect.size, PathHeight * 0.5f, startColor);
             if (endZone != null) AddRect(Center(endZone), endZone.WorldRect.size, PathHeight * 0.5f, end != null ? endColor : noMoneyColor);
+            var tapSize = Vector2.one * (ConveyorBelt.Width * 1.2f);
+            var startPoint = startTap ?? hoverTap;
+            if (startPoint is { } st) AddRect(st.Point, tapSize, PathHeight * 1.2f, startColor);
+            if (endTap is { } et) AddRect(et.Point, tapSize, PathHeight * 1.2f, endColor);
 
             var cost = Cost;
             var affordable = GameManager.Instance.Wallet.Cash.CurrentValue >= cost;
-            var color = !affordable || (end != null && pathBlocked) ? noMoneyColor : end != null ? endColor : previewColor;
+            var ending = end != null || endTap != null;
+            var color = !affordable || (ending && pathBlocked) ? noMoneyColor : ending ? endColor : previewColor;
             var width = ConveyorBelt.Width;
             for (var i = 1; i < path.Count; i++) AddSegment(path[i - 1], path[i], width, color);
             if (selected != null)
@@ -927,7 +1125,7 @@ namespace APC.UI
             previewMesh.SetColors(colors);
             previewMesh.SetTriangles(tris, 0);
 
-            var showCost = !gateMode && path.Count >= 2;
+            var showCost = !gateMode && !removeMode && path.Count >= 2;
             costLabel.gameObject.SetActive(showCost);
             if (showCost)
             {
@@ -935,10 +1133,11 @@ namespace APC.UI
                 costLabel.color = affordable ? Color.white : noMoneyColor;
                 costLabel.transform.position = (Vector2)cam.WorldToScreenPoint(path[^1]) + costOffset;
             }
-            saveButton.interactable = !gateMode && done && affordable && !pathBlocked;
-            undoButton.interactable = !gateMode && start != null;
-            beltModeButton.interactable = gateMode;   // 지금 모드 버튼은 눌린 채(꺼짐)
+            saveButton.interactable = !gateMode && !removeMode && done && affordable && !pathBlocked;
+            undoButton.interactable = !gateMode && !removeMode && Started;
+            beltModeButton.interactable = gateMode || removeMode;   // 지금 모드 버튼은 눌린 채(꺼짐)
             gateModeButton.interactable = !gateMode;
+            if (removeModeButton != null) removeModeButton.interactable = !removeMode;
         }
 
         void AddRect(Vector3 center, Vector2 size, float height, Color color)
