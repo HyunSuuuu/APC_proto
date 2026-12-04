@@ -2888,7 +2888,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Debugging/RenderingProbe.cs](../Scripts/Debugging/RenderingProbe.cs)
 
 - **역할**: 렌더링 원인 가르기 (2026-12-04, 브랜치 `rendering-test`). `Scenes/RenderingTest.unity`(Game 씬 복사 + 모듈 · 선반 Static 실험)에만 있다.
-- **동작**: `[DefaultExecutionOrder(-1000)]` Awake에서 `TruckRig.DebugView = truckMode`, OnDestroy에서 `Normal`로 되돌림. 모드는 트럭이 모델을 처음 만들 때 적용 → 모드를 바꾸면 Play를 다시 한다.
+- **동작**: `[DefaultExecutionOrder(-1000)]` Awake에서 `TruckRig.DebugView = truckMode`, OnDestroy에서 `Normal`로 되돌림. 모드는 트럭이 모델을 처음 만들 때 적용 → 모드를 바꾸면 Play를 다시 한다. `measure`(기본 켬)면 Play `settleSeconds`(30초) 뒤 `frames`(600)프레임을 ProfilerRecorder로 재서 콘솔 한 줄 `[RenderingProbe] mode=… batches setPass verts mainMs gpuMs present · presentGpu · targetFps(평균 · 최대 · 10ms 넘은 수)` + static `LastResult`. 마커 = `GfxDeviceD3D12.WaitForLastPresentation`(.WaitForGPU), `WaitForTargetFPS` — D3D12 아니면 n/a.
 - **연결**: `TruckRig` (모드 뜻은 그 항목). 계획 `docs/superpowers/plans/2026-12-04-rendering-test.md`.
 
 

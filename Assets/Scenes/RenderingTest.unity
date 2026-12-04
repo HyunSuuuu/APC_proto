@@ -63860,6 +63860,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Debugging.RenderingProbe
   truckMode: 0
+  measure: 1
+  settleSeconds: 30
+  frames: 600
 --- !u!4 &1026819106
 Transform:
   m_ObjectHideFlags: 0

@@ -65,6 +65,35 @@
 | Native Render Pass | 켬 | 타일 기반 모바일 GPU 대역폭 절약 |
 | 렌더링 경로 | Forward (Mobile) / Forward+ (PC) | |
 
+#### 1.2d 트럭 A/B — 애니(rig)는 원인 아님 (2026-12-04, 브랜치 `rendering-test`)
+
+RenderingTest 씬(Game 복사 + 모듈 · 선반 Static), 에디터 D3D12, Lv.1 세이브(매번 복원), 게임 속도 ×1, 카메라 = 카메라 모드 · 최대 거리 60 · 초점 (24, 0, −10)(하차 · 상차 칸), Play 30초 뒤 600프레임. `RenderingProbe`(ProfilerRecorder, Profiler 창 없이). 30fps 고정이라 메인 33.3ms는 대기 포함.
+
+| 트럭 모드 | 보이는 트럭 | Batches | SetPass | 정점 | 메인 최대 ms | GPU 평균 ms | `D3D12.WaitForLastPresentation` 최대 ms · 10ms 넘은 프레임 |
+|---|---|---|---|---|---|---|---|
+| Normal (지금) | 3 | 492 | 76 | 223만 | 74.4 | 9.8 | 54.1 · 2 |
+| NoRig (문 · 바퀴 정지, Animator 없음) | 3 | 492 | 76 | 223만 | 50.5 | 10.7 | 30.2 · 1 |
+| Plain (큐브 1개) | 3 | 475 | 76 | 220만 | 45.8 | 10.7 | 31.0 · 2 |
+| Hidden (트럭 안 그림) | 3* | 471 | 76 | 221만 | 45.0 | 10.7 | 25.8 · 1 |
+
+\* 번호 글자만 보임. 판정: 트럭 몫 = Batches 약 20 · 정점 약 3만(4%). 스파이크는 모드와 상관없이 600프레임 중 1~2번이고, Present 대기가 전부 그 안의 `WaitForGPU`(값 같음) → **GPU를 기다리는 것**, 트럭 · 애니 문제 아님. 트럭 Animator는 원래 0개.
+**주의**: 사용자가 본 화면(Batches 1,200 · 정점 100만 · 스파이크 많음)과 세이브 · 카메라가 다르다 → 같은 세이브로 다시 재야 결론이 확정된다. 정점 220만은 최대 줌아웃의 배경 · 도로 몫으로 추정(Task 3에서 확인).
+
+#### 1.2e Batches 1,000+의 정체 = 사무실 바닥 타일 (2026-12-04, 브랜치 `rendering-test`)
+
+같은 조건(Lv.1 세이브 · 최대 줌아웃 · 초점 (24, 0, −10)), `UnityStats`. 화면 안 렌더러를 모듈별로 세니 **사무실 · 사장실 · 인사실의 `FloorArt/Floor_*` 타일 432개**(각 144)가 화면 드로 691개 중 63%.
+원인: 이 방들 타일 `Art/Model/Prop/Floor.fbx`만 **Read/Write 꺼짐**(바닥 fbx 28개 중 1개) → `ModuleFloor.Combine`이 "읽을 수 없는 메시는 그대로" 규칙으로 건너뜀 → 타일마다 1드로(PC 렌더러는 Depth-Normal 프리패스까지 2드로).
+
+| 씬 · 설정 | Batches | SetPass | 정점 | 화면 드로(렌더러 × 재질) |
+|---|---|---|---|---|
+| Game (Static 없음, 지금 main) | 1,364 | 69 | 222만 | 691 |
+| RenderingTest (모듈 · 선반 Static) | 506 | 78 | 227만 | 691 |
+| **Game + `Floor.fbx` Read/Write 켬** | **501** | 62 | 218만 | **252** |
+| 위 + Mobile 렌더 에셋(기기와 같음) | 285 | 47 | 113만 | 252 |
+
+- Static이 1,364 → 506으로 줄인 것은 정적 배칭이 이 타일들을 이어 그렸기 때문 — 같은 효과를 Read/Write 한 줄로 얻고 Parking 버그(정적 배칭이 위치를 굳힘)는 없다 → **Static은 쓰지 않는다**(2절 그대로). `Floor.fbx` Read/Write 켬 ✅(이 브랜치).
+- **에디터는 PC 렌더 에셋으로 그린다** (빌드 대상 Windows → 품질 `PC`): SSAO · Depth-Normal 프리패스 · 화면 복사(CopyColor) · DayTint가 돈다. 기기(Android = 품질 `Mobile`)에는 SSAO · 프리패스가 없다. GPU 모듈에서 Opaque · Shadow는 멀쩡하고 **Other만 튀던 것 = 이 SSAO · 복사 패스**로 추정. 3절 측정 규칙 참고.
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
 1. 알바 링 · 블롭 그림자 · 먼지 합치기 (각 55~69 드로). `RenderMeshInstanced`로 해 봤는데 안 그려졌다. 그 원인부터 찾아야 한다.
@@ -138,7 +167,7 @@
 
 ## 2. 옮길 때 함정 (실제로 터진 것)
 
-- **fbx Read/Write**: 바닥 타일 fbx(30개) · 알바 fbx(5개)는 Import 설정 Read/Write를 켜야 기기에서 합치기가 된다. 꺼져 있으면 조용히 따로 그림.
+- **fbx Read/Write**: 바닥 타일 fbx(30개) · 알바 fbx(5개)는 Import 설정 Read/Write를 켜야 기기에서 합치기가 된다. 꺼져 있으면 조용히 따로 그림. **실제로 빠졌던 것**: 사무실 바닥 `Floor.fbx` → 타일 432개가 따로 그려져 Batches 1,364 (2026-12-04, 1.2e). 새 바닥 fbx를 넣으면 Read/Write부터 확인.
 - **정적 배칭 · Static 쓰지 않음**: 모듈은 재배치로 움직이므로 런타임 합치기(`CombineTiles`)만 쓴다.
 - **스킨 합친 뒤 `Animator.Rebind()`** 필수: Animator가 꺼진 원래 부품으로 보임을 판단해 애니가 멈춘다(🟡).
 - **아틀라스 전에 `SystemInfo.IsFormatSupported`**: 에디터 플랫폼이 Android면 텍스처가 ASTC라 PC GPU에서 아틀라스 생성이 예외 → 알바 초기화가 끊겨 "유령 알바"로 추정(🟡).
@@ -153,7 +182,8 @@
 - **Deep Profile 끄고** 잰다(스크립트 약 100배 느려짐, 기록 4GB+로 Unity 멈춤 경험). `APC > Test > Nav Benchmark`는 자동으로 끄고 되돌림.
 - 성능 패널(F2) · 디버그 메뉴는 **닫고** 잰다 — 측정 도구가 수치를 깎는다.
 - 에디터 280ms 스파이크는 `EditorLoop`(Inspector · 콘솔 등) → 게임 문제 아님. 그 다음 프레임 물리 14회 몰림도 이것의 후유증.
-- Rendering이 튀는 것은 대부분 `WaitForGPU` = GPU 대기. Profiler GPU Usage 모듈로 패스별 확인.
+- Rendering이 튀는 것은 대부분 `WaitForGPU` = GPU 대기. Profiler GPU Usage 모듈로 패스별 확인. `GfxDeviceD3D12.WaitForLastPresentation`도 전부 그 안의 `WaitForGPU`였다 (2026-12-04, 1.2d).
+- **에디터 렌더 수치는 PC 렌더 에셋 기준** (빌드 대상 Windows → 품질 `PC`: SSAO · Depth-Normal 프리패스 · CopyColor). 기기 기준으로 보려면 Play 중 `QualitySettings.renderPipeline = Mobile_RPAsset`(같은 화면 Batches 501 → 285, 정점 절반) 또는 빌드 대상을 Android로. GPU 모듈 "Other"는 이 패스들이 대부분.
 - 기기 측정 APK는 **Development 빌드**(GC 수치가 그때만 나옴). 정확한 원인은 adb로 Profiler 붙여 캡처.
 - 30 고정 뒤에는 FPS 대신 **CPU ms/프레임**으로 여유를 본다(33ms 아래면 여유).
 - 원인 가르기는 A/B 토글(알바 애니 · 그림자 · 해상도 ½ · 판단 ×4)을 한 번에 하나씩 → 이번엔 `Think x4`만 효과.

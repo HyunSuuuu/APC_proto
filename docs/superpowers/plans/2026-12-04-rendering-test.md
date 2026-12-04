@@ -67,14 +67,14 @@
 - [x] **Step 5: `Normal` Play에서 트럭 1대 선택 → 모델 루트에 `Animator`가 있는지 Inspector로 확인**해 측정 표 머리에 적는다.
 - [ ] **Step 6: 커밋** — `TruckRig.cs`, `RenderingProbe.cs(.meta)`, `RenderingTest.unity(.meta)`.
 
-### Task 2: 같은 조건으로 4모드 측정
+### Task 2: 같은 조건으로 4모드 측정 — 완료 2026-12-04 (결과 Optimization.md 1.2d)
 
 **Files:**
 - Modify: `Assets/Document/Optimization.md` (0절 아래 또는 1.2c에 결과 표 한 개)
 
-- [ ] **Step 1: 측정 조건 고정** — RenderingTest, 세이브 같은 것(측정 전 세이브 파일 백업 → 매 모드 같은 세이브로 시작), 게임 속도 ×1, 카메라 = 하차 · 상차 구역이 보이는 기본 줌 1곳 + 최대 줌아웃 1곳.
-- [ ] **Step 2: Profiler를 `Standalone Process`로 연다** (Window › Analysis › Profiler 대신 "Profiler (Standalone Process)") — 에디터 자체 부하가 같은 프로세스 기록에 섞이지 않게.
-- [ ] **Step 3: 모드마다 Play 60초 대기 후 600프레임 기록**하고 아래 표를 채운다.
+- [x] **Step 1: 측정 조건 고정** — RenderingTest, 세이브 같은 것(측정 전 세이브 파일 백업 → 매 모드 같은 세이브로 시작), 게임 속도 ×1, 카메라 = 하차 · 상차 구역이 보이는 기본 줌 1곳 + 최대 줌아웃 1곳.
+- [x] **Step 2 (바뀜: Profiler 창 대신 `RenderingProbe`의 ProfilerRecorder 자동 측정 — 창 부하 없이 같은 방식으로 4번)** ~~Profiler를 `Standalone Process`로 연다~~ (Window › Analysis › Profiler 대신 "Profiler (Standalone Process)") — 에디터 자체 부하가 같은 프로세스 기록에 섞이지 않게.
+- [x] **Step 3: 모드마다 Play 60초 대기 후 600프레임 기록**하고 아래 표를 채운다.
 
 | 모드 | 화면 트럭 수 | Batches | SetPass | Verts | CPU 평균 ms | `WaitForLastPresentation` 10ms 넘는 프레임 수 · 최대 ms | GPU 모듈 Other ms |
 |---|---|---|---|---|---|---|---|
@@ -83,19 +83,27 @@
 | Plain | | | | | | | |
 | Hidden | | | | | | | |
 
-- [ ] **Step 4: 판정**
+- [x] **Step 4: 판정**
   - `NoRig` ≈ `Normal` → 문 · 바퀴 · Animator(애니) 원인 아님.
   - `Plain` · `Hidden`에서 Batches가 (트럭 수 × 약 6)만큼 줄고 스파이크는 그대로 → 트럭은 드로 수에만 기여, 스파이크 원인 아님.
   - `Hidden`에서도 스파이크가 그대로 → 트럭 무관 → Task 3 · 4로.
   - `Hidden`에서 스파이크가 사라짐 → 트럭 메시(정점 5,400 × 대수)가 원인 → 저폴리 / LOD가 해결책(별도 작업).
-- [ ] **Step 5: 결과 표를 `Optimization.md`에 적고 커밋.**
+- [x] **Step 5: 결과 표를 `Optimization.md`에 적고 커밋.**
 
-### Task 3: Batches가 왜 안 줄어드는지 (Frame Debugger)
 
-- [ ] **Step 1: `Normal` 모드, Task 2와 같은 카메라에서 Window › Analysis › Frame Debugger 켬.**
-- [ ] **Step 2: `RenderLoop.Draw` 아래 `SRP Batch` 항목의 "Why this draw call can't be batched with the previous one"을 모아 상위 원인 5개와 드로 수를 적는다.** 기대 후보: "MaterialPropertyBlock" (상자 · 알바 · 황금 트럭), "different material"(fbx 내장 재질), 외곽선 3패스, TMP 글자.
-- [ ] **Step 3: 물체 종류별 드로 수**(상자 · 알바 · 트럭 · 선반 · 모듈 소품 · 바닥 · UI)를 표로 `Optimization.md` 1.2c에 붙인다.
-- [ ] **Step 4: Static 비교** — RenderingTest(Static 켬) vs Game(Static 끔)을 같은 카메라로 Batches만 비교해 적는다. Static은 Parking 버그 때문에 쓰지 않는 것이 기본. 차이가 크면 "움직이지 않는 것(배경 · 도로)만 Batching Static" 또는 `CombineTiles` 방식 확대를 따로 검토 (여기서 고치지 않음).
+**결과 요약**: Batches 492 / 492 / 475 / 471, 스파이크(10ms 초과) 2 / 1 / 2 / 1 — 트럭 · 애니 원인 아님. Present 대기 = 전부 `WaitForGPU`. 단 Lv.1 세이브 · 최대 줌아웃이라 사용자 화면(1,200 Batches)과 조건이 다름.
+
+### Task 3: Batches가 왜 안 줄어드는지 (Frame Debugger) — 완료 2026-12-04 (결과 Optimization.md 1.2e)
+
+- [x] **Step 1: `Normal` 모드, Task 2와 같은 카메라에서 Window › Analysis › Frame Debugger 켬.**
+- [x] **Step 2: `RenderLoop.Draw` 아래 `SRP Batch` 항목의 "Why this draw call can't be batched with the previous one"을 모아 상위 원인 5개와 드로 수를 적는다.** 기대 후보: "MaterialPropertyBlock" (상자 · 알바 · 황금 트럭), "different material"(fbx 내장 재질), 외곽선 3패스, TMP 글자.
+- [x] **Step 3: 물체 종류별 드로 수**(상자 · 알바 · 트럭 · 선반 · 모듈 소품 · 바닥 · UI)를 표로 `Optimization.md` 1.2c에 붙인다.
+- [x] **Step 4: Static 비교** — RenderingTest(Static 켬) vs Game(Static 끔)을 같은 카메라로 Batches만 비교해 적는다. Static은 Parking 버그 때문에 쓰지 않는 것이 기본. 차이가 크면 "움직이지 않는 것(배경 · 도로)만 Batching Static" 또는 `CombineTiles` 방식 확대를 따로 검토 (여기서 고치지 않음).
+
+**결과 요약** (Frame Debugger는 SRP Batch 단위라 원인 문구가 안 나와, 화면 안 렌더러를 모듈 · 이름 · 재질로 셈):
+- 화면 드로 691 중 432 = 사무실 · 사장실 · 인사실 바닥 타일. `Floor.fbx` Read/Write 꺼짐 → `ModuleFloor.Combine`이 건너뜀. **켜서 고침**: Game 씬 Batches 1,364 → 501 (Static 켠 RenderingTest 506과 같음, Parking 버그 없음).
+- 에디터는 PC 렌더 에셋(SSAO · Depth-Normal 프리패스 · CopyColor) → 같은 화면 Mobile 에셋이면 Batches 285 · 정점 절반. GPU "Other" 스파이크 후보.
+- `MaterialPropertyBlock` 렌더러는 화면에 3개뿐(Lv.1 세이브) — 이 조건에서는 원인 아님.
 
 ### Task 4: `WaitForLastPresentation` 스파이크가 에디터 탓인지
 
