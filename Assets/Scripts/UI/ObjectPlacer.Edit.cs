@@ -31,6 +31,7 @@ namespace APC.UI
         [SerializeField, Range(0f, 0.3f), Tooltip("화면 가장자리 이만큼(비율) 안으로 끌면 카메라가 따라감")] float edgePan = 0.08f;
         [SerializeField, Min(0f), Tooltip("가장자리 따라가기 속도 (px/초)")] float edgePanSpeed = 900f;
         [SerializeField, Min(0), Tooltip("카드에서 꺼낼 때 화면 가운데에서 놓을 자리를 찾는 반경 (칸)")] int spotSearch = 8;
+        [SerializeField, Min(0), Tooltip("돌린 모양이 제자리에 안 들어가면 옆으로 옮겨 찾는 반경 (칸, M38 `임시`)")] int rotateSearch = 3;
 
         const float OverlayHeight = 0.06f;
 
@@ -260,17 +261,51 @@ namespace APC.UI
             if (selected == null) return;
             var t = selected.transform;
             var yaw = Mathf.Round(t.eulerAngles.y / 90f) * 90f + 90f;
-            var position = Snap(t.position, RotatedSize(Catalog.Get(selected.Id), yaw)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
-            position.y = t.position.y;
-            if (!CanPlace(selected, position, yaw, out var why))
+            var origin = Snap(t.position, RotatedSize(Catalog.Get(selected.Id), yaw)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
+            origin.y = t.position.y;
+            if (!FindRotateSpot(origin, yaw, out var position, out var why))
             {
                 Hint($"돌리면 놓을 수 없어요 — {why}", true);
                 return;
             }
             Remember(selected);
             t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            var module = ModuleAt(position);
+            if (module != null) t.SetParent(ContentOf(module), true); // 옆으로 옮겨 다른 모듈에 들어가면 그 모듈과 같이 감 (EndDrag와 같음)
             Visuals.PaletteShade.Refresh(t);
-            Hint("돌렸어요");
+            Hint(position == origin ? "돌렸어요" : "돌렸어요 — 자리가 없어 옆으로 옮겼어요");
+        }
+
+        /// <summary>
+        /// 돌린 모양을 놓을 자리 (M38, 2026-12-04 사용자): 제자리가 안 되면 가까운 칸부터 `rotateSearch`칸 안을 찾는다 (같은 고리 안에선 가까운 것).
+        /// 못 찾으면 제자리에서 막힌 이유를 돌려준다.
+        /// </summary>
+        bool FindRotateSpot(Vector3 origin, float yaw, out Vector3 spot, out string why)
+        {
+            spot = origin;
+            if (CanPlace(selected, origin, yaw, out why)) return true;
+            for (var r = 1; r <= rotateSearch; r++)
+            {
+                var found = false;
+                var best = float.MaxValue;
+                for (var dx = -r; dx <= r; dx++)
+                {
+                    for (var dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
+                        var d = dx * dx + dz * dz;
+                        if (d >= best) continue;
+                        var p = origin + new Vector3(dx, 0f, dz);
+                        if (!CanPlace(selected, p, yaw, out _)) continue;
+                        best = d;
+                        spot = p;
+                        found = true;
+                    }
+                }
+                if (found) return true;
+            }
+            spot = origin;
+            return false;
         }
 
         void RemoveSelected()

@@ -40,4 +40,3 @@ MonoBehaviour:
   offlineMaxHours: 5
   offlineMinSeconds: 600
   offlineIncomePerStat: 10
-  offlineTimeUrl: https://www.google.com

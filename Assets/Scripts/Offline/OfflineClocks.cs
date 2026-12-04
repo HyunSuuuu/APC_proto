@@ -1,9 +1,8 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.Threading.Tasks;
+using APC.Server;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace APC.Offline
 {
@@ -31,19 +30,14 @@ namespace APC.Offline
     }
 
     /// <summary>
-    /// 2번: 서버 시계 (임시 구현). HTTPS 응답의 `Date` 헤더(초 단위)를 쓴다 — 뒤끝 `GetServerTime` · Firebase로 바꿀 때 이 클래스만 교체.
+    /// 2번: 서버 시계 (2026-12-04 google `Date` 헤더 → 게임 서버(`ServerService.Server`, 지금은 뒤끝 `GetServerTime`, ms 단위)).
     /// 받아온 시각을 `realtimeSinceStartup`(기기 시계와 무관하게 흐름)에 묶어 두므로, 실행 중 기기 시계를 바꿔도 종료 시각이 틀어지지 않는다.
     /// </summary>
-    public sealed class HttpDateClock : IOfflineClock
+    public sealed class GameServerClock : IOfflineClock
     {
-        const int TimeoutSeconds = 5;
-
-        readonly string url;
         bool hasAnchor;
         long anchorUnixMs;
         double anchorRealtime;
-
-        public HttpDateClock(string url) => this.url = url;
 
         /// <summary>한 번이라도 서버 시각을 받아왔는가.</summary>
         public bool HasAnchor => hasAnchor;
@@ -56,26 +50,23 @@ namespace APC.Offline
 
         public async Task<(bool ok, long unixMs, long latencyMs)> FetchNowAsync()
         {
-            if (string.IsNullOrEmpty(url)) return (false, 0L, 0L);
-            var stopwatch = Stopwatch.StartNew();
-            using var request = UnityWebRequest.Head(url);
-            request.timeout = TimeoutSeconds;
-            var completion = new TaskCompletionSource<bool>();
-            request.SendWebRequest().completed += _ => completion.TrySetResult(true);
-            await completion.Task;
-            stopwatch.Stop();
-
-            var header = request.GetResponseHeader("Date");
-            if (request.result is UnityWebRequest.Result.ConnectionError or UnityWebRequest.Result.DataProcessingError
-                || string.IsNullOrEmpty(header)
-                || !DateTimeOffset.TryParseExact(header, "r", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var date))
+            var server = ServerService.Server;
+            if (server == null || !ServerService.IsInitialized)
             {
-                UnityEngine.Debug.LogWarning($"[Offline] 서버 시각을 받지 못했습니다: {request.error ?? "Date 헤더 없음"}");
+                UnityEngine.Debug.LogWarning("[Offline] 서버 시각을 받지 못했습니다: 게임 서버 초기화 안 됨");
+                return (false, 0L, 0L);
+            }
+            var stopwatch = Stopwatch.StartNew();
+            var (ok, serverMs) = await server.GetServerTimeAsync();
+            stopwatch.Stop();
+            if (!ok)
+            {
+                UnityEngine.Debug.LogWarning("[Offline] 서버 시각을 받지 못했습니다");
                 return (false, 0L, stopwatch.ElapsedMilliseconds);
             }
 
-            // 응답이 오는 데 걸린 시간의 절반만큼 앞당겨 보정 (헤더는 초 단위라 오차 ±1초)
-            var now = date.ToUnixTimeMilliseconds() + stopwatch.ElapsedMilliseconds / 2;
+            // 응답이 오는 데 걸린 시간의 절반만큼 앞당겨 보정
+            var now = serverMs + stopwatch.ElapsedMilliseconds / 2;
             hasAnchor = true;
             anchorUnixMs = now;
             anchorRealtime = Time.realtimeSinceStartupAsDouble;
