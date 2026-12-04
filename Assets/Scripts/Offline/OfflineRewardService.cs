@@ -20,18 +20,18 @@ namespace APC.Offline
 
         /// <summary>임시 오프라인 이윤율 (2026-12-02): 지급 = Σ(알바 하루 월급 × 이 값). EconomyConfig는 다른 담당 파일이라 여기 둠.</summary>
         const float TempProfitRate = 0.5f;
-        const string ModeKey = "APC.Offline.Mode";
+        const string ModeKey = "APC.Offline.Mode.v2"; // 2026-12-04 기본값을 ServerTime으로 바꾸며 키 교체 — 예전 키(Local 선택)는 무시
 
         public static OfflineRewardService Instance { get; private set; }
 
         readonly Subject<OfflineResult> rewardReady = new();
         readonly Subject<OfflineResult> granted = new();
         readonly DeviceClock deviceClock = new();
-        HttpDateClock serverClock;
+        GameServerClock serverClock;
         OfflineMode mode;
         bool claiming;
 
-        /// <summary>다음 종료에 쓸 정산 방식 (기본 Local, 디버그에서 ServerTime 전환 가능).</summary>
+        /// <summary>다음 종료에 쓸 정산 방식 (기본 ServerTime = 뒤끝 서버 시계 — 2026-12-04, 디버그에서 Local 전환 가능).</summary>
         public OfflineMode Mode
         {
             get => mode;
@@ -82,8 +82,8 @@ namespace APC.Offline
                 return;
             }
             Instance = this;
-            mode = (OfflineMode)PlayerPrefs.GetInt(ModeKey, (int)OfflineMode.Local);
-            serverClock = new HttpDateClock(GameManager.Instance.Database.Economy.OfflineTimeUrl);
+            mode = (OfflineMode)PlayerPrefs.GetInt(ModeKey, (int)OfflineMode.ServerTime);
+            serverClock = new GameServerClock(); // 게임 서버(뒤끝) 시각 (2026-12-04, 예전 google Date 헤더 · EconomyConfig.offlineTimeUrl 삭제)
         }
 
         void Start()
