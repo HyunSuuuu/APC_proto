@@ -31,9 +31,11 @@ namespace APC.Server
         public Task<bool> LoginAsync()
         {
             var bro = Backend.BMember.GuestLogin("APC guest");
-            if (!bro.IsSuccess() && bro.GetStatusCode() == "401")
+            // 콘솔에서 게스트 계정이 지워졌는데 기기에 옛 게스트 정보가 남은 경우(401 bad customId)만 — 지우고 새로 만든다.
+            // 다른 401(해시키 · 인증 · 장애)에 지우면 기존 계정과 서버 세이브를 영영 잃으므로 메시지로 좁힌다
+            if (!bro.IsSuccess() && bro.GetStatusCode() == "401"
+                && (bro.GetMessage() ?? "").IndexOf("customId", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                // 콘솔에서 게스트 계정이 지워졌는데 기기에 옛 게스트 정보가 남은 경우 — 지우고 새로 만든다
                 Debug.LogWarning("[Server] 뒤끝 게스트 로그인 실패, 기기 게스트 정보를 지우고 다시 시도 : " + bro);
                 Backend.BMember.DeleteGuestInfo();
                 bro = Backend.BMember.GuestLogin("APC guest");
