@@ -1415,6 +1415,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `SetModel(prefab)` = `modelRoot`(`Model`) 아래 모델을 켜고 끔(풀 트럭이라 한 번 만든 모델은 유지), 크기 `modelScale` 0.85, 재질 `modelMaterial`(M_Prop · 옛 모델은 옛 팔레트), 뒷면(로컬 −z 끝)을 `backZ` −2.2에 맞춤, 충돌체 삭제 → `Bind`. `Bind`는 이름으로 `Left_Door` · `Right_Door` · `Wheel`을 찾아 닫힌 회전을 저장. `SetDoorsOpen(bool)` → 문을 수직축 ±`doorAngle`(95°)로 `doorDuration`(0.5초) 동안 SmoothStep. 바퀴는 `LateUpdate`에서 트럭이 모델 앞쪽으로 움직인 거리 ÷ `wheelRadius`(0.35 × 모델 크기)만큼 로컬 x축으로 굴림.
 - **연결**: `InboundBay` · `OutboundBay`: 주차 끝 → `SetDoorsOpen(true)` → `DoorsOpen`(다 열림)까지 기다린 뒤 `DockedTruck` = 트럭(쏟기 · 지게차 하차 · 싣기 시작) → 다 비면(주문 완료) `DockedTruck` = null → `SetDoorsOpen(false)` → `DoorsClosed`까지 기다린 뒤 출발 (사용자 2026-12-02).
 - **주의**: 금색 `*_Truck_Door_Wheel` 클립은 부품 이름 번호가 색 트럭과 달라(`Door001` · `Door002`) 쓰지 않고 각도만 참고. 2m 넘게 뛴 프레임(풀 · 줄 자리 순간이동)은 바퀴를 굴리지 않는다. 트럭 크기가 0이어도 `CreateModel`은 잠깐 크기 1로 재고 되돌린다.
+- **측정용 모드** (2026-12-04): static `DebugView` (기본 `Normal`, `RenderingProbe`만 바꿈). `NoRig` = 바퀴 안 돌리고 문은 목표 각도로 즉시 · Animator 삭제, `Plain` = 모델 대신 큐브 1개(꺼 둔 템플릿 복제, M_Prop), `Hidden` = 모델 렌더러 `forceRenderingOff`(트럭 번호 글자는 남음). 트럭 fbx는 Generic이지만 Play 중 모델에 Animator가 없다(0개 확인) → 트럭 움직임은 Animator 애니가 아니라 이 코드뿐.
 
 - **동작**: `Assign(order)`, `Receive(cargo)` — 주문에 기록하고 상자는 뒷문(`cargoEntry`)으로 날아 들어가 풀로 돌아간다.
 
@@ -2889,6 +2890,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **주의**: Awake에서 `Application.targetFrameRate = 120`(인스펙터 `targetFPS`) — 없으면 Android 기본 30에 묶여 실제 FPS가 안 보인다.
 
+#### RenderingProbe
+
+[Debugging/RenderingProbe.cs](../Scripts/Debugging/RenderingProbe.cs)
+
+- **역할**: 렌더링 원인 가르기 (2026-12-04, 브랜치 `rendering-test`). `Scenes/RenderingTest.unity`(Game 씬 복사, Static 실험은 뺌)에만 있다. `mobilePipeline`(= `Mobile_RPAsset`)을 F5 · `startMobile` · 실행 인수 `-rp=mobile`로 바꿔 끼우고(오른쪽 위 IMGUI 한 줄에 지금 에셋) OnDestroy에서 되돌린다. 실행 인수 `-measureView` = 5초 뒤 에디터 측정과 같은 시점(카메라 모드 · 최대 거리 · 초점 (24, 0, −10), `CameraRig` 비공개 값을 리플렉션). 결과 줄은 빌드에선 Player.log, `api=`(그래픽 API)도 남긴다. 결과 줄에 `rp=` · `editorLoop` · `presentSpikesWithEditorLoop>5ms`도 남긴다.
+- **동작**: `[DefaultExecutionOrder(-1000)]` Awake에서 `TruckRig.DebugView = truckMode`, OnDestroy에서 `Normal`로 되돌림. 모드는 트럭이 모델을 처음 만들 때 적용 → 모드를 바꾸면 Play를 다시 한다. `measure`(기본 켬)면 Play `settleSeconds`(30초) 뒤 `frames`(600)프레임을 ProfilerRecorder로 재서 콘솔 한 줄 `[RenderingProbe] mode=… batches setPass verts mainMs gpuMs present · presentGpu · targetFps(평균 · 최대 · 10ms 넘은 수)` + static `LastResult`. 마커 = `GfxDeviceD3D12.WaitForLastPresentation`(.WaitForGPU), `WaitForTargetFPS` — D3D12 아니면 n/a.
+- **연결**: `TruckRig` (모드 뜻은 그 항목). 계획 `docs/superpowers/plans/2026-12-04-rendering-test.md`.
+
 
 
 #### NavBenchmark (+ NavBenchmarkEvents · NavBenchAgents · NavBenchRecorder · NavBenchReport)
@@ -2949,7 +2958,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: 메뉴는 바로 끝나고 다음 에디터 틱(`delayCall`)에 빌드. Game = 지금 패키지 ID · 이름 그대로, Tycoon = ID + `.tycoon` · 이름 + ` Tycoon`. 씬은 빌드 설정 목록과 상관없이 하나씩 넘긴다. 끝나면 ID · 이름을 되돌린다. 결과 `Builds/Android/APC_Game.apk` · `APC_Tycoon.apk`(git 제외), 콘솔 `[AndroidBuilds]` 줄. 메뉴 `APC > Build > Android — GameVertical` = GameVertical 씬 하나만 `APC_Vertical.apk`(ID + `.vertical`, 이름 + ` Vertical`) (2026-11-27).
 
-- **주의**: TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 8x8`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
+- **Windows 측정 빌드** (2026-12-04): 메뉴 `APC > Build > Windows — RenderingTest (Development)` = RenderingTest 씬 하나만 Windows 64 Development(렌더 카운터가 나오게) → `Builds/Windows/RenderingTest/APC_RenderingTest.exe`. 에디터 탓인지 가르는 용도 — 실행 인수 · F5는 `RenderingProbe` 항목.
+- **주의**: 메뉴를 스크립트 컴파일 · 다시 불러오기 도중에 부르면 `delayCall` 예약이 사라져 빌드가 안 돈다(콘솔에 `[AndroidBuilds]` 줄이 안 나옴) → 끝난 뒤 다시 부른다. TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 8x8`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
 
 
 

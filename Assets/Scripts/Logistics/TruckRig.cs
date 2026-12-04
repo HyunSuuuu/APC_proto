@@ -11,6 +11,10 @@ namespace APC.Logistics
     /// </summary>
     public sealed class TruckRig : MonoBehaviour
     {
+        /// <summary>렌더링 원인 가르기용 (2026-12-04, RenderingTest 씬의 `RenderingProbe`만 바꿈). Normal 외에는 측정 전용.</summary>
+        public enum DebugMode { Normal, NoRig, Plain, Hidden }
+        public static DebugMode DebugView = DebugMode.Normal;
+
         [Header("모델 (색 × 트럭 단계, M16-4)")]
         [SerializeField, Tooltip("모델을 갈아 끼울 부모 (자식 모델은 SetModel 때 바뀜)")] Transform modelRoot;
         [SerializeField, Tooltip("갈아 끼운 모델에 입힐 재질 (M_Prop)")] Material modelMaterial;
@@ -70,6 +74,7 @@ namespace APC.Logistics
         public void SetModel(GameObject prefab)
         {
             if (prefab == null || modelRoot == null) return;
+            if (DebugView == DebugMode.Plain) prefab = PlainTemplate();
             // 풀 트럭: 한 번 만든 모델은 지우지 않고 켜고 끈다 (매 운행 Destroy · Instantiate가 GC · 끊김)
             if (models.Count == 0)
             {
@@ -85,6 +90,21 @@ namespace APC.Logistics
             Bind(activeModel);
         }
 
+        static GameObject plainTemplate;
+
+        /// <summary>깡통 트럭 (DebugMode.Plain): 큐브 렌더러 1개 · Animator · 문 · 바퀴 없음. 꺼 둔 템플릿을 모든 트럭이 복제.</summary>
+        static GameObject PlainTemplate()
+        {
+            if (plainTemplate != null) return plainTemplate;
+            plainTemplate = new GameObject("PlainTruckTemplate");
+            plainTemplate.SetActive(false);
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.transform.SetParent(plainTemplate.transform, false);
+            box.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+            box.transform.localScale = new Vector3(2.5f, 3f, 7f); // shortcut: 큰 트럭 크기 어림 — 픽셀 양만 조금 다름, 측정용이라 그대로
+            return plainTemplate;
+        }
+
         readonly Dictionary<GameObject, GameObject> models = new(); // 모델 프리팹 → 이 트럭에 만든 모델
         GameObject activeModel;
 
@@ -93,6 +113,7 @@ namespace APC.Logistics
             var keepScale = transform.localScale;
             transform.localScale = Vector3.one; // 풀에서 크기 0으로 돌아온 트럭이어도 뒷면을 잴 수 있게
             var created = Instantiate(prefab, modelRoot);
+            created.SetActive(true); // 깡통 템플릿은 꺼진 채 복제됨 → 켜야 아래 렌더러 검색에 잡힘 (fbx 모델은 이미 켜져 있어 그대로)
             var t = created.transform;
             t.localRotation = prefab.transform.localRotation;
             t.localScale = Vector3.one * modelScale;
@@ -107,6 +128,8 @@ namespace APC.Logistics
                     minZ = Mathf.Min(minZ, modelRoot.InverseTransformPoint(new Vector3(x, b.center.y, z)).z);
             }
             foreach (var c in created.GetComponentsInChildren<Collider>()) Destroy(c);
+            if (DebugView == DebugMode.NoRig) foreach (var a in created.GetComponentsInChildren<Animator>(true)) Destroy(a);
+            if (DebugView == DebugMode.Hidden) foreach (var r in created.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = true;
             t.localPosition = new Vector3(0f, 0f, backZ - minZ);
             transform.localScale = keepScale;
             return created;
@@ -117,6 +140,11 @@ namespace APC.Logistics
         void LateUpdate()
         {
             if (model == null) return;
+            if (DebugView == DebugMode.NoRig)
+            {
+                if (door != doorTarget) { door = doorTarget; ApplyDoors(); } // 문은 한 번에, 바퀴는 안 돌림
+                return;
+            }
             if (wheels.Count > 0)
             {
                 var delta = transform.position - lastPosition;

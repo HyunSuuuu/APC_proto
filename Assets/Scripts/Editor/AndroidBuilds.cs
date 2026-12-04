@@ -78,6 +78,28 @@ namespace APC.EditorTools
             Debug.Log("[AndroidBuilds] GLES 끝");
         }
 
+        /// <summary>
+        /// 렌더링 원인 가르기 (2026-12-04): RenderingTest 씬만 Windows Development 빌드 → 에디터 없이 같은 화면을 재서 에디터 탓인지 본다.
+        /// Development라야 Batches · SetPass 같은 렌더 카운터가 나온다. 결과 Builds/Windows/RenderingTest/APC_RenderingTest.exe.
+        /// </summary>
+        [MenuItem("APC/Build/Windows — RenderingTest (Development)")]
+        static void BuildRenderingTest() => EditorApplication.delayCall += () =>
+        {
+            const string path = "Builds/Windows/RenderingTest/APC_RenderingTest.exe";
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/Scenes/RenderingTest.unity" },
+                locationPathName = path,
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development,
+            });
+            var summary = report.summary;
+            var line = $"[AndroidBuilds] RenderingTest: {summary.result} · {path} · {summary.totalSize / (1024f * 1024f):F1}MB · {summary.totalTime.TotalSeconds:F0}초 · 에러 {summary.totalErrors}";
+            if (summary.result == BuildResult.Succeeded) Debug.Log(line);
+            else Debug.LogError(line);
+        };
+
         static void Build(string label, string[] scenes, string id, string productName)
         {
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id);
