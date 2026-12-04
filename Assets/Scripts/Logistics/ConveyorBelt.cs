@@ -285,7 +285,7 @@ namespace APC.Logistics
             foreach (var junction in BeltJunction.All)
             {
                 int inputs = Alive(junction.Inputs, belts), outputs = Alive(junction.Outputs, belts);
-                if (inputs + outputs < junction.Inputs.Count + junction.Outputs.Count && (inputs + outputs == 0 || inputs == 1 && outputs == 1)) junctions.Add(junction);
+                if (inputs + outputs == 0 || inputs == 1 && outputs == 1) junctions.Add(junction); // 성한 지점은 늘 3줄 이상 — 불러오기에서 줄이 빠진 지점도 잡힘 (M40-7)
             }
         }
 
