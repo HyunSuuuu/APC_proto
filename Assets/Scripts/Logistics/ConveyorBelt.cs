@@ -112,7 +112,8 @@ namespace APC.Logistics
         /// 이을 수 있는 Start → End: **하차 칸 공간 → 스캔 모듈 팔레트** 하나뿐 (2026-11-24 축소, 옛 7구간 삭제 — GDD 7.10).
         /// </summary>
         public static bool CanConnect(IBeltStart start, IBeltEnd end)
-            => start is SharedStorage { Kind: StorageKind.Pallet } && end is SharedStorage { Kind: StorageKind.Scan } && !HasBeltInto(end);
+            => (start is SharedStorage { Kind: StorageKind.Pallet } || start is BeltJunction) // 합류 · 분리 지점도 (M40, GDD 7.10a)
+            && (end is SharedStorage { Kind: StorageKind.Scan } && !HasBeltInto(end) || end is BeltJunction); // 그리기 규칙(벨트 → 벨트 금지 등)은 설치 화면 (M40-2)
 
         /// <summary>그 끝으로 들어오는 벨트가 이미 있는가 — 스캔 작업대마다 1줄 (M28-3).</summary>
         public static bool HasBeltInto(IBeltEnd end)
@@ -173,6 +174,8 @@ namespace APC.Logistics
                 if (belt.points.Count == 0 || belt.points[^1] != p) belt.points.Add(p); // 길이 0 구간 빼기 (방향을 못 정함)
             }
             for (var i = 1; i < belt.points.Count; i++) belt.length += Vector3.Distance(belt.points[i - 1], belt.points[i]);
+            if (start is BeltJunction from) from.Attach(belt); // 합류 · 분리 지점 (M40)
+            if (end is BeltJunction to) to.Attach(belt);
             belt.BuildVisual();
             Staff.StaffNav.NotifyObstacleChanged(belt.points, Width); // 알바 A* 격자에 막는 상자 반영
             return belt;
@@ -191,6 +194,8 @@ namespace APC.Logistics
             }
             cargos.Clear();
             distances.Clear();
+            if (start is BeltJunction from && from != null) from.Detach(this);
+            if (end is BeltJunction to && to != null) to.Detach(this);
             gameObject.SetActive(false); // 바로 목록에서 빠지게 (Destroy는 프레임 끝)
             Staff.StaffNav.NotifyObstacleChanged(points, Width); // 꺼진 막는 상자는 물리에서 빠졌으므로 바로 다시 굽는다
             Destroy(gameObject);
@@ -274,7 +279,21 @@ namespace APC.Logistics
             }
         }
 
-        bool ReadyToFeed => cargos.Count == 0 || distances[^1] >= GameManager.Instance.Database.Logistics.BeltCellSize;
+        /// <summary>첫 칸이 비었다 (Start가 하나 올리거나 지점이 넘길 수 있음).</summary>
+        internal bool ReadyToFeed => cargos.Count == 0 || distances[^1] >= GameManager.Instance.Database.Logistics.BeltCellSize;
+
+        /// <summary>End에 닿아 기다리는 맨 앞 상자 (없으면 null) — 합류 지점이 차례를 정할 때 (M40).</summary>
+        internal Cargo Arrived => cargos.Count > 0 && distances[0] >= length ? cargos[0] : null;
+
+        /// <summary>지점에서 넘겨받은 상자를 첫 칸(거리 0)에 바로 놓는다 — 지점 = 이 구간의 시작점이라 위치가 이어진다 (M40).</summary>
+        internal void PushFromStart(Cargo cargo)
+        {
+            cargo.transform.DOKill();
+            cargo.transform.SetParent(transform, true);
+            cargos.Add(cargo);
+            distances.Add(0f);
+            Place(cargo, 0f);
+        }
 
         /// <summary>한 프레임에 한 번: 첫 칸이 빈 벨트마다 Start에서 하나 올린다. 오래 못 받은 벨트부터 → 같은 Start의 벨트끼리 번갈아.</summary>
         static void FeedAll()
