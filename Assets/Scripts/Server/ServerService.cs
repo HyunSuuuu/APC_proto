@@ -40,6 +40,12 @@ namespace APC.Server
         /// <summary>서버 세이브 JSON (마지막으로 읽거나 쓴 것). null = 세이브 없음.</summary>
         public static string LoadedSave { get; private set; }
 
+        /// <summary>시작 연결이 실패한 단계 (예: "로그인 실패"). 실패 전에는 null.</summary>
+        public static string FailReason { get; private set; }
+
+        /// <summary>시작 연결 실패 알림 (인자 = FailReason). 씬 로드 뒤에 실패하는 경우용 — 보통은 SaveStatus를 직접 본다.</summary>
+        public static event System.Action<string> OnFailed;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
@@ -49,6 +55,8 @@ namespace APC.Server
             IsLoggedIn = false;
             SaveStatus = SaveStatus.Pending;
             LoadedSave = null;
+            FailReason = null;
+            OnFailed = null;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -82,25 +90,44 @@ namespace APC.Server
             if (Server == null)
             {
                 Debug.LogError($"[Server] {provider} 구현이 아직 없다 — ServerConfig에서 다른 서버를 고를 것");
-                SaveStatus = SaveStatus.Failed;
+                Fail($"{provider} 서버 구현 없음");
                 return;
             }
 
             IsInitialized = await Server.InitializeAsync();
             if (this == null) return; // 도중에 Play가 멈춤
-            if (IsInitialized) IsLoggedIn = await Server.LoginAsync();
+            if (!IsInitialized)
+            {
+                Fail("서버 초기화 실패");
+                return;
+            }
+            IsLoggedIn = await Server.LoginAsync();
             if (this == null) return;
             if (!IsLoggedIn)
             {
-                SaveStatus = SaveStatus.Failed;
+                Fail("로그인 실패");
                 return;
             }
 
             var result = await Server.LoadSaveAsync();
             if (this == null) return;
+            if (!result.Ok)
+            {
+                Fail("세이브 불러오기 실패");
+                return;
+            }
             LoadedSave = result.Json;
-            SaveStatus = result.Ok ? SaveStatus.Ready : SaveStatus.Failed;
-            Debug.Log($"[Server] 세이브 {(result.Ok ? (result.Json != null ? $"불러옴 ({result.Json.Length}자)" : "없음 — 새 게임") : "불러오기 실패")}");
+            SaveStatus = SaveStatus.Ready;
+            Debug.Log($"[Server] 세이브 {(result.Json != null ? $"불러옴 ({result.Json.Length}자)" : "없음 — 새 게임")}");
+        }
+
+        /// <summary>시작 연결 실패 — 저장을 막고 알린다. 씬의 ServerErrorPopup이 SaveStatus · OnFailed를 보고 팝업을 켠다 (2026-12-04).</summary>
+        static void Fail(string reason)
+        {
+            SaveStatus = SaveStatus.Failed;
+            FailReason = reason;
+            Debug.LogWarning($"[Server] 서버 연결 실패 — {reason}");
+            OnFailed?.Invoke(reason);
         }
 
         /// <summary>세이브를 서버에 통째로 쓴다. 준비(Ready)가 안 됐으면 쓰지 않는다.</summary>
