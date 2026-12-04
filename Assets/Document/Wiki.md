@@ -1187,9 +1187,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/BeltJunction.cs](../Scripts/Logistics/BeltJunction.cs)
 
 - **역할**: 컨베이어 합류 · 분리 지점 (M40, GDD 7.10a). 벨트 구간의 End이자 Start(`IBeltEnd` · `IBeltStart`). 들어온 상자를 멈추지 않고 나가는 구간 첫 칸에 바로 넘긴다(`ConveyorBelt.PushFromStart`).
-- **동작**: `Create(point)` = 지점 오브젝트 + 임시 사각판(벨트 폭 · 벨트 재질, T · + 모델 오면 교체). `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 합류(나감 1)면 첫 칸이 빈 그 줄, 분리면 끝이 `Wants`하는 줄 중 빈자리(`RoomVia`) 가장 많은 줄(같으면 `nextOutput`부터 = 번갈아), 그 줄 첫 칸이 차 있으면 기다림(M40-4). `RoomVia` = 끝이 작업대면 `SharedStorage.BeltRoom`, 지점이면 `RoomExcept`(그 지점 나가는 줄 빈자리 합 − 다른 들어오는 줄 위 상자) − 구간 위 상자. `Wants` = 나가는 줄 끝 중 하나라도 원함. `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
+- **동작**: `Create(point)` = 지점 오브젝트 + 임시 사각판(벨트 폭 · 벨트 재질, T · + 모델 오면 교체). `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 합류(나감 1)면 첫 칸이 빈 그 줄, 분리면 끝이 `Wants`하는 줄 중 빈자리(`RoomVia`) 가장 많은 줄(같으면 `nextOutput`부터 = 번갈아), 그 줄 첫 칸이 차 있으면 기다림(M40-4). `RoomVia` = 끝이 작업대면 `SharedStorage.BeltRoom`, 지점이면 `RoomExcept`(그 지점 나가는 줄 빈자리 합 − 다른 들어오는 줄 위 상자) − 구간 위 상자. `Wants` = 지점 뒤 빈자리 합 − 들어오는 줄 위 상자 모두(`RoomExcept(null)`) > 0 이고 나가는 줄 끝 중 하나라도 원함 — 하차 팔레트가 지점 쪽 벨트에 넘치게 올리지 않음(M40-5). `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
 - **연결**: 설치 화면(`BeltPlacer.MakeJunction`)이 [저장] 때 만든다 (M40-2).
-- **주의**: 세이브 · 철거 연쇄는 아직 없음(M40-6 · 7) — 지금 지점 망을 저장하고 불러오면 지점 쪽 구간이 빠질 수 있음. '찼다' 계산이 지점 앞 상자를 아직 못 셈 → 하차 팔레트가 작업대 빈자리보다 많이 올려 벨트에 줄 설 수 있음(M40-5).
+- **주의**: 세이브 · 철거 연쇄는 아직 없음(M40-6 · 7) — 지금 지점 망을 저장하고 불러오면 지점 쪽 구간이 빠질 수 있음. 지점이 여러 번 겹친 망의 빈자리는 어림(`RoomExcept` — 뒤 합류 지점의 다른 줄 상자를 다 뺌).
 
 #### BeltGate
 [Logistics/BeltGate.cs](../Scripts/Logistics/BeltGate.cs)

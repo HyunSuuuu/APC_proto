@@ -70,9 +70,13 @@ namespace APC.Logistics
 
         // ── End (들어오는 줄 쪽) ─────────────────────────────
 
-        /// <summary>이 상자를 보내도 되는가 = 나가는 줄 중 하나라도 그 끝이 원함 (하차 팔레트가 벨트에 올리기 전에 묻는다).</summary>
+        /// <summary>
+        /// 이 상자를 보내도 되는가 (하차 팔레트가 벨트에 올리기 전에 묻는다) = 지점 뒤 빈자리 − **들어오는 줄 위 상자 모두**가 남고(M40-5 '찼다',
+        /// GDD 7.10a — 분리 앞 상자는 작업대들 빈자리 합에서 뺌), 나가는 줄 중 하나라도 그 끝이 원함.
+        /// </summary>
         public bool Wants(Cargo cargo)
         {
+            if (RoomExcept(null) <= 0) return false;
             foreach (var output in outputs)
             {
                 if (output != null && (output.End as Object) != null && output.End.Wants(cargo)) return true;

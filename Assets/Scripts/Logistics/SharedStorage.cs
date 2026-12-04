@@ -370,7 +370,7 @@ namespace APC.Logistics
                 if (storage.kind is StorageKind.Scan or StorageKind.Sorted) room -= storage.CountOf(item); // 작업대 · 분류대에 그 색으로 스캔돼 기다리는 상자
             }
             // 벨트 스캔 구역에서 색이 정해져 스캔 팔레트로 가는 중인 상자 (M20-5)
-            var onBelt = ConveyorBelt.CountOnBelts(b => b.End is SharedStorage { kind: StorageKind.Scan }, c => !c.Unsorted && c.Item == item && c.State == CargoState.Normal);
+            var onBelt = ConveyorBelt.CountOnBelts(_ => true, c => !c.Unsorted && c.Item == item && c.State == CargoState.Normal); // 벨트는 모두 스캔 작업대로 감 — 지점 앞 구간도 (M40-5)
             room -= onBelt;
             return Mathf.Min(room, SortedFree(item, station) - onBelt); // 분류대 빈자리까지만 (M24-2)
         }
