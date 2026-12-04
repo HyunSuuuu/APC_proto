@@ -660,7 +660,7 @@ namespace APC.UI
 
         /// <summary>
         /// 그 바닥 점에서 깔린 벨트에 붙을 자리 (GDD 7.10a `임시` 규칙): 이미 있는 지점(합류/분리 섞임 금지 · 3줄까지) 또는
-        /// 구간의 곧은 부분 1m 칸 가운데 — 양 끝(하차 팔레트 · 스캔 작업대 · 지점) · 꺾임 · 게이트에서 1m 이상. reason = 벨트 위인데 못 붙는 이유.
+        /// 구간 위 1m 칸 가운데(꺾인 점 포함) — 양 끝(하차 팔레트 · 스캔 작업대 · 지점) · 게이트에서 1m 이상. reason = 벨트 위인데 못 붙는 이유.
         /// asStart = 분리(나가는 줄 추가), 아니면 합류(들어오는 줄 추가).
         /// </summary>
         bool TryTap(Vector3 ground, bool asStart, out Tap tap, out string reason)
@@ -696,15 +696,7 @@ namespace APC.UI
                 reason = "벨트 끝 · 지점에서 1m 떨어진 곳에 이어 주세요";
                 return false;
             }
-            var walked = 0f;
-            var line = belt.Points;
-            for (var i = 1; i < line.Count - 1; i++)
-            {
-                walked += Vector3.Distance(line[i - 1], line[i]);
-                if (Mathf.Abs(walked - along) >= Gap) continue;
-                reason = "꺾인 곳에서 1m 떨어진 곳에 이어 주세요";
-                return false;
-            }
+            // 꺾인 점도 됨 (사용자 2026-12-04): L의 빈 두 방향으로만 붙음 — 겹침 검사(SegmentFree)가 쓰인 방향을 막음
             foreach (var gate in belt.Gates)
             {
                 if (gate == null || Mathf.Abs(gate.Distance - along) >= Gap) continue;

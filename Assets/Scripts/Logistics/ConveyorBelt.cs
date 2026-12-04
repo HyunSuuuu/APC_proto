@@ -209,14 +209,19 @@ namespace APC.Logistics
         {
             var first = new List<Vector3> { points[0] };
             var second = new List<Vector3>();
+            Pose(along, out var cut, out _);
+            cut.y = 0f;
             var walked = 0f;
             for (var i = 1; i < points.Count; i++)
             {
                 walked += Vector3.Distance(points[i - 1], points[i]);
+                if (Mathf.Abs(walked - along) < 0.01f) // 꺾인 점에서 자름 — 그 점을 자른 점으로 (부동소수 오차로 짧은 토막이 안 생기게)
+                {
+                    cut = points[i];
+                    continue;
+                }
                 (walked < along ? first : second).Add(points[i]);
             }
-            Pose(along, out var cut, out _);
-            cut.y = 0f;
             first.Add(cut);
             second.Insert(0, cut);
 
