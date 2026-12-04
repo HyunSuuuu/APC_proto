@@ -117,8 +117,15 @@ namespace APC.Core
         {
             DeleteLegacyLocalSave();
 
-            // 서버 세이브 (2026-12-04, 뒤끝): ServerService가 씬 로드 전에 로그인 · 불러오기를 끝내 둔다.
-            // 불러오기에 실패했으면 새 게임으로 하되, 서버 세이브를 덮지 않게 이번 실행은 저장하지 않는다
+            // 서버 세이브 (2026-12-04): 뒤끝은 씬 로드 전에 로그인 · 불러오기를 끝내 둔다(동기).
+            // Firebase처럼 비동기라 아직 대기 중이면, 게임을 멈추고 기다렸다가 씬을 한 번 다시 연다 (임시 — 나중에 로딩 씬으로)
+            if (ServerService.SaveStatus == SaveStatus.Pending)
+            {
+                blocked = true;
+                StartCoroutine(WaitServerThenReload());
+                return;
+            }
+            // 불러오기에 실패했으면 새 게임으로 하되, 서버 세이브를 덮지 않게 이번 실행은 저장하지 않는다 (연결 안 됨 팝업이 뜸)
             if (ServerService.SaveStatus != SaveStatus.Ready)
             {
                 blocked = true;
@@ -127,6 +134,20 @@ namespace APC.Core
             var data = loadOnStart && ServerService.SaveStatus == SaveStatus.Ready && ServerService.LoadedSave != null ? Read(ServerService.LoadedSave) : null;
             if (data != null) LoadEconomy(data);
             StartCoroutine(Finish(data));
+        }
+
+        /// <summary>서버 준비(비동기 로그인 · 불러오기)를 기다린다. 끝나면 씬을 다시 열어 처음부터 세이브대로 시작 — 실패면 멈춘 채 연결 안 됨 팝업.</summary>
+        IEnumerator WaitServerThenReload()
+        {
+            Debug.Log("[GameSave] 서버 세이브를 기다리는 중 — 받으면 씬을 다시 엽니다");
+            while (ServerService.SaveStatus == SaveStatus.Pending)
+            {
+                var gm = GameManager.Instance;
+                if (gm != null && !gm.IsPaused) gm.SetPaused(true); // 기다리는 동안 진행 멈춤 (튜토리얼 · 파트 시계)
+                yield return null;
+            }
+            if (ServerService.SaveStatus != SaveStatus.Ready) yield break; // 실패 — ServerErrorPopup이 뜸, 멈춘 채
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name); // timeScale은 새 GameManager가 되돌린다
         }
 
         IEnumerator Finish(Data data)

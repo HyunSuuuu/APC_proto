@@ -70,6 +70,17 @@ namespace APC.Offline
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
+            // 씬을 다시 열면(세이브 지우고 다시 시작 · Firebase 세이브 받은 뒤 다시 열기) 옛 씬과 함께 지워지고
+            // AfterSceneLoad는 다시 안 불린다 — 씬이 열릴 때마다 만든다 (2026-12-04, StaffDragger와 같은 방식)
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            Create();
+        }
+
+        static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => Create();
+
+        static void Create()
+        {
             if (!Enabled || Instance != null || GameManager.Instance == null) return;
             new GameObject(nameof(OfflineRewardService)).AddComponent<OfflineRewardService>();
         }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "147529547791",
+    "project_id": "apc-proto",
+    "storage_bucket": "apc-proto.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:147529547791:android:3743ddae9415ddb9dde37a",
+        "android_client_info": {
+          "package_name": "com.UnityTechnologies.com.unity.template.urpblank"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwlfRfghuUjI3a3p3PSIfG4atod665QP4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
