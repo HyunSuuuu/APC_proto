@@ -90,7 +90,3 @@ crashlytics-build.properties
 
 # 팔레트 셰이딩 비교 씬 (APC > APC_Test Tool [전체 적용]이 다시 만듦)
 /Assets/Lab/PaletteShade/PaletteShade_Compare.unity*
-
-# 뒤끝 키 (clientAppID · signatureKey) — 공개 저장소라 올리지 않는다. 키는 따로 받아 The Backend > Edit Settings에 입력
-/Assets/TheBackend/Resources/TheBackendSettings.asset
-/Assets/TheBackend/Resources/TheBackendSettings.asset.meta
