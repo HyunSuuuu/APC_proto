@@ -162,8 +162,10 @@ namespace APC.Logistics
         public bool CanTakeBack(Cargo cargo) => pile.Count < capacity && ReferenceEquals(cargo.TakenFrom, this) && cargo.Origin == OriginOnTake(cargo);
 
         /// <summary>벨트 End: 받는 종류이고, 이 더미로 벨트에서 오는 수를 빼도 자리가 남음.</summary>
-        public bool Wants(Cargo cargo)
-            => CanAccept(cargo) && capacity - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true) > 0;
+        public bool Wants(Cargo cargo) => CanAccept(cargo) && BeltRoom > 0;
+
+        /// <summary>벨트로 받을 빈자리 = 용량 − 위 − 이 더미로 바로 들어오는 벨트 위 상자 (분리 지점이 줄을 고를 때도, M40-4).</summary>
+        public int BeltRoom => capacity - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true);
 
         public bool CanTakeFromBelt(Cargo cargo) => CanAccept(cargo);
 

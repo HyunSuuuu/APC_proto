@@ -112,19 +112,56 @@ namespace APC.Logistics
         }
 
         /// <summary>
-        /// 이 상자를 보낼 나가는 줄: 첫 칸이 비었고 그 끝이 원하는 줄 중 `nextOutput`부터 첫 번째 (M40-1 — 분리 '빈자리 많은 쪽'은 M40-4).
+        /// 이 상자를 보낼 나가는 줄. 합류(나감 1) = 첫 칸이 비면 그 줄.
+        /// 분리 (M40-4, GDD 7.10a 사용자): 그 끝이 원하는 줄 중 **빈자리(`RoomVia`) 가장 많은 쪽**, 같으면 `nextOutput`부터(번갈아).
+        /// 고른 줄의 첫 칸이 차 있으면 다른 줄로 돌리지 않고 기다린다 — 모두 가득이면 null(지점 앞에서 멈춤).
         /// </summary>
         ConveyorBelt PickOutput(Cargo cargo)
         {
             var count = outputs.Count;
+            if (count == 1)
+            {
+                var only = outputs[0];
+                return only != null && (only.End as Object) != null && only.ReadyToFeed ? only : null;
+            }
+            ConveyorBelt best = null;
+            var bestRoom = 0;
             for (var k = 0; k < count; k++)
             {
                 var output = outputs[(nextOutput + k) % count];
-                if (output == null || !output.ReadyToFeed || (output.End as Object) == null) continue;
-                if (count > 1 && !output.End.Wants(cargo)) continue; // 분리: 그 끝이 못 받는 줄은 건너뜀
-                return output;
+                if (output == null || (output.End as Object) == null || !output.End.Wants(cargo)) continue;
+                var room = RoomVia(output);
+                if (room <= bestRoom) continue; // 같으면 먼저 본(번갈아 차례) 줄
+                bestRoom = room;
+                best = output;
             }
-            return null;
+            return best != null && best.ReadyToFeed ? best : null;
+        }
+
+        /// <summary>그 구간 끝으로 더 보낼 수 있는 수: 스캔 작업대 = `BeltRoom`(그 구간 위 상자 이미 뺌), 지점 = 그 지점 `RoomExcept` − 구간 위 상자.</summary>
+        static int RoomVia(ConveyorBelt belt)
+        {
+            if (belt.End is SharedStorage storage) return storage.BeltRoom;
+            if (belt.End is BeltJunction junction && junction != null) return junction.RoomExcept(belt) - belt.Cargos.Count;
+            return 0;
+        }
+
+        /// <summary>
+        /// 이 지점 뒤로 더 보낼 수 있는 수 = 나가는 줄 빈자리 합 − (from 말고) 다른 들어오는 줄 위 상자.
+        /// shortcut: 뒤 합류 지점의 다른 줄 상자를 다 빼는 어림 — 분리 · 합류가 여러 번 겹친 망에서 몇 개 오차, 문제 되면 상자마다 갈 곳을 정해 셈 (M40-5).
+        /// </summary>
+        int RoomExcept(ConveyorBelt from)
+        {
+            var room = 0;
+            foreach (var output in outputs)
+            {
+                if (output != null) room += Mathf.Max(0, RoomVia(output));
+            }
+            foreach (var input in inputs)
+            {
+                if (input != null && input != from) room -= input.Cargos.Count;
+            }
+            return room;
         }
 
         // ── Start (나가는 줄 쪽) ─────────────────────────────
