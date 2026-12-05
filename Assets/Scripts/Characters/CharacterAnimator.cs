@@ -5,7 +5,7 @@ namespace APC.Characters
 {
     /// <summary>
     /// 캐릭터 모델 애니 (플레이어 · 알바 공용). 실제 이동 속도와 운반 스택으로 상태를 고른다:
-    /// 빈손 = idle / walk, 맨손으로 들기 = carry_idle / carry_move, 구루마 = push_wagon_idle / push_wagon, 롤테이너 = push_rolltainer_idle / push_rolltainer (GDD 5.3, 2026-11-18), 지게차 = riding.
+    /// 빈손 = idle / walk, 맨손으로 들기 = carry_idle / carry_move, 구루마 = push_wagon_idle / push_wagon, 롤테이너 = push_rolltainer_idle / push_rolltainer (GDD 5.3, 2026-11-18), 지게차 = riding, 잡혀 끌리는 알바 = handling.
     /// Animator는 자식 중 켜진 모델의 것을 쓴다 (알바는 모델 여러 개 중 하나만 켜짐). 상태 이름은 컨트롤러의 상태 이름과 같다.
     /// </summary>
     public sealed class CharacterAnimator : MonoBehaviour
@@ -19,6 +19,7 @@ namespace APC.Characters
         static readonly int RolltainerIdle = Animator.StringToHash("push_rolltainer_idle");
         static readonly int Rolltainer = Animator.StringToHash("push_rolltainer");
         static readonly int Riding = Animator.StringToHash("riding");
+        static readonly int Handling = Animator.StringToHash("handling");
 
         [SerializeField] CarryStack stack;
         [SerializeField, Min(0f), Tooltip("이 속도(m/s)보다 빠르면 걷는 중")] float moveThreshold = 0.15f;
@@ -34,6 +35,9 @@ namespace APC.Characters
 
         /// <summary>지게차를 탄 알바 (M11-8): 늘 riding.</summary>
         public bool UseRiding { get; set; }
+
+        /// <summary>플레이어가 잡아 끄는 알바 (StaffDragger, 2026-12-04): 늘 handling. 다른 상태보다 먼저.</summary>
+        public bool UseHandling { get; set; }
 
         void OnEnable()
         {
@@ -59,7 +63,8 @@ namespace APC.Characters
             var moving = delta.magnitude / deltaTime > moveThreshold;
 
             var holding = stack != null && stack.Count.CurrentValue > 0;
-            var state = UseRiding ? Riding
+            var state = UseHandling ? Handling
+                : UseRiding ? Riding
                 : PushTool == 1 ? (moving ? Wagon : WagonIdle)
                 : PushTool >= 2 ? (moving ? Rolltainer : RolltainerIdle)
                 : holding ? (moving ? CarryMove : CarryIdle)

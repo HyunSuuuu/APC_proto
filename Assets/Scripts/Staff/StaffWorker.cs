@@ -501,6 +501,7 @@ namespace APC.Staff
             Abort();
             interactor.AllowDrop = interactor.AllowPick = false;
             Dragged = true;
+            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseHandling = true; // handling 애니 (모든 알바 모델 공용 컨트롤러)
         }
 
         /// <summary>끄는 동안 바닥 위치로 옮긴다.</summary>
@@ -510,6 +511,7 @@ namespace APC.Staff
         public void EndDrag()
         {
             Dragged = false;
+            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseHandling = false;
             thinkTimer = 0f;
         }
 
