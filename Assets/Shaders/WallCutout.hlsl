@@ -24,6 +24,7 @@ void WallCutoutClip(float4 positionCS)
     float3 positionWS = ComputeWorldSpacePosition(uv, positionCS.z, UNITY_MATRIX_I_VP);
     float3 normal = cross(ddy(positionWS), ddx(positionWS));
     bool ortho = unity_OrthoParams.w > 0.5;
+    // normal: 이 픽셀 면의 기하 노멀(부호 · 길이 무관) — 아래 뒤쪽 건너뛰기가 축만 본다
     // 기둥은 면마다 재면 안쪽 옆면 · 밑둥 윗면은 '뒤', 높은 기둥 윗면은 '앞'으로 갈렸다 (2026-12-01) → 피벗(바닥 가운데)의 수평 앞뒤 하나로
     bool whole = (asuint(unity_RenderingLayer.x) & WALL_CUTOUT_WHOLE_BIT) != 0;
     float2 pivot = UNITY_MATRIX_M._m03_m23;
@@ -37,9 +38,14 @@ void WallCutoutClip(float4 positionCS)
         // 직교 카메라는 카메라 앞 방향, 원근은 카메라 → 대상 방향을 원기둥 축으로 쓴다
         float3 axis = ortho ? -UNITY_MATRIX_V[2].xyz : normalize(center.xyz - _WorldSpaceCameraPos);
         float3 offset = positionWS - center.xyz;
-        // 대상보다 x가 작거나 z가 큰 곳 = 북 · 서쪽 → 대상을 안 가리므로 안 뚫음. 기둥은 피벗으로 (2026-12-02 사용자)
-        float2 side = whole ? pivot - center.xz : offset.xz;
-        if (side.x < 0 || side.y > 0) continue;
+        // 대상 뒤쪽(카메라가 보는 쪽 — 기본 시점 북 · 서)에 있는 벽은 대상을 안 가리므로 안 뚫음 (2026-12-02 사용자). 기둥은 피벗으로.
+        // 세운 면은 그 면이 마주 보는 축으로만 잰다 — 픽셀 위치로 재면 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분까지 안 뚫렸다 (2026-12-06 사용자)
+        float2 behind = (whole ? pivot - center.xz : offset.xz) * sign(axis.xz); // > 0 = 그 축으로 대상 뒤 (시점 회전을 따름)
+        float3 n = abs(normal);
+        bool skip = whole ? (behind.x > 0 || behind.y > 0)
+                  : n.y >= max(n.x, n.z) ? (behind.x > 0 && behind.y > 0) // 윗면: 대상 뒤 사분면만
+                  : (n.x > n.z ? behind.x > 0 : behind.y > 0);
+        if (skip) continue;
         float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.
