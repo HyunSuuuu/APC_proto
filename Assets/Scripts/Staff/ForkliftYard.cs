@@ -31,9 +31,23 @@ namespace APC.Staff
         public static bool TryBoard(Vector3 ground, out Transform spot)
         {
             spot = null;
+            var yard = Nearest(ground, out var index);
+            if (yard == null) return false;
+            var last = Mathf.Min(yard.shown, yard.parked.Length) - 1;
+            (yard.spots[index], yard.spots[last]) = (yard.spots[last], yard.spots[index]);
+            (yard.parked[index], yard.parked[last]) = (yard.parked[last], yard.parked[index]);
+            spot = yard.spots[last];
+            return true;
+        }
+
+        /// <summary>ground 가까이 주차 지게차가 있는가 (StaffDragger 표시용 — TryBoard와 달리 아무것도 안 바꾼다).</summary>
+        public static bool CanBoard(Vector3 ground) => Nearest(ground, out _) != null;
+
+        static ForkliftYard Nearest(Vector3 ground, out int index)
+        {
+            index = -1;
             var best = BoardRadius * BoardRadius;
             ForkliftYard yard = null;
-            var index = -1;
             foreach (var y in all)
             {
                 if (y.parked == null) continue;
@@ -48,12 +62,7 @@ namespace APC.Staff
                     index = i;
                 }
             }
-            if (yard == null) return false;
-            var last = Mathf.Min(yard.shown, yard.parked.Length) - 1;
-            (yard.spots[index], yard.spots[last]) = (yard.spots[last], yard.spots[index]);
-            (yard.parked[index], yard.parked[last]) = (yard.parked[last], yard.parked[index]);
-            spot = yard.spots[last];
-            return true;
+            return yard;
         }
 
         void Update()
