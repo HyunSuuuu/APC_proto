@@ -37,7 +37,7 @@ Git UPM 패키지는 모두 **태그로 버전을 고정**했다 (`Packages/mani
 |---|---|---|
 | `NuGet.config`, `packages.config` | `Assets/` | R3 코어와 의존 DLL 6개를 `Assets/Packages/`에 복원 |
 | `.mcp.json` | 프로젝트 루트 | Claude Code에 UnityMCP 서버 등록 (`http://localhost:8080/mcp`). 연결 방법은 [4.4](#44-unitymcp--개발-보조) |
-| 모바일 최적화 (2026-11-27) | `Mobile_RPAsset` · `QualitySettings` Mobile · `TimeManager` · `GameManager` | HDR · Terrain Holes · LOD Cross Fade 끔(포스트 · LOD 그룹 · 지형 없음), 추가 광원 물체당 4 → 1(황금 트럭 점광원뿐), 이방성 끔, Fixed Timestep 0.02 → 1/30(Rigidbody · 트리거 없음), 빌드 프레임 **30 고정**. 그래픽 API는 Vulkan → GLES3 순서 유지, A/B는 `APC > Build > Android — Tycoon GLES3`. 텍스처 오버라이드는 안 함(빌드에 들어가는 1024 넘는 것은 UI 그림 4장뿐) |
+| 모바일 최적화 (2026-11-27) | `Mobile_RPAsset` · `QualitySettings` Mobile · `TimeManager` · `GameManager` | HDR · Terrain Holes · LOD Cross Fade 끔(포스트 · LOD 그룹 · 지형 없음), 추가 광원 물체당 4 → 1(황금 트럭 점광원뿐) → **끔**(2026-12-05 최적화 2차 4.1 — 점광원 삭제, `Additional Lights` Disabled, Mobile · PC 둘 다), 이방성 끔, Fixed Timestep 0.02 → 1/30(Rigidbody · 트리거 없음), 빌드 프레임 **30 고정**. 그래픽 API는 Vulkan → GLES3 순서 유지, A/B는 `APC > Build > Android — Tycoon GLES3`. 텍스처 오버라이드는 안 함(빌드에 들어가는 1024 넘는 것은 UI 그림 4장뿐) |
 
 ## 3. 처음 열 때 확인할 것
 
@@ -165,7 +165,9 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 | 숫자 · 제목 (HUD 현금·레벨, MAX, 팝업 제목) | `Fonts/TmoneyRoundWindExtraBold SDF` |
 | 보조 | `Fonts/TmoneyRoundWindRegular SDF` |
 
-- 세 에셋 모두 정적 아틀라스(4096², 한글 11,000자 이상)라 하나에 약 37MB → **Git LFS로 관리**한다 (`.gitattributes`).
+- 세 에셋 모두 정적 아틀라스라 → **Git LFS로 관리**한다 (`.gitattributes`).
+- **아틀라스 2048²** (2026-12-05, 최적화 2차 M3): 쓰는 두 개(`SUITE-Medium` · `TmoneyRoundWindExtraBold`)는 4096²(각 16MB) → 2048²(각 8MB). 글자 = ASCII + **KS X 1001 한글 2,350자**(cp949 B0A1~C8FE) + 프로젝트(.cs · 프리팹 · 씬 · 에셋)에서 쓰는 그 밖 한글 · 기호. `SUITE-Medium`은 81pt로는 704자만 들어가 **표본 크기 36pt**. `TmoneyRoundWindRegular`는 쓰는 곳이 없어 4096 그대로. KS X 1001 밖 한글을 새로 쓰면(예: 똠 · 펲) 아틀라스에 없어 Fallback으로 간다 → 다시 굽는다.
+- 다시 굽는 법(아틀라스 창 대신 코드, `execute_code`): SerializedObject로 `m_SourceFontFile`(otf) · `m_AtlasWidth/Height` 지정 → `atlasPopulationMode = Dynamic` → `ClearFontAssetData(true)` → `TryAddCharacters(글자)` → `Static` → 원본 폰트 참조를 다시 비움. 표본 크기를 바꾸려면 `FontEngine.LoadFontFace(otf, 크기)` 뒤 `faceInfo = FontEngine.GetFaceInfo()`. 그 폰트를 쓰는 재질(`... SDF Material` · `Outline` · `Outline Overlay` · `M_TruckLabelOverlay`)의 `_TextureWidth/_TextureHeight`도 맞춘다.
 - 정적 아틀라스에 없는 기호(`·`, `→` 등)는 TMP 전역 대체 폰트 `LiberationSans SDF - Fallback`(동적)에서 가져온다 (`TMP Settings`).
 - 월드 글자에 외곽선이 필요하면 `tmp.outlineWidth`를 코드로 바꾸지 말고 외곽선 재질 에셋(`Fonts/... Outline.mat`)을 `fontSharedMaterial`로 쓴다. 코드로 바꾸면 재질 복사본이 생겨 프리팹에 저장되지 않는다.
 - 처음 받을 때 `git lfs install`이 필요하다.
@@ -221,13 +223,18 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 ### 5.7b 셰이더 · 렌더링
 
 - **모델 폴더 (M22, 2026-11-26)**: 새 모델 = `Art/Model/Prop`(팔레트 `color_pallet.png`, 재질 `M_Prop` · `M_PropFade` · `M_Wall` · `M_WallCutout`), 아직 새 모델이 없는 옛 모델 = `Art/Model/Prop_old`(팔레트 `Color_Pallet.png`, 재질 `M_Prop_Old`). 새 모델로 바뀐 옛 파일은 지운다. 새 fbx 크기는 **가져오기 Scale Factor**로 맞춘다(바닥 · 벽 · 기둥 · 창문 2, `Box_Interaction` 3) — 프리팹 배율은 손대지 않는다. 모델을 바꿀 땐 참조 GUID를 글자로 바꾸고(fbx 안 루트 ID는 같음), 메시 이름이 바뀐 것만 ID를 따로 맞춘다.
-- 추가 렌더 패스는 렌더러 에셋(Render Objects 피처) 대신 코드로 넣는다 — `Visuals/OutlinePasses`처럼 `beginCameraRendering`에서 `EnqueuePass`. 같은 LightMode를 피처로도 넣으면 두 번 그려진다. 예외: 화면 전체 후처리 `DayTint`는 렌더러 에셋(`Mobile_Renderer` · `PC_Renderer`)의 **Full Screen Pass Renderer Feature**(재질 `Settings/M_DayTint`, Before Post Processing, 요구 Depth)로 넣는다 (2026-11-30) — LightMode를 쓰지 않아 겹칠 일이 없다. Depth 요구 때문에 깊이 복사가 한 번 더 돈다.
+- 추가 렌더 패스는 렌더러 에셋(Render Objects 피처) 대신 코드로 넣는다 — `Visuals/OutlinePasses`처럼 `beginCameraRendering`에서 `EnqueuePass`. 같은 LightMode를 피처로도 넣으면 두 번 그려진다. **렌더러 피처는 0개**(2026-12-05, 최적화 2차 4.1) — 옛 화면 전체 후처리 `DayTint`(Full Screen Pass, 깊이 복사)는 지웠다. 깊이 · 색 텍스처를 요구하는 것을 Mobile 렌더러에 넣지 않는다.
+- **빛 없는 월드 셰이더 (2026-12-05, 최적화 2차 4.1)**: 월드 재질은 `APC/Flat`(`Shaders/APC_Flat.shader`), 파티클은 `APC/ParticleFlat`, 캐릭터는 `APC/Toon`. 셋 다 게임 Light를 읽지 않고 끝에 시간대 · 파산 색(`Shaders/APC_DayTint.hlsl`의 `ApplyDayTint`, 값은 `DayLighting`)을 곱한다. 새 재질에 URP Lit · Unlit · Particles를 쓰지 않는다.
+  - `APC/Flat` 키워드: `_LAMBERT`(옛 Lit 모습 — 주변광 + `CameraRig`가 넣는 가상 빛 `_APC_ShadeDir` · `_APC_LightColor`), `_WALL_GRADIENT`(M_Wall), `_VERTEX_COLOR`(`DecalBatch` 원판), `_WALL_CUTOUT`(`WallCutout.CutoutCopy`가 실행 중 켬 → `multi_compile`). 나머지 셋은 `shader_feature_local`이라 **에셋 재질 하나가 켜 둬야 빌드에 들어간다**. 반투명은 `_SrcBlend` · `_DstBlend` · `_ZWrite` 값으로만.
+  - 씬 방향광은 지우지 않고 **Play 중 `CameraRig`가 끈다**(색 · 방향만 읽음, `BakedShadows`도 방향만). 하늘은 `DayLighting`이 카메라를 단색 지우기로 바꾼다(절차 스카이박스는 빛을 읽어 갈색이 됨).
+  - `Art/Model/Prop` fbx 내장 재질은 가져올 때 `Editor/FlatMaterialImport`가 `APC/Flat` + `_LAMBERT`로 바꾼다(`Prop_old` 제외). 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls` · `ApcTestTool`)도 `APC/Flat`으로 만든다.
+- **스크립트를 고친 뒤엔 컴파일을 끝내고 Play** (2026-12-05): Play 중에 컴파일되면 도메인 리로드로 정적 값이 비어(`GameManager.Instance` null) NRE가 쏟아진다. MCP는 `refresh_unity` 컴파일 → Play.
 - 캐릭터 · 구조물 셰이더 교체는 Play 중 재질 사본으로 한다 (`CharacterToon` · `WallCutout`). 실행 코드에서 `Shader.Find`를 쓰지 않고 재질 참조로 셰이더를 빌드에 넣는다.
 - 외곽선 스텐실 그룹: 일반 1~126(16의 배수 피함), 관찰 255. 새 외곽선 재질(`APC/OutlineStencil` · `APC/Toon`)을 만들면 `APC/Art/Validate Outline Materials`를 실행한다 (관찰 그룹만 `OutlineOuter` 켬).
 - 캐릭터 툰은 손으로 쓴 HLSL `APC/Toon`(2026-11-24, Shader Graph에서 옮김 — 변형 17,492 → 9). 외곽선 3패스가 같은 셰이더에 있어 외곽선 슬롯을 따로 붙이지 않는다. 툰 그래프를 다시 만들지 않는다.
 - 렌더러: Mobile = Forward, PC = Forward+ (Deferred 아님).
-- 그림자 (2026-11-26): 메인 라이트 그림자는 **끈다**(`Mobile_RPAsset` · `PC_RPAsset` `Main Light > Cast Shadows` 끔). 캐릭터는 `Visuals/BlobShadow` 원형 그림자. 새 캐릭터 · 탈것은 `BlobShadow.Attach`로 붙인다. 정적 물체는 `Visuals/BakedShadows`가 부지가 바뀔 때만 실제 그림자를 한 번 구워 바닥에 깐다(2026-11-27) — 새 소품 · 벽은 `Cast Shadows`를 켜 두면 찍힌다(높이 0.15m 이상). 벽(`SiteWalls`) 그림자는 공장 밖에만, 파산(불 꺼짐)이면 공장 안 그림자는 모두 안 그린다(2026-12-02).
-- 모듈 바닥 타일은 실행 중 `ModuleFloor.CombineTiles`가 머티리얼별 한 메시로 합친다 (2026-11-26, 배치 줄이기). **바닥 타일 fbx는 Import 설정 Read/Write를 켠다** — 꺼져 있으면 기기에서 합치지 못하고 타일마다 따로 그린다. 모듈은 재배치로 움직이므로 에디터 Static · 정적 배칭은 쓰지 않는다.
+- 그림자 (2026-11-26): 메인 라이트 그림자는 **끈다**(`Mobile_RPAsset` · `PC_RPAsset` `Main Light > Cast Shadows` 끔). 캐릭터는 `Visuals/BlobShadow` 원형 그림자. 새 캐릭터 · 탈것은 `BlobShadow.Attach`로 붙인다(트럭도 2026-12-05). 블롭 · 알바 역할 원판은 `Visuals/DecalBatch`가 종류마다 메시 하나로 그린다(2026-12-05) — 움직이는 바닥 판을 렌더러 하나씩 만들지 않는다. 정적 물체는 `Visuals/BakedShadows`가 부지가 바뀔 때만 실제 그림자를 한 번 구워 바닥에 깐다(2026-11-27) — 새 소품 · 벽은 `Cast Shadows`를 켜 두면 찍힌다(높이 0.15m 이상). 벽(`SiteWalls`) 그림자는 공장 밖에만, 파산(불 꺼짐)이면 공장 안 그림자는 모두 안 그린다(2026-12-02).
+- 모듈 바닥 타일은 실행 중 `ModuleFloor.CombineTiles`가 머티리얼별 한 메시로 합친다 (2026-11-26, 배치 줄이기). **바닥 타일 fbx는 Import 설정 Read/Write를 켠다** — 꺼져 있으면 기기에서 합치지 못하고 타일마다 따로 그린다. 부지 벽 · 기둥 · 창문 fbx도 켠다(`SiteWalls.Merge`, 2026-12-05). 실행 중 합친 메시는 `UploadMeshData(true)`로 CPU 사본을 버린다(다시 읽지 않는 것만). 모듈은 재배치로 움직이므로 에디터 Static · 정적 배칭은 쓰지 않는다.
 - 전역 셰이더 색(`Shader.SetGlobalColor`)은 `color.linear`로 넘긴다 (Linear 색 공간). `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해 색이 밝고 흐려진다 (`SiteWalls.ApplyGradient`, 2026-11-24).
 - 흰 배경 이미지를 배경 따기 없이 겹칠 땐 곱하기 스프라이트 셰이더 `APC/SpriteMultiply`(`Shaders/SpriteMultiply.shader`, 재질 `M_SpriteMultiply`, `Blend DstColor Zero`)를 쓴다 — 흰색은 빠지고 회색 · 선만 남는다. **밝은 배경 위에서만** 의도대로 보이고, 뒤에 그린 것은 이미지 색만큼 어두워진다 (BrokeCash 유리 저금통, 2026-11-20). 예외: BrokeCash R&D의 `BrokeCashArt.SpriteMaterial`은 `Shader.Find("Sprites/Default")`(항상 포함되는 기본 셰이더).
 

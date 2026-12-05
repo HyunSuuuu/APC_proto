@@ -1,6 +1,6 @@
 // 벽 컷아웃: 카메라와 대상(플레이어 · 주차한 트럭 등) 사이에 있고, 카메라 방향 원기둥(대상마다 반지름 R) 안에 드는 벽 픽셀을 버린다.
 // 값은 전역이며 WallCutout.cs가 매 프레임 넣는다. 대상이 0개면(꺼짐) 아무것도 버리지 않는다.
-// 각 패스의 #include 뒤에 WALL_CUTOUT_* 하나를 정의하고 이 파일을 넣는다 (WallCutout.shader).
+// APC/Flat이 `_WALL_CUTOUT`이면 프래그먼트 첫 줄에서 WallCutoutClip을 부르고, `_WALL_GRADIENT`면 WallGradientAlbedo로 벽 안쪽 면 색을 바꾼다 (최적화 2차 4.1, 2026-12-05).
 #ifndef APC_WALL_CUTOUT_INCLUDED
 #define APC_WALL_CUTOUT_INCLUDED
 
@@ -71,7 +71,6 @@ void WallCutoutClip(float4 positionCS)
     clip((bayer[p.y * 4 + p.x] + 0.5) / 16.0 - inside);
 }
 
-#if defined(WALL_CUTOUT_FORWARD)
 #if defined(_WALL_GRADIENT)
 // 부지 벽 안쪽 면 그라데이션. 값은 전역이며 SiteWalls.cs가 넣는다 (색은 SiteWalls가 선형으로 바꿔 넣음).
 half4 _WallGradientBottom;  // 바닥 쪽 색
@@ -82,108 +81,13 @@ float _WallGradientEnd;     // 이 위는 전부 위 색. 사이는 높이에 �
 // 안쪽 면 = 팔레트 u ≈ 0.05, 띠 = u ≈ 0.30 (Prop/color_pallet.png). 모델 UV가 바뀌면 다시 잴 것
 #define WALL_FACE_UV_MAX 0.2
 
-// LitPassFragment(URP LitForwardPass.hlsl) 복사본 + 안쪽 면 albedo 바꾸기. URP를 올리면 원본과 맞춰 볼 것.
-void WallGradientLitFragment(Varyings input, out half4 outColor
-#ifdef _WRITE_RENDERING_LAYERS
-    , out uint outRenderingLayers
-#endif
-)
+// wall_L · wall_S (Z-up fbx): 로컬 +y = 부지 안쪽을 보는 큰 면, 로컬 z = 높이. SiteWalls가 로컬 +z(회전 후)를 바깥으로 세운다.
+// height = 조각 피벗에서 잰 월드 높이, faceY = 그 면의 물체 공간 노멀 y (APC/Flat 정점 셰이더가 넘김)
+half3 WallGradientAlbedo(half3 albedo, float2 uv, float height, float faceY)
 {
-    UNITY_SETUP_INSTANCE_ID(input);
-    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-
-    SurfaceData surfaceData;
-    InitializeStandardLitSurfaceData(input.uv, surfaceData);
-
-    // wall_L · wall_S (Z-up fbx): 로컬 +y = 부지 안쪽을 보는 큰 면, 로컬 z = 높이. SiteWalls가 로컬 +z(회전 후)를 바깥으로 세운다
-    float3 normalOS = TransformWorldToObjectDir(input.normalWS);
-    float height = input.positionWS.y - UNITY_MATRIX_M._m13;
-    if (normalOS.y > 0.5 && input.uv.x < WALL_FACE_UV_MAX)
-    {
-        float t = saturate((height - _WallGradientStart) / max(_WallGradientEnd - _WallGradientStart, 1e-3));
-        surfaceData.albedo = lerp(_WallGradientBottom.rgb, _WallGradientTop.rgb, t);
-    }
-
-#ifdef LOD_FADE_CROSSFADE
-    LODFadeCrossFade(input.positionCS);
-#endif
-
-    InputData inputData;
-    InitializeInputData(input, surfaceData.normalTS, inputData);
-    SETUP_DEBUG_TEXTURE_DATA(inputData, UNDO_TRANSFORM_TEX(input.uv, _BaseMap));
-
-#if defined(_DBUFFER)
-    ApplyDecalToSurfaceData(input.positionCS, surfaceData, inputData);
-#endif
-
-    InitializeBakedGIData(input, inputData);
-
-    half4 color = UniversalFragmentPBR(inputData, surfaceData);
-    color.rgb = MixFog(color.rgb, inputData.fogCoord);
-    color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent(_Surface));
-    outColor = color;
-
-#ifdef _WRITE_RENDERING_LAYERS
-    outRenderingLayers = EncodeMeshRenderingLayer();
-#endif
-}
-#define WALL_LIT_FRAGMENT WallGradientLitFragment
-#else
-#define WALL_LIT_FRAGMENT LitPassFragment
-#endif
-
-void CutoutLitFragment(
-    Varyings input
-    , out half4 outColor : SV_Target0
-#ifdef _WRITE_RENDERING_LAYERS
-    , out uint outRenderingLayers : SV_Target1
-#endif
-)
-{
-    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
-    WallCutoutClip(input.positionCS);
-    WALL_LIT_FRAGMENT(input, outColor
-#ifdef _WRITE_RENDERING_LAYERS
-        , outRenderingLayers
-#endif
-    );
-}
-#endif
-
-#if defined(WALL_CUTOUT_GBUFFER)
-GBufferFragOutput CutoutGBufferFragment(Varyings input)
-{
-    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
-    WallCutoutClip(input.positionCS);
-    return LitGBufferPassFragment(input);
-}
-#endif
-
-#if defined(WALL_CUTOUT_DEPTH)
-half CutoutDepthOnlyFragment(Varyings input) : SV_TARGET
-{
-    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
-    WallCutoutClip(input.positionCS);
-    return DepthOnlyFragment(input);
-}
-#endif
-
-#if defined(WALL_CUTOUT_DEPTH_NORMALS)
-void CutoutDepthNormalsFragment(
-    Varyings input
-    , out half4 outNormalWS : SV_Target0
-#ifdef _WRITE_RENDERING_LAYERS
-    , out uint outRenderingLayers : SV_Target1
-#endif
-)
-{
-    UNITY_SETUP_INSTANCE_ID(input); // 기둥 판정이 UNITY_MATRIX_M · unity_RenderingLayer를 읽음
-    WallCutoutClip(input.positionCS);
-    DepthNormalsFragment(input, outNormalWS
-#ifdef _WRITE_RENDERING_LAYERS
-        , outRenderingLayers
-#endif
-    );
+    if (faceY <= 0.5 || uv.x >= WALL_FACE_UV_MAX) return albedo;
+    float t = saturate((height - _WallGradientStart) / max(_WallGradientEnd - _WallGradientStart, 1e-3));
+    return lerp(_WallGradientBottom.rgb, _WallGradientTop.rgb, t);
 }
 #endif
 

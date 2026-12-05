@@ -133,13 +133,14 @@ namespace APC.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>M_Prop 사본 + APC/WallCutout 셰이더 (`M_PropCutout.mat`, 없으면 만듦).</summary>
+        /// <summary>M_Prop(APC/Flat) 사본 + 컷아웃 키워드 (`M_PropCutout.mat`, 없으면 만듦).</summary>
         static Material CutoutMaterial(Material source)
         {
             const string path = "Assets/Art/Materials/M_PropCutout.mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (existing != null) return existing;
-            var copy = new Material(source) { shader = Shader.Find("APC/WallCutout"), name = "M_PropCutout" };
+            var copy = new Material(source) { name = "M_PropCutout" };
+            copy.EnableKeyword("_WALL_CUTOUT");
             AssetDatabase.CreateAsset(copy, path);
             return copy;
         }

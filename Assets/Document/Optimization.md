@@ -28,7 +28,7 @@
 | S6 | Fixed Timestep 0.02 → 1/30 | `TimeManager` | Rigidbody · 트리거 · `FixedUpdate` 없음. 느린 프레임 뒤 물리가 몰려 도는 것 줄임 | 🟡 |
 | S7 | **메인 라이트 그림자 끄기** | Mobile · PC 렌더 에셋 | 그림자 캐스터 385 → 0. 대신 블롭 그림자(1.2) + 구운 그림자(1.2) | ✅ `ac41f81` |
 | S8 | Frame Timing Stats 켜기 | Player Settings | 기기 GPU 시간을 `FrameTimingManager`로 읽음 | ✅ `619c817` |
-| S9 | **빌드에서 디버그 창 · 성능 패널 빼기** | `Editor/AndroidBuilds.cs` (빌드 때만 제거, 에디터는 그대로) | `DebugMenu.OnGUI`(IMGUI) 평균 2.3ms · 최대 10ms, 패널 TMP 갱신 0.5초마다 3.5~4ms | ✅ `add491f` |
+| S9 | ~~빌드에서 디버그 창 · 성능 패널 빼기~~ **바뀜: 빌드에 넣는다** (2026-12-01 `StripDebugInBuild` 삭제, 2026-12-05 사용자 확정 — 실기기 측정 · 치트용) | `DebugMenu.releaseBuild` 켬 | 비용: `DebugMenu.OnGUI`(IMGUI) 평균 2.3ms · 최대 10ms(닫혀 있어도 버튼 2개는 매 프레임), 패널은 열렸을 때만 기록 | 빌드에 포함 |
 | S10 | 그래픽 API A/B | 메뉴 `APC > Build > Android — Tycoon GLES3` | MTK 저사양은 GLES3가 빠를 수 있음. 기본은 Vulkan → GLES3 유지. **아직 기기 비교 안 함** | 🟡 |
 | — | 하지 않음 | 텍스처 Android 오버라이드(1024 넘는 것은 UI 4장뿐), Managed Stripping 올리기(리플렉션 깨질 위험) | | |
 
@@ -57,11 +57,11 @@
 | Render Scale | **0.8** | 720p급 기기라 더 낮춰도 이득 작음 (세션 판단, `Res 1/2` A/B도 효과 없음) |
 | MSAA | 끔 | 외곽선 셰이더로 계단이 덜 보임 |
 | HDR | 끔 🟡 | 포스트 처리 없음 |
-| Depth Texture · Opaque Texture | 끔 | 화면 복사 패스 없음 |
+| Depth Texture · Opaque Texture | 끔 — **단 `DayTint` 피처가 깊이 · 화면 색을 요구해 실제로는 복사가 돈다** (2026-12-05 확인) | 최적화 2차 4.1 때 DayTint 제거로 없앰 |
 | 메인 라이트 그림자 · 추가 광원 그림자 · 소프트 그림자 | 모두 끔 | 블롭 · 구운 그림자로 대체 |
 | 추가 광원 | 물체당 1 🟡 | 황금 트럭 점광원뿐 |
 | Terrain Holes · LOD Cross Fade | 끔 🟡 | 셰이더 변형 감소 |
-| 렌더러 피처 (Mobile) | **없음** | SSAO는 PC 렌더러에만 켜져 있음 — 모바일에 넣지 않는다 |
+| 렌더러 피처 (Mobile) | **목표: 없음** — 지금은 `DayTint` Full Screen Pass 1개 (2026-12-05 확인, 2차 4.1에서 셰이더로 옮기고 뺀다) | SSAO는 PC 렌더러에만 켜져 있음 — 모바일에 넣지 않는다 |
 | Native Render Pass | 켬 | 타일 기반 모바일 GPU 대역폭 절약 |
 | 렌더링 경로 | Forward (Mobile) / Forward+ (PC) | |
 
@@ -119,14 +119,40 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 
 같은 화면 · 같은 드로인데 GPU 29.7 → 7.7ms — 차이는 에디터(Game · Scene 뷰 · 창 그리기)가 같은 GPU를 쓰는 몫. 빌드는 프레임마다 약 29ms를 30fps 고정으로 쉬고 GPU를 기다리지 않는다 → **`WaitForLastPresentation` 스파이크는 에디터에서만**. 기기(Android) 확인은 다음 APK 때.
 
+#### 1.2g 최적화 2차 — 빛 없는 셰이더 · 정점 · 메모리 · 드로 · 교대 (2026-12-05, 브랜치 `optimize`, 커밋 안 함)
+
+설계 [docs/superpowers/specs/2026-12-04-optimization-design.md](../../docs/superpowers/specs/2026-12-04-optimization-design.md) 6장 1~10번. 측정 = 에디터 · 사용자 세이브(저장 막음) · 품질 `Mobile` · 알바 40명 · `OptimizationProbe`(300프레임). GC는 에디터 할당 포함이라 비교 안 함. **기기 측정 아직**.
+
+| 단계 | 시점 | Batches | SetPass | 정점 | 메시 MB | PlayerLoop 평균 / 최대 ms |
+|---|---|---|---|---|---|---|
+| 전 (PC 품질 + 렌더 에셋만 Mobile) | 따라가기 | 331 | 59 | 232,918 | 131.5 | 2.91 / 6.6 |
+| 전 (같음) | 최대 줌아웃 | 498 | 81 | 977,589 | 173.7 | 3.28 / 25.3 |
+| M1 (여기부터 품질 `Mobile`) | 따라가기 | 343 | 63 | 243,940 | 151.2 | 3.09 / 8.8 |
+| M1 | 최대 줌아웃 | 297 | 51 | 703,767 | 151.3 | 2.41 / 6.5 |
+| V1 · V2 · V3 · V4 | 최대 줌아웃 | 513 | 76 | 358,172 | 98.5 | 3.11 / 20.3 |
+| 4.1 빛 없는 셰이더 | 최대 줌아웃 | 402 | 67 | 387,285 | 96.8 | 2.85 / 6.4 |
+| D1 벽 합치기 | 최대 줌아웃 | 353 | 67 | 384,876 | 97.2 | 3.12 / — |
+
+- 단계 사이 Batches는 게임 상태(트럭 · 상자 · 알바 자리)로 ±50 흔들린다 → 단계 효과는 아래 같은 프레임 A/B로 본다.
+- **M1** 합친 메시 CPU 사본 버리기: `ModuleFloor.Combine` · 배경 판에 `UploadMeshData(true)`. 기기 메모리 효과는 기기에서 잰다(에디터 메시 MB는 CPU 사본을 같이 셈).
+- **V1** 팔레트 메시 꼭짓점 공유(`ApcTestTool.Weld`): 팔레트 렌더러 133개, 꼭짓점 199,680 → 108,718, 모서리마다 해시 같음(모습 그대로). 29종 다시 구움.
+- **V2 · V3** 배경 먼 묶음: 바닥 타일 → 타일당 윗면 판 1장, 꽃은 묶음에서 뺌 → 배경 FloorArt 정점 544,684 → 판 29,952(메시 16개, 모듈 72 중 52개 — 나머지 도로 · 주차는 윗면이 여러 칸이라 그대로). **M2(배경 원본 지우기)는 안 함** — 가까이선 타일 경사 · 꽃이 필요.
+- **V4 · D2** 저금통: 층마다 지폐 30장 → `Bills` 1개, 프리팹 렌더러 94 → 7 (한 번만 한 작업 — 모델을 다시 가져오면 다시 합쳐야 함).
+- **4.1** 월드 재질 전부 `APC/Flat`(+ `_LAMBERT` 고정 빛) · 파티클 `APC/ParticleFlat` · 툰 가상 빛. 시간대 색은 셰이더 안(`APC_DayTint.hlsl`), Mobile 렌더러 피처 0 · 깊이 · 색 복사 없음, 방향광은 Play 중 끔, 추가 광원 끔, 황금 트럭 점광원 삭제. 스크린샷 비교(옛 화면 대비 픽셀 평균 차): 낮 2.87 · 밤 2.02 · 밤 줌아웃 3.35(하늘 단색). GPU 효과는 에디터에선 못 잼(빌드 · 기기).
+- **D1** 부지 벽: 조각 68 → 렌더러 9(재질별 합친 것 4 + 컷아웃 기둥 5), 모습 같음.
+- **D3** 알바 역할 원판 · 블롭 그림자 → 종류마다 메시 하나(`DecalBatch`). 시간 멈춘 같은 프레임 A/B(줌아웃, 40명): 원판 없음 388 / 51 → 옛 원기둥 40개 404 / 77 → 묶음 382 / 51 (Batches / SetPass). 블롭은 켜면 44 → 1드로.
+- **4.5** 출근 나눠 켜기: 한 프레임에 20명 켜기 4.80ms(에디터, 명당 0.24) → 프레임마다 2명(약 0.5ms) × 10프레임. 퇴근 중엔 판단 안 함.
+- **M3** TMP 글꼴 4096² × 2(32MB) → 2048² × 2(16MB): KS X 1001 한글 2,350 + 프로젝트에서 쓰는 한글 · 기호. `SUITE-Medium` 표본 크기 81 → 36pt.
+- SetPass 67(줌아웃)이 아직 높다 — 원인(TMP 인스턴스 · 툰 외곽선 패스 · 알바 재질 사본) 안 가림.
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
-1. 알바 링 · 블롭 그림자 · 먼지 합치기 (각 55~69 드로). `RenderMeshInstanced`로 해 봤는데 안 그려졌다. 그 원인부터 찾아야 한다.
+1. ~~알바 링 · 블롭 그림자 · 먼지 합치기~~ 링 · 블롭은 2차 D3(`DecalBatch`)로 끝 (2026-12-05). 먼지 파티클은 아직 — 측정 뒤 결정.
 2. 움직이지 않는 모듈 소품 · 배경을 `CombineTiles` 방식으로 합치기 (94~394 드로)
    - **배경 정적 배칭은 효과 없음 (2026-11-30 측정, Game 씬 최대 줌아웃)**: 배경(`SiteBackground` 아래) 켜진 렌더러 363 · 재질 4 · 정점 약 65만(바닥 62 · 잔디 125 · 장식 176, 장식은 메시 Read/Write 꺼짐). 화면 126드로 중 배경 19. Play 중 `StaticBatchingUtility.Combine` → Read/Write 켜진 187개만 합쳐짐, **드로 126 그대로**(SRP Batcher 켜짐), 메모리 +27MB, 합치기 17ms. 배경 전체를 재질별 한 메시로 합치면 19 → 약 4드로지만 화면 밖 컬링이 사라져 정점 65만을 매 프레임 그림 → 하지 않음. 배경은 이미 화면에 보이는 것만 그려져 몫이 작다
 3. 선반 칸 메시 2개 + 아이콘 + TMP 글자 → 메시 합치기, 글자를 텍스처로 (선반 141~174, 상자 79~109 + 상자 글자 46~74)
 4. `MaterialPropertyBlock` → 색별 공유 재질 (1.6 주의 참고, SRP Batcher 복구)
-5. fbx 내장 재질(사무실 의자 · 소파 탁자 · 팔레트 등)을 `M_Prop`으로 통일 → SetPass 감소 + 컷아웃 문제도 해결
+5. ~~fbx 내장 재질을 `M_Prop`으로 통일~~ 2차 4.1에서 가져올 때 `APC/Flat`으로 바꿈(`FlatMaterialImport`, 2026-12-05)
 6. 줌아웃 때: 외곽선 패스 끄기, 상자 · 선반 글자 숨기기(선반 · 보관함 용량 글자는 2026-11-30 완료 — `CameraRig.HideWhenZoomedOut`, 글자 1개 = 1드로), 도로 나무 · 가로등 · 주차 트럭 거리 컬링
 7. 정점 많은 모델 LOD / 저폴리 (트럭 5417 · 튤립 1110 · 선반 988)
 8. 작은 설정: Light Layers 켜져 있음 → 안 쓰면 끄기, 반사 프로브 블렌딩 · 박스 투영 켜져 있음 → 씬에 프로브가 없으니 끄기 (둘 다 셰이더 변형 감소, 기기 확인 전)
@@ -143,7 +169,7 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 | C5 | **직무별 존 목록** | `StaffWorker.RoleZones` · `DropZones`, `InteractionZone.ListVersion` 바뀔 때만 다시 나눔 | 일감 확인 0.072 → 0.039ms/알바 | ✅ `341132c` |
 | C6 | 존 찾기 프레임 캐시 | `InteractionZone.FindAt` — 사람마다 `InverseTransformPoint` 대신 프레임마다 존 사각형 한 번 | `Interactor.Update` 5.1 → 0.3ms | ✅ `cacaf0e` |
 | C7 | 대기 자리 찾기 실패 뒤 쉬기 | `StaffWorker.Park` — 실패 뒤 1초(임시), 싼 알바 거리 검사 먼저, 후보 List · 정렬 클로저 재사용 | 붐빌 때 후보 81 × (존 193 + 알바 100 + 물리) 반복 제거 | ✅ `cacaf0e` |
-| C8 | 빈 상차 칸 폴링 | `OrderService.CreateForTruck` — 같은 프레임 실패면 바로 null(`noOrderFrame`), Dictionary 재사용 | 1.1 → 0.06ms, GC 8.4 → 약 1KB/프레임 | ✅ `cacaf0e` |
+| C8 | 빈 상차 칸 폴링 | `OrderService.CreateForTruck` — Dictionary · List 재사용, 한 색으로 모자라면 할당 전에 null. **`noOrderFrame`(같은 프레임 실패 캐시)은 코드에 없음** (2026-12-05 확인 — 문서에만 적혀 있었다, 빈 칸 수만큼 같은 계산을 반복) | 1.1 → 0.06ms, GC 8.4 → 약 1KB/프레임 | ✅ `cacaf0e` (캐시는 안 함) |
 | C9 | **이벤트 때만 도는 스캔** | `WallCutout` — 0.5초마다 씬 렌더러 전체 스캔 → 시작 · 해금(`OnUnlocked`) · 이동(`OnMoved`) · 레벨 변경 때 한 번 | 스캔 1회 12.7ms 제거, FPS 48.2 → 52.7 | ✅ `f2c2801` |
 | C10 | UI 글자는 바뀔 때만 | `HirePanel` 타이머 | | ✅ `cacaf0e` |
 | C11 | 영수증 UI | `ReceiptCurl`·`ReceiptTear` — 상태 바뀔 때만 상수 계산, 날아가기는 정점 대신 루트 이동 + CanvasRenderer 알파, 절취선 페이드 제거, 가드 표 미리 채우기 | 매 프레임 종이 격자 다시 만들기 제거 (다른 작업자 커밋) | ✅ `e2167ec` |
@@ -192,7 +218,8 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 
 ## 2. 옮길 때 함정 (실제로 터진 것)
 
-- **fbx Read/Write**: 바닥 타일 fbx(30개) · 알바 fbx(5개)는 Import 설정 Read/Write를 켜야 기기에서 합치기가 된다. 꺼져 있으면 조용히 따로 그림. **실제로 빠졌던 것**: 사무실 바닥 `Floor.fbx` → 타일 432개가 따로 그려져 Batches 1,364 (2026-12-04, 1.2e). 새 바닥 fbx를 넣으면 Read/Write부터 확인.
+- **fbx Read/Write**: 바닥 타일 fbx(30개) · 알바 fbx(5개)는 Import 설정 Read/Write를 켜야 기기에서 합치기가 된다. 꺼져 있으면 조용히 따로 그림. **실제로 빠졌던 것**: 사무실 바닥 `Floor.fbx` → 타일 432개가 따로 그려져 Batches 1,364 (2026-12-04, 1.2e). 새 바닥 fbx를 넣으면 Read/Write부터 확인. 2026-12-05 추가로 켬: `worker_uniformT2.fbx`(꺼져 있어 기본 알바가 스킨 합치기에서 빠져 부품 4~5개씩 그림), 부지 벽 `wall_outside_S` · `wall_outside_L` · `window_outside` · `pillar_S` · `pillar_L`(2차 D1 벽 합치기). 합친 메시는 `UploadMeshData(true)`로 CPU 사본을 버리므로 **합친 결과를 다시 합칠 수 없다**.
+- **`shader_feature_local` 변형은 에셋 재질이 써야 빌드에 들어간다**: 실행 중 `EnableKeyword`만 하는 변형은 빠진다 → `APC/Flat`의 `_VERTEX_COLOR`는 `Resources/M_RoleRing.mat`이 켜 두고, 컷아웃(`_WALL_CUTOUT`)은 `multi_compile`. 새 재질을 코드로 만든 직후 셰이더가 다시 가져와지면 키워드가 저장 안 될 수 있다(M_RoleRing이 흰색으로 나왔던 것) — 재질 인스펙터로 키워드 확인.
 - **정적 배칭 · Static 쓰지 않음**: 모듈은 재배치로 움직이므로 런타임 합치기(`CombineTiles`)만 쓴다. 2026-12-04 다시 확인: 켜면 Batches는 줄지만 모듈 이동 때 `Parking`이 안 따라온다(정적 배칭이 위치를 굳힘). 바닥 · 안 오브젝트도 회전되므로 대상 없음 (사용자 결정).
 - **스킨 합친 뒤 `Animator.Rebind()`** 필수: Animator가 꺼진 원래 부품으로 보임을 판단해 애니가 멈춘다(🟡).
 - **아틀라스 전에 `SystemInfo.IsFormatSupported`**: 에디터 플랫폼이 Android면 텍스처가 ASTC라 PC GPU에서 아틀라스 생성이 예외 → 알바 초기화가 끊겨 "유령 알바"로 추정(🟡).
@@ -221,5 +248,5 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 4. 정점 많은 모델 LOD / 저폴리 (트럭 5417 · 튤립 1110 · 선반 988).
 5. **카메라 최대 줌아웃 제한** — 가장 싸고 확실(줌아웃 CPU 38 → 146ms). 기획 결정 필요. **주의 (2026-11-30)**: 사용자 요청으로 최대 거리 40 → 60으로 오히려 늘림 — 60m에서 실기기 FPS 확인 필요.
 6. A* 장애물을 충돌체 대신 데이터로(`INavObstacleSource`), ChooseStand 후보 미리 굽기 · 슬롯 인원 카운터.
-7. 메모리: TMP 폰트 아틀라스 4096² × 3(각 약 37MB) → 쓰는 글자만 / 2048. 오디오 압축 · Load Type 확인.
-8. 작은 것: `SiteWalls.LateUpdate` 흐려지는 벽만 돌기, `PlayerMover.CarryReach` 짐 바뀔 때만, `CharacterAnimator` 매 프레임 `GetComponentInChildren`, `ConveyorBelt`의 `DOTween.IsTweening` → bool, `GuideArrow` 별도 Canvas, Animator Culling = Cull Update Transforms, `Physics.simulationMode = Script`(BeltPlacer 겹침 검사 확인 뒤), 남은 GC 90~130KB/s(떠오르는 글자 TMP `AddComponent`).
+7. 메모리: ~~TMP 폰트 아틀라스 4096² → 2048~~ 쓰는 두 개는 2048²로 끝(2차 M3, 2026-12-05, 1.2g). 오디오 압축 · Load Type 확인.
+8. 작은 것 (2차 4.6에서 `SiteWalls.LateUpdate` 꺼져 있고 다 숨었으면 바로 return · `StressGauge` · `SiteExpansion` 글자는 끝, Animator Culling은 이미 프리팹에 됨): `PlayerMover.CarryReach` 짐 바뀔 때만, `ConveyorBelt`의 `DOTween.IsTweening` → bool, `GuideArrow` 별도 Canvas, Animator Culling = Cull Update Transforms, `Physics.simulationMode = Script`(BeltPlacer 겹침 검사 확인 뒤), 남은 GC 90~130KB/s(떠오르는 글자 TMP `AddComponent`).

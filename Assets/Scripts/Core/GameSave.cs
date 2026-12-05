@@ -103,8 +103,15 @@ namespace APC.Core
         bool ready;   // 불러오기를 끝냈다 — 그전에는 저장하지 않음 (시작 상태로 덮어쓰지 않게)
         bool blocked; // 세이브를 지우고 다시 시작하는 중 — 나가며 저장하지 않음
 
+        /// <summary>디버그 · 측정 전용: 켜 두면 이번 실행은 저장하지 않는다 (사용자 세이브로 측정할 때, 2026-12-05).</summary>
+        public static bool DebugBlockSave { get; set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Instance = null;
+        static void ResetStatics()
+        {
+            Instance = null;
+            DebugBlockSave = false;
+        }
 
         void Awake() => Instance = this;
 
@@ -153,7 +160,7 @@ namespace APC.Core
         public void Save()
         {
             var gm = GameManager.Instance;
-            if (!ready || blocked || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
+            if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
             var data = new Data
             {
                 version = Version,

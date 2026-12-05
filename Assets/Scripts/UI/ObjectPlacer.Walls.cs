@@ -147,7 +147,7 @@ namespace APC.UI
         {
             var result = new List<Bounds>();
             var siteWalls = FindFirstObjectByType<SiteWalls>();
-            if (siteWalls != null && siteWalls.Root != null) AddWalls(siteWalls.Root, result);
+            if (siteWalls != null) result.AddRange(siteWalls.PieceBounds); // 조각은 합쳐져 없을 수 있어 세울 때 잰 상자로 (D1)
             var grid = SiteGrid.Instance;
             if (grid == null) return result;
             foreach (var entry in grid.Entries)

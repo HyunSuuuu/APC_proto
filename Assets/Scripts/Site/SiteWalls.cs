@@ -21,7 +21,7 @@ namespace APC.Site
         [SerializeField, Tooltip("앞 꼭짓점 기둥 (pillar_s)")] GameObject lowPillar;
         [SerializeField, Tooltip("뒤 꼭짓점 기둥 (pillar_L)")] GameObject highPillar;
         [SerializeField, Tooltip("조각 재질 (M_Prop). 비우면 fbx 재질")] Material material;
-        [SerializeField, Tooltip("벽 조각(wall_s · wall_l)만 쓰는 재질 (M_Wall, APC/WallCutout + _WALL_GRADIENT). 비우면 material")] Material wallMaterial;
+        [SerializeField, Tooltip("벽 조각(wall_s · wall_l)만 쓰는 재질 (M_Wall, APC/Flat + _WALL_CUTOUT · _WALL_GRADIENT). 비우면 material")] Material wallMaterial;
         [SerializeField, Tooltip("벽 안쪽 면 아래 색")] Color gradientBottom = new(234 / 255f, 198 / 255f, 154 / 255f);
         [SerializeField, Tooltip("벽 안쪽 면 위 색 (위쪽 갈색 띠는 항상 원래 색)")] Color gradientTop = new(242 / 255f, 235 / 255f, 204 / 255f);
         [SerializeField, Min(0f), Tooltip("이 높이(m, 조각 바닥부터) 아래는 전부 아래 색")] float gradientStart = 0f;
@@ -53,6 +53,12 @@ namespace APC.Site
 
         /// <summary>벽 조각을 담는 `Walls` (BakedShadows가 벽 그림자를 따로 찍는다). 다시 지으면 바뀐다.</summary>
         public Transform Root => root;
+
+        /// <summary>벽 조각 하나하나의 경계 상자 (배치 화면 벽 판정, ObjectPlacer). 조각은 합쳐져 없어질 수 있어 세울 때 재 둔다.</summary>
+        public IReadOnlyList<Bounds> PieceBounds => pieceBounds;
+
+        readonly List<Bounds> pieceBounds = new();
+        readonly List<Mesh> made = new(); // 합친 메시 (런타임 메시는 GameObject와 같이 안 지워진다)
 
         readonly Dictionary<Renderer, Fade> fades = new();
         readonly List<Renderer> stale = new();
@@ -106,6 +112,8 @@ namespace APC.Site
         void Build()
         {
             if (root != null) Destroy(root.gameObject);
+            foreach (var mesh in made) Destroy(mesh);
+            made.Clear();
             stale.Clear();
             foreach (var r in fades.Keys)
             {
@@ -181,6 +189,84 @@ namespace APC.Site
                     if (r != null) r.renderingLayerMask = keep ? r.renderingLayerMask | Visuals.WallCutout.KeepLayerBit : r.renderingLayerMask & ~Visuals.WallCutout.KeepLayerBit;
             }
             MarkOfficeWalls(grid);
+
+            pieceBounds.Clear();
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) pieceBounds.Add(r.bounds);
+            var fadeConfig = GameManager.Instance.Database.WallFade;
+            if (fadeConfig == null || !fadeConfig.Enabled) Merge();
+        }
+
+        void OnDestroy()
+        {
+            foreach (var mesh in made) Destroy(mesh);
+        }
+
+        /// <summary>
+        /// 벽 조각을 (원래 재질, 렌더링 레이어)별로 한 메시로 합치고 원본 조각은 지운다 (최적화 2차 D1, 2026-12-05 — 부지가 넓어지면 조각 수백 개 = 드로 수백 개).
+        /// 컷아웃은 픽셀 위치로 정해 합쳐도 그대로다. 피벗 하나로 앞뒤를 정하는 기둥(컷아웃 대상 pillar_)만 따로 둔다.
+        /// 벽 그라데이션은 조각 피벗에서 잰 높이 · 원래 노멀 y가 필요해 uv1에 담는다 (APC/Flat `_WALL_GRADIENT`).
+        /// 반투명(WallFadeConfig)이 켜져 있으면 조각마다 재질을 바꿔야 해 안 합친다 — shortcut: 실행 중에 반투명을 켜면 합친 벽은 안 흐려진다, 다시 쓰게 되면 변 하나 단위로 합칠 것.
+        /// </summary>
+        void Merge()
+        {
+            var groups = new Dictionary<(Material material, uint layers), List<MeshRenderer>>();
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
+            {
+                var cutout = (r.renderingLayerMask & Visuals.WallCutout.KeepLayerBit) == 0;
+                if (cutout && Visuals.WallCutout.IsPillar(r.transform)) continue;
+                if (!fades.TryGetValue(r, out var fade) || fade.original.Length != 1 || fade.original[0] == null) continue;
+                if (!r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
+                var key = (fade.original[0], r.renderingLayerMask);
+                if (!groups.TryGetValue(key, out var list)) groups[key] = list = new();
+                list.Add(r);
+            }
+
+            var toRoot = root.worldToLocalMatrix;
+            var heights = new List<Vector2>();
+            foreach (var (key, list) in groups)
+            {
+                if (list.Count < 2) continue;
+                var gradient = key.material.IsKeywordEnabled("_WALL_GRADIENT");
+                var instances = new CombineInstance[list.Count];
+                var vertices = 0;
+                heights.Clear();
+                for (var i = 0; i < list.Count; i++)
+                {
+                    var r = list[i];
+                    var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                    var toWorld = r.localToWorldMatrix;
+                    instances[i] = new CombineInstance { mesh = mesh, transform = toRoot * toWorld };
+                    vertices += mesh.vertexCount;
+                    if (!gradient) continue;
+                    var pivot = r.transform.position.y;
+                    var positions = mesh.vertices;
+                    var normals = mesh.normals;
+                    for (var v = 0; v < positions.Length; v++)
+                        heights.Add(new Vector2(toWorld.MultiplyPoint3x4(positions[v]).y - pivot, 2f + normals[v].y));
+                }
+                var combined = new Mesh { name = $"wall_merged_{key.material.name}" };
+                if (vertices > 65000) combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                combined.CombineMeshes(instances, true, true);
+                if (gradient) combined.SetUVs(1, heights);
+                combined.UploadMeshData(true);
+                made.Add(combined);
+
+                // 이름이 wall_로 시작 → 컷아웃이 늦게 켜져도 스캔이 찾는다
+                var go = new GameObject(combined.name) { layer = list[0].gameObject.layer };
+                go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = combined;
+                var merged = go.AddComponent<MeshRenderer>();
+                merged.sharedMaterial = key.material; // 컷아웃 전 재질 — 컷아웃이 꺼지면(OnDisable) 이 재질로 돌린다
+                merged.renderingLayerMask = key.layers;
+                merged.shadowCastingMode = list[0].shadowCastingMode;
+                merged.receiveShadows = list[0].receiveShadows;
+                if ((key.layers & Visuals.WallCutout.KeepLayerBit) == 0) Visuals.WallCutout.Adopt(merged);
+                foreach (var r in list)
+                {
+                    fades.Remove(r);
+                    Destroy(r.gameObject);
+                }
+            }
         }
 
         /// <summary>
@@ -327,6 +413,7 @@ namespace APC.Site
         {
             var config = GameManager.Instance != null ? GameManager.Instance.Database.WallFade : null;
             var on = config != null && config.Enabled;
+            if (!on && fadesSettled) return; // 반투명이 꺼져 있고 되돌릴 것도 없다 (최적화 2차 4.6)
             var cam = Camera.main;
             if (on && cam != null && Time.unscaledTime >= nextFadeCheck)
             {
@@ -348,6 +435,7 @@ namespace APC.Site
 
             var dt = Time.unscaledDeltaTime;
             stale.Clear();
+            var settled = true;
             foreach (var pair in fades)
             {
                 var r = pair.Key;
@@ -358,6 +446,7 @@ namespace APC.Site
                     continue;
                 }
                 var hidden = on && fade.hidden;
+                if (hidden) settled = false;
                 if (fade.whole)
                 {
                     r.forceRenderingOff = hidden;
@@ -365,6 +454,7 @@ namespace APC.Site
                 }
                 var goal = hidden ? config.FadedAlpha : 1f;
                 if (Mathf.Approximately(fade.alpha, goal) && fade.swapped == hidden) continue;
+                settled = false;
 
                 var duration = config == null ? 0.01f : hidden ? config.FadeOutDuration : config.FadeInDuration;
                 var speed = (1f - (config != null ? config.FadedAlpha : 0f)) / Mathf.Max(0.01f, duration);
@@ -372,7 +462,10 @@ namespace APC.Site
                 Apply(r, fade, config);
             }
             foreach (var r in stale) fades.Remove(r);
+            fadesSettled = settled;
         }
+
+        bool fadesSettled;
 
         void CheckOcclusion(Data.WallFadeConfig config, Vector3 from)
         {
