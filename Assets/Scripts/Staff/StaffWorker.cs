@@ -307,7 +307,12 @@ namespace APC.Staff
             interactor.AllowScan = false; // 하차 알바가 스캔하러 갔을 때만 켠다 (GDD 7.2a)
             interactor.Worked += AddStress; // M27-2
             StressGauge.Attach(this);
+            // 역할 원판은 DecalBatch가 모든 알바 것을 메시 하나로 그린다 (최적화 2차 D3) — 원판 렌더러는 자리 표시로만
+            ring = body != null ? Visuals.DecalBatch.AddRing(body.transform) : null;
+            if (ring != null) body.enabled = false;
         }
+
+        Visuals.DecalBatch.Decal ring;
 
         void OnEnable()
         {
@@ -523,7 +528,7 @@ namespace APC.Staff
             TickRunaway(deltaTime);
 
             thinkTimer -= deltaTime;
-            var think = thinkTimer <= 0f;
+            var think = thinkTimer <= 0f && !leaving; // 퇴근 중엔 길만 따라간다 — 판단 예산을 일하는 알바 몫으로 (최적화 2차 4.5)
             // 위상 유지: 긴 프레임(0.25초+) 한 번에 전원이 0 아래로 → '= 간격'이면 모두 같은 프레임에 판단하게 굳는다 (100명 = 80ms 끊김, 2026-11-25)
             if (think) thinkTimer = ThinkInterval - Mathf.Repeat(-thinkTimer, ThinkInterval);
             if (think && !TakeThinkBudget())
@@ -1401,6 +1406,11 @@ namespace APC.Staff
 
         void SetColor(Color color)
         {
+            if (ring != null)
+            {
+                ring.Color = color;
+                return;
+            }
             if (body == null) return;
             block ??= new MaterialPropertyBlock();
             body.GetPropertyBlock(block);

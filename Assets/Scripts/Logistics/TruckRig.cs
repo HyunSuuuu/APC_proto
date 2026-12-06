@@ -88,7 +88,12 @@ namespace APC.Logistics
             }
             activeModel.SetActive(true);
             Bind(activeModel);
+            if (footprints.TryGetValue(activeModel, out var foot))
+                Visuals.BlobShadow.Attach(gameObject, "BlobShadow", foot.size * BlobScale, new Vector3(foot.center.x, 0f, foot.center.y));
         }
+
+        const float BlobScale = 1.1f; // 차체보다 살짝 넓게 `임시`
+        readonly Dictionary<GameObject, (Vector2 size, Vector2 center)> footprints = new(); // 모델 → 트럭 로컬 바닥 크기 · 중심
 
         static GameObject plainTemplate;
 
@@ -131,6 +136,21 @@ namespace APC.Logistics
             if (DebugView == DebugMode.NoRig) foreach (var a in created.GetComponentsInChildren<Animator>(true)) Destroy(a);
             if (DebugView == DebugMode.Hidden) foreach (var r in created.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = true;
             t.localPosition = new Vector3(0f, 0f, backZ - minZ);
+            // 움직이는 트럭은 구운 그림자에 찍히면 떠난 자리에 그림자가 남는다 → 굽기에서 빼고 블롭 그림자 (2026-12-05)
+            Vector2 min = new(float.MaxValue, float.MaxValue), max = new(float.MinValue, float.MinValue);
+            foreach (var r in created.GetComponentsInChildren<Renderer>())
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var b = r.bounds;
+                foreach (var x in new[] { b.min.x, b.max.x })
+                foreach (var z in new[] { b.min.z, b.max.z })
+                {
+                    var p = transform.InverseTransformPoint(new Vector3(x, b.center.y, z));
+                    min = Vector2.Min(min, new Vector2(p.x, p.z));
+                    max = Vector2.Max(max, new Vector2(p.x, p.z));
+                }
+            }
+            if (min.x <= max.x) footprints[created] = (max - min, (min + max) * 0.5f);
             transform.localScale = keepScale;
             return created;
         }

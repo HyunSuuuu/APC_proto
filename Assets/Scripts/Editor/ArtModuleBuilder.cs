@@ -98,15 +98,16 @@ namespace APC.EditorTools
             return b;
         }
 
-        /// <summary>공용 텍스처 `Color_Pallet.png`를 쓰는 URP Lit 재질 (Prop 전체 공용).</summary>
+        /// <summary>공용 텍스처 `Color_Pallet.png`를 쓰는 APC/Flat + 고정 빛 재질 (Prop 전체 공용, 최적화 2차 4.1).</summary>
         static Material PropMaterial()
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(PropMaterialPath);
             if (material != null) return material;
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            material = new Material(Shader.Find("APC/Flat"));
+            material.EnableKeyword("_LAMBERT");
+            material.SetFloat("_Lambert", 1f);
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{PropFolder}/Color_Pallet.png"));
             material.SetColor("_BaseColor", Color.white);
-            material.SetFloat("_Smoothness", 0.1f);
             AssetDatabase.CreateAsset(material, PropMaterialPath);
             return material;
         }

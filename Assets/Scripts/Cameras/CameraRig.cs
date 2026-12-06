@@ -53,6 +53,8 @@ namespace APC.Cameras
         Tween rotateTween;
         Transform sun;
         Quaternion sunBase;
+        static readonly int ShadeDirId = Shader.PropertyToID("_APC_ShadeDir");
+        static readonly int LightColorId = Shader.PropertyToID("_APC_LightColor");
 
         const float RotateDuration = 0.3f; // `임시` (GDD 3.2)
 
@@ -88,17 +90,21 @@ namespace APC.Cameras
 
         void Start()
         {
-            if (!Application.isPlaying) return;
-            config = GameManager.Instance.Database.Controls;
-            distance = config.DefaultDistance;
-            focus = target != null ? target.position : Vector3.zero;
-            Quarter.Value = 0; // 세이브에 안 남김 `임시` — 씬을 다시 열면 처음 방향
             var light = RenderSettings.sun;
             if (light != null)
             {
                 sun = light.transform;
                 sunBase = sun.rotation;
+                // 빛 없는 셰이더(APC/Flat · Toon)의 가상 빛 (최적화 2차 4.1): 씬 방향광의 색 · 방향만 읽는다 (Play 중엔 아래에서 끔). 에디터에서도 보이게 Play 확인 전에
+                Shader.SetGlobalColor(LightColorId, light.color.linear * light.intensity);
+                Shader.SetGlobalVector(ShadeDirId, -sun.forward);
             }
+            if (!Application.isPlaying) return;
+            if (light != null) light.enabled = false; // 어떤 셰이더도 안 읽는다 — 켜 두면 URP 메인 빛 설정 · 컬링만 남음 (씬 파일은 그대로, BakedShadows는 방향만 읽음)
+            config = GameManager.Instance.Database.Controls;
+            distance = config.DefaultDistance;
+            focus = target != null ? target.position : Vector3.zero;
+            Quarter.Value = 0; // 세이브에 안 남김 `임시` — 씬을 다시 열면 처음 방향
             ApplyCamera();
         }
 
@@ -111,7 +117,9 @@ namespace APC.Cameras
             rotateTween = DOVirtual.Float(from, from + 90f, RotateDuration, v =>
                 {
                     yawOffset = v;
-                    if (sun != null) sun.rotation = Quaternion.Euler(0f, v, 0f) * sunBase;
+                    if (sun == null) return;
+                    sun.rotation = Quaternion.Euler(0f, v, 0f) * sunBase;
+                    Shader.SetGlobalVector(ShadeDirId, -sun.forward);
                 })
                 .SetEase(Ease.InOutCubic)
                 .SetUpdate(true)

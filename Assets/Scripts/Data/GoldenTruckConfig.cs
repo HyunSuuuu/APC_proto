@@ -5,7 +5,7 @@ namespace APC.Data
 {
     /// <summary>
     /// 황금 트럭 · 금 (GDD 6.4) 확률 · 값 · 연출. `Assets/Data/GoldenTruckConfig.asset` — 인스펙터에서 바로 조절한다 (Play 중 바꾼 값은
-    /// 다음 황금 트럭부터 적용, 몸체 · 빛 · 반짝임은 그 트럭이 도착할 때 만든다). 시험할 때는 디버그 메뉴 `Golden truck`.
+    /// 다음 황금 트럭부터 적용, 몸체 · 반짝임은 그 트럭이 도착할 때 만든다). 시험할 때는 디버그 메뉴 `Golden truck`.
     /// GameDatabase가 참조한다. 비어 있으면 기본값.
     /// </summary>
     [CreateAssetMenu(menuName = "APC/Data/Golden Truck Config", fileName = "GoldenTruckConfig")]
@@ -21,17 +21,9 @@ namespace APC.Data
         [SerializeField, Tooltip("깜빡일 때 바뀌는 색 (기본 색 ↔ 이 색)")] Color pulseColor = new(1f, 0.97f, 0.7f);
         [SerializeField, Min(0f), Tooltip("몸체 깜빡임 한 주기 (초). 0 = 깜빡이지 않음")] float pulsePeriod = 1.2f;
 
-        [Header("빛 (트럭 위 점광원)")]
-        [SerializeField] bool useLight = true;
-        [SerializeField] Color lightColor = new(1f, 0.8f, 0.3f);
-        [SerializeField, Min(0f)] float lightIntensity = 4f;
-        [SerializeField, Min(0f), Tooltip("빛이 닿는 거리 (m)")] float lightRange = 9f;
-        [SerializeField, Tooltip("트럭 기준 빛 위치 (m)")] Vector3 lightOffset = new(0f, 3f, 0f);
-        [SerializeField, Range(0f, 1f), Tooltip("빛 세기 흔들림 (0 = 고정, 1 = 0까지 떨어짐). 몸체 깜빡임 주기를 따른다")] float lightFlicker = 0.3f;
-
         [Header("반짝임 (파티클)")]
         [SerializeField] bool useSparkle = true;
-        [SerializeField, Tooltip("반짝임 재질 (URP Particles). 비면 반짝임 없음")] Material sparkleMaterial;
+        [SerializeField, Tooltip("반짝임 재질 (APC/ParticleFlat). 비면 반짝임 없음")] Material sparkleMaterial;
         [SerializeField] Color sparkleColor = new(1f, 0.95f, 0.55f);
         [SerializeField, Min(0f), Tooltip("초당 개수")] float sparkleRate = 20f;
         [SerializeField, Min(0.05f), Tooltip("한 알 수명 (초)")] float sparkleLifetime = 0.9f;
@@ -62,12 +54,6 @@ namespace APC.Data
         public Color BodyColor => bodyColor;
         public Color PulseColor => pulseColor;
         public float PulsePeriod => pulsePeriod;
-        public bool UseLight => useLight;
-        public Color LightColor => lightColor;
-        public float LightIntensity => lightIntensity;
-        public float LightRange => lightRange;
-        public Vector3 LightOffset => lightOffset;
-        public float LightFlicker => lightFlicker;
         public bool UseSparkle => useSparkle && sparkleMaterial != null;
         public Material SparkleMaterial => sparkleMaterial;
         public Color SparkleColor => sparkleColor;

@@ -64,10 +64,8 @@ namespace APC.Logistics
                 if (r != null) r.SetPropertyBlock(null);
             }
             goldenRenderers.Clear();
-            // shortcut: 황금 빛 · 반짝임은 드물어서 풀링하지 않고 지운다 — 황금 확률이 오르면 켜고 끄기로
-            if (goldenLight != null) Destroy(goldenLight.gameObject);
+            // shortcut: 황금 반짝임은 드물어서 풀링하지 않고 지운다 — 황금 확률이 오르면 켜고 끄기로
             if (goldenSparkle != null) Destroy(goldenSparkle);
-            goldenLight = null;
             goldenSparkle = null;
             countLabel.transform.DOKill(true);
         }
@@ -77,17 +75,16 @@ namespace APC.Logistics
 
         readonly List<Renderer> goldenRenderers = new();
         MaterialPropertyBlock goldenBlock;
-        Light goldenLight;
         GameObject goldenSparkle;
 
-        /// <summary>황금 트럭으로 만든다: 몸체 금색(깜빡임) · 위에 점광원 · 반짝임 파티클. 값은 GoldenTruckConfig (도착할 때 읽음, 색 · 빛 세기는 매 프레임).</summary>
+        /// <summary>황금 트럭으로 만든다: 몸체 금색(깜빡임) · 반짝임 파티클. 값은 GoldenTruckConfig (도착할 때 읽음, 색은 매 프레임). 점광원은 뺐다 (최적화 2차 4.1 — 셰이더가 빛을 안 받음).</summary>
         public void MakeGolden()
         {
             Golden = true;
             var config = Core.GameManager.Instance.Database.GoldenTruck;
             goldenBlock = new MaterialPropertyBlock();
             var goldModel = goldModels != null && truckStep < goldModels.Length ? goldModels[truckStep] : null;
-            if (goldModel != null) SetModel(goldModel); // 금 모델이면 칠하지 않는다 (빛 · 반짝임만)
+            if (goldModel != null) SetModel(goldModel); // 금 모델이면 칠하지 않는다 (반짝임만)
             else
             {
                 foreach (var r in GetComponentsInChildren<Renderer>())
@@ -95,16 +92,6 @@ namespace APC.Logistics
                     if (r is ParticleSystemRenderer || r.GetComponent<TMP_Text>() != null) continue;
                     goldenRenderers.Add(r);
                 }
-            }
-            if (config.UseLight)
-            {
-                goldenLight = new GameObject("GoldenLight").AddComponent<Light>();
-                goldenLight.transform.SetParent(transform, false);
-                goldenLight.transform.localPosition = config.LightOffset;
-                goldenLight.type = LightType.Point;
-                goldenLight.color = config.LightColor;
-                goldenLight.range = config.LightRange;
-                goldenLight.shadows = LightShadows.None;
             }
             if (config.UseSparkle) CreateSparkle(config);
             ApplyGolden(config);
@@ -127,7 +114,6 @@ namespace APC.Logistics
                 if (config.SolidColor) goldenBlock.SetTexture("_BaseMap", Texture2D.whiteTexture);
                 r.SetPropertyBlock(goldenBlock);
             }
-            if (goldenLight != null) goldenLight.intensity = config.LightIntensity * (1f - config.LightFlicker * (1f - pulse));
         }
 
         void CreateSparkle(GoldenTruckConfig config)

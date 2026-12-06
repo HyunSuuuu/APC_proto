@@ -100,11 +100,30 @@ namespace APC.Staff
             if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
         }
 
-        /// <summary>파트가 바뀌면: 알바마다 그 파트 직무로 바꿔 출근, 그 파트 직무가 없으면 퇴근 (M37 — 옛 M26-2 근무 파트 비트). 파트 0(사무실 전)은 첫 직무로 모두 근무.</summary>
+        /// <summary>
+        /// 파트가 바뀌면: 알바마다 그 파트 직무로 바꿔 출근, 그 파트 직무가 없으면 퇴근 (M37 — 옛 M26-2 근무 파트 비트). 파트 0(사무실 전)은 첫 직무로 모두 근무.
+        /// 꺼져 있던 알바의 출근(켜기 · 팝 · 첫 판단)은 줄을 세워 프레임마다 <see cref="ArrivalsPerFrame"/>명씩 (최적화 2차 4.5, 2026-12-05 — 교대 프레임에 몰려 끊겼다). 퇴근은 바로.
+        /// </summary>
         void ApplyDuty(int part)
         {
-            foreach (var worker in workers) ApplyPart(worker, part);
+            arrivals.Clear();
+            foreach (var worker in workers)
+            {
+                if (worker != null && !worker.gameObject.activeSelf && !worker.Fired) arrivals.Enqueue(worker); // 출근 여부는 켤 때 다시 본다
+                else ApplyPart(worker, part);
+            }
             workersChanged.OnNext(Unit.Default); // 명부 '퇴근' 표시
+        }
+
+        const int ArrivalsPerFrame = 2; // `임시`
+        readonly Queue<StaffWorker> arrivals = new();
+
+        void TickArrivals()
+        {
+            if (arrivals.Count == 0 || PartService.Instance == null) return;
+            var part = PartService.Instance.Part.CurrentValue;
+            for (var i = 0; i < ArrivalsPerFrame && arrivals.Count > 0; i++) ApplyPart(arrivals.Dequeue(), part);
+            if (arrivals.Count == 0) workersChanged.OnNext(Unit.Default);
         }
 
         /// <summary>근무 파트 켜기 · 끄기 (디버그 [최종 형태]): 켜면 그 파트 직무 = 지금 직무, 끄면 그 파트 직무 없음.</summary>
@@ -132,6 +151,7 @@ namespace APC.Staff
         // 후보 자동 교체: 1파트가 시작되면 타이머 시작. 팝업 중에도 실제 시간으로 흐르고, 일시정지에서만 멈춘다
         void Update()
         {
+            TickArrivals();
             var gm = GameManager.Instance;
             var parts = PartService.Instance;
             if (gm == null || parts == null || parts.Part.CurrentValue == 0) return;

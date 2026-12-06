@@ -70,6 +70,7 @@ namespace APC.Site
                 foreach (var instance in pair.Value) vertices += instance.mesh.vertexCount;
                 if (vertices > 65000) combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 combined.CombineMeshes(pair.Value.ToArray(), true, true);
+                combined.UploadMeshData(true); // CPU 사본 버림 — 합친 메시를 다시 읽는 코드 없음 (BakedShadows는 DrawRenderer, 최적화 2차 M1 2026-12-05)
                 made?.Add(combined);
                 var go = new GameObject(combined.name);
                 go.layer = first.gameObject.layer;

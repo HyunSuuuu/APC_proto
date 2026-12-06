@@ -166,10 +166,18 @@ namespace APC.Site
             if (pad == null) return;
             // 발판은 늘 저금통 앞에 고정 (2026-12-02 사용자) — 사장실 모듈을 옮기거나 돌리면 저금통이 OnMoved보다 늦게 자리 잡아 한 번 옮기기로는 어긋났다
             MovePadToPiggy();
-            var next = NextStage;
             var earned = GameManager.Instance.Level.TotalXp;
-            pad.Retitle(EarnedReady ? $"{stage.Value + 1}장 확장" : $"{stage.Value + 1}장 확장\n<size=70%>누적 ₩{earned:N0} / ₩{next.earnedRequired:N0}</size>");
+            var ready = EarnedReady;
+            if (earned == titleEarned && stage.Value == titleStage && ready == titleReady) return; // 글자는 바뀔 때만 만든다 (최적화 2차 4.6)
+            titleEarned = earned;
+            titleStage = stage.Value;
+            titleReady = ready;
+            var next = NextStage;
+            pad.Retitle(ready ? $"{stage.Value + 1}장 확장" : $"{stage.Value + 1}장 확장\n<size=70%>누적 ₩{earned:N0} / ₩{next.earnedRequired:N0}</size>");
         }
+
+        int titleEarned = -1, titleStage = -1;
+        bool titleReady;
 
         Economy.PiggyBankView piggy;
 
