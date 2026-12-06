@@ -23,12 +23,15 @@ namespace APC.Controls
         const float HoldSeconds = 0.35f; // 꾹 누르기 (2026-12-01 — 화면 이동 · 조이스틱과 겹치지 않게) `임시`
         const float HoldSlopPx = 20f;    // 누르는 동안 이만큼 넘게 움직이면 잡기 취소 (화면 이동 · 조이스틱으로) `임시`
         const float RingSizePx = 96f;    // 1920 높이 기준 버퍼링 링 지름
+        const float LiftHeight = 3.5f;   // 잡으면 손가락이 가리키는 높이 y — 알바 발이 손가락 아래 이 높이에 떠 있다. 벽(막기 3m)보다 높아 벽을 안 뚫고, 바닥에 안 묻힘 (2026-12-05 사용자) `임시`
+        const float LiftSeconds = 0.15f; // 들어 올리는 시간 `임시`
 
         static StaffDragger instance;
         int pointerId = NoPointer;
         StaffWorker dragged;
         Vector3 startPosition;
         Vector3 lastGround;
+        float lift; // 지금 들어 올린 높이 (0 → LiftHeight)
 
         // 꾹 누르는 중 (아직 안 잡음 — 손가락을 차지하지 않아 움직이면 화면 이동 · 조이스틱이 쓴다)
         int holdPointer = NoPointer;
@@ -36,6 +39,7 @@ namespace APC.Controls
         Vector2 holdStart;
         float holdTime;
         UnityEngine.UI.Image ring;
+        TMPro.TextMeshProUGUI roleLabel; // 끄는 동안 작업 존 위면 머리 위에 바뀔 직무 이름 (2026-12-05)
 
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
         public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
@@ -98,6 +102,7 @@ namespace APC.Controls
             dragged = worker;
             startPosition = worker.transform.position;
             lastGround = startPosition;
+            lift = 0f;
             worker.BeginDrag();
         }
 
@@ -106,7 +111,13 @@ namespace APC.Controls
             holdPointer = NoPointer;
             holdWorker = null;
             holdTime = 0f;
+            HideRing();
+        }
+
+        void HideRing()
+        {
             if (ring != null) ring.gameObject.SetActive(false);
+            if (roleLabel != null) roleLabel.gameObject.SetActive(false);
         }
 
         /// <summary>알바 머리 위 화면 위치에 채워지는 링 (처음 쓸 때 만든다 — 텍스처는 코드로 그린 고리).</summary>
@@ -128,8 +139,22 @@ namespace APC.Controls
                 ring.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
                 ring.fillClockwise = true;
                 ring.raycastTarget = false;
-                ring.color = new Color(1f, 0.85f, 0.2f, 0.95f);
+                var labelGo = new GameObject("Role", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+                labelGo.transform.SetParent(canvasGo.transform, false);
+                roleLabel = labelGo.GetComponent<TMPro.TextMeshProUGUI>();
+                roleLabel.alignment = TMPro.TextAlignmentOptions.Bottom;
+                var bold = System.Array.Find(Resources.FindObjectsOfTypeAll<TMPro.TMP_FontAsset>(), f => f.name == "TmoneyRoundWindExtraBold SDF"); // 씬 UI가 이미 불러 둔 굵은 한글 폰트
+                if (bold != null) roleLabel.font = bold;
+                else roleLabel.fontStyle = TMPro.FontStyles.Bold; // 못 찾으면 TMP 기본(SUITE)을 굵게
+                roleLabel.outlineWidth = 0.25f;
+                roleLabel.outlineColor = Color.black;
+                roleLabel.raycastTarget = false;
+                var labelRect = roleLabel.rectTransform; // 아래 가운데가 알바 머리 위 (ShowDropTarget)
+                labelRect.pivot = new Vector2(0.5f, 0f);
+                labelRect.sizeDelta = new Vector2(300f, 60f);
             }
+            ring.color = HoldColor;
+            roleLabel.gameObject.SetActive(false);
             var screen = Camera.main.WorldToScreenPoint(worker.transform.position + Vector3.up * 2.4f);
             var rect = ring.rectTransform;
             rect.position = screen;
@@ -138,6 +163,33 @@ namespace APC.Controls
             ring.fillAmount = Mathf.Clamp01(progress);
             ring.gameObject.SetActive(true);
         }
+
+        static readonly Color HoldColor = new(1f, 0.85f, 0.2f, 0.95f);
+        const float HeadHeight = 2f; // 직무 이름 아래끝 = 발에서 이만큼 위 (알바 머리 바로 위) `임시`
+        static readonly Color DropColor = new(0.3f, 1f, 0.4f, 0.95f);
+
+        /// <summary>끄는 동안: 지금 놓으면 일할 작업 존 위면 알바 머리 위에 초록 직무 이름, 아니면 숨김.</summary>
+        void ShowDropTarget()
+        {
+            var role = RoleFor(InteractionZone.FindAt(lastGround), dragged);
+            if (role == null && CanBoardForklift(dragged) && ForkliftYard.CanBoard(lastGround)) role = StaffRole.Forklift;
+            if (role == null)
+            {
+                HideRing();
+                return;
+            }
+            if (ring == null) ShowRing(dragged, 1f); // 캔버스 · 이름표를 처음 만든다
+            ring.gameObject.SetActive(false); // 링 없이 이름만 (2026-12-05 사용자)
+            roleLabel.rectTransform.position = Camera.main.WorldToScreenPoint(dragged.transform.position + Vector3.up * HeadHeight);
+            roleLabel.fontSize = 40f * Screen.height / 1920f;
+            roleLabel.color = DropColor;
+            roleLabel.text = APC.UI.HireCard.RoleName(role.Value);
+            roleLabel.gameObject.SetActive(true);
+        }
+
+        /// <summary>주차 지게차 위에 놓으면 지게차 직무로 바꿀 수 있는가 (M38-3).</summary>
+        static bool CanBoardForklift(StaffWorker worker) =>
+            worker != null && worker.Role != StaffRole.Forklift && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) && StaffService.Instance.HasFreeForklift;
 
         static Sprite RingSprite()
         {
@@ -197,11 +249,14 @@ namespace APC.Controls
                 Drop();
                 return;
             }
-            if (TryGround(pointer.Position, out var ground))
+            lift = Mathf.MoveTowards(lift, LiftHeight, LiftHeight / LiftSeconds * Time.unscaledDeltaTime);
+            // 손가락 광선이 높이 lift 평면과 만나는 곳에 알바를 둔다 (화면에서 손가락 = 알바). 놓을 존은 그 바로 아래 바닥
+            if (TryGround(pointer.Position, lift, out var air))
             {
-                lastGround = ground;
-                dragged.DragTo(ground);
+                lastGround = new Vector3(air.x, 0f, air.z);
+                dragged.DragTo(air);
             }
+            ShowDropTarget();
             if (pointer.IsEnding) Drop();
         }
 
@@ -211,11 +266,11 @@ namespace APC.Controls
             var role = RoleFor(InteractionZone.FindAt(lastGround), worker);
             Transform forklift = null;
             // 주차 지게차 위에 놓으면 지게차 직무 + 그 자리에서 탐 (M38-3, GDD 5.1)
-            if (role == null && worker != null && worker.Role != StaffRole.Forklift && StaffService.Instance.IsRoleOpen(StaffRole.Forklift)
-                && StaffService.Instance.HasFreeForklift && ForkliftYard.TryBoard(lastGround, out forklift))
+            if (role == null && CanBoardForklift(worker) && ForkliftYard.TryBoard(lastGround, out forklift))
                 role = StaffRole.Forklift;
             if (worker != null)
             {
+                worker.DragTo(lastGround); // 들어 올린 높이에서 바닥으로 내려놓는다
                 if (forklift != null)
                 {
                     worker.DragTo(forklift.position);
@@ -228,6 +283,7 @@ namespace APC.Controls
             }
             dragged = null;
             pointerId = NoPointer;
+            HideRing();
         }
 
         void Cancel()
@@ -237,12 +293,13 @@ namespace APC.Controls
             dragged.EndDrag();
             dragged = null;
             pointerId = NoPointer;
+            HideRing();
         }
 
-        static bool TryGround(Vector2 screen, out Vector3 ground)
+        static bool TryGround(Vector2 screen, float height, out Vector3 ground)
         {
             var ray = Camera.main.ScreenPointToRay(screen);
-            var plane = new Plane(Vector3.up, Vector3.zero);
+            var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
             if (plane.Raycast(ray, out var enter))
             {
                 ground = ray.GetPoint(enter);

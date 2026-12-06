@@ -782,6 +782,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **되살림** (2026-12-02, 사용자): 명부 배치와 **함께** 쓴다. 놓으면 직무를 `StaffService.Assign`(명부와 같은 길 — 명부 갱신 · 빈 지게차 확인 · `Assigned` +1)으로 바꾸고, 못 바꾸거나(잠김 · 빈 지게차 없음) 작업 존이 아니면 제자리. 같은 직무 존에 놓으면 그 자리에서 다시 판단. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 되살림. 옛 정적 `StaffDragger.Assigned`는 없음(`StaffService.Assigned`).
 
+- **들어 올리기 · 놓을 곳 표시** (2026-12-05, 사용자): 잡으면 0.15초에 걸쳐 `LiftHeight` 3.5m까지 올리고, 손가락 광선이 높이 `lift` 평면과 만나는 점에 알바를 둔다(화면에서 손가락 = 알바 발, 벽 · 바닥 통과 없음). `lastGround` = 그 점 바로 아래 바닥(y 0) — 놓을 존 판정 · 놓을 때 내려놓는 자리. 끄는 동안 `ShowDropTarget`: `RoleFor` + 지게차(`CanBoardForklift` · `ForkliftYard.CanBoard`)로 바뀔 직무가 있으면 머리 위(발 + `HeadHeight` 2m) 초록 이름표(`HireCard.RoleName`, 폰트 `TmoneyRoundWindExtraBold SDF`를 불러온 폰트에서 찾음, 없으면 기본 폰트 굵게), 없으면 숨김. 노란 링은 꾹 누를 때만. 값 `임시`.
 - **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag()` → `StaffService.Assign`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
@@ -1481,7 +1482,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
-- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠.
+- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용).
 
 #### ForkliftLift
 
