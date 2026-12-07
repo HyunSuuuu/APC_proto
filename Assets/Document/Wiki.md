@@ -1187,6 +1187,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - `BeltPlacer`: 오른쪽 모드 버튼 `BeltMode` · `ScanMode`(지금 모드는 꺼진 모양), [저장]해도 화면 유지(벨트 모드 = 벨트 생성 후 `CollectArea` 다시), [나가기](옛 `Cancel`) = `RevertScans` 후 끝. 스캔 모드 `ScanClick` = 구역 누르기 → 선택(노란 아웃라인), 선택된 것 다시 → `Flip`(반대편), 누른 채 끌기 → `MoveScan`(벨트 따라 0.5m, 양 끝 1m 피함), 빈 벨트 → 새 구역(`WorkFree`: 작업 존 1.6m가 열린 칸 · 시설 · 벨트 · 존과 안 겹치는 쪽, 누른 쪽 먼저). 저장 안 한 것 = `createdScans`(새 구역) · `savedScans`(옮기기 전 자리). 선택 중 `ScanRemove` → 철거 확인 창 재사용 → 저장된 것만 `beltRefundRate` 환불. 스캔 모드 그리기는 벨트 윗면 위(`ScanDrawHeight`), 포인터 자리 미리보기 `AddScanGhost`(진한 초록 + 흰 테두리 / 빨강). 벨트 폭 = `LogisticsConfig.beltWidth`(1.0m, `ConveyorBelt.Width`).
 
+- **M40-9 (2026-12-07) 끝 칸 직선**: `BeltPlacer.BentEndReason` — 하차 팔레트 · 스캔 작업대 쪽 끝에서 첫 꺾임까지 곧은 길이(`StraightRun`, 길이 0 구간 건너뜀)가 `EndStraight`(1m `임시`) + 반 폭 미만이면 막음. 자유 그리기는 `pathValid` 끔 + 이유 글귀, `TryConnect` · `TryConnectTap`은 두 꺾는 방법 중 통과하는 쪽을 고르고 둘 다 아니면 `out bent` 이유. 지점(합류 · 분리) 쪽 끝은 예외. `TrimStart(line)`은 목록을 받게 바뀜.
+  - **주의**: 길이는 벨트 시작점(`TrimStart` 뒤, 존 변이 아니라 1m 칸 가운데 기준이라 존 안쪽 0.5m일 수 있음)에서 잼. 깔린 · 세이브된 벨트는 검사 안 함.
+
 
 
 #### BeltJunction
@@ -2991,6 +2994,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: `Art/Model/Prop` fbx를 가져올 때 내장 재질(3ds Max 물리 재질 셰이더 그래프, 빛을 받음)을 `APC/Flat` + `_LAMBERT`로 바꾼다 (AssetPostprocessor, 최적화 2차 4.1). 팔레트 `_BASE_COLOR_MAP` · `_BASE_COLOR` → `_BaseMap` · `_BaseColor`. 재질 하위 에셋 ID가 그대로라 프리팹 참조가 안 깨진다.
 - **주의**: `Prop_old`는 뺀다 — `PropPalette`가 내장 재질의 `_BASE_COLOR_MAP`으로 옛 모델을 가린다(실행 중엔 `M_Prop_Old`로 바뀜). 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
 
+#### ModelRotationFix (2026-12-07)
+
+[Editor/ModelRotationFix.cs](../Scripts/Editor/ModelRotationFix.cs)
+
+- **역할**: 3ds Max fbx 중 메시가 1개라 축 보정(X −90°)이 **루트**에 붙은 모델을 `ModelImporter.preserveHierarchy = true`로 고친다 → 빈 루트(회전 0) + 자식 메시(270°). 메시 2개 이상 모델(벨트 Line · Curve 등)은 원래 이 구조.
+- **동작**: Project 창 우클릭 `APC > 모델 회전 0으로 (선택한 FBX · 폴더)`(폴더는 안의 fbx 모두) · 메뉴 `APC > Art > Fix Model Rotation`(`Art/Model` 전체). 대상 = 루트 회전 ≠ 0 · Preserve Hierarchy 꺼짐. 목록 + 프리팹 · 씬 · 데이터 에셋이 참조하는 것은 `[사용 중]` 표시 → [모두 고치기] / [사용 중 빼고 고치기] / [취소].
+- **주의**: 2026-12-07 기준 `Art/Model` 191개 중 146개가 대상(기존 Prop 대부분이 메시 1개) — 기존 모델에 쓰면 렌더러가 자식으로 내려가 루트에 건 오버라이드가 풀리고, 경로로 불러오는 빌더(`SiteBuilder` · `ModuleFloorEditor` · `OfficeWalls` · `ArtModuleBuilder`)는 `[사용 중]`에 안 잡힌다. **새로 받은 모델에만** 쓴다. Bake Axis Conversion은 이 경우 안 맞음(루트 90°로 바뀌고 계속 누움).
+
 #### OfficeWalls (2026-12-02)
 
 [Editor/OfficeWalls.cs](../Scripts/Editor/OfficeWalls.cs)
@@ -3044,15 +3055,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 | `APC > Broke Cash > Build DOTween Scene` | [BrokeCashBuilder](../Scripts/Editor/BrokeCashBuilder.cs) | 저금통 깨기 R&D 씬 `BrokeCashScene`을 **비우고 다시 만든다**: 저금통 이미지 import(Sprite · 100 px) · 재질 `M_SpriteMultiply` · `Data/BrokeCashConfig`(없을 때만) → 직교 카메라(크기 3.575) · `Piggy (DOTween)` · HUD(정산할 돈 · 영수증 안내 · `CashFly`) · `BrokeCash Director`(+ Tester · 월드 글자 3개) → 씬 저장 |
 
-| `APC > Setup > Run M0 Setup` | [ProjectBootstrap](../Scripts/Editor/ProjectBootstrap.cs) | 폴더, 가로 화면 설정, 데이터 에셋(GDD 수치), Game 씬. **이미 있는 에셋 · 씬은 건드리지 않고** 빈 참조만 채운다 |
-
 | `APC > Setup > Build Site` | [SiteBuilder](../Scripts/Editor/SiteBuilder.cs) | `Site` 오브젝트를 지우고 config대로 다시 만든다: 프리팹 확인 → 빈 모듈 참조 채우기 → Ground(네비메시 제외) · NavMeshSurface · Logistics(Warehouse · ContractService · OrderService · StaffService) → 시작 모듈 인스턴스 + SiteUnlocker → HUD(레벨 · 현금 · 레벨업 배너 + 색종이 · (옛 주문서 큐는 지움) · 계약 PC 팝업(고용 · 배치 · 업그레이드 · 모듈 탭) · 정산 팝업 · 현금 아이콘 층 `CashFly`, 자식은 꺼진 채 저장 + `UiBootstrap`) → 플레이어 위치 + CashCollector → 씬 저장 |
 
 | `APC > Test > Build Tycoon 8x8 (TycoonTest 씬 덮어쓰기)` | [TycoonTestBuilder](../Scripts/Editor/TycoonTestBuilder.cs) | 타이쿤 시험 (2026-11-20). 데이터 복사본 `Assets/Data/Tycoon/*_Tycoon`(GameDatabase · SiteLayout · LogisticsConfig · LevelTable · ControlsConfig — 없을 때만 복사, 원본 안 바꿈)에 8 × 8 배치(1열 하차장 8 · 회전 0, 8열 상차장 8 · 회전 180, 가운데 = 사무실 (1,2) + 보관 A~D 대각선 섞기 47칸, 하나만 id `StoreD`), 주차 칸 배경, 트럭 간격 2초 · 줄 30, 최대 알바 999, 카메라 최대 거리 120 → `Game.unity`를 `TycoonTest.unity`로 복사 → GameManager 데이터 교체, `StartSequence` · `TutorialGuide` 제거, 모듈 64개 배치, 대기 줄(부지 아래, 남쪽으로) · 바닥(줄 끝까지) · 플레이어 자리, `TycoonTest` · 성능 패널(`PerformanceHUD`) 추가 → 저장 |
 
 | `APC > Test > Nav Benchmark (A* vs NavMesh)` | [NavBenchmarkMenu](../Scripts/Editor/NavBenchmarkMenu.cs) | TycoonTest 씬에서 Play를 시작하고 `NavBenchmark`를 붙임 (2026-11-24, 씬 파일 안 고침). Deep Profile이 켜져 있으면 측정 동안 끄고 Play가 끝나면 다시 켬. 약 7분, 콘솔 `[NavBench] 끝` |
-
-| `APC > Setup > Apply M6 Staff (프리팹 덮어쓰기)` | [StandardModules](../Scripts/Editor/StandardModules.cs) | 기본 모듈 · 선반 · 알바 프리팹(`StaffWorker.prefab`)을 덮어쓰고 Build Site. config(SiteLayout · 레벨 표)는 건드리지 않는다 |
 
 | `APC > Module > New Module...` | [ModuleFactory](../Scripts/Editor/ModuleFactory.cs) (`ModuleCreatorWindow`) | 빈 n × m 모듈 틀을 `Assets/Prefabs/Modules/Module_이름.prefab`으로 만든다 |
 
@@ -3067,8 +3074,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | `APC > Art > Log Prop Sizes` | [ArtModuleBuilder](../Scripts/Editor/ArtModuleBuilder.cs) | `Art/Model/Prop` fbx마다 실제 크기(m)와 import `globalScale`을 콘솔에 찍는다 (스케일 통일 기준) |
 
 | `APC > Module > Rebuild Standard Modules` | [StandardModules](../Scripts/Editor/StandardModules.cs) | 기본 모듈 12종(빈 공간 `Module_Empty` · 쓰레기장 `Module_Trash` 포함)을 코드 기준으로 **덮어써서** 다시 만든다 (사무실도 덮어씀) |
-
-| `APC > Setup > Apply Layout 6x4` | [StandardModules](../Scripts/Editor/StandardModules.cs) | 6 × 4 배치 적용 (M12-1): SiteLayout · 회사 선반 구역(`StoreA1` · `StoreB~D`)을 기본값으로, 보관 A~D · 반품 · 쓰레기장 · 빈 공간 모듈만 다시 만들고(사무실 · 하차 · 상차는 그대로), Build Site. 레벨 표는 안 건드림 |
 
 
 
@@ -3085,8 +3090,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M14-3 모델 주의**: `Shelf` · `PalletRack` · `InboundTruck` · `OutboundTruck` 프리팹과 `Module_Returns` · `Module_Trash` · 하차/상차장 4종 · 사무실 `Decor`의 Prop 모델(`Model` · `Decor` 자식, 재질 `M_Prop`)은 MCP로 프리팹에 직접 넣었다 — 빌더 코드에는 없어서 `overwrite` / `Rebuild`하면 임시 도형으로 돌아간다.
 
 - **사무실 주의**: `Module_Office.prefab`은 사용자가 손으로 위치를 고쳤다 (2026-11-12). `EnsureAll(true)` · Apply 메뉴는 이를 덮어쓰므로, 다른 모듈만 고칠 땐 `Rebuild("Module_…")`로 그 모듈만.
-
-- **메뉴 `APC > Setup > Apply Layout 6x4`**(`ApplyLayoutInternal`, 옛 v0.3 메뉴 대체): SiteLayout · 회사 선반 구역을 기본값으로, 보관 · 반품 · 쓰레기장 · 빈 공간 모듈 다시 만들기, `ObsoleteAssets` 삭제, Build Site. 레벨 표는 건드리지 않는다.
 
 - **6 × 4 트럭 방향** (`DefaultAssignments`): `In1` (4,2) 회전 0 `_M`, `In2` (3,1) 270, `Out1` (2,4) 180 `_M`, `Out2` (3,5) · `Out3` (3,6) 90. (4,1) · (2,5) 바깥 칸에 트럭 두 대가 들어오므로 주차 칸을 서로 먼 쪽으로 비켰다 (모서리가 조금 겹침).
 
@@ -3243,7 +3246,7 @@ New Module 생성 → 프리팹의 `Content`에 내용 → `SiteLayout`에 배�
 
 - **기존 테이블에 추가**: 해당 config에 `[SerializeField, Tooltip("...")]` 필드 + 읽기 전용 프로퍼티. 기존 에셋에는 기본값이 들어간다.
 
-- **새 테이블 추가**: ScriptableObject 작성 → `GameDatabase`에 필드 · 프로퍼티 · `Validate` 항목 추가 → `ProjectBootstrap.CreateData`에 `LoadOrCreate` + `FillIfEmpty` 추가 → `Run M0 Setup` 실행 (기존 값은 유지되고 빈 참조만 채워짐).
+- **새 테이블 추가**: ScriptableObject 작성 → `GameDatabase`에 필드 · 프로퍼티 · `Validate` 항목 추가 → 에셋을 `Assets/Data`에 만들어 `GameDatabase`에 연결 (`Run M0 Setup` · `ProjectBootstrap`은 2026-12-07 삭제).
 
 
 

@@ -162,7 +162,7 @@ namespace APC.Data
         }
 #endif
 
-        /// <summary>배치 목록을 GDD 기본값으로 되돌린다 (모듈 참조는 Build Site가 채움). 메뉴 APC > Setup > Apply Layout 6x4.</summary>
+        /// <summary>배치 목록을 GDD 기본값으로 되돌린다 (모듈 참조는 Build Site가 채움).</summary>
         [ContextMenu("배치 목록을 GDD 기본값으로 되돌리기 (모듈 참조는 Build Site가 채움)")]
         public void ResetModules() => modules = DefaultModules();
 

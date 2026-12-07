@@ -64,13 +64,6 @@ namespace APC.EditorTools
             ("Module_Empty", SiteModule.ModuleKind.Empty, _ => { }),
         };
 
-        /// <summary>v0.3에서 쓰지 않게 된 프리팹 (Apply Layout v0.3이 지운다).</summary>
-        public static readonly string[] ObsoleteAssets =
-        {
-            $"{ModuleFactory.ModuleFolder}/Module_Storage.prefab", $"{ModuleFactory.ModuleFolder}/Module_OutboundArea.prefab",
-            $"{ModuleFactory.ModuleFolder}/Module_Packing.prefab", $"{ModuleFactory.ModuleFolder}/Module_ShelfArea.prefab",
-        };
-
         [MenuItem("APC/Module/Rebuild Standard Modules (덮어쓰기)")]
         static void RebuildAll()
         {
@@ -575,44 +568,6 @@ namespace APC.EditorTools
         }
 
         /// <summary>
-        /// 6 × 4 배치 적용 (GDD 4.2, M12-1): SiteLayout · 회사 선반 구역을 기본값으로, 보관 · 반품 · 쓰레기장 · 빈 공간 모듈을 다시 만들고
-        /// (사무실 · 하차 · 상차 프리팹은 손으로 고친 값이 있어 덮어쓰지 않음), 안 쓰는 프리팹을 지운 뒤 Build Site. 레벨 표는 건드리지 않는다.
-        /// </summary>
-        [MenuItem("APC/Setup/Apply Layout 6x4 (config · 프리팹 덮어쓰기)")]
-        static void ApplyLayout()
-        {
-            if (!EditorUtility.DisplayDialog("6 × 4 배치 적용", "SiteLayout · 회사 선반 구역을 기본값으로 되돌리고 보관 · 반품 · 빈 공간 모듈을 덮어씁니다.", "적용", "취소")) return;
-            ApplyLayoutInternal();
-        }
-
-        public static void ApplyLayoutInternal()
-        {
-            var database = BuildKit.Database;
-            database.Site.ResetModules();
-            EditorUtility.SetDirty(database.Site);
-
-            foreach (var company in database.Companies)
-            {
-                var so = new SerializedObject(company);
-                so.FindProperty("shelfAreaId").stringValue = company.Id == "A" ? "StoreA1" : $"Store{company.Id}";
-                so.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(company);
-            }
-
-            foreach (var obsolete in ObsoleteAssets)
-            {
-                if (AssetDatabase.LoadMainAssetAtPath(obsolete) != null) AssetDatabase.DeleteAsset(obsolete);
-            }
-            EnsureAll(overwrite: false);
-            foreach (var asset in new[] { "Module_ShelfArea_A", "Module_ShelfArea_B", "Module_ShelfArea_C", "Module_ShelfArea_D", "Module_Empty" })
-                Rebuild(asset);
-            ConstructionFencePrefab(overwrite: true);
-            AssetDatabase.SaveAssets();
-
-            SiteBuilder.BuildInternal();
-        }
-
-        /// <summary>
         /// 알바 (M6): 모델 uniformT(유니폼) · macaron · rabbit · SBS(코스튬) 중 하나(고용 때 정함, `Model` 아래) + 발밑 역할 색 원판 + 머리 위 운반 스택
         /// + CharacterAnimator (이동 = A* `StaffNav`, 2026-11-26 NavMeshAgent 뺌). 충돌체가 없어 플레이어와 부딪히지 않는다.
         /// </summary>
@@ -657,26 +612,6 @@ namespace APC.EditorTools
             PrefabUtility.SaveAsPrefabAsset(root, path);
             UnityEngine.Object.DestroyImmediate(root);
             return AssetDatabase.LoadAssetAtPath<StaffWorker>(path);
-        }
-
-        /// <summary>
-        /// M6 알바 적용: 기본 모듈(작업 지점 · 사무실 생성 지점) · 선반(장애물 · 작업 지점) · 알바 프리팹을 다시 만들고 Build Site.
-        /// config(SiteLayout · 레벨 표)는 건드리지 않는다.
-        /// </summary>
-        [MenuItem("APC/Setup/Apply M6 Staff (프리팹 덮어쓰기)")]
-        static void ApplyStaff()
-        {
-            if (!EditorUtility.DisplayDialog("M6 알바 적용", "기본 모듈 · 선반 · 알바 프리팹을 덮어쓰고 Build Site를 실행합니다.", "적용", "취소")) return;
-            ApplyStaffInternal();
-        }
-
-        public static void ApplyStaffInternal()
-        {
-            EnsureAll(overwrite: true);
-            ShelfPrefab(overwrite: true);
-            StaffWorkerPrefab(overwrite: true);
-            AssetDatabase.SaveAssets();
-            SiteBuilder.BuildInternal();
         }
 
         /// <summary>현금 뭉치 1개 (초록 지폐 다발 + 띠).</summary>

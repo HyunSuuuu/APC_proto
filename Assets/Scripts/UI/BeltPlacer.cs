@@ -75,6 +75,7 @@ namespace APC.UI
         readonly List<Rect> blockRects = new();
         readonly List<Vector3> checkedPath = new(); // 길 막힘 검사를 마친 경로 (같으면 다시 안 함)
         bool pathBlocked;                           // 저장하면 존 · 열린 칸에 못 가게 막는가 (M20-4)
+        const float EndStraight = 1f;               // 존에 붙는 끝 곧은 길이 m (M40-9 `임시`, 타일 1칸)
         Bounds siteArea;
         readonly List<Vector3> tail = new();
         readonly List<Vector3> verts = new();
@@ -533,15 +534,15 @@ namespace APC.UI
             if (candidate != null && target != startZone && !ConveyorBelt.HasBeltInto(candidate)) // 스캔 작업대 1줄 (M28-3) — 분리 줄들도 서로 다른 작업대로
             {
                 endZone = target;
-                if (TryConnect(target, tail))
+                if (TryConnect(target, tail, out var bent))
                 {
                     path.AddRange(tail);
                     end = candidate;
                     pathValid = true;
                 }
-                TrimStart();
+                TrimStart(path);
                 if (end != null) CheckBlocked();
-                Reason(null, drawHint);
+                Reason(bent, drawHint);
                 return;
             }
 
@@ -552,21 +553,20 @@ namespace APC.UI
                 if (TryTap(ground, false, out var tap, out reason))
                 {
                     endTap = tap;
-                    if (TryConnectTap(tap.Point, tail))
+                    if (TryConnectTap(tap.Point, tail, out var bent))
                     {
                         path.AddRange(tail);
                         pathValid = true;
-                        TrimStart();
+                        TrimStart(path);
                         CheckBlocked();
                         Reason(null, drawHint);
                         return;
                     }
                     endTap = null;
-                    reason = "거기로는 직각으로 이을 길이 없어요";
+                    reason = bent ?? "거기로는 직각으로 이을 길이 없어요";
                 }
             }
             else if (startTap != null && BeltAt(ground) is { } other && other != startTap.Value.Belt) reason = "깔린 벨트끼리는 이을 수 없어요 — 스캔 작업대로 보내세요";
-            Reason(reason, drawHint);
 
             // 마지막 점에서 가로 또는 세로(움직인 거리가 큰 쪽)로 beltSnap(1m) 칸 가운데(n + 0.5)마다 늘인다. 막히면 멈춤 (M28-3 — 바닥 1m 타일 칸)
             var last = points[^1];
@@ -591,7 +591,13 @@ namespace APC.UI
                 path.Add(reached);
                 pathValid = true;
             }
-            TrimStart();
+            TrimStart(path);
+            if (pathValid && reason == null && BentEndReason(path, false) is { } bentStart)
+            {
+                reason = bentStart; // 시작 쪽 꺾임이 너무 가까움 — 그 꺾임을 되돌려야 함 (M40-9)
+                pathValid = false;
+            }
+            Reason(reason, drawHint);
         }
 
         /// <summary>
@@ -599,8 +605,9 @@ namespace APC.UI
         /// P에 가까운 변을 먼저, 막혔으면 다른 쪽. 꺾임 점 = (P.x, 중심.z) 또는 (중심.x, P.z) — P가 이미 축 위면 꺾임 없이 일직선.
         /// 아직 꺾임 점이 없고 꺾임 점이 Start 존 안에 생기면, 두 존 변 사이 가운데에서 꺾는다 (Start 축으로 나가 End 축으로 들어감, Z 모양).
         /// </summary>
-        bool TryConnect(InteractionZone zone, List<Vector3> tail)
+        bool TryConnect(InteractionZone zone, List<Vector3> tail, out string bent)
         {
+            bent = null;
             var p = points[^1];
             var rect = zone.WorldRect;
             var c = new Vector3(rect.center.x, 0f, rect.center.y);
@@ -639,21 +646,55 @@ namespace APC.UI
                     free &= SegmentFree(drawn[^1], q, zone) && !OverlapsSelf(drawn[^1], q, drawn);
                     drawn.Add(q);
                 }
-                if (free) return true;
+                if (!free) continue;
+                TrimStart(drawn);
+                bent = BentEndReason(drawn, true);
+                if (bent == null) return true;
             }
             tail.Clear();
             return false;
         }
 
         /// <summary>경로 첫 점(Start 존 중심)을 첫 구간 방향의 존 변으로 옮긴다 — 벨트는 존 가장자리에서 나간다.</summary>
-        void TrimStart()
+        void TrimStart(List<Vector3> line)
         {
-            if (path.Count < 2 || startZone == null) return; // 분리는 지점 점에서 바로 나감
+            if (line.Count < 2 || startZone == null) return; // 분리는 지점 점에서 바로 나감
             var rect = startZone.WorldRect;
-            var offset = path[1] - path[0];
+            var offset = line[1] - line[0];
             var dir = offset.normalized;
             var extent = Mathf.Abs(dir.x) > 0.5f ? rect.width * 0.5f : rect.height * 0.5f;
-            if (offset.magnitude > extent) path[0] += dir * extent; // shortcut: 첫 꺾임이 존 안이면 중심에서 시작 — 존이 2m 넘게 크면 그때 처리
+            if (offset.magnitude > extent) line[0] += dir * extent; // shortcut: 첫 꺾임이 존 안이면 중심에서 시작 — 존이 2m 넘게 크면 그때 처리
+        }
+
+        /// <summary>
+        /// M40-9 (2026-12-07 사용자): 하차 팔레트 · 스캔 작업대에 붙는 끝 1칸(`EndStraight` `임시`)은 곧아야 한다 — 끝맺음은 1자 모델만 맡음(ㄱ자 모델에 끝 모양 없음).
+        /// 꺾임 칸 가운데가 끝에서 EndStraight + 반 폭 이상. 지점(합류 · 분리) 쪽 끝은 예외(T · + 모델). 어기면 이유 글귀, 아니면 null.
+        /// </summary>
+        string BentEndReason(List<Vector3> line, bool endAtZone)
+        {
+            var need = EndStraight + ConveyorBelt.Width * 0.5f - 0.01f;
+            if (startZone != null && StraightRun(line, false) < need) return "하차 팔레트에서 1칸은 곧게 나간 뒤 꺾어 주세요";
+            if (endAtZone && StraightRun(line, true) < need) return "스캔 작업대 앞 1칸은 곧게 들어가게 해 주세요";
+            return null;
+        }
+
+        /// <summary>끝(앞 또는 뒤)에서 처음 꺾이는 점까지 곧은 길이. 안 꺾이면 무한.</summary>
+        static float StraightRun(List<Vector3> line, bool fromEnd)
+        {
+            var n = line.Count;
+            Vector3 At(int i) => line[fromEnd ? n - 1 - i : i];
+            var run = 0f;
+            var dir = Vector3.zero;
+            for (var i = 1; i < n; i++)
+            {
+                var step = At(i) - At(i - 1);
+                var length = step.magnitude;
+                if (length < 0.001f) continue; // 같은 점이 두 번(Z 모양 가운데 등)
+                if (dir == Vector3.zero) dir = step / length;
+                else if (Vector3.Dot(dir, step / length) < 0.99f) return run;
+                run += length;
+            }
+            return float.PositiveInfinity;
         }
 
         // ── 깔린 벨트에 붙기 (합류 · 분리, M40-2) ─────────────────
@@ -722,8 +763,9 @@ namespace APC.UI
             => tap is { } t && Vector2.Distance(new Vector2(t.Point.x, t.Point.z), new Vector2(point.x, point.z)) < ConveyorBelt.Width - 0.01f;
 
         /// <summary>합류 끝 잇기: 마지막 점 P에서 붙는 점 q로 한 번 꺾어(또는 일직선) 들어간다. 두 꺾는 방법 중 막히지 않는 것.</summary>
-        bool TryConnectTap(Vector3 q, List<Vector3> tail)
+        bool TryConnectTap(Vector3 q, List<Vector3> tail, out string bent)
         {
+            bent = null;
             var p = points[^1];
             for (var i = 0; i < 2; i++)
             {
@@ -739,7 +781,10 @@ namespace APC.UI
                     free &= SegmentFree(drawn[^1], next, null) && !OverlapsSelf(drawn[^1], next, drawn);
                     drawn.Add(next);
                 }
-                if (free) return true;
+                if (!free) continue;
+                TrimStart(drawn);
+                bent = BentEndReason(drawn, false); // 합류 끝(지점)은 예외 — 시작 쪽만
+                if (bent == null) return true;
             }
             tail.Clear();
             return false;
