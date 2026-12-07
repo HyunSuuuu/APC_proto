@@ -575,18 +575,64 @@ namespace APC.Logistics
                 obstacle.size = size;
                 obstacle.carving = true;
             }
+            if (config.BeltLine.model == null)
+            {
+                for (var i = 1; i < points.Count; i++)
+                {
+                    var a = points[i - 1];
+                    var b = points[i];
+                    var piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    Destroy(piece.GetComponent<Collider>());
+                    piece.name = "BeltPiece";
+                    piece.transform.SetParent(transform, false);
+                    piece.transform.SetPositionAndRotation((a + b) * 0.5f + Vector3.up * config.BeltHeight * 0.5f, Quaternion.LookRotation(b - a));
+                    piece.transform.localScale = new Vector3(width, config.BeltHeight, Vector3.Distance(a, b) + width); // 꺾이는 곳이 이어지게 끝을 늘림
+                    if (config.BeltMaterial != null) piece.GetComponent<Renderer>().sharedMaterial = config.BeltMaterial;
+                }
+                return;
+            }
+            BuildPieces(config);
+        }
+
+        /// <summary>
+        /// 1m 조각 깔기 (M36-2 C, 2026-12-07): 꺾인 점 = 커브 한 칸, 그 사이 직선은 1m 조각 — 남는 길이는 같은 구간 조각들을 고르게 늘여 맞춤(시설 변에서 나오는 토막).
+        /// 하차 팔레트 쪽 첫 칸 = 시작 끝, 스캔 작업대 쪽 마지막 칸 = 도착 끝(M40-9로 끝 칸은 늘 곧음). 지점 쪽 끝은 지점 모델이 반 칸을 차지.
+        /// </summary>
+        void BuildPieces(Data.LogisticsConfig config)
+        {
+            var last = points.Count - 1;
             for (var i = 1; i < points.Count; i++)
             {
                 var a = points[i - 1];
                 var b = points[i];
-                var piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Destroy(piece.GetComponent<Collider>());
-                piece.name = "BeltPiece";
-                piece.transform.SetParent(transform, false);
-                piece.transform.SetPositionAndRotation((a + b) * 0.5f + Vector3.up * config.BeltHeight * 0.5f, Quaternion.LookRotation(b - a));
-                piece.transform.localScale = new Vector3(width, config.BeltHeight, Vector3.Distance(a, b) + width); // 꺾이는 곳이 이어지게 끝을 늘림
-                if (config.BeltMaterial != null) piece.GetComponent<Renderer>().sharedMaterial = config.BeltMaterial;
+                var dir = (b - a).normalized;
+                var cutA = i - 1 > 0 || start is BeltJunction ? 0.5f : 0f; // 꺾인 점 · 지점 칸 절반은 커브 · 지점 몫
+                var cutB = i < last || end is BeltJunction ? 0.5f : 0f;
+                var span = Vector3.Distance(a, b) - cutA - cutB;
+                var count = Mathf.Max(1, Mathf.RoundToInt(span));
+                var size = span / count;
+                for (var k = 0; span > 0.05f && k < count; k++)
+                {
+                    var piece = i == 1 && k == 0 && !(start is BeltJunction) ? config.BeltLineStart
+                        : i == last && k == count - 1 && !(end is BeltJunction) ? config.BeltLineEnd
+                        : config.BeltLine;
+                    var tile = Place(piece.model != null ? piece : config.BeltLine, a + dir * (cutA + size * (k + 0.5f)), dir);
+                    tile.transform.localScale = new Vector3(1f, 1f, size);
+                }
+                if (i < last)
+                {
+                    var next = (points[i + 1] - b).normalized;
+                    Place(Vector3.Cross(dir, next).y > 0f ? config.BeltCurveRight : config.BeltCurveLeft, b, dir);
+                }
             }
+        }
+
+        GameObject Place(Data.BeltPiece piece, Vector3 at, Vector3 forward)
+        {
+            if (piece.model == null) return null;
+            var tile = Instantiate(piece.model, at, Quaternion.LookRotation(forward) * Quaternion.Euler(0f, piece.yaw, 0f), transform);
+            tile.name = piece.model.name;
+            return tile;
         }
     }
 }

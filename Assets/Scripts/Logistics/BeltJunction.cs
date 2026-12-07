@@ -37,12 +37,19 @@ namespace APC.Logistics
 
         void OnDisable() => Registered.Remove(this);
 
-        /// <summary>지점을 만든다 (바닥 점). shortcut: 모양은 벨트 색 사각판 — T · + 모델이 오면 교체 (M40-8).</summary>
+        /// <summary>지점을 만든다 (바닥 점). 모양 = `beltJunction` 모델(Middle, M40-8) — 비었으면 벨트 색 사각판.</summary>
         public static BeltJunction Create(Vector3 point)
         {
             var junction = new GameObject("BeltJunction").AddComponent<BeltJunction>();
             junction.transform.position = new Vector3(point.x, 0f, point.z);
             var config = GameManager.Instance.Database.Logistics;
+            if (config.BeltJunction.model != null)
+            {
+                var model = Instantiate(config.BeltJunction.model, junction.transform, false);
+                model.name = config.BeltJunction.model.name;
+                model.transform.localRotation = Quaternion.Euler(0f, config.BeltJunction.yaw, 0f);
+                return junction;
+            }
             var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Destroy(plate.GetComponent<Collider>());
             plate.name = "JunctionPlate";
@@ -57,6 +64,8 @@ namespace APC.Logistics
         /// <summary>구간이 이 지점에서 끝나거나(들어옴) 시작하면(나감) 붙인다 — ConveyorBelt.Create가 부른다.</summary>
         internal void Attach(ConveyorBelt belt)
         {
+            if ((Object)belt.End == this && inputs.Count == 0 && belt.Points.Count >= 2) // 첫 줄(분리 · 합류 때 자른 본선) 방향으로 모델을 돌림 — 불러올 때도 같음
+                transform.rotation = Quaternion.LookRotation(belt.Points[^1] - belt.Points[^2]);
             if ((Object)belt.End == this && !inputs.Contains(belt)) inputs.Add(belt);
             if ((Object)belt.Start == this && !outputs.Contains(belt)) outputs.Add(belt);
         }

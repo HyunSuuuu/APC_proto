@@ -1190,6 +1190,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M40-9 (2026-12-07) 끝 칸 직선**: `BeltPlacer.BentEndReason` — 하차 팔레트 · 스캔 작업대 쪽 끝에서 첫 꺾임까지 곧은 길이(`StraightRun`, 길이 0 구간 건너뜀)가 `EndStraight`(1m `임시`) + 반 폭 미만이면 막음. 자유 그리기는 `pathValid` 끔 + 이유 글귀, `TryConnect` · `TryConnectTap`은 두 꺾는 방법 중 통과하는 쪽을 고르고 둘 다 아니면 `out bent` 이유. 지점(합류 · 분리) 쪽 끝은 예외. `TrimStart(line)`은 목록을 받게 바뀜.
   - **주의**: 길이는 벨트 시작점(`TrimStart` 뒤, 존 변이 아니라 1m 칸 가운데 기준이라 존 안쪽 0.5m일 수 있음)에서 잼. 깔린 · 세이브된 벨트는 검사 안 함.
 
+- **M36-2 C (2026-12-07) 벨트 모델**: `ConveyorBelt.BuildPieces` — `LogisticsConfig.BeltPiece`(모델 + yaw 보정) 조각을 깐다. 꺾인 점 = 커브(`Cross(들어옴, 나감).y > 0` 우회전), 직선 = 1m 조각, 구간 남는 길이는 그 구간 조각들 z 배율로 고르게. 첫 칸 = 시작 끝(하차 팔레트 쪽, Start가 지점이면 아님) · 마지막 칸 = 도착 끝, 꺾인 점 · 지점 쪽은 반 칸 비움. `beltLine` 모델이 비면 옛 회색 판(`BeltPiece` 큐브).
+  - **주의**: 모델 앞(들어오는 쪽)이 +Z가 아니면 `yaw`로 맞춤 — 지금 커브 우회전 `Curve_2` −90 · 좌회전 `Curve_1` +90(화살표 기준). 조각 하나 = 오브젝트 하나(긴 벨트면 수십 개).
+
 
 
 #### BeltJunction
@@ -1197,7 +1200,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/BeltJunction.cs](../Scripts/Logistics/BeltJunction.cs)
 
 - **역할**: 컨베이어 합류 · 분리 지점 (M40, GDD 7.10a). 벨트 구간의 End이자 Start(`IBeltEnd` · `IBeltStart`). 들어온 상자를 멈추지 않고 나가는 구간 첫 칸에 바로 넘긴다(`ConveyorBelt.PushFromStart`).
-- **동작**: `Create(point)` = 지점 오브젝트 + 임시 사각판(벨트 폭 · 벨트 재질, T · + 모델 오면 교체). `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 합류(나감 1)면 첫 칸이 빈 그 줄, 분리면 끝이 `Wants`하는 줄 중 빈자리(`RoomVia`) 가장 많은 줄(같으면 `nextOutput`부터 = 번갈아), 그 줄 첫 칸이 차 있으면 기다림(M40-4). `RoomVia` = 끝이 작업대면 `SharedStorage.BeltRoom`, 지점이면 `RoomExcept`(그 지점 나가는 줄 빈자리 합 − 다른 들어오는 줄 위 상자) − 구간 위 상자. `Wants` = 지점 뒤 빈자리 합 − 들어오는 줄 위 상자 모두(`RoomExcept(null)`) > 0 이고 나가는 줄 끝 중 하나라도 원함 — 하차 팔레트가 지점 쪽 벨트에 넘치게 올리지 않음(M40-5). `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
+- **동작**: `Create(point)` = 지점 오브젝트 + `beltJunction` 모델(`ContainerBelt_Middle`, M40-8 — 비면 옛 사각판). `Attach`가 첫 들어오는 줄 마지막 방향으로 지점을 돌림. `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 합류(나감 1)면 첫 칸이 빈 그 줄, 분리면 끝이 `Wants`하는 줄 중 빈자리(`RoomVia`) 가장 많은 줄(같으면 `nextOutput`부터 = 번갈아), 그 줄 첫 칸이 차 있으면 기다림(M40-4). `RoomVia` = 끝이 작업대면 `SharedStorage.BeltRoom`, 지점이면 `RoomExcept`(그 지점 나가는 줄 빈자리 합 − 다른 들어오는 줄 위 상자) − 구간 위 상자. `Wants` = 지점 뒤 빈자리 합 − 들어오는 줄 위 상자 모두(`RoomExcept(null)`) > 0 이고 나가는 줄 끝 중 하나라도 원함 — 하차 팔레트가 지점 쪽 벨트에 넘치게 올리지 않음(M40-5). `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
 - **연결**: 설치 화면(`BeltPlacer.MakeJunction`)이 [저장] 때 만든다 (M40-2).
 - **철거 (M40-6)**: `ConveyorBelt.CollectRemoval` · `Remove`가 줄 0개 지점은 없애고 들어옴 1 · 나감 1 지점은 `ConveyorBelt.JoinAt`으로 한 벨트로. `ReturnFromBelt` = `Cargo.Home`(처음 하차 팔레트) 먼저, 없으면 들어오는 줄 Start, 그것도 없으면 없앰.
 - **세이브 (M40-7)**: `GameSave`가 지점 위치 · 값을 저장하고 벨트는 지점 번호로 가리킴. 합류/분리 종류는 줄 수로 정해져 따로 안 씀. 지점이 여러 번 겹친 망의 빈자리는 어림(`RoomExcept` — 뒤 합류 지점의 다른 줄 상자를 다 뺌).

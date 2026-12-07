@@ -34,7 +34,13 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("초당 움직이는 칸 수 (GDD 7.10 임시 1)")] float beltCellsPerSecond = 1f;
         [SerializeField, Min(0.02f), Tooltip("벨트 판 두께 = 화물이 올라가는 높이 (m)")] float beltHeight = 0.15f;
         [SerializeField, Min(0.3f), Tooltip("벨트 폭 (m) — 판 · 막는 상자 · 설치 판정 (2026-11-26 1.4 → 1.0, 임시)")] float beltWidth = 1f;
-        [SerializeField, Tooltip("벨트 판 재질 (임시 회색, 빌드에 들어가게 에셋 참조)")] Material beltMaterial;
+        [SerializeField, Tooltip("벨트 판 재질 (임시 회색, 빌드에 들어가게 에셋 참조) — 조각 모델이 비었을 때 회색 판에 씀")] Material beltMaterial;
+        [SerializeField, Tooltip("벨트 조각 1×1m (M36-2 C): 가운데 직선 (Line_1)")] BeltPiece beltLine;
+        [SerializeField, Tooltip("시작 끝 — 하차 팔레트 쪽 첫 칸, 끝막음이 뒤 (Line_3)")] BeltPiece beltLineStart;
+        [SerializeField, Tooltip("도착 끝 — 스캔 작업대 쪽 마지막 칸, 끝막음이 앞 (Line_2)")] BeltPiece beltLineEnd;
+        [SerializeField, Tooltip("우회전 꺾임 칸 (화살표 기준)")] BeltPiece beltCurveRight;
+        [SerializeField, Tooltip("좌회전 꺾임 칸 (화살표 기준)")] BeltPiece beltCurveLeft;
+        [SerializeField, Tooltip("합류 · 분리 지점 (M40-8, Middle) — 들어오는 첫 줄 방향으로 돌림")] BeltPiece beltJunction;
         [SerializeField, Min(0), Tooltip("벨트 길이 1m당 설치비, 길이는 올림 (GDD 7.10 M20-4, 단가 임시 10)")] int beltCostPerMeter = 10;
         [SerializeField, Min(0.1f), Tooltip("설치 때 꺾임 점 맞춤 간격 (m). M28-3 = 1 — 바닥 1m 타일 칸 가운데(n + 0.5)에 맞춤")] float beltSnap = 1f;
         [SerializeField, Min(1), Tooltip("벨트(`벨트` 탭)를 쓸 수 있는 레벨 (M28-3, PPT Lv.7)")] int beltUnlockLevel = 7;
@@ -92,6 +98,12 @@ namespace APC.Data
         public float BeltCellsPerSecond => beltCellsPerSecond;
         public float BeltHeight => beltHeight;
         public Material BeltMaterial => beltMaterial;
+        public BeltPiece BeltLine => beltLine;
+        public BeltPiece BeltLineStart => beltLineStart;
+        public BeltPiece BeltLineEnd => beltLineEnd;
+        public BeltPiece BeltCurveRight => beltCurveRight;
+        public BeltPiece BeltCurveLeft => beltCurveLeft;
+        public BeltPiece BeltJunction => beltJunction;
         public int BeltCostPerMeter => beltCostPerMeter;
         public float BeltSnap => beltSnap;
         public int BeltUnlockLevel => beltUnlockLevel;
@@ -117,5 +129,13 @@ namespace APC.Data
         public float OutboundRespawnDelay => outboundRespawnDelay;
         public float OfficeGaugeDuration => officeGaugeDuration;
         public float FacilityPopDuration => facilityPopDuration;
+    }
+
+    /// <summary>벨트 조각 모델 + y 회전 보정(°) — 모델의 들어오는 방향이 +Z가 되게 (3ds Max 모델마다 다름).</summary>
+    [System.Serializable]
+    public struct BeltPiece
+    {
+        public GameObject model;
+        public float yaw;
     }
 }
