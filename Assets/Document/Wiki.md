@@ -2226,6 +2226,18 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### 설정 창 — SettingsPopup · PressButton · FpsNotchSelector · MorphToggle · MorphIcon · SettingsAccountView · UIRaycastArea (2026-12-07)
+
+[UI/Settings/](../Scripts/UI/Settings/)
+
+- **역할**: 설정 창 (시안 `설정샘플UI.html`). 열기 · 닫기 · 시간 정지 · 가로/세로 전환 · 두 화면 값 맞추기까지. 실제 기능(FPS 적용 · 그림자 · 계정 연동 · 게임 종료)은 `SettingsPopup` 이벤트로 넘김 — 기능 담당 팀원 몫.
+- **하이어라키**: ContractPopup과 같은 구조. `HUD Canvas/SettingsPopup`(루트, 씬엔 꺼진 채 저장 → `UiBootstrap`이 켬, 실행 중 항상 켜 둠) → `Body`(가로) · `BodyPortrait`(세로) — 둘 다 꺼진 채 시작, 각자 `Dim`(뒤 터치 막음) · `Popup` → `DropShadow` · `Frame` · `HazardMask/Hazard`(`HUD_HazardStripe` Tiled, 둥근 `Mask`) · `Body` → `Header`(닫기 `CloseButton`) · `Fps` · `Shadow` · `Account` · `Actions`(`ResumeButton` · `QuitButton`). 가로 = 2열(프레임 | 그림자) + 계정 한 줄, 세로 = 1열. 설정 버튼 `HUD Canvas/SettingsButton`(톱니, 프레스) — 가로 = 시계 패널 왼쪽, 세로 = 시계 패널 아래(`OrientationRect`, 돈 패널과 겹쳐서).
+- **동작**: `SettingsPopup` — 설정 버튼 · 뒤로가기(Input System `Keyboard.escapeKey` = Android Back · PC Esc)로 열고, X · 게임 재개 · 뒤로가기로 닫는다. 열 때 `GameManager.OpenPopup`(timeScale 0) · 닫을 때 `ClosePopup`. `ScreenLayout.IsPortrait`에 맞는 한 벌만 켜고, 열린 채 회전하면 바꿔 켬. 다른 팝업이 열려 있으면(State = Popup) 뒤로가기로 열지 않음. 한 화면에서 바꾼 프레임 · 그림자는 다른 화면에 이벤트 없이 맞춤. [게임 종료] → 화면마다 있는 `QuitConfirm`(설정 창과 같은 사선 틀 · 헤더 "게임 종료" · 안내 글 · [취소] 서브 · [종료] 빨강 프레스, 한 번 더 Dim, 꺼 둠)을 두 화면 같이 켜고 `Dialog`가 0.85 → 1 OutBack으로 튐. [취소] · 뒤로가기 = 확인창만 닫음, 설정 창을 닫으면 확인창도 닫힘. [종료] = `onQuitConfirmed` → `Application.Quit()`(에디터는 Play 멈춤, 저장은 `GameSave.OnApplicationQuit`). `PressButton` — 누르면 `Face`가 그림자 쪽으로 내려가고(OutQuad) 떼면 OutBack으로 튀며 올라옴, 터치 영역은 루트 `UIRaycastArea`라 고정. `FpsNotchSelector` — 30 · 60 · 120 칸, 노치가 OutBack(1.6)으로 미끄러지고 고른 글자 밝게 · 위로. `MorphToggle` — 썸 이동 + 아이콘 회전(오른쪽 = 시계 −360°, 왼쪽 = 반시계) + `MorphIcon` X ↔ 체크 모프, OutBack(1.2) 약 5% 지나쳤다 돌아옴(위치 · 회전만, 모양 · 색은 0~1로 자름). `SettingsAccountView.SetLinked` — 상태 글 · 배지 · 버튼 색만 바꿈(Google만).
+- **연결**: 기능 쪽은 `SettingsPopup.Instance`의 두 화면 공통 이벤트 `onFpsChanged`(int FPS) · `onShadowChanged`(bool) · `onGoogleClicked` · `onQuitConfirmed`(종료 직전) · `onOpenChanged`(bool)를 구독. 저장값 표시는 `SetFps` · `SetShadow` · `SetLinked`(두 화면 다, 이벤트 없음). `Open()` · `Close()` · `IsOpen`. 만드는 메뉴 = `SettingsPopupBuilder`(4.11).
+- **주의**: 트윈은 전부 `SetUpdate(true)`(시간 정지 중에도 움직임). `TutorialCanvas`(정렬 49)가 HUD Canvas보다 위라 튜토리얼 배너가 설정 창 위에 그려질 수 있다. 에디터에선 Game 뷰에 포커스가 없으면 Esc가 안 들어온다(Input System 설정).
+
+
+
 #### LevelUpKeyGraphic · LevelUpShackleGraphic · LevelUpBurst
 
 [UI/LevelUpKeyGraphic.cs](../Scripts/UI/LevelUpKeyGraphic.cs) · [UI/LevelUpShackleGraphic.cs](../Scripts/UI/LevelUpShackleGraphic.cs) · [UI/LevelUpBurst.cs](../Scripts/UI/LevelUpBurst.cs)
@@ -2964,6 +2976,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 `Assets/Scripts/Editor/`는 빌드에 포함되지 않는다. 씬 · 프리팹 · 데이터를 **코드로 만들어** 같은 결과를 언제든 다시 얻을 수 있게 한다.
 
 
+
+#### SettingsPopupBuilder (2026-12-07)
+
+[Editor/SettingsPopupBuilder.cs](../Scripts/Editor/SettingsPopupBuilder.cs)
+
+- **역할**: 메뉴 `APC/UI/Build Settings Popup` — 열린 씬 `HUD Canvas`에 설정 창(4.9 설정 창)을 가로 `Body` · 세로 `BodyPortrait` 두 벌 하이어라키로, 설정 버튼 `SettingsButton`(시계 패널 옆, 세로 값 `OrientationRect`)을 만들고 씬 저장. 틀(`BuildFrame`) · 헤더(`BuildHeader`)는 설정 창과 게임 종료 확인창(`BuildQuitConfirm`)이 같이 쓴다. 치수 = 시안 px × 배율(가로 2.3 · 세로 2.8), 폰트 TmoneyRoundWind ExtraBold.
+- **주의**: 이미 있으면 멈춘다. `APC/UI/Rebuild Settings Popup`은 지우고 다시 만든다 — **손으로 고친 값이 사라짐**.
 
 #### FlatMaterialImport (2026-12-05)
 
