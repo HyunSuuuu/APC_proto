@@ -197,7 +197,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 | `Background Layout` (메뉴 `APC > Art`, 2026-11-19) | 배경 모듈(`SiteLayout.background`) 배치 창. 팔레트 = `Prefabs/Modules/Background`의 프리팹(상자 안 세로 목록 · 스크롤, [팔레트 높이]로 조절 — 많아져도 창이 안 커짐), 칸 격자 왼클릭 = 놓기(같은 프리팹이면 90° 돌리기) · 오른클릭 = 지우기, 회색 = 부지 6 × 4(못 놓음), [부지 바깥 칸 수] 1~10. [씬 미리보기]를 켜면 편집 중 씬에 배경이 깔린다(저장 안 됨, Play · 창 닫기 때 지움 — 실제 배경은 실행 때 `SiteBackground`). 바뀐 값은 SiteLayout 에셋에 저장(Undo 됨) |
 | `Add Module Floor` (메뉴 `APC > Art`, M14-2) | 모든 모듈 프리팹 루트에 `ModuleFloor`를 붙인다. 바닥은 **모듈 프리팹을 열고 루트를 골라 인스펙터에서 칠한다**: 팔레트(바닥 타일 fbx) 고르고 칸 격자 왼쪽 클릭 · 끌기 = 칠하기, 오른쪽 클릭 = 90° 회전, [붓으로 전체 채우기] · [같은 종류 무작위 섞기](이름 끝 숫자만 다른 타일) · [다시 깔기]. 타일은 `FloorArt` 아래 `M_Prop` 재질로 깔리고 **가장 많은 타일 윗면 = 지면 −0.02**(`ArtY`, 연석 · 횡단보도는 차이만큼 솟음 — **바뀜** 2026-12-02: 옛 바닥면 −0.6 기준은 실제 두께 0.3과 달라 윗면이 −0.4였음), 회색 `Floor` 렌더러는 꺼진다(충돌체 그대로) |
 | `Bake Icons` (메뉴 `APC > Objects`, M31-4, 2026-11-30) | `ObjectCatalog` 오브젝트 프리팹을 비스듬히 위에서 찍어 `Assets/Art/Icons/Objects/{id}.png`(256 스프라이트, 바탕 = 상점 카드 크림색)로 굽고 목록 `icon`에 넣는다. 오브젝트를 더하거나 모양을 바꾸면 다시 실행 |
-| `APC_Test Tool` (메뉴 `APC > APC_Test Tool`, 2026-12-02) | 팔레트 셰이딩 창. 빛 방향 · 밝은 면 / 어두운 면 배율을 정하고 [전체 적용] = `ObjectCatalog` 오브젝트마다 회전 4개 UV0 버퍼(`Art/PaletteShade/{프리팹}.asset`) + 비교 씬 `Lab/PaletteShade/PaletteShade_Compare.unity`(원본 게임 조명 · 0 · 90 · 180 · 270°), 결과 표(꼭짓점 · 충돌 · KB). [게임 프리팹에 적용] = 렌더러 재질 `M_PropUnlit` + `PaletteShade`. 라이트맵 · 새 텍스처 없음. **2026-12-07부터 [게임 프리팹에 적용]은 쓰지 않는다**(소품 재질 `M_Prop` 통일 · 인스턴싱, M40-5) — `M_PropUnlit`은 지웠고 도구가 실행할 때 다시 만듦 |
+| `APC_Test Tool` (메뉴 `APC > APC_Test Tool`, 2026-12-02) | 팔레트 셰이딩 창. 빛 방향 · 밝은 면 / 어두운 면 배율을 정하고 [전체 적용] = `ObjectCatalog` 오브젝트마다 회전 4개 UV0 버퍼(`Art/PaletteShade/{프리팹}.asset`) + 비교 씬 `Lab/PaletteShade/PaletteShade_Compare.unity`(원본 게임 조명 · 0 · 90 · 180 · 270°), 결과 표(꼭짓점 · 충돌 · KB). [게임 프리팹에 적용] = 렌더러 재질 `M_PropUnlit` + `PaletteShade`. 라이트맵 · 새 텍스처 없음. **2026-12-07부터 [게임 프리팹에 적용]은 쓰지 않는다**(소품 재질 `M_Prop` 통일 · 인스턴싱, M41-5) — `M_PropUnlit`은 지웠고 도구가 실행할 때 다시 만듦 |
 | `Delete Save` (메뉴 `APC > Save`, M31-9, 2026-11-30) | 게임 세이브 파일(`persistentDataPath/save.json`)을 지운다. 에디터 Play도 세이브를 이어 하므로 처음 상태로 시험할 때 쓴다 (Play 중엔 디버그 패널 `세이브 지우고 다시 시작`) |
 
 **새 모듈 추가 절차**
@@ -225,7 +225,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 ### 5.7b 셰이더 · 렌더링
 
 - **모델 폴더 (M22, 2026-11-26)**: 새 모델 = `Art/Model/Prop`(팔레트 `color_pallet.png`, 재질 `M_Prop` · `M_PropFade` · `M_Wall` · `M_WallCutout`), 아직 새 모델이 없는 옛 모델 = `Art/Model/Prop_old`(팔레트 `Color_Pallet.png`, 재질 `M_Prop_Old`). 새 모델로 바뀐 옛 파일은 지운다. 새 fbx 크기는 **가져오기 Scale Factor**로 맞춘다(바닥 · 벽 · 기둥 · 창문 2, `Box_Interaction` 3) — 프리팹 배율은 손대지 않는다. 모델을 바꿀 땐 참조 GUID를 글자로 바꾸고(fbx 안 루트 ID는 같음), 메시 이름이 바뀐 것만 ID를 따로 맞춘다.
-  - **색상표(팔레트) 교체 예정** (2026-12-07 사용자 알림, 시기 미정): 소품 색은 재질이 아니라 **팔레트 그림 1장 + 모델 UV**로 정해진다(재질은 폴더당 하나, M40-5). 교체할 때 —
+  - **색상표(팔레트) 교체 예정** (2026-12-07 사용자 알림, 시기 미정): 소품 색은 재질이 아니라 **팔레트 그림 1장 + 모델 UV**로 정해진다(재질은 폴더당 하나, M41-5). 교체할 때 —
     ① 칸 배치(32px 칸 32 × 32)가 같으면 `Prop/color_pallet.png`를 **같은 파일 이름으로 덮어쓰기**(GUID 유지) → `M_Prop` · `M_PropFade` · `M_Wall` · `M_WallCutout`이 저절로 따라옴, fbx 다시 가져오기 · 프리팹 수정 없음.
     ② 칸 배치가 바뀌면 모델 UV가 옛 칸을 가리켜 색이 틀어짐 → 새 팔레트에 맞춰 다시 내보낸 fbx가 함께 와야 한다. 칸 크기를 읽는 코드도 고침: `Site/SiteBackground`(`Cells = 32`) · `Editor/ApcTestTool`(`CellPx = 32`).
     ③ 옛 모델(`Prop_old`)까지 한 팔레트로 합쳐지면 `M_Prop_Old` · `PropPalette` · `LogisticsConfig.legacyPropMaterial`을 지우고 `FlatMaterialImport`의 Prop_old 줄을 `M_Prop`으로 → 소품 재질 1개.
@@ -235,8 +235,8 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
   - `APC/Flat` 키워드: `_LAMBERT`(옛 Lit 모습 — 주변광 + `CameraRig`가 넣는 가상 빛 `_APC_ShadeDir` · `_APC_LightColor`), `_WALL_GRADIENT`(M_Wall), `_VERTEX_COLOR`(`DecalBatch` 원판), `_WALL_CUTOUT`(`WallCutout.CutoutCopy`가 실행 중 켬 → `multi_compile`). 나머지 셋은 `shader_feature_local`이라 **에셋 재질 하나가 켜 둬야 빌드에 들어간다**. 반투명은 `_SrcBlend` · `_DstBlend` · `_ZWrite` 값으로만.
   - 씬 방향광은 지우지 않고 **Play 중 `CameraRig`가 끈다**(색 · 방향만 읽음, `BakedShadows`도 방향만). 하늘은 `DayLighting`이 카메라를 단색 지우기로 바꾼다(절차 스카이박스는 빛을 읽어 갈색이 됨).
   - `Art/Model/Prop` fbx는 가져올 때 `Editor/FlatMaterialImport`가 **재질을 만들지 않고**(Material Creation Mode None) 모든 슬롯에 `M_Prop`을 입힌다 — 새 fbx도 자동. `Art/Model/Prop_old` fbx도 같게 모든 슬롯 `M_Prop_Old`(2026-12-07). Prop · Prop_old 폴더에 재질 에셋을 따로 만들지 않는다. 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls` · `ApcTestTool`)도 `APC/Flat`으로 만든다.
-  - **소품 재질은 `M_Prop` · `M_Prop_Old` 두 개만** (2026-12-07, M40-5) — 프리팹에서 fbx 내장 재질 · `M_PropUnlit`을 쓰지 않고, `PaletteShade`(렌더러별 정점 버퍼)를 게임 프리팹에 붙이지 않는다(인스턴싱이 안 묶임).
-  - **GPU Resident Drawer 켬** (2026-12-07, M40-5): 렌더러는 Forward+여야 하고, 그래픽 설정 BRG 변형 `Keep All`. 새 월드 셰이더는 `APC/Flat`처럼 `#pragma multi_compile_instancing` + `#include_with_pragmas ".../DOTS.hlsl"` + `UNITY_VERTEX_INPUT_INSTANCE_ID` · `UNITY_SETUP_INSTANCE_ID`(픽셀에서 `UNITY_MATRIX_M`을 읽으면 픽셀에도)를 넣는다. 묶이려면 `MaterialPropertyBlock`을 쓰지 않는다.
+  - **소품 재질은 `M_Prop` · `M_Prop_Old` 두 개만** (2026-12-07, M41-5) — 프리팹에서 fbx 내장 재질 · `M_PropUnlit`을 쓰지 않고, `PaletteShade`(렌더러별 정점 버퍼)를 게임 프리팹에 붙이지 않는다(인스턴싱이 안 묶임).
+  - **GPU Resident Drawer 켬** (2026-12-07, M41-5): 렌더러는 Forward+여야 하고, 그래픽 설정 BRG 변형 `Keep All`. 새 월드 셰이더는 `APC/Flat`처럼 `#pragma multi_compile_instancing` + `#include_with_pragmas ".../DOTS.hlsl"` + `UNITY_VERTEX_INPUT_INSTANCE_ID` · `UNITY_SETUP_INSTANCE_ID`(픽셀에서 `UNITY_MATRIX_M`을 읽으면 픽셀에도)를 넣는다. 묶이려면 `MaterialPropertyBlock`을 쓰지 않는다.
 - **스크립트를 고친 뒤엔 컴파일을 끝내고 Play** (2026-12-05): Play 중에 컴파일되면 도메인 리로드로 정적 값이 비어(`GameManager.Instance` null) NRE가 쏟아진다. MCP는 `refresh_unity` 컴파일 → Play.
 - 캐릭터 · 구조물 셰이더 교체는 Play 중 재질 사본으로 한다 (`CharacterToon` · `WallCutout`). 실행 코드에서 `Shader.Find`를 쓰지 않고 재질 참조로 셰이더를 빌드에 넣는다.
 - 외곽선 스텐실 그룹: 일반 1~126(16의 배수 피함), 관찰 255. 새 외곽선 재질(`APC/OutlineStencil` · `APC/Toon`)을 만들면 `APC/Art/Validate Outline Materials`를 실행한다 (관찰 그룹만 `OutlineOuter` 켬).

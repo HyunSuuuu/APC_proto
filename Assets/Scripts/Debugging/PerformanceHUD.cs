@@ -71,7 +71,7 @@ namespace APC.Debugging
 
         void Awake()
         {
-            FrameLimit.Apply(targetFPS); // DEBUG에서 고른 값이 먼저 (M40-1)
+            FrameLimit.Apply(targetFPS); // DEBUG에서 고른 값이 먼저 (M41-1)
             if (toggleButton != null) toggleButton.onClick.AddListener(Toggle);
             FitPortrait();
             SetOpen(startOpen);

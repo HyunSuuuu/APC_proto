@@ -2,7 +2,7 @@
 // 그 행렬(_BakedShadowVP)을 넘긴다. 바닥 높이의 큰 판이 자기 위치를 빛 쪽으로 투영해 마스크가 덮인 곳을 곱하기로 어둡게 한다.
 // 마스크 (2026-12-02): R = 벽(SiteWalls), A = 그 밖의 물체. 공장 안(DayLighting 칸 마스크)에는 벽 그림자를 안 깐다(바깥은 둠),
 // 파산(공장 불 꺼짐)이면 공장 안 그림자는 전부 안 깐다.
-// 섞기 (2026-12-07, M40-4): 시점 회전 동안 옛 마스크(_BakedShadowMaskPrev · _BakedShadowVPPrev)를 _BakedShadowFade 몫만큼 섞는다 — 0이면 옛 마스크는 읽지 않음.
+// 섞기 (2026-12-07, M41-4): 시점 회전 동안 옛 마스크(_BakedShadowMaskPrev · _BakedShadowVPPrev)를 _BakedShadowFade 몫만큼 섞는다 — 0이면 옛 마스크는 읽지 않음.
 Shader "APC/BakedShadow"
 {
     Properties

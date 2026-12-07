@@ -13,7 +13,7 @@ namespace APC.EditorTools
     /// 조각 크기는 fbx에서 잰다 — 바깥 면이 칸 경계(±CellSize/2)에 닿게. 막기는 조각 메시와 따로, 변 · 모서리마다 높이 BlockHeight 상자
     /// (낮은 Wall은 CharacterController가 계단처럼 넘고 길찾기 높이 띠에도 안 걸렸다).
     /// 열린 씬의 세 방은 문이 동쪽(회전 270)을 보게 돌린다 — 세 방이 한 열로 서 있어 기본 0이면 문이 다음 방 · 잠긴 칸을 봄. 씬은 직접 저장.
-    /// 방 벽(`OfficeWall_`, M_Prop)은 SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 컷아웃한다 (M40-3). 낮은 세트(2026-12-07)는 M40-3에서 삭제.
+    /// 방 벽(`OfficeWall_`, M_Prop)은 SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 컷아웃한다 (M41-3). 낮은 세트(2026-12-07)는 M41-3에서 삭제.
     /// </summary>
     static class OfficeWalls
     {
@@ -57,7 +57,7 @@ namespace APC.EditorTools
                     for (var i = walls.childCount - 1; i >= 0; i--) Object.DestroyImmediate(walls.GetChild(i).gameObject);
                     groups.Clear();
                     BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, room.label);
-                    // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M40-3)
+                    // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M41-3)
                     Merge(walls, root.name, "OfficeWall_", material);
                     foreach (Transform child in walls)
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);

@@ -271,7 +271,7 @@ namespace APC.Site
 
         /// <summary>
         /// 사무실 방 벽 (M36-2 D2, OfficeWalls 메뉴) `OfficeWall_`. 여기선 열린 방과 그 벽 조각(뚫을 변 비트 · 모서리 곡선 충돌체)을 다시 모은다.
-        /// **바뀜** (2026-12-07, M40-3 사용자): 방 안 · 밖 모두 플레이어를 가리는 변만 컷아웃 — 낮은 벽 · 방별 비교 삭제.
+        /// **바뀜** (2026-12-07, M41-3 사용자): 방 안 · 밖 모두 플레이어를 가리는 변만 컷아웃 — 낮은 벽 · 방별 비교 삭제.
         /// </summary>
         void MarkOfficeWalls(SiteGrid grid)
         {
@@ -410,7 +410,7 @@ namespace APC.Site
         /// <summary>
         /// 사무실 방 변이 바깥 벽(열리지 않은 칸 쪽)에 닿으면 그 변 · 양 모서리를 끄고 바깥 벽만 남긴다. 옆 변은 꺼 둔 늘림 조각 `cap_{변}_{쪽}`을 켜
         /// 바깥 벽 안쪽 면까지 잇는다 (2026-12-02 사용자). 이름 규칙(side_X · corner_XY · cap_X_Y, 막기도 같은 이름 꼬리)은 OfficeWalls 메뉴가 만든다.
-        /// cut (M40-3, 비트 = OfficeSides 순서): 그 변 · cap · 닿은 모서리 조각을 `WallCutout.Force`로 플레이어 구멍을 뚫는다(나머지는 안 뚫음).
+        /// cut (M41-3, 비트 = OfficeSides 순서): 그 변 · cap · 닿은 모서리 조각을 `WallCutout.Force`로 플레이어 구멍을 뚫는다(나머지는 안 뚫음).
         /// </summary>
         void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls, int cut)
         {

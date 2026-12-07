@@ -9,7 +9,7 @@
 #define WALL_CUTOUT_MAX 8 // WallCutout.cs MaxTargets와 같아야 한다
 #define WALL_CUTOUT_WHOLE_BIT (1u << 7) // WallCutout.cs WholeLayerBit와 같아야 한다 — 기둥: 물체 피벗 하나로 앞뒤를 정함
 #define WALL_CUTOUT_KEEP_BIT (1u << 6)  // WallCutout.cs KeepLayerBit와 같아야 한다 — 이 물체는 뚫지 않음 (북쪽 벽, 2026-12-02)
-#define WALL_CUTOUT_FORCE_BIT (1u << 5) // WallCutout.cs ForceLayerBit와 같아야 한다 — 앞뒤 판정 없이 원기둥 안을 뚫음 (가린다고 정한 사무실 방 변, M40-3)
+#define WALL_CUTOUT_FORCE_BIT (1u << 5) // WallCutout.cs ForceLayerBit와 같아야 한다 — 앞뒤 판정 없이 원기둥 안을 뚫음 (가린다고 정한 사무실 방 변, M41-3)
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)

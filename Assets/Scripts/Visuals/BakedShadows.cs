@@ -19,7 +19,7 @@ namespace APC.Visuals
     /// **바뀜** (2026-12-02, 사용자): 벽(SiteWalls) 그림자는 마스크 R, 그 밖은 A로 나눠 찍어 덮개가 공장 안에는 벽 그림자를 안 깐다(바깥은 둠).
     /// 사무실 방 벽(모듈 `Walls`)도 R (2026-12-07, 사용자 — 빛은 건물 · 방 한가운데 천장, 벽 그림자는 안쪽으로 지지 않음).
     /// 파산(공장 불 꺼짐)이면 덮개 · 블롭 셰이더가 공장 안 그림자를 모두 안 깐다 — DayLighting 칸 마스크 · `_DayInteriorShade`를 읽음, 다시 굽지 않음.
-    /// **바뀜** (2026-12-07, M40-4 — 회전 뒤 툭 바뀌어 버벅이는 느낌): 마스크 2장을 번갈아 쓴다. 시점 회전이 시작되면 도착 빛 방향으로 다른 장에 굽고,
+    /// **바뀜** (2026-12-07, M41-4 — 회전 뒤 툭 바뀌어 버벅이는 느낌): 마스크 2장을 번갈아 쓴다. 시점 회전이 시작되면 도착 빛 방향으로 다른 장에 굽고,
     /// 덮개가 옛 마스크 → 새 마스크를 회전과 같은 곡선으로 섞는다(`_BakedShadowFade` = 옛 마스크 몫). 다 돈 뒤 바깥 벽이 다시 지어지면 한 번 더 굽고 짧게 섞는다.
     /// SiteGrid가 붙인다.
     /// </summary>
@@ -46,7 +46,7 @@ namespace APC.Visuals
         CommandBuffer commands;
         Material material;
         Material wallMaterial;
-        readonly RenderTexture[] masks = new RenderTexture[2]; // 번갈아 굽는다 — 섞는 동안 옛 장이 남게 (M40-4)
+        readonly RenderTexture[] masks = new RenderTexture[2]; // 번갈아 굽는다 — 섞는 동안 옛 장이 남게 (M41-4)
         readonly Matrix4x4[] matrices = new Matrix4x4[2];
         int current;
         Bounds lastGround;
@@ -69,7 +69,7 @@ namespace APC.Visuals
                 grid.OnMoved.Subscribe(_ => Schedule()).AddTo(this);
             }
             if (GameManager.Instance != null) GameManager.Instance.Level.Level.Subscribe(_ => Schedule()).AddTo(this);
-            Cameras.CameraRig.Turning.Subscribe(t => BakeNow(t.sun, t.seconds)).AddTo(this); // 시점 회전 시작: 도착 방향으로 미리 굽고 도는 동안 섞음 (M40-4)
+            Cameras.CameraRig.Turning.Subscribe(t => BakeNow(t.sun, t.seconds)).AddTo(this); // 시점 회전 시작: 도착 방향으로 미리 굽고 도는 동안 섞음 (M41-4)
             Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => { BakeNextFrame(); nextFade = WallFadeSeconds; }).AddTo(this); // 다 돈 뒤 바깥 벽이 바뀜 (M38-1) — 한 번 더 굽고 짧게 섞음
             Schedule();
         }

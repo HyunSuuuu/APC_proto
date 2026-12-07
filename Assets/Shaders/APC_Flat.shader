@@ -7,7 +7,7 @@
 //   _VERTEX_COLOR — 정점 색을 곱한다 (DecalBatch 알바 역할 원판, M_RoleRing — 원판마다 다른 색을 메시 하나로, D3).
 //   _WALL_GRADIENT — 부지 벽 안쪽 면 세로 그라데이션 (M_Wall). 합친 벽(SiteWalls.Merge, D1)은 조각 피벗 높이 · 원래 노멀 y를 uv1로 받는다.
 // 반투명은 _SrcBlend · _DstBlend · _ZWrite 값으로만 (변형 없음).
-// 인스턴싱 (M40-5, 2026-12-07): GPU Resident Drawer용 DOTS_INSTANCING_ON + 일반 인스턴싱. 컷아웃 · 벽 그라데이션이 UNITY_MATRIX_M을 읽어 픽셀에서도 인스턴스 ID를 세운다.
+// 인스턴싱 (M41-5, 2026-12-07): GPU Resident Drawer용 DOTS_INSTANCING_ON + 일반 인스턴싱. 컷아웃 · 벽 그라데이션이 UNITY_MATRIX_M을 읽어 픽셀에서도 인스턴스 ID를 세운다.
 Shader "APC/Flat"
 {
     Properties

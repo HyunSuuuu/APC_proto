@@ -182,7 +182,7 @@ namespace APC.Debugging
                 if (GUILayout.Button(selected ? $"[x{speed:0}]" : $"x{speed:0}", buttonStyle)) gm.SetGameSpeed(speed);
             }
             GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal(); // 목표 프레임 — 다음 실행에도 유지 (M40-1, GDD 14.5)
+            GUILayout.BeginHorizontal(); // 목표 프레임 — 다음 실행에도 유지 (M41-1, GDD 14.5)
             foreach (var fps in FrameLimit.Options)
                 if (GUILayout.Button(Application.targetFrameRate == fps ? $"[{fps}fps]" : $"{fps}fps", buttonStyle)) FrameLimit.Set(fps);
             GUILayout.EndHorizontal();
