@@ -14,7 +14,7 @@ namespace APC.UI
     /// 화면은 가로(`Body`) · 세로(`BodyPortrait`) 두 벌을 씬에 따로 만들고, 화면 방향 플래그(<see cref="ScreenLayout"/>)에 맞는 한 벌만 켠다.
     /// 열기 = HUD 설정 버튼 또는 뒤로가기(모바일 Back = Escape), 닫기 = X · 게임 재개 · 뒤로가기. 열려 있는 동안 GameManager.OpenPopup으로 시간 정지.
     /// [게임 종료] = 화면마다 있는 확인창(QuitConfirm)을 띄우고, [종료]면 앱 종료(저장은 GameSave.OnApplicationQuit) · [취소] · 뒤로가기면 확인창만 닫는다.
-    /// 두 화면의 프레임 · 그림자 · 계정 표시는 서로 맞춰 준다. 실제 기능(FPS 적용 · 그림자 · 계정 연동)은 아래 이벤트를 구독해서 처리한다.
+    /// 두 화면의 프레임 · 그림자 · 계정 표시는 서로 맞춰 준다. 프레임 · 그림자는 여기서 디버그 메뉴와 같은 기능에 연결(FrameLimit · BlobShadow), 계정 연동은 아래 이벤트를 구독해서 처리한다.
     /// 만드는 메뉴: APC/UI/Build Settings Popup (Editor/SettingsPopupBuilder).
     /// </summary>
     public sealed class SettingsPopup : MonoBehaviour
@@ -67,6 +67,9 @@ namespace APC.UI
             if (openButton != null) openButton.onClick.AddListener(Open);
             Wire(landscape, portrait);
             Wire(portrait, landscape);
+            // 디버그 메뉴와 같은 기능 (2026-12-07 사용자): 프레임 = FrameLimit(PlayerPrefs 저장), 그림자 = BlobShadow 숨김 반대
+            onFpsChanged.AddListener(APC.Debugging.FrameLimit.Set);
+            onShadowChanged.AddListener(on => APC.Visuals.BlobShadow.SetHidden(!on));
 
             // 열린 채 화면을 돌리면 맞는 한 벌로 바꾼다
             ScreenLayout.IsPortrait.Subscribe(_ => { if (IsOpen) ShowView(); }).AddTo(this);
@@ -137,6 +140,9 @@ namespace APC.UI
             if (IsOpen) return;
             IsOpen = true;
             if (GameManager.Instance != null) GameManager.Instance.OpenPopup(); // timeScale 0
+            // 디버그 메뉴에서 바꿨을 수도 있어 열 때마다 지금 값을 보여 준다
+            SetFps(Application.targetFrameRate);
+            SetShadow(!APC.Visuals.BlobShadow.Hidden);
             ShowView();
             onOpenChanged.Invoke(true);
         }
