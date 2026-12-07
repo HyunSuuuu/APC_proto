@@ -22,7 +22,7 @@ namespace APC.Site
         [SerializeField, Tooltip("뒤 꼭짓점 기둥 (pillar_L)")] GameObject highPillar;
         [SerializeField, Tooltip("조각 재질 (M_Prop). 비우면 fbx 재질")] Material material;
         [SerializeField, Tooltip("벽 조각(wall_s · wall_l)만 쓰는 재질 (M_Wall, APC/Flat + _WALL_CUTOUT · _WALL_GRADIENT). 비우면 material")] Material wallMaterial;
-        [SerializeField, Tooltip("벽 안쪽 면 아래 색")] Color gradientBottom = new(234 / 255f, 198 / 255f, 154 / 255f);
+        [SerializeField, Tooltip("벽 안쪽 면 아래 색 (2026-12-07 사용자: 옛 그라데이션 벽 가운데 높이 색 — 옛 아래 234 · 198 · 154)")] Color gradientBottom = new(238 / 255f, 219 / 255f, 183 / 255f);
         [SerializeField, Tooltip("벽 안쪽 면 위 색 (위쪽 갈색 띠는 항상 원래 색)")] Color gradientTop = new(242 / 255f, 235 / 255f, 204 / 255f);
         [SerializeField, Min(0f), Tooltip("이 높이(m, 조각 바닥부터) 아래는 전부 아래 색")] float gradientStart = 0f;
         [SerializeField, Min(0f), Tooltip("이 높이(m) 위는 전부 위 색, Start ~ End 사이는 높이에 비례해 섞음 (벽 면은 3.6955m까지)")] float gradientEnd = 3.4f;
@@ -186,7 +186,11 @@ namespace APC.Site
             {
                 var keep = IsTruckSide(target.GetComponentInParent<SiteModule>(), north);
                 foreach (var r in target.Renderers)
-                    if (r != null) r.renderingLayerMask = keep ? r.renderingLayerMask | Visuals.WallCutout.KeepLayerBit : r.renderingLayerMask & ~Visuals.WallCutout.KeepLayerBit;
+                {
+                    if (r == null) continue;
+                    r.renderingLayerMask = keep ? r.renderingLayerMask | Visuals.WallCutout.KeepLayerBit : r.renderingLayerMask & ~Visuals.WallCutout.KeepLayerBit;
+                    if (!keep) Visuals.WallCutout.Adopt(r); // 처음 스캔 때 제외였으면 컷아웃 재질이 아직 없다 — 회전으로 풀릴 때 바꿔 줌 (2026-12-07 사용자)
+                }
             }
             MarkOfficeWalls(grid);
 

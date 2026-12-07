@@ -89,11 +89,13 @@ namespace APC.Visuals
         /// <summary>
         /// 구조물을 만드는 쪽(SiteWalls)이 만든 즉시 컷아웃 재질로 바꾼다 — 해금 프레임 스캔이 벽 조각 수백 개를 다시 찾지 않게 (2026-11-30).
         /// 컷아웃이 아직 없으면 아무것도 안 함 (켜질 때 스캔이 찾는다).
+        /// 이미 본 렌더러도 바꾼다 — 처음엔 컷아웃 제외(Keep)라 스캔이 건너뛴 주차장이 시점 회전으로 풀렸을 때 (2026-12-07 사용자, 하차장 회전 뒤 안 뚫림).
         /// </summary>
         public static void Adopt(Renderer r)
         {
             var active = Active;
-            if (active == null || active.cutoutMaterial == null || r == null || !active.checkedRenderers.Add(r)) return;
+            if (active == null || active.cutoutMaterial == null || r == null) return;
+            active.checkedRenderers.Add(r);
             if (!active.originals.ContainsKey(r)) active.Swap(r);
         }
 
