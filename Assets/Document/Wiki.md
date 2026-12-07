@@ -617,7 +617,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
 
-- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
+- **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **M40-7**: 합류 · 분리 지점은 `junctions`(위치 · 값)에 따로, 벨트 끝이 지점이면 `startNode` · `endNode` = 지점 번호 + 1(0 = 보관소 찾기, 옛 세이브도 0). 불러올 때 지점부터 `BeltJunction.Create` → 벨트 → `ConveyorBelt.CollectRemoval(빈 목록)` + `Remove(1f)`로 끊긴 구간 · 줄 모자란 지점 정리(전액, 경고 로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
 
 - **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 다르면 불러오지 않음.
 - **측정용 저장 막기** (2026-12-05): static `DebugBlockSave`를 켜면 이번 실행은 저장하지 않는다(사용자 세이브로 잴 때 — `OptimizationProbe.PrepareStandard`가 켬). 도메인 리로드 때 false.
@@ -1124,6 +1124,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **2026-12-02 (플레이 버그 2차)**: `FindForShelves` — 최근 것부터 찾되 **착지한 상자**(`Time.time >= LandedAt`)를 먼저, 날아오는 상자는 쌓인 상자가 없을 때만. `TakeForShelves`가 `Cargo.TakenFrom = this`, `CanTakeBack(상자)` = 자리 있음 + 여기서 집었음 + 출처가 집을 때 그대로 (플레이어 되돌려놓기, `StorageZone.CanReceive`).
 
+- **2026-12-04 (M40-4)**: `BeltRoom` = 용량 − 위 − 이 더미로 바로 들어오는 벨트 위 상자. 벨트 End `Wants` = `CanAccept && BeltRoom > 0`, 분리 지점(`BeltJunction.RoomVia`)이 줄 고를 때도 같은 값.
+
 - **스캔 구역 여러 개** (2026-12-02): 스캔한 상자를 보낼 분류대 = `SortedNear`(인스턴스) — 작업대와 같은 `SiteModule`의 그 색 분류대(자리 있는 것 먼저), 같은 모듈에 그 색이 없을 때만 모든 모듈(`Serves` · `HasOwnSorted`). `ScanRoom(item, station)` · `AnyScanRoom(station)` · `SortedFree(item, station)`도 같은 기준(`CanScan` · `RevealUnsorted`가 this를 넘김, 벨트 `RevealOne`은 null = 전체). 옛 정적 `SortedFor`는 등록 순서로 첫 분류대를 골라 두 번째 스캔 구역 상자가 첫 번째 구역 분류대로 갔다. 선반 빈자리 한도는 그대로 창고 전체.
 
 - **M25-1 (2026-11-29)**: `RevealUnsorted(정확도)` · `RevealOne(상자, 정확도)` — 진짜 색을 뽑은 뒤 `MisscanColor`가 (100 − 정확도)% 확률로 빈자리 있는 다른 색으로 바꾸고 `RevealAs`가 `Cargo.Reveal(보이는 색, …, 진짜 색)`. 빈자리 계산은 보이는 색 기준(실제로 그 분류대 · 선반에 감).
@@ -1177,9 +1179,25 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - `ConveyorBelt`: `ScanZone`(벨트당 1개), 미분류 상자는 `ScanZone.Distance`에서 멈춤(뒤 상자 줄지어), `CargoAtScan`(지점에 멈춘 미분류) · `UnsortedBeforeScan`(오는 중 + 기다림) · `Length` · `PoseAt` · `DistanceAlong`. 스캔 구역 값은 저장 때 `Cost`에 더해 철거 · 재배치 환불에 같이 들어감.
 
+  - **M40-1 (2026-12-04) 벨트 망**: `ConveyorBelt` 1개 = **구간**. 양 끝이 `BeltJunction`일 수 있음(`CanConnect` = 하차 팔레트 · 지점 → 스캔 작업대(1줄) · 지점). `Create`가 지점에 `Attach`, `Dismantle`이 `Detach`. 지점용 `ReadyToFeed`(첫 칸 빔, internal) · `Arrived`(End에 닿은 맨 앞 상자) · `PushFromStart`(지점이 넘긴 상자를 거리 0에 바로 놓음 — 점프 없음).
+
+  - **M40-2 (2026-12-04) 설치 화면 합류 · 분리**: `ConveyorBelt.SplitAt(along, junction)` = 깔린 구간을 그 자리에서 Start → 지점 · 지점 → End 둘로 새로 만들고 위 상자(거리대로) · 게이트(다시 만듦) · `Cost`(길이 비율)를 나눈 뒤 옛 구간을 없앰. `BeltPlacer`: 벨트 모드에서 하차 팔레트 대신 깔린 벨트를 누르면 **분리 시작**(`startTap`), 하차 팔레트에서 그린 줄을 깔린 벨트 위로 가져가면 **합류 끝**(`endTap`). `TryTap` = 이미 있는 지점(섞임 · 3줄 검사) 또는 구간 위 1m 칸 가운데(꺾인 점 포함, 끝 · 게이트에서 1m — 꺾인 점은 2026-12-04 허용, `SplitAt`이 그 점을 자른 점으로), 못 붙으면 이유를 `Reason`으로 안내(바뀔 때만 고침). `NearTap` = 붙는 점에서 벨트 폭 안 표본은 `SegmentFree` 교차 검사 예외 — 나란히 가면 폭 밖에서 막혀 직각만 됨. 합류 끝은 `TryConnectTap`(두 꺾는 방법 중 막히지 않는 것). [저장] = `Cost`(길이 + 새 지점 × `beltJunctionCost`) 지불 → `MakeJunction`(새 지점이면 `BeltJunction.Create` + `SplitAt`) → 새 구간. 벨트 철거는 새 **[철거] 모드**(`removeModeButton`, 씬 `UI/RemoveMode`)로 옮김.
+
+  - **M40-6 (2026-12-04) 철거 묶음**: `ConveyorBelt.CollectRemoval(seeds, belts, junctions)` = seeds + 끊기는 구간(Start가 지점인데 남는 들어오는 줄 없음 · End가 지점인데 남는 나가는 줄 없음, 고정점까지 반복) + 값 돌려줄 지점(남는 줄 0 · 또는 1 · 1). `Remove(belts, junctions, rate)` = 철거 + 환불 합 반환(설치 화면 `beltRefundRate`, `ModulePanel.Apply` 재배치 1). `JoinAt(junction)` = 두 토막을 한 벨트로(곧으면 지점 점 뺌). `SplitAt` · `JoinAt` 공통 `MoveContents`(상자 · 게이트를 거리 + shift로) · `Retire`(옮긴 뒤 이 벨트만 없앰). `BeltPlacer` 철거 확인 = 묶음 전체 빨강 · "끊기는 벨트 n개도 함께" · 환불 합, `ModulePanel.WarnBelts` 수도 묶음.
+
   - `BeltPlacer`: 오른쪽 모드 버튼 `BeltMode` · `ScanMode`(지금 모드는 꺼진 모양), [저장]해도 화면 유지(벨트 모드 = 벨트 생성 후 `CollectArea` 다시), [나가기](옛 `Cancel`) = `RevertScans` 후 끝. 스캔 모드 `ScanClick` = 구역 누르기 → 선택(노란 아웃라인), 선택된 것 다시 → `Flip`(반대편), 누른 채 끌기 → `MoveScan`(벨트 따라 0.5m, 양 끝 1m 피함), 빈 벨트 → 새 구역(`WorkFree`: 작업 존 1.6m가 열린 칸 · 시설 · 벨트 · 존과 안 겹치는 쪽, 누른 쪽 먼저). 저장 안 한 것 = `createdScans`(새 구역) · `savedScans`(옮기기 전 자리). 선택 중 `ScanRemove` → 철거 확인 창 재사용 → 저장된 것만 `beltRefundRate` 환불. 스캔 모드 그리기는 벨트 윗면 위(`ScanDrawHeight`), 포인터 자리 미리보기 `AddScanGhost`(진한 초록 + 흰 테두리 / 빨강). 벨트 폭 = `LogisticsConfig.beltWidth`(1.0m, `ConveyorBelt.Width`).
 
 
+
+#### BeltJunction
+
+[Logistics/BeltJunction.cs](../Scripts/Logistics/BeltJunction.cs)
+
+- **역할**: 컨베이어 합류 · 분리 지점 (M40, GDD 7.10a). 벨트 구간의 End이자 Start(`IBeltEnd` · `IBeltStart`). 들어온 상자를 멈추지 않고 나가는 구간 첫 칸에 바로 넘긴다(`ConveyorBelt.PushFromStart`).
+- **동작**: `Create(point)` = 지점 오브젝트 + 임시 사각판(벨트 폭 · 벨트 재질, T · + 모델 오면 교체). `Inputs` · `Outputs`(최대 `MaxLines` 3), `IsMerge`(들어옴 2↑) · `IsSplit`(나감 2↑). `CanTakeFromBelt` = 넘길 줄(`PickOutput`)이 있고 합류 차례(`IsTurnOf` — 지점에 닿아 기다리는 줄 중 `lastServed`가 가장 오래된 줄의 맨 앞). `PickOutput` = 합류(나감 1)면 첫 칸이 빈 그 줄, 분리면 끝이 `Wants`하는 줄 중 빈자리(`RoomVia`) 가장 많은 줄(같으면 `nextOutput`부터 = 번갈아), 그 줄 첫 칸이 차 있으면 기다림(M40-4). `RoomVia` = 끝이 작업대면 `SharedStorage.BeltRoom`, 지점이면 `RoomExcept`(그 지점 나가는 줄 빈자리 합 − 다른 들어오는 줄 위 상자) − 구간 위 상자. `Wants` = 지점 뒤 빈자리 합 − 들어오는 줄 위 상자 모두(`RoomExcept(null)`) > 0 이고 나가는 줄 끝 중 하나라도 원함 — 하차 팔레트가 지점 쪽 벨트에 넘치게 올리지 않음(M40-5). `TakeForBelt` = null(지점은 직접 넘김), `ReturnFromBelt` = 들어오는 줄의 Start로 거슬러 되돌림(없으면 없앰).
+- **연결**: 설치 화면(`BeltPlacer.MakeJunction`)이 [저장] 때 만든다 (M40-2).
+- **철거 (M40-6)**: `ConveyorBelt.CollectRemoval` · `Remove`가 줄 0개 지점은 없애고 들어옴 1 · 나감 1 지점은 `ConveyorBelt.JoinAt`으로 한 벨트로. `ReturnFromBelt` = `Cargo.Home`(처음 하차 팔레트) 먼저, 없으면 들어오는 줄 Start, 그것도 없으면 없앰.
+- **세이브 (M40-7)**: `GameSave`가 지점 위치 · 값을 저장하고 벨트는 지점 번호로 가리킴. 합류/분리 종류는 줄 수로 정해져 따로 안 씀. 지점이 여러 번 겹친 망의 빈자리는 어림(`RoomExcept` — 뒤 합류 지점의 다른 줄 상자를 다 뺌).
 
 #### BeltGate
 [Logistics/BeltGate.cs](../Scripts/Logistics/BeltGate.cs)
@@ -1233,6 +1251,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/ShelfModel.cs](../Scripts/Logistics/ShelfModel.cs)
 
 - **역할**: 보관 구역 선반 모델 하나 (M20-2). 모양 · 상자 칸 배치 · 장애물만 갖는다 (보관함 · 존 · 수량 없음). 정리 (2026-12-01): `ShelfModel_*` 변형에서 꺼진 옛 `Shelf` 메시 2개 · 빈 `Boxes`(boxRoot 없음 = 모델 원점) 제거, 선반 오브젝트 `Shelf_*` 작업 지점은 존 안 앞 2개(±0.7, 선반 쪽 봄)로 — 옛 4개는 3번이 존 밖 · 4번이 랙 안이었음.
+- **보라 선반** (M39-2, 2026-12-04): `Shelf_Purple`의 `ShelfModel_Purple/Model` 아래 `Purple_Shelf` 2개는 끄고(프리팹 오버라이드) `Purple_Pallet.fbx`(M_PropUnlit) 하나를 가운데에, 칸 = `boxesPerSide` 1 · `boxRows` 1 · `firstLevelHeight` 0.16(팔레트 윗면) · `levelHeight` 0.7(보라 큰 상자 0.86 × `boxScale` 0.8) → 한 줄로 위로 쌓임.
 
 - **동작**: `SlotInParent(i)` = i번째 칸을 부모(Shelf) 로컬로. 한 단 = 가로 `boxesPerSide` × 세로 `boxRows`(0이면 정사각형), 다 차면 위 단. `IconRenderer`(구역이 색칠). `Shelf.prefab` = 모델 `Shelf` 1.2배 2개 등 맞대기(2.15 × 1.6m, 3 × 2칸, 첫 단 0.29 · 단 높이 0.59, M14-3), `PalletRack.prefab` = 1 × 1, 단 높이 1.45.
 
@@ -2227,6 +2246,18 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### 설정 창 — SettingsPopup · PressButton · FpsNotchSelector · MorphToggle · MorphIcon · SettingsAccountView · UIRaycastArea (2026-12-07)
+
+[UI/Settings/](../Scripts/UI/Settings/)
+
+- **역할**: 설정 창 (시안 `설정샘플UI.html`). 열기 · 닫기 · 시간 정지 · 가로/세로 전환 · 두 화면 값 맞추기까지. 실제 기능(FPS 적용 · 그림자 · 계정 연동 · 게임 종료)은 `SettingsPopup` 이벤트로 넘김 — 기능 담당 팀원 몫.
+- **하이어라키**: ContractPopup과 같은 구조. `HUD Canvas/SettingsPopup`(루트, 씬엔 꺼진 채 저장 → `UiBootstrap`이 켬, 실행 중 항상 켜 둠) → `Body`(가로) · `BodyPortrait`(세로) — 둘 다 꺼진 채 시작, 각자 `Dim`(뒤 터치 막음) · `Popup` → `DropShadow` · `Frame` · `HazardMask/Hazard`(`HUD_HazardStripe` Tiled, 둥근 `Mask`) · `Body` → `Header`(닫기 `CloseButton`) · `Fps` · `Shadow` · `Account` · `Actions`(`ResumeButton` · `QuitButton`). 가로 = 2열(프레임 | 그림자) + 계정 한 줄, 세로 = 1열. 설정 버튼 `HUD Canvas/SettingsButton`(톱니, 프레스) — 가로 = 시계 패널 왼쪽, 세로 = 시계 패널 아래(`OrientationRect`, 돈 패널과 겹쳐서).
+- **동작**: `SettingsPopup` — 설정 버튼 · 뒤로가기(Input System `Keyboard.escapeKey` = Android Back · PC Esc)로 열고, X · 게임 재개 · 뒤로가기로 닫는다. 열 때 `GameManager.OpenPopup`(timeScale 0) · 닫을 때 `ClosePopup`. `ScreenLayout.IsPortrait`에 맞는 한 벌만 켜고, 열린 채 회전하면 바꿔 켬. 다른 팝업이 열려 있으면(State = Popup) 뒤로가기로 열지 않음. 한 화면에서 바꾼 프레임 · 그림자는 다른 화면에 이벤트 없이 맞춤. [게임 종료] → 화면마다 있는 `QuitConfirm`(설정 창과 같은 사선 틀 · 헤더 "게임 종료" · 안내 글 · [취소] 서브 · [종료] 빨강 프레스, 한 번 더 Dim, 꺼 둠)을 두 화면 같이 켜고 `Dialog`가 0.85 → 1 OutBack으로 튐. [취소] · 뒤로가기 = 확인창만 닫음, 설정 창을 닫으면 확인창도 닫힘. [종료] = `onQuitConfirmed` → `Application.Quit()`(에디터는 Play 멈춤, 저장은 `GameSave.OnApplicationQuit`). `PressButton` — 누르면 `Face`가 그림자 쪽으로 내려가고(OutQuad) 떼면 OutBack으로 튀며 올라옴, 터치 영역은 루트 `UIRaycastArea`라 고정. `FpsNotchSelector` — 30 · 60 · 120 칸, 노치가 OutBack(1.6)으로 미끄러지고 고른 글자 밝게 · 위로. `MorphToggle` — 썸 이동 + 아이콘 회전(오른쪽 = 시계 −360°, 왼쪽 = 반시계) + `MorphIcon` X ↔ 체크 모프, OutBack(1.2) 약 5% 지나쳤다 돌아옴(위치 · 회전만, 모양 · 색은 0~1로 자름). `SettingsAccountView.SetLinked` — 상태 글 · 배지 · 버튼 색만 바꿈(Google만).
+- **연결**: 기능 쪽은 `SettingsPopup.Instance`의 두 화면 공통 이벤트 `onFpsChanged`(int FPS) · `onShadowChanged`(bool) · `onGoogleClicked` · `onQuitConfirmed`(종료 직전) · `onOpenChanged`(bool)를 구독. 저장값 표시는 `SetFps` · `SetShadow` · `SetLinked`(두 화면 다, 이벤트 없음). `Open()` · `Close()` · `IsOpen`. 만드는 메뉴 = `SettingsPopupBuilder`(4.11).
+- **주의**: 트윈은 전부 `SetUpdate(true)`(시간 정지 중에도 움직임). `TutorialCanvas`(정렬 49)가 HUD Canvas보다 위라 튜토리얼 배너가 설정 창 위에 그려질 수 있다. 에디터에선 Game 뷰에 포커스가 없으면 Esc가 안 들어온다(Input System 설정).
+
+
+
 #### LevelUpKeyGraphic · LevelUpShackleGraphic · LevelUpBurst
 
 [UI/LevelUpKeyGraphic.cs](../Scripts/UI/LevelUpKeyGraphic.cs) · [UI/LevelUpShackleGraphic.cs](../Scripts/UI/LevelUpShackleGraphic.cs) · [UI/LevelUpBurst.cs](../Scripts/UI/LevelUpBurst.cs)
@@ -2978,6 +3009,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 `Assets/Scripts/Editor/`는 빌드에 포함되지 않는다. 씬 · 프리팹 · 데이터를 **코드로 만들어** 같은 결과를 언제든 다시 얻을 수 있게 한다.
 
 
+
+#### SettingsPopupBuilder (2026-12-07)
+
+[Editor/SettingsPopupBuilder.cs](../Scripts/Editor/SettingsPopupBuilder.cs)
+
+- **역할**: 메뉴 `APC/UI/Build Settings Popup` — 열린 씬 `HUD Canvas`에 설정 창(4.9 설정 창)을 가로 `Body` · 세로 `BodyPortrait` 두 벌 하이어라키로, 설정 버튼 `SettingsButton`(시계 패널 옆, 세로 값 `OrientationRect`)을 만들고 씬 저장. 틀(`BuildFrame`) · 헤더(`BuildHeader`)는 설정 창과 게임 종료 확인창(`BuildQuitConfirm`)이 같이 쓴다. 치수 = 시안 px × 배율(가로 2.3 · 세로 2.8), 폰트 TmoneyRoundWind ExtraBold.
+- **주의**: 이미 있으면 멈춘다. `APC/UI/Rebuild Settings Popup`은 지우고 다시 만든다 — **손으로 고친 값이 사라짐**.
 
 #### FlatMaterialImport (2026-12-05)
 
