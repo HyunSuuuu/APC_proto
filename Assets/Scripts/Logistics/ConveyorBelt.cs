@@ -600,6 +600,14 @@ namespace APC.Logistics
         /// </summary>
         void BuildPieces(Data.LogisticsConfig config)
         {
+            var points = new List<Vector3> { this.points[0] }; // 모양만: 겹친 점 · 안 꺾이는 점(꺾임 지정 뒤 일직선)은 빼서 직선 조각으로 (2026-12-07 버그)
+            for (var i = 1; i < this.points.Count; i++)
+            {
+                var p = this.points[i];
+                if ((p - points[^1]).sqrMagnitude < 0.0001f) continue;
+                if (points.Count >= 2 && Vector3.Cross(points[^1] - points[^2], p - points[^1]).sqrMagnitude < 0.0001f) points[^1] = p;
+                else points.Add(p);
+            }
             var last = points.Count - 1;
             for (var i = 1; i < points.Count; i++)
             {

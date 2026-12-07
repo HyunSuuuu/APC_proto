@@ -1190,7 +1190,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M40-9 (2026-12-07) 끝 칸 직선**: `BeltPlacer.BentEndReason` — 하차 팔레트 · 스캔 작업대 쪽 끝에서 첫 꺾임까지 곧은 길이(`StraightRun`, 길이 0 구간 건너뜀)가 `EndStraight`(1m `임시`) + 반 폭 미만이면 막음. 자유 그리기는 `pathValid` 끔 + 이유 글귀, `TryConnect` · `TryConnectTap`은 두 꺾는 방법 중 통과하는 쪽을 고르고 둘 다 아니면 `out bent` 이유. 지점(합류 · 분리) 쪽 끝은 예외. `TrimStart(line)`은 목록을 받게 바뀜.
   - **주의**: 길이는 벨트 시작점(`TrimStart` 뒤, 존 변이 아니라 1m 칸 가운데 기준이라 존 안쪽 0.5m일 수 있음)에서 잼. 깔린 · 세이브된 벨트는 검사 안 함.
 
-- **M36-2 C (2026-12-07) 벨트 모델**: `ConveyorBelt.BuildPieces` — `LogisticsConfig.BeltPiece`(모델 + yaw 보정) 조각을 깐다. 꺾인 점 = 커브(`Cross(들어옴, 나감).y > 0` 우회전), 직선 = 1m 조각, 구간 남는 길이는 그 구간 조각들 z 배율로 고르게. 첫 칸 = 시작 끝(하차 팔레트 쪽, Start가 지점이면 아님) · 마지막 칸 = 도착 끝, 꺾인 점 · 지점 쪽은 반 칸 비움. `beltLine` 모델이 비면 옛 회색 판(`BeltPiece` 큐브).
+- **M36-2 C (2026-12-07) 벨트 모델**: `ConveyorBelt.BuildPieces` — `LogisticsConfig.BeltPiece`(모델 + yaw 보정) 조각을 깐다. 꺾인 점 = 커브(`Cross(들어옴, 나감).y > 0` 우회전), 직선 = 1m 조각, 구간 남는 길이는 그 구간 조각들 z 배율로 고르게. 첫 칸 = 시작 끝(하차 팔레트 쪽, Start가 지점이면 아님) · 마지막 칸 = 도착 끝, 꺾인 점 · 지점 쪽은 반 칸 비움. `beltLine` 모델이 비면 옛 회색 판(`BeltPiece` 큐브). 겹친 점 · 안 꺾이는 점(꺾임 지정 뒤 일직선)은 모양에서만 빼고 직선 조각으로 깖 — `points`는 그대로. 그리기는 `BeltPlacer.OverlapsSelf`가 온 쪽으로 되돌아가기를 막아 꺾임 칸에서 세 방향만.
   - **주의**: 모델 앞(들어오는 쪽)이 +Z가 아니면 `yaw`로 맞춤 — 지금 커브 우회전 `Curve_2` −90 · 좌회전 `Curve_1` +90(화살표 기준). 조각 하나 = 오브젝트 하나(긴 벨트면 수십 개).
 
 

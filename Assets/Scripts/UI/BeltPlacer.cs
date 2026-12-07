@@ -796,6 +796,13 @@ namespace APC.UI
         /// </summary>
         bool OverlapsSelf(Vector3 a, Vector3 b, List<Vector3> drawn)
         {
+            for (var i = drawn.Count - 1; i > 0; i--) // 꺾임 칸에서는 온 쪽 빼고 세 방향만 — 1칸 되돌아가기는 아래 표본 검사에 안 걸림 (2026-12-07 버그)
+            {
+                var back = drawn[i] - drawn[i - 1];
+                if (back.sqrMagnitude < 0.0001f) continue;
+                if (Vector3.Dot(back, b - a) < -0.0001f) return true;
+                break;
+            }
             var width = ConveyorBelt.Width;
             var length = Vector3.Distance(a, b);
             var first = width + 0.05f; // 직각으로 꺾은 직후 표본은 앞 구간과 거리 = 정확히 폭 → 부동소수 오차로 겹침 판정 안 나게
