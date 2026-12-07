@@ -1407,7 +1407,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작** (M13-2, GDD 7.2): `Room` = 이 칸 공간 용량 − 공간 수 − 이 칸 트럭에서 꺼내 든 수(플레이어 · 알바, `Cargo.Home`) − 트럭 예약. 0이면 플레이어도 알바도 못 꺼낸다 → 공간이 넘치지 않는다. 플레이어가 막히면 트럭 위에 '공간 가득' (`CargoZone.Notice`, 1.5초마다 최대 1번). 꺼낸 화물에 `Home = bay.Storage`를 넣는다.
 
-- **금** (M13-16, GDD 6.4, 2026-11-18 바뀜: 하차 칸 공간 → 이 존): 황금 트럭이면 `Update`에서 0.08초마다 금을 이 존 바닥 `CargoPile`(`GoldenTruckConfig.PileLayout`)에 쏟는다 — 공간 칸 안 차지, 꺼내 들 수 없음. **쏟는 중 · 마지막 덩이 착지 전(`absorbReadyTime`)엔 흡수 안 함** (2026-11-19). 그 뒤 `Interactor.All` 중 반경(`cashPickupRadius` + `AbsorbRadiusBonus`) 안의 누구든 하나씩 흡수(`AbsorbGold`) → 날아가 `CashFlyEffect` → `Wallet.AddToPiggy(다발 × ValueMultiplier)`. 쏟기 · 흡수 값은 `GoldenTruckConfig`.
+- **금** (M13-16, GDD 6.4, 2026-11-18 바뀜: 하차 칸 공간 → 이 존): 황금 트럭이면 `Update`에서 0.08초마다 금을 이 존 바닥 `CargoPile`(`GoldenTruckConfig.PileLayout`)에 쏟는다 — 공간 칸 안 차지, 꺼내 들 수 없음. **쏟는 중 · 마지막 덩이 착지 전(`absorbReadyTime`)엔 흡수 안 함** (2026-11-19). 그 뒤 `Interactor.All` 중 반경(`cashPickupRadius` + `AbsorbRadiusBonus`) 안의 누구든 하나씩 흡수(`AbsorbGold`) → 닿으면 `Wallet.AddToPiggy(다발 × ValueMultiplier)` + 머리 위 `+금액`(`CashFlyEffect.PopAmount`, M41-9). 쏟기 · 흡수 값은 `GoldenTruckConfig`.
 
 
 
@@ -1487,7 +1487,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **글로우**: 삭제 (2026-12-01, 사용자) — `TileGlow` · 셰이더 `APC_ZoneGlow` · 재질 `M_CashGlow`도 지움. 줍는 구역(모듈 칸 전체)은 그대로.
 
-- **동작**: 남은 금액(`StoredCash`)만 들고 다발은 보이는 수만큼만 만든다. `AddCash(amount)` — 다발이 위에서 떨어지며 쌓임. 수거 중엔 맨 위부터 하나씩 대상을 따라 날아가고, 다발마다 `남은 금액 ÷ 남은 다발 수`(마지막은 나머지 전부)를 싣는다. 플레이어에게 닿으면 `CashFlyEffect.Fly`로 달러 아이콘이 HUD 저금통으로 날아가고, **아이콘이 도착할 때** `Wallet.AddToPiggy` (효과가 없으면 바로). 줍지 않은 돈은 사라지지 않는다.
+- **동작**: 남은 금액(`StoredCash`)만 들고 다발은 보이는 수만큼만 만든다. `AddCash(amount)` — 다발이 위에서 떨어지며 쌓임. 수거 중엔 맨 위부터 하나씩 대상을 따라 날아가고, 다발마다 `남은 금액 ÷ 남은 다발 수`(마지막은 나머지 전부)를 싣는다. 플레이어에게 닿으면 바로 `Wallet.AddToPiggy` + `CashFlyEffect.PopAmount`로 머리 위 `+금액` (M41-9, 옛: 달러가 HUD로 날아간 뒤 더함). 줍지 않은 돈은 사라지지 않는다.
 
 - **주의**: `InteractionZone`이 아니다 (멈춤 규칙의 예외, GDD 7.6). 뭉치 오브젝트는 존 안에서 재사용한다. 수치는 `EconomyConfig`.
 
@@ -1791,6 +1791,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+
 ### 4.7c Offline — 오프라인 수익 (2026-11-23)
 
 
@@ -1897,13 +1898,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: Build Site `AddWalls`가 `SiteGrid` 오브젝트에 붙이고 Prop fbx · `M_Prop` · `M_Wall`을 연결한다.
 
-- **안쪽 면 그라데이션** (2026-11-23): 벽 조각만 `wallMaterial`(`M_Wall` = `APC/Flat` + `_WALL_GRADIENT` · `_WALL_CUTOUT`, 2026-12-05 전엔 `APC/WallCutout`), 기둥 · 창문은 `material`. `Start` · `OnValidate`(인스펙터 수정 즉시, Play 중 포함)에서 `gradientBottom`(234, 198, 154) · `gradientTop`(242, 235, 204) · `gradientStart`(0m) · `gradientEnd`(6.8m, 2026-11-26 벽 2배)를 전역 `_WallGradientBottom` · `_WallGradientTop` · `_WallGradientStart` · `_WallGradientEnd`로 넘김 → 셰이더가 메시 로컬 +y 면(부지 안쪽)의 albedo를 Start 아래는 아래 색, End 위는 위 색, 사이는 높이에 비례해 섞음 (2026-11-24). 바깥 면 · 위 갈색 띠는 원래 색 — 띠는 높이 대신 **UV u < 0.2(`WALL_FACE_UV_MAX`) = 안쪽 면**으로 가린다 (M22, 2026-11-26: 새 `wall_outside_L/S`는 띠 높이가 3.696 · 1.552m로 달라 옛 `WALL_BAND_BOTTOM` 3.6955m 하나로 못 맞춤).
+- **안쪽 면 그라데이션** (2026-11-23): 벽 조각만 `wallMaterial`(`M_Wall` = `APC/Flat` + `_WALL_GRADIENT` · `_WALL_CUTOUT`, 2026-12-05 전엔 `APC/WallCutout`), 기둥 · 창문은 `material`. `Start` · `OnValidate`(인스펙터 수정 즉시, Play 중 포함)에서 `gradientBottom`(**238, 219, 183** — 2026-12-07 사용자: 옛 그라데이션의 벽 가운데 높이 색, 옛 234, 198, 154) · `gradientTop`(242, 235, 204) · `gradientStart`(0m) · `gradientEnd`(6.8m, 2026-11-26 벽 2배)를 전역 `_WallGradientBottom` · `_WallGradientTop` · `_WallGradientStart` · `_WallGradientEnd`로 넘김 → 셰이더가 메시 로컬 +y 면(부지 안쪽)의 albedo를 Start 아래는 아래 색, End 위는 위 색, 사이는 높이에 비례해 섞음 (2026-11-24). 바깥 면 · 위 갈색 띠는 원래 색 — 띠는 높이 대신 **UV u < 0.2(`WALL_FACE_UV_MAX`) = 안쪽 면**으로 가린다 (M22, 2026-11-26: 새 `wall_outside_L/S`는 띠 높이가 3.696 · 1.552m로 달라 옛 `WALL_BAND_BOTTOM` 3.6955m 하나로 못 맞춤).
 
 - **M22 모델 교체** (2026-11-26): `lowWall` = `wall_outside_S`(1.8m → 배율 2로 3.6m), `highWall` = `wall_outside_L`(8m), 기둥 `pillar_S/L`, 창문 `window_outside`(4m 폭) — fbx 가져오기 배율 2(상 · 하차 모듈 `truck_parking1`과 맞춤). `pieceLength` 1 → **2**(칸 10m = 5조각), `windowStarts` {2,6} → **{0,3}**(창문 2개 = 조각 0~1 · 3~4) `임시`.
 
 - **주의**: 색은 `.linear`로 바꿔 넘긴다 — `Shader.SetGlobalColor`는 `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해서, 그냥 넘기면 밝고 흐리게 나온다 (2026-11-24 측정으로 확인). 화면 색은 조명을 받아 바뀐다: 해가 비치는 북쪽 벽은 넣은 색과 거의 같고(파랑만 약 8 낮음), 동쪽 벽처럼 해 반대쪽은 어둡다.
 
-- **사무실 방 낮은 벽** (2026-12-07 사용자): `MarkOfficeWalls`는 Build마다 열린 사무실 방(모듈 · `Walls` · 칸)을 모으고, `UpdateOfficeWalls`가 `LateUpdate` 맨 앞에서 플레이어 칸이 바뀔 때만(Build 뒤엔 강제) 방마다 낮출 변을 정한다 — 플레이어가 선 방의 카메라 쪽 변(`CameraRig.Yaw` 수평 방향과 반대를 보는 변, 기본 남 · 동, 회전 따라감) + 그 변 너머 칸에 붙은 방의 마주 보는 변(벽 두 겹). `ShowOfficeWalls(…, lowered)`가 바깥 벽 규칙(그 변 끄고 cap 켬)과 함께 그 변 · cap · 닿은 모서리를 `OfficeWall_` 대신 `OfficeLow_`로 켜고, 문(`side_S_door`)은 꺼져 빈칸. 막기는 그대로. 컷아웃은 안 함 (옛 2026-12-06 판 비트 · `AdoptOccluder` 삭제).
+- **사무실 방 컷아웃** (M41-3, 2026-12-07 사용자): `MarkOfficeWalls`는 Build마다 열린 사무실 방과 그 `OfficeWall_` 조각(렌더러 · 변 비트 `PieceBits` · 모서리면 `CornerCollider_` 곡선 충돌체)을 모으고, `UpdateOfficeWalls`가 `LateUpdate` 맨 앞에서 **매 프레임** 카메라 → 플레이어 몸 점 `OfficeBodySamples` 4개(CharacterController 발 ~ 머리) 선분을 켜진 조각마다 시험 — 곧은 조각 = 렌더러 경계 상자 `IntersectRay`, 모서리 = 그 뒤 `OfficeCurveHit`(보이는 메시 로컬 좌표 그대로 충돌체 공간으로 옮겨 `Collider.Raycast` — 충돌체는 같은 곡선을 높이 3m로 줄인 것이라 보이는 벽 3.46m와 같은 판정). **반 이상(2점) 가려질 때만** 닿은 조각의 변 비트(cap = 그 변, 모서리 = 두 변, 문 = S)를 뚫음, 방 안 · 밖 구분 없음. 이어 `LinkTouchingSides` — 뚫는 변 너머 칸에 다른 사무실 방이 붙어 있으면 그 방의 마주 보는 변도 뚫음(맞닿은 두 겹 = 한 벽, 원래 컷만 보고 한 번 옮김). 비트가 바뀐 방만 `ShowOfficeWalls(…, cut)` → `WallCutout.Force`. **바뀜** (2026-12-07 사용자): 같은 날 오전의 낮은 벽(`OfficeLow_`)과 방별 비교(`OfficeMode`)는 삭제. 첫 컷아웃 판정(칸 테두리 직선 + 끝 1.5m 여유 + 몸 가운데 한 점)은 둥근 모서리 빈 자리 · 방 밖 연장선도 벽으로 쳐(사장실 동남 구석에서 안 가리는 사무실 벽 6조각이 뚫림) 실제 벽 모양 판정으로 바꿈.
 
 - **창문** (2026-11-19): 사무실 모듈(`ContractPC`가 있는 모듈) 칸의 바깥 벽은 한 변마다 `windowStarts`(2, 6)번째 조각부터 2칸 자리에 `windowPrefab`(`window_outside`, 폭 2m)을 놓는다. 씬 SiteWalls에 MCP로 연결.
 - **기둥 컷아웃 제외** (2026-12-01): 북 · 서쪽을 보는 변(트럭 쪽 빈 변 포함, `backCorners`)의 끝에 있는 기둥은 모서리까지 `WallCutout.Adopt`를 안 부르고 이름을 `BackPillar`로 바꿔 스캔(`pillar_` 이름)에서도 빠진다 — 플레이어를 가리지 않는데 흐려지던 것. 컷아웃 대상은 남 · 동쪽 변에만 붙은 기둥(남동 모서리 포함).
@@ -2251,6 +2252,18 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### 설정 창 — SettingsPopup · PressButton · FpsNotchSelector · MorphToggle · MorphIcon · SettingsAccountView · UIRaycastArea (2026-12-07)
+
+[UI/Settings/](../Scripts/UI/Settings/)
+
+- **역할**: 설정 창 (시안 `설정샘플UI.html`). 열기 · 닫기 · 시간 정지 · 가로/세로 전환 · 두 화면 값 맞추기까지. 실제 기능(FPS 적용 · 그림자 · 계정 연동 · 게임 종료)은 `SettingsPopup` 이벤트로 넘김 — 기능 담당 팀원 몫. **추가** (2026-12-07, 사용자): 프레임 · 그림자는 디버그 메뉴와 같은 기능에 연결 — `Awake`에서 `onFpsChanged` → `FrameLimit.Set`(PlayerPrefs 저장), `onShadowChanged` → `BlobShadow.SetHidden(!on)`, `Open`마다 `SetFps(Application.targetFrameRate)` · `SetShadow(!BlobShadow.Hidden)`(디버그에서 바꾼 값도 보이게).
+- **하이어라키**: ContractPopup과 같은 구조. `HUD Canvas/SettingsPopup`(루트, 씬엔 꺼진 채 저장 → `UiBootstrap`이 켬, 실행 중 항상 켜 둠) → `Body`(가로) · `BodyPortrait`(세로) — 둘 다 꺼진 채 시작, 각자 `Dim`(뒤 터치 막음) · `Popup` → `DropShadow` · `Frame` · `HazardMask/Hazard`(`HUD_HazardStripe` Tiled, 둥근 `Mask`) · `Body` → `Header`(닫기 `CloseButton`) · `Fps` · `Shadow` · `Account` · `Actions`(`ResumeButton` · `QuitButton`). 가로 = 2열(프레임 | 그림자) + 계정 한 줄, 세로 = 1열. 설정 버튼 `HUD Canvas/SettingsButton`(톱니, 프레스) — 가로 = 시계 패널 왼쪽, 세로 = 시계 패널 아래(`OrientationRect`, 돈 패널과 겹쳐서).
+- **동작**: `SettingsPopup` — 설정 버튼 · 뒤로가기(Input System `Keyboard.escapeKey` = Android Back · PC Esc)로 열고, X · 게임 재개 · 뒤로가기로 닫는다. 열 때 `GameManager.OpenPopup`(timeScale 0) · 닫을 때 `ClosePopup`. `ScreenLayout.IsPortrait`에 맞는 한 벌만 켜고, 열린 채 회전하면 바꿔 켬. 다른 팝업이 열려 있으면(State = Popup) 뒤로가기로 열지 않음. 한 화면에서 바꾼 프레임 · 그림자는 다른 화면에 이벤트 없이 맞춤. [게임 종료] → 화면마다 있는 `QuitConfirm`(설정 창과 같은 사선 틀 · 헤더 "게임 종료" · 안내 글 · [취소] 서브 · [종료] 빨강 프레스, 한 번 더 Dim, 꺼 둠)을 두 화면 같이 켜고 `Dialog`가 0.85 → 1 OutBack으로 튐. [취소] · 뒤로가기 = 확인창만 닫음, 설정 창을 닫으면 확인창도 닫힘. [종료] = `onQuitConfirmed` → `Application.Quit()`(에디터는 Play 멈춤, 저장은 `GameSave.OnApplicationQuit`). `PressButton` — 누르면 `Face`가 그림자 쪽으로 내려가고(OutQuad) 떼면 OutBack으로 튀며 올라옴, 터치 영역은 루트 `UIRaycastArea`라 고정. `FpsNotchSelector` — 30 · 60 · 120 칸, 노치가 OutBack(1.6)으로 미끄러지고 고른 글자 밝게 · 위로. `MorphToggle` — 썸 이동 + 아이콘 회전(오른쪽 = 시계 −360°, 왼쪽 = 반시계) + `MorphIcon` X ↔ 체크 모프, OutBack(1.2) 약 5% 지나쳤다 돌아옴(위치 · 회전만, 모양 · 색은 0~1로 자름). `SettingsAccountView.SetLinked` — 상태 글 · 배지 · 버튼 색만 바꿈(Google만).
+- **연결**: 기능 쪽은 `SettingsPopup.Instance`의 두 화면 공통 이벤트 `onFpsChanged`(int FPS) · `onShadowChanged`(bool) · `onGoogleClicked` · `onQuitConfirmed`(종료 직전) · `onOpenChanged`(bool)를 구독. 저장값 표시는 `SetFps` · `SetShadow` · `SetLinked`(두 화면 다, 이벤트 없음). `Open()` · `Close()` · `IsOpen`. 만드는 메뉴 = `SettingsPopupBuilder`(4.11).
+- **주의**: 트윈은 전부 `SetUpdate(true)`(시간 정지 중에도 움직임). `TutorialCanvas`(정렬 49)가 HUD Canvas보다 위라 튜토리얼 배너가 설정 창 위에 그려질 수 있다. 에디터에선 Game 뷰에 포커스가 없으면 Esc가 안 들어온다(Input System 설정).
+
+
+
 #### LevelUpKeyGraphic · LevelUpShackleGraphic · LevelUpBurst
 
 [UI/LevelUpKeyGraphic.cs](../Scripts/UI/LevelUpKeyGraphic.cs) · [UI/LevelUpShackleGraphic.cs](../Scripts/UI/LevelUpShackleGraphic.cs) · [UI/LevelUpBurst.cs](../Scripts/UI/LevelUpBurst.cs)
@@ -2311,7 +2324,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/CashFlyEffect.cs](../Scripts/UI/CashFlyEffect.cs)
 
-- **역할**: 주운 현금이 HUD 저금통 아이콘(`CashHud/PiggyIcon`)으로 날아가는 연출. 달러 아이콘(`Art/Temp/Dollor`, Build Site가 Sprite로 가져옴)이 플레이어 화면 위치에서 포물선(2차 베지어)으로 날아가 작아지고, 도착하면 콜백(저금통 +) + 아이콘 튐.
+- **머리 위 +금액** (M41-9, 2026-12-07): `PopAmount(줍는 사람, 금액)` — 상차장 현금(`CashZone`) · 금(`TruckPickupZone`)은 닿는 즉시 `AddToPiggy` 후 이걸 부른다. `amountTemplate`(TMP, 공유 외곽선 재질) 복제를 머리 위(`headHeight`) 화면 자리에 `LateUpdate`로 붙이고 `riseDistance`만큼 떠오르며 끝 40%에 흐려짐. 같은 사람이 `mergeWindow` 안에 또 주우면 새 글자 대신 금액을 더하고 튐. 템플릿은 Build Site HUD가 `SiteBuilder.CashAmountTemplate`로 만듦.
+- **역할**: 주운 현금이 HUD 저금통 아이콘(`CashHud/PiggyIcon`)으로 날아가는 연출 (지금은 깨기 연출 `BrokeCashDirector`만 씀). 달러 아이콘(`Art/Temp/Dollor`, Build Site가 Sprite로 가져옴)이 플레이어 화면 위치에서 포물선(2차 베지어)으로 날아가 작아지고, 도착하면 콜백(저금통 +) + 아이콘 튐.
 
 - **동작**: `Instance.Fly(월드 위치, onArrive)`. 아이콘은 풀로 재사용. 값은 `CashFlyConfig` — 시간은 일정하게(Linear) 흐르고 위치는 `moveCurve`, 크기는 `scaleCurve`로 정한다. DOTween(`DOVirtual.Float`) — 파티클 대신 쓴 이유: 움직이는 UI 목표 · 한 장씩 도착 콜백.
 
@@ -2666,7 +2680,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/WallCutout.cs](../Scripts/Visuals/WallCutout.cs)
 
-- **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (**바뀜** 2026-12-05: 셰이더 `APC/Flat`의 `_WALL_CUTOUT` 키워드 + `Shaders/WallCutout.hlsl`, 재질 `M_WallCutout` — 옛 `APC/WallCutout`(URP Lit 복사본) 삭제). Game 씬 · ShaderTestScene의 Player에 붙음. `APC/Flat`의 `_WALL_GRADIENT` 키워드(`M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션. `M_Wall`은 컷아웃 키워드가 이미 켜져 있어 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상 뒤쪽(카메라가 보는 쪽, 기본 시점 북 · 서)에 있는 벽을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02). **바뀜** (2026-12-06, 사용자): 픽셀 위치(`x < 0 || z > 0`)로 재서 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분이 구멍 안인데도 안 뚫렸다 → 세운 면은 그 면이 마주 보는 축으로만(동 · 서 벽 = x, 남 · 북 벽 = z), 윗면은 대상 뒤 사분면일 때만 건너뜀. 방향은 카메라 축 부호(`sign(axis.xz)`)라 시점 회전을 따른다(전엔 월드 고정). 사무실 방 벽은 뚫지 않는다 — 2026-12-06에 넣은 사무실 벽용 판 비트(4 · 5) · `AdoptOccluder`(가릴 때만 뚫기)는 2026-12-07 낮은 벽 교체로 바꾸며 지웠다(사용자: 컷아웃이 마음에 안 듦, `SiteWalls.UpdateOfficeWalls`).
+- **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (**바뀜** 2026-12-05: 셰이더 `APC/Flat`의 `_WALL_CUTOUT` 키워드 + `Shaders/WallCutout.hlsl`, 재질 `M_WallCutout` — 옛 `APC/WallCutout`(URP Lit 복사본) 삭제). Game 씬 · ShaderTestScene의 Player에 붙음. `APC/Flat`의 `_WALL_GRADIENT` 키워드(`M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션. `M_Wall`은 컷아웃 키워드가 이미 켜져 있어 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상 뒤쪽(카메라가 보는 쪽, 기본 시점 북 · 서)에 있는 벽을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02). **바뀜** (2026-12-06, 사용자): 픽셀 위치(`x < 0 || z > 0`)로 재서 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분이 구멍 안인데도 안 뚫렸다 → 세운 면은 그 면이 마주 보는 축으로만(동 · 서 벽 = x, 남 · 북 벽 = z), 윗면은 대상 뒤 사분면일 때만 건너뜀. 방향은 카메라 축 부호(`sign(axis.xz)`)라 시점 회전을 따른다(전엔 월드 고정). 사무실 방 벽은 스캔으로 뚫지 않는다 — 2026-12-06 판 비트(4 · 5) · `AdoptOccluder`는 지웠다. **추가** (M41-3, 2026-12-07): `Force(renderer, hole)` — `SiteWalls`가 사무실 방의 걸린 변만 뚫을 때, 켜면 컷아웃 사본으로 바꾸고 렌더링 레이어 비트 5(`ForceLayerBit`)를 켜며 KEEP(6)을 끔 → 셰이더(`WALL_CUTOUT_FORCE_BIT`)가 뒤쪽 건너뛰기 · 기둥 깊이 판정 없이 구멍. 끄면 비트 5 끄고 KEEP 켬. `OnDisable`에서도 비트 5를 지움. **바뀜** (2026-12-07 사용자, M41-7 — 하차장 회전 뒤 안 뚫림): `Adopt`는 이미 스캔이 본 렌더러도 컷아웃 재질로 바꾼다 — 처음 시점에서 Keep이라 건너뛴 주차장을 `SiteWalls.Build`가 회전으로 제외를 풀 때 넘긴다(스캔은 해금 · 이동 · 레벨업 때만 돌아 회전 뒤엔 다시 안 봄).
 
 - **동작**: 매 프레임 구멍 대상 배열 `_WallCutoutCenters`(최대 8 = `MaxTargets` = hlsl `WALL_CUTOUT_MAX`, [0] = 플레이어 발 + `height` · `radius`만 씀 — 트럭 대상 `WallCutoutTarget`은 2026-11-23 삭제) · `_WallCutoutCount`(= 1) · 디더 폭 · `depthBias`를 전역 셰이더 값으로 (2026-11-20 배열로 바뀜). 픽셀마다 대상 수만큼 반복해 가장 많이 버리는 값을 씀. 부지가 바뀔 때만(켜질 때 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경 = 공사 울타리, 2026-11-20 — 전에는 0.5초마다) 그 프레임 LateUpdate에서 씬 렌더러를 한 번 훑어, 이름이 `structurePrefixes`(wall_ · pillar_ · window_ · parking · tree_ 등)로 시작하는 렌더러(또는 부모)와 `extraWalls` 아래 렌더러의 URP Lit 재질을 사본 + 컷아웃 셰이더로 바꿈. 지워진 옛 벽 조각은 그때 목록에서 뺌. 끄면 되돌림.
 
@@ -2739,6 +2753,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `SiteGrid.Awake`가 붙인다. 시작 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경(공사 울타리) 때 **바로** 굽고 2초 동안 0.1초마다 다시(팝 연출 · 차례로 튀어나오는 선반을 따라감, 시간 멈춤이어도 `unscaledTime`. 2026-11-27 — 처음엔 2초 뒤 한 번이라 늦게 생겼다) `Bake`: 그림자를 드리우던(`shadowCastingMode` ≠ Off) 켜진 `MeshRenderer` 중 높이 0.15m 이상만 남기고 나머지는 잠깐 `forceRenderingOff` → 방향광 회전의 직교 카메라(꺼진 채, `Camera.Render` 한 번, 그림자 · 후처리 · MSAA 끔, 벽 구멍 끔)가 물체 + 그림자가 닿는 바닥 범위를 0.06m/칸(최대 2048)으로 찍어 알파 = 실루엣 마스크 → 전역 `_BakedShadowMask` · `_BakedShadowVP`. 바닥 높이(0.13m) 판 `BakedShadowOverlay` 하나가 자기 위치를 그 행렬로 투영해 마스크(5점 평균) 만큼 곱하기로 어둡게(색 0.62). `LastBakeMs` 측정용.
 
+- **바뀜** (2026-12-07, M41-4 — 회전 뒤 그림자가 툭 바뀜): 마스크 RT 2장(`masks[2]` · `matrices[2]`)을 번갈아 쓴다. `CameraRig.Turning`(회전 시작, 도착 빛 방향 · 0.3초)에 **바로** 다른 장에 굽고, 덮개 셰이더가 옛 장(`_BakedShadowMaskPrev` · `_BakedShadowVPPrev`)을 `_BakedShadowFade`(1 → 0, 카메라와 같은 InOutCubic) 몫만큼 섞는다. 다 돈 뒤(`Quarter`) 바깥 벽이 다시 지어지면 다음 프레임에 한 번 더 굽고 0.25초 `임시` 섞음 → 회전당 굽기 2번(각 약 8ms, 에디터). 섞는 동안 덮개 판 = 옛 · 새 그림자 범위 합. `_BakedShadowFade`가 0이면 셰이더는 옛 장을 읽지 않는다.
+- **바뀜** (2026-12-07, 사용자 — 빛은 건물 · 사무실 한가운데 천장 여러 곳, 벽 그림자는 안쪽으로 지지 않음): 사무실 방 벽(열린 모듈의 `Walls` 아래)도 벽 채널 R로 찍어 건물 안에는 안 깐다(바깥 벽과 같음). 방 안 가구 · 선반 그림자(A)는 그대로.
+
 - **주의**: 그림자는 바닥(판 높이)에만 생기고 물체 옆면 · 윗면에는 없다. 캐릭터(스킨) · 캐릭터에 붙은 것(`CarryStack` 아래 = 도구 · 지게차 · 든 상자, 2026-11-27 — 구운 자리에 그림자가 남던 것, 블롭으로) · 상자 · 트럭(그림자 끔) · 바닥 타일 · 발판은 안 찍힌다. 즉 움직이지 않는 물체만 굽는다. 마스크 RenderTexture 최대 2048² ARGB32(약 16MB). 에디터 TycoonTest: 첫 굽기 489ms(셰이더 준비 포함, 씬 시작 때) · 다시 굽기 3.5ms, Game 씬 2.3~2.5ms. 물체마다 미리 구운 그림자를 프리팹에 넣는 방식은 안 씀 — 모듈이 회전 · 이동하면 그림자 방향이 빛과 어긋나고, 벽은 실행 중에 만들어지며, 옆 물체에 떨어지는 그림자를 담을 수 없다. 부지 신호 없이 물체를 새로 놓는 코드를 추가하면 `Schedule()`을 부른다.
 
 
@@ -2751,6 +2768,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `Start`에서 한 번, 그리고 `Refresh(root)`(아래 전부)를 부를 때만 월드 y 회전(`Rotation`, 90° 단위)의 버퍼를 붙인다. 매 프레임 보지 않는다.
 - **연결**: `Refresh` 호출 = `ObjectPlacer.RotateSelected` · 되돌리기, `SiteGrid` 모듈 옮기기 · 돌리기(`ApplyArrangement` · 기존 모듈 자리 바꿈). `ApcTestTool`이 붙이고 채운다.
 - **주의**: 실행 중 오브젝트를 돌리는 코드를 새로 넣으면 `Refresh`를 부른다. 버퍼를 붙인 렌더러는 정적 · 동적 배칭에서 빠진다(SRP 배처는 유지).
+- **바뀜 (2026-12-07, M41-5)**: 게임 프리팹에서 전부 뗐다(29개, 재질 `M_Prop`으로 — 인스턴싱용 재질 통일). 지금은 `ApcTestTool` 비교 씬에서만 쓴다(`M_PropUnlit` 에셋은 지웠고 도구가 실행할 때 다시 만든다). `Refresh` 호출은 남아 있지만 붙은 게 없어 아무 일도 안 함. 떼면서 남은 `{프리팹}_{i}_Flat` 메시(40개)는 프리팹이 계속 씀.
 
 #### SkinnedCombine (2026-11-27)
 
@@ -2804,7 +2822,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 모델 색 팔레트 고르기 (M22, 2026-11-26). 새 모델(`Art/Model/Prop`)과 옛 모델(`Art/Model/Prop_old`)은 팔레트 텍스처가 달라, 갈아 끼운 모델에 `M_Prop`(새) 또는 `M_Prop_Old`(옛)를 입힌다. 정적 `Pick(fbx 재질, modern, legacy)` · `Apply(렌더러, modern, legacy)`.
 
-- **동작**: fbx 원래 재질의 `_BASE_COLOR_MAP`이 legacy 재질의 `_BaseMap`과 같은 텍스처면 옛 모델로 본다.
+- **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
+- **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
@@ -2950,7 +2969,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: FPS 한 줄 (2026-11-26, `TestOne` 씬). 0.5초마다 `FPS n  ms` — `TMP_Text.SetText` 서식이라 갱신해도 문자열을 만들지 않는다.
 
-- **주의**: Awake에서 `Application.targetFrameRate = 120`(인스펙터 `targetFPS`) — 없으면 Android 기본 30에 묶여 실제 FPS가 안 보인다.
+- **주의**: Awake에서 `Application.targetFrameRate = 120`(인스펙터 `targetFPS`) — 없으면 Android 기본 30에 묶여 실제 FPS가 안 보인다. **바뀜 (2026-12-07, M41-1)**: `FrameLimit.Apply(targetFPS)` — DEBUG에서 고른 값이 있으면 그것.
+
+#### FrameLimit
+
+[Debugging/FrameLimit.cs](../Scripts/Debugging/FrameLimit.cs)
+
+- **역할**: 목표 프레임 고르기 (M41-1, 2026-12-07, GDD 14.5). 정적 `Options` {30, 60, 120} · `Set(fps)`(목표 프레임 + PlayerPrefs `APC.FrameLimit` 저장) · `Apply(기본값)`(저장 값 없으면 기본값).
+- **연결**: `DebugMenu` DEBUG 탭 Speed 아래 [30fps] [60fps] [120fps](고른 것 `[ ]`). `GameManager.Awake`(목표 프레임이 아직 없을 때, 기본 30) · `PerformanceHUD.Awake` · `FpsCounter.Awake`(기본 120)가 `Apply`.
+- **주의**: Game 씬의 `PerformanceHUD` 오브젝트는 꺼져 있어 Awake가 안 돈다 → 고르지 않으면 게임 기본은 `GameManager`의 **30**. 에디터에서는 `targetFrameRate`가 Play 사이에 남아 `GameManager`가 다시 읽지 않는다(저장 값은 같음).
 
 #### RenderingProbe
 
@@ -2990,12 +3017,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### SettingsPopupBuilder (2026-12-07)
+
+[Editor/SettingsPopupBuilder.cs](../Scripts/Editor/SettingsPopupBuilder.cs)
+
+- **역할**: 메뉴 `APC/UI/Build Settings Popup` — 열린 씬 `HUD Canvas`에 설정 창(4.9 설정 창)을 가로 `Body` · 세로 `BodyPortrait` 두 벌 하이어라키로, 설정 버튼 `SettingsButton`(시계 패널 옆, 세로 값 `OrientationRect`)을 만들고 씬 저장. 틀(`BuildFrame`) · 헤더(`BuildHeader`)는 설정 창과 게임 종료 확인창(`BuildQuitConfirm`)이 같이 쓴다. 치수 = 시안 px × 배율(가로 2.3 · 세로 2.8), 폰트 TmoneyRoundWind ExtraBold.
+- **주의**: 이미 있으면 멈춘다. `APC/UI/Rebuild Settings Popup`은 지우고 다시 만든다 — **손으로 고친 값이 사라짐**.
+
 #### FlatMaterialImport (2026-12-05)
 
 [Editor/FlatMaterialImport.cs](../Scripts/Editor/FlatMaterialImport.cs)
 
-- **역할**: `Art/Model/Prop` fbx를 가져올 때 내장 재질(3ds Max 물리 재질 셰이더 그래프, 빛을 받음)을 `APC/Flat` + `_LAMBERT`로 바꾼다 (AssetPostprocessor, 최적화 2차 4.1). 팔레트 `_BASE_COLOR_MAP` · `_BASE_COLOR` → `_BaseMap` · `_BaseColor`. 재질 하위 에셋 ID가 그대로라 프리팹 참조가 안 깨진다.
-- **주의**: `Prop_old`는 뺀다 — `PropPalette`가 내장 재질의 `_BASE_COLOR_MAP`으로 옛 모델을 가린다(실행 중엔 `M_Prop_Old`로 바뀜). 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
+- **역할**: `Art/Model/Prop` fbx를 가져올 때 재질을 만들지 않고 `M_Prop` 하나를 입힌다 (AssetPostprocessor). 옛 (최적화 2차 4.1 ~ 2026-12-07): 내장 재질(3ds Max 물리 재질)을 `APC/Flat` + `_LAMBERT`로 바꿈.
+- **바뀜 (2026-12-07, M41-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
+- **바뀜 (2026-12-07, M41-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
+- **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
 
 #### ModelRotationFix (2026-12-07)
 
@@ -3012,8 +3048,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜** (2026-12-02): `FloorY` −0.4 → −0.04(바닥 윗면 −0.02 아래), 늘림 조각 `cap_*` 끝을 바깥 벽 속으로 `CapSink` 0.1m — 끝면이 바깥 벽 안쪽 면과 같은 평면이라 z-fighting.
 - **역할**: 메뉴 `APC/Setup/Office Walls (벽 비교)` — 사무실 방 3 프리팹(`Module_BossRoom` OPS · `Module_Office` DEV · `Module_HrRoom` HR)의 `Walls`를 비우고 다시 세운다 (M36-2 D2).
 
-- **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 따로 합쳐 앞 변이 낮아지면 문만 꺼져 빈칸) → 문 위 `RoomLabel`(BuildKit.BillboardLabel) · 바닥 `RoomFloorLabel`. 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07 사용자): 방 벽 컷아웃(옛 이름 `wall_` + `M_PropCutout`, 2026-12-06 판 비트) 대신 **낮은 세트** `OfficeLow_{묶음}`(같은 배치, 메시 `{프리팹}_low_{묶음}`, 꺼 둠)를 더 만든다 — 사장실 `Wall` · `Wall_curve`(0.3m) · 사무실 · 인사 담당실 `Wall_S` · `Wall_curve_S`(1.5m) `임시`(높이 비교). 낮은 세트엔 문 · 이름표 · 막기 · 모서리 콜라이더가 없다(문 자리 빈칸). 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
-- **연결**: `SiteWalls.ShowOfficeWalls`가 이름 꼬리(side_X · corner_XY · cap_X_Y)와 머리(`OfficeWall_` · `OfficeLow_`)로 켜고 끔 — 이름 규칙을 바꾸면 둘 다 고칠 것.
+- **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 이름에 side_S가 있어 그 변과 같이 켜고 꺼지고 뚫림) → 문 위 `RoomLabel`(BuildKit.BillboardLabel) · 바닥 `RoomFloorLabel`. 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07): 그날 만든 낮은 세트(`OfficeLow_`)는 M41-3에서 메시 · 코드 모두 삭제 — 방 벽은 `SiteWalls`가 걸린 변만 컷아웃. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
+- **그라데이션** (2026-12-07 사용자, M41-8): 벽 재질 = `M_OfficeWall`(`WallMaterial()` — 없으면 M_Prop 복사 + `_WALL_GRADIENT`로 만듦). `Merge`가 합친 메시마다 `AddGradientHeights` — uv1 = ((정점 y − FloorY) × `OuterFaceTop` 7.39 / 벽 높이, 2 + 면 여부) → APC/Flat 합친 벽 형식이라 `SiteWalls` 전역 그라데이션(0 ~ 6.8m)을 바깥 벽과 같은 비율로 씀 `임시`. 면 여부 1 = 옆을 보는 면 중 팔레트 u < 0.1(벽 면 칸 u ≈ 0.05)만, 윗면 · 문틀(u 0.17)은 원래 색. 안 · 밖 양쪽 면. 기존 메시 51개 · 세 프리팹 벽 재질은 같은 함수로 한 번 적용(메뉴 다시 실행 안 함).
+- **연결**: `SiteWalls.ShowOfficeWalls`가 이름 꼬리(side_X · corner_XY · cap_X_Y)로 켜고 끄고, 머리 `OfficeWall_`인 조각만 뚫음 — 이름 규칙을 바꾸면 둘 다 고칠 것.
 - **주의**: 이름이 `wall_`로 시작하면 `WallCutout` 스캔이 컷아웃 재질로 바꾼다 — 방 벽에 `wall_`을 쓰지 말 것.
 
 - **주의**: 방별 벽 세트는 `Rooms` 표. 모서리 조각은 축 기준 대칭이라고 가정(안쪽 끝 = 직선 시작).

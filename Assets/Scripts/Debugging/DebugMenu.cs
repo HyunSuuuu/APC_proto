@@ -182,6 +182,10 @@ namespace APC.Debugging
                 if (GUILayout.Button(selected ? $"[x{speed:0}]" : $"x{speed:0}", buttonStyle)) gm.SetGameSpeed(speed);
             }
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal(); // 목표 프레임 — 다음 실행에도 유지 (M41-1, GDD 14.5)
+            foreach (var fps in FrameLimit.Options)
+                if (GUILayout.Button(Application.targetFrameRate == fps ? $"[{fps}fps]" : $"{fps}fps", buttonStyle)) FrameLimit.Set(fps);
+            GUILayout.EndHorizontal();
             if (GUILayout.Button(gm.IsPaused ? "Resume" : "Pause", buttonStyle)) gm.SetPaused(!gm.IsPaused);
             var save = GameSave.Instance; // 게임 세이브 (M31-9)
             if (save != null)

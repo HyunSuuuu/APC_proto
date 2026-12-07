@@ -491,8 +491,19 @@ namespace APC.EditorTools
             SetRef(fly, "iconTemplate", dollar);
             SetRef(fly, "target", piggyIcon.rectTransform);
             SetRef(fly, "config", ConfigAsset<CashFlyConfig>("Assets/Data/CashFlyConfig.asset"));
+            SetRef(fly, "amountTemplate", CashAmountTemplate(flyLayer));
 
             BuildPartClock(canvas);
+        }
+
+        /// <summary>머리 위 +금액 글자 원본 (M41-9). 저금통 줄과 같은 글꼴 · 색, 바깥선으로 바닥 위에서도 읽히게.</summary>
+        internal static TMPro.TMP_Text CashAmountTemplate(RectTransform layer)
+        {
+            var text = UIText("AmountTemplate", layer, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(320f, 80f), "+0", 64f, TitleFont, new Color(1f, 0.86f, 0.3f));
+            text.fontStyle = TMPro.FontStyles.Bold;
+            text.fontSharedMaterial = BuildKit.OutlineMaterial(TitleFont); // 공유 외곽선 재질 (outlineWidth를 바꾸면 복사본이 생김)
+            text.gameObject.SetActive(false);
+            return text;
         }
 
         /// <summary>파트 시계 (레벨 패널 아래): `3파트 · 01:42`.</summary>

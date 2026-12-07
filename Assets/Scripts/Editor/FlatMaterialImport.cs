@@ -4,32 +4,45 @@ using UnityEngine;
 namespace APC.EditorTools
 {
     /// <summary>
-    /// 최적화 2차 4.1 (2026-12-05): `Art/Model/Prop` fbx 내장 재질(3ds Max 물리 재질 셰이더 그래프, 빛을 받음)을 가져올 때 `APC/Flat`(+ `_LAMBERT`)로 바꾼다.
-    /// 재질 하위 에셋 ID는 그대로라 프리팹 참조가 안 깨진다. 팔레트 텍스처 · 색은 `_BASE_COLOR_MAP` · `_BASE_COLOR` → `_BaseMap` · `_BaseColor`.
-    /// `Prop_old`는 빼 둔다 — PropPalette가 내장 재질의 `_BASE_COLOR_MAP`으로 옛 모델을 가린다 (실행 중엔 M_Prop_Old로 바뀜).
+    /// 소품 fbx는 내장 재질을 만들지 않고(Material Creation Mode = None) 모든 렌더러 슬롯에 폴더의 팔레트 재질 하나를 입힌다:
+    /// `Art/Model/Prop` → `M_Prop`, `Art/Model/Prop_old` → `M_Prop_Old`. 팔레트 텍스처가 폴더마다 하나라 재질 하나여야 GPU 인스턴싱 · SRP Batcher로 묶인다
+    /// (M41-5, 2026-12-07 — 옛: Prop 내장 재질을 `APC/Flat` + `_LAMBERT`로 바꿈, 최적화 2차 4.1). 실행 중 `PropPalette`는 `M_Prop_Old`를 보고 옛 모델을 가린다.
     /// </summary>
     sealed class FlatMaterialImport : AssetPostprocessor
     {
-        const string Folder = "Assets/Art/Model/Prop/";
-        const string ShaderPath = "Assets/Shaders/APC_Flat.shader";
-
-        public override uint GetVersion() => 1;
-        public override int GetPostprocessOrder() => 1000; // URP 3ds Max 재질 전처리(셰이더 그래프 지정)보다 뒤에
-
-        // OnPostprocessMaterial은 MaterialDescription 가져오기에선 불리지 않는다 (2026-12-05 확인) → 재질을 만드는 전처리 끝에서 바꾼다
-        void OnPreprocessMaterialDescription(UnityEditor.AssetImporters.MaterialDescription description, Material material, AnimationClip[] animations)
+        static readonly (string folder, string material)[] Folders =
         {
-            if (!assetPath.StartsWith(Folder) || !material.HasProperty("_BASE_COLOR_MAP")) return;
-            context.DependsOnArtifact(ShaderPath); // 새로 받은 프로젝트(라이브러리 없음)에서도 셰이더가 먼저 가져와지게
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
-            if (shader == null) return;
-            var map = material.GetTexture("_BASE_COLOR_MAP");
-            var color = material.HasProperty("_BASE_COLOR") ? material.GetColor("_BASE_COLOR") : Color.white;
-            material.shader = shader;
-            material.shaderKeywords = new[] { "_LAMBERT" };
-            material.SetFloat("_Lambert", 1f);
-            material.SetTexture("_BaseMap", map);
-            material.SetColor("_BaseColor", color);
+            ("Assets/Art/Model/Prop/", "Assets/Art/Materials/M_Prop.mat"),
+            ("Assets/Art/Model/Prop_old/", "Assets/Art/Materials/M_Prop_Old.mat"),
+        };
+
+        public override uint GetVersion() => 4;
+
+        string MaterialPath()
+        {
+            foreach (var (folder, material) in Folders)
+                if (assetPath.StartsWith(folder)) return material;
+            return null;
+        }
+
+        void OnPreprocessModel()
+        {
+            if (MaterialPath() != null) ((ModelImporter)assetImporter).materialImportMode = ModelImporterMaterialImportMode.None;
+        }
+
+        // shortcut: 재질에 가져오기 의존을 걸지 않음(걸면 재질을 고칠 때마다 fbx 184개 재가져오기), 새 프로젝트에서 재질이 늦게 가져와지면 기본 재질로 남음 — 그때 그 폴더 Reimport
+        void OnPostprocessModel(GameObject root)
+        {
+            var path = MaterialPath();
+            var palette = path != null ? AssetDatabase.LoadAssetAtPath<Material>(path) : null;
+            if (palette == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.TryGetComponent<MeshFilter>(out var filter) ? filter.sharedMesh : null;
+                var materials = new Material[mesh != null ? mesh.subMeshCount : r.sharedMaterials.Length]; // 재질을 안 만들면 슬롯이 비어 올 수 있다
+                for (var i = 0; i < materials.Length; i++) materials[i] = palette;
+                r.sharedMaterials = materials;
+            }
         }
     }
 }

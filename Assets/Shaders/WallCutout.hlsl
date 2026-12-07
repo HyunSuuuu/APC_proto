@@ -9,6 +9,7 @@
 #define WALL_CUTOUT_MAX 8 // WallCutout.cs MaxTargets와 같아야 한다
 #define WALL_CUTOUT_WHOLE_BIT (1u << 7) // WallCutout.cs WholeLayerBit와 같아야 한다 — 기둥: 물체 피벗 하나로 앞뒤를 정함
 #define WALL_CUTOUT_KEEP_BIT (1u << 6)  // WallCutout.cs KeepLayerBit와 같아야 한다 — 이 물체는 뚫지 않음 (북쪽 벽, 2026-12-02)
+#define WALL_CUTOUT_FORCE_BIT (1u << 5) // WallCutout.cs ForceLayerBit와 같아야 한다 — 앞뒤 판정 없이 원기둥 안을 뚫음 (가린다고 정한 사무실 방 변, M41-3)
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
@@ -27,6 +28,7 @@ void WallCutoutClip(float4 positionCS)
     // normal: 이 픽셀 면의 기하 노멀(부호 · 길이 무관) — 아래 뒤쪽 건너뛰기가 축만 본다
     // 기둥은 면마다 재면 안쪽 옆면 · 밑둥 윗면은 '뒤', 높은 기둥 윗면은 '앞'으로 갈렸다 (2026-12-01) → 피벗(바닥 가운데)의 수평 앞뒤 하나로
     bool whole = (asuint(unity_RenderingLayer.x) & WALL_CUTOUT_WHOLE_BIT) != 0;
+    bool force = (asuint(unity_RenderingLayer.x) & WALL_CUTOUT_FORCE_BIT) != 0;
     float2 pivot = UNITY_MATRIX_M._m03_m23;
 
     float inside = 0;
@@ -45,7 +47,7 @@ void WallCutoutClip(float4 positionCS)
         bool skip = whole ? (behind.x > 0 || behind.y > 0)
                   : n.y >= max(n.x, n.z) ? (behind.x > 0 && behind.y > 0) // 윗면: 대상 뒤 사분면만
                   : (n.x > n.z ? behind.x > 0 : behind.y > 0);
-        if (skip) continue;
+        if (skip && !force) continue;
         float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.
@@ -55,7 +57,8 @@ void WallCutoutClip(float4 positionCS)
         float hit = abs(facing) > 0.25 ? dot(offset, normal) / dot(axis, normal) : along;
         // 대상보다 뒤에 있는 면은 그대로. 앞뒤 경계도 w(m)만큼 디더로 이어 준다 — 끊으면 대상 옆 기둥이 경계를 넘는 순간 통째로 사라졌다 (2026-11-30)
         float depth = saturate((-_WallCutoutParams.z - hit) / max(_WallCutoutParams.w, 1e-4));
-        if (whole)
+        if (force) depth = 1; // 가린다고 이미 정한 변 (CPU 선분 판정)
+        else if (whole)
         {
             // 피벗이 대상보다 카메라 쪽이면 기둥 전체가 앞. 0 ~ w/2(m) 앞까지 디더로 이음 (붙어 선 대상은 피벗이 약 0.67m 앞 · 뒤)
             float2 axisH = axis.xz * rsqrt(max(dot(axis.xz, axis.xz), 1e-6)); // 위에서 내려다보면 0 → 안 뚫음

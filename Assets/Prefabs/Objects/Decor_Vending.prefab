@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 4642935656916264480}
   - component: {fileID: 8258861628121699644}
-  - component: {fileID: 4854692295452754846}
   m_Layer: 0
   m_Name: Decor_Vending
   m_TagString: Untagged
@@ -47,25 +46,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: DecorVending
---- !u!114 &4854692295452754846
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1203544862936345581}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
-  renderers:
-  - {fileID: 3333475327642324186}
-  uvStreams:
-  - {fileID: 698724510453442946, guid: af2e4b1575a288a40a18d2ae7ec265cf, type: 2}
-  - {fileID: -3323283055883093266, guid: af2e4b1575a288a40a18d2ae7ec265cf, type: 2}
-  - {fileID: -1373208322100933156, guid: af2e4b1575a288a40a18d2ae7ec265cf, type: 2}
-  - {fileID: -8374093146905707347, guid: af2e4b1575a288a40a18d2ae7ec265cf, type: 2}
 --- !u!1001 &4144287507858903134
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -117,7 +97,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 919132149155446097, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
       propertyPath: m_Name
       value: VendingMachine
@@ -130,11 +110,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1722877609439555624}
   m_SourcePrefab: {fileID: 100100000, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
---- !u!23 &3333475327642324186 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}
-  m_PrefabInstance: {fileID: 4144287507858903134}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &3837663187542076687 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 76260f36d45fb7d42aa14149630cd6d6, type: 3}

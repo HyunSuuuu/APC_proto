@@ -204,7 +204,6 @@ GameObject:
   m_Component:
   - component: {fileID: 170596857760865647}
   - component: {fileID: 6669806071764683714}
-  - component: {fileID: 5368894499018818481}
   m_Layer: 0
   m_Name: RestTrashBin
   m_TagString: Untagged
@@ -241,25 +240,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: TrashBin
---- !u!114 &5368894499018818481
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3861276435424912873}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
-  renderers:
-  - {fileID: 244379816454713835}
-  uvStreams:
-  - {fileID: -1024819292678817812, guid: 7af20c9d2f7dfd64799730e7653ceb2d, type: 2}
-  - {fileID: -6213854392340817137, guid: 7af20c9d2f7dfd64799730e7653ceb2d, type: 2}
-  - {fileID: 9191119649427591122, guid: 7af20c9d2f7dfd64799730e7653ceb2d, type: 2}
-  - {fileID: -6569768814773944802, guid: 7af20c9d2f7dfd64799730e7653ceb2d, type: 2}
 --- !u!1 &4846053693464737440
 GameObject:
   m_ObjectHideFlags: 0
@@ -408,7 +388,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 919132149155446097, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
       propertyPath: m_Name
       value: Trash_Bin
@@ -418,11 +398,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
---- !u!23 &244379816454713835 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
-  m_PrefabInstance: {fileID: 1487775039862107503}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1382353268886276740 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}

@@ -16,7 +16,7 @@ namespace APC.Debugging
         float elapsed;
         int frames;
 
-        void Awake() => Application.targetFrameRate = targetFPS;
+        void Awake() => FrameLimit.Apply(targetFPS); // DEBUG에서 고른 값이 먼저 (M41-1)
 
         void Update()
         {
