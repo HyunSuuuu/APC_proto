@@ -152,9 +152,8 @@ namespace APC.Logistics
                     .SetLink(piece.gameObject)
                     .OnComplete(() =>
                     {
-                        var fx = UI.CashFlyEffect.Instance;
-                        if (fx != null) fx.Fly(t.position, () => gm.Wallet.AddToPiggy(value));
-                        else gm.Wallet.AddToPiggy(value);
+                        gm.Wallet.AddToPiggy(value); // 닿으면 바로 + 머리 위 +금액 (M41-9)
+                        if (who != null && UI.CashFlyEffect.Instance != null) UI.CashFlyEffect.Instance.PopAmount(who.transform, value);
                         t.localScale = startScale; // 풀에 돌려줄 때 원래 크기
                         piece.Release();
                     });

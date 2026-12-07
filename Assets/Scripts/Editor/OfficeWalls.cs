@@ -41,7 +41,7 @@ namespace APC.EditorTools
         static void Build()
         {
             var half = BuildKit.Database.Site.CellSize * 0.5f;
-            var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat");
+            var material = WallMaterial();
             var door = Load("Wall_door");
             foreach (var room in Rooms)
             {
@@ -109,6 +109,7 @@ namespace APC.EditorTools
                 var mesh = new Mesh { name = $"{meshName}_{group}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                 mesh.CombineMeshes(combine.ToArray(), true, true);
                 mesh.RecalculateBounds();
+                AddGradientHeights(mesh);
                 var path = $"{MeshFolder}/{mesh.name}.asset";
                 AssetDatabase.DeleteAsset(path);
                 AssetDatabase.CreateAsset(mesh, path);
@@ -131,6 +132,43 @@ namespace APC.EditorTools
                 foreach (var piece in pieces) Object.DestroyImmediate(piece);
             }
             AssetDatabase.SaveAssets();
+        }
+
+        const string WallMaterialPath = "Assets/Art/Materials/M_OfficeWall.mat";
+        // 벽 면 높이를 바깥 벽(wall_outside_L 면 0 ~ 7.39m)과 같은 비율로 늘린다 — 같은 전역 그라데이션(SiteWalls, 0 ~ 6.8m)으로 위아래 색이 같게 (2026-12-07 사용자) `임시`
+        const float OuterFaceTop = 7.39f;
+        const float FaceUvMax = 0.1f; // 팔레트 벽 면 칸 u ≈ 0.05 — 문틀 등 u 0.17 칸은 그라데이션 제외
+
+        /// <summary>사무실 방 벽 재질 = M_Prop 복사본 + `_WALL_GRADIENT` (바깥 벽 M_Wall과 같은 안쪽 면 그라데이션, 2026-12-07 사용자). 없으면 만든다.</summary>
+        static Material WallMaterial()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(WallMaterialPath);
+            if (material != null) return material;
+            material = new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat")) { name = "M_OfficeWall" };
+            material.SetFloat("_WallGradient", 1f);
+            material.EnableKeyword("_WALL_GRADIENT");
+            AssetDatabase.CreateAsset(material, WallMaterialPath);
+            return material;
+        }
+
+        /// <summary>
+        /// 합친 벽 메시 uv1 = (바닥에서 잰 높이 × 바깥 벽 비율, 2 + 면 여부) — APC/Flat `_WALL_GRADIENT`의 합친 벽 형식.
+        /// 면 여부 1 = 옆을 보는 벽 면(팔레트 u &lt; FaceUvMax)만, 윗면 · 문틀은 0 (원래 색). 양쪽 면 모두.
+        /// </summary>
+        static void AddGradientHeights(Mesh mesh)
+        {
+            var positions = mesh.vertices;
+            var normals = mesh.normals;
+            var uvs = mesh.uv;
+            var top = mesh.bounds.max.y;
+            var scale = OuterFaceTop / Mathf.Max(0.01f, top - FloorY);
+            var heights = new List<Vector2>(positions.Length);
+            for (var i = 0; i < positions.Length; i++)
+            {
+                var face = Mathf.Abs(normals[i].y) < 0.5f && uvs[i].x < FaceUvMax;
+                heights.Add(new Vector2((positions[i].y - FloorY) * scale, face ? 3f : 2f));
+            }
+            mesh.SetUVs(1, heights);
         }
 
         static GameObject Load(string name)
