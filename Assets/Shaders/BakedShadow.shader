@@ -2,6 +2,7 @@
 // 그 행렬(_BakedShadowVP)을 넘긴다. 바닥 높이의 큰 판이 자기 위치를 빛 쪽으로 투영해 마스크가 덮인 곳을 곱하기로 어둡게 한다.
 // 마스크 (2026-12-02): R = 벽(SiteWalls), A = 그 밖의 물체. 공장 안(DayLighting 칸 마스크)에는 벽 그림자를 안 깐다(바깥은 둠),
 // 파산(공장 불 꺼짐)이면 공장 안 그림자는 전부 안 깐다.
+// 섞기 (2026-12-07, M40-4): 시점 회전 동안 옛 마스크(_BakedShadowMaskPrev · _BakedShadowVPPrev)를 _BakedShadowFade 몫만큼 섞는다 — 0이면 옛 마스크는 읽지 않음.
 Shader "APC/BakedShadow"
 {
     Properties
@@ -31,6 +32,10 @@ Shader "APC/BakedShadow"
             SAMPLER(sampler_BakedShadowMask);
             float4x4 _BakedShadowVP;
             float4 _BakedShadowMask_TexelSize;
+            TEXTURE2D(_BakedShadowMaskPrev);
+            float4x4 _BakedShadowVPPrev;
+            float4 _BakedShadowMaskPrev_TexelSize;
+            half _BakedShadowFade;
             TEXTURE2D(_DayInteriorMask);       // DayLighting: 건물 안 칸 = 1
             SAMPLER(sampler_InteriorPointClamp);
             float4 _DayInteriorMaskST;         // u = x * ST.x + ST.y, v = z * ST.z + ST.w
@@ -49,19 +54,24 @@ Shader "APC/BakedShadow"
                 return output;
             }
 
-            half4 Mask(float2 uv)
+            // 마스크를 빛 공간으로 투영해 5점 평균 (가장자리를 살짝 부드럽게). 마스크 밖이면 그림자 없음
+            half4 Soft(TEXTURE2D_PARAM(mask, maskSampler), float4 texelSize, float4x4 vp, float3 positionWS)
             {
-                return SAMPLE_TEXTURE2D(_BakedShadowMask, sampler_BakedShadowMask, uv);
+                float4 clip = mul(vp, float4(positionWS, 1));
+                float2 uv = clip.xy / clip.w * 0.5 + 0.5;
+                if (any(uv < 0) || any(uv > 1)) return 0;
+                float2 t = texelSize.xy * 1.5;
+                return (SAMPLE_TEXTURE2D(mask, maskSampler, uv) * 2
+                    + SAMPLE_TEXTURE2D(mask, maskSampler, uv + float2(t.x, 0)) + SAMPLE_TEXTURE2D(mask, maskSampler, uv - float2(t.x, 0))
+                    + SAMPLE_TEXTURE2D(mask, maskSampler, uv + float2(0, t.y)) + SAMPLE_TEXTURE2D(mask, maskSampler, uv - float2(0, t.y))) / 6;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
-                float4 clip = mul(_BakedShadowVP, float4(input.positionWS, 1));
-                float2 uv = clip.xy / clip.w * 0.5 + 0.5;
-                if (any(uv < 0) || any(uv > 1)) return half4(1, 1, 1, 1);
-                // 5점 평균으로 가장자리를 살짝 부드럽게
-                float2 t = _BakedShadowMask_TexelSize.xy * 1.5;
-                half4 both = (Mask(uv) * 2 + Mask(uv + float2(t.x, 0)) + Mask(uv - float2(t.x, 0)) + Mask(uv + float2(0, t.y)) + Mask(uv - float2(0, t.y))) / 6;
+                half4 both = Soft(TEXTURE2D_ARGS(_BakedShadowMask, sampler_BakedShadowMask), _BakedShadowMask_TexelSize, _BakedShadowVP, input.positionWS);
+                UNITY_BRANCH
+                if (_BakedShadowFade > 0.001h)
+                    both = lerp(both, Soft(TEXTURE2D_ARGS(_BakedShadowMaskPrev, sampler_BakedShadowMask), _BakedShadowMaskPrev_TexelSize, _BakedShadowVPPrev, input.positionWS), _BakedShadowFade);
                 float2 cell = float2(input.positionWS.x * _DayInteriorMaskST.x + _DayInteriorMaskST.y, input.positionWS.z * _DayInteriorMaskST.z + _DayInteriorMaskST.w);
                 half inside = SAMPLE_TEXTURE2D(_DayInteriorMask, sampler_InteriorPointClamp, cell).r;
                 half lightsOff = _DayInteriorShade.r > 0.001h ? 1.0h : 0.0h;
