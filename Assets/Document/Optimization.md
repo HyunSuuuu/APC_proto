@@ -63,7 +63,9 @@
 | Terrain Holes · LOD Cross Fade | 끔 🟡 | 셰이더 변형 감소 |
 | 렌더러 피처 (Mobile) | **목표: 없음** — 지금은 `DayTint` Full Screen Pass 1개 (2026-12-05 확인, 2차 4.1에서 셰이더로 옮기고 뺀다) | SSAO는 PC 렌더러에만 켜져 있음 — 모바일에 넣지 않는다 |
 | Native Render Pass | 켬 | 타일 기반 모바일 GPU 대역폭 절약 |
-| 렌더링 경로 | Forward (Mobile) / Forward+ (PC) | |
+| 렌더링 경로 | **Forward+** (Mobile · PC) — Mobile은 2026-12-07 Forward에서 바꿈 | GPU Resident Drawer 조건 |
+| GPU Resident Drawer | **켬** (Instanced Drawing, 2026-12-07 M40-5) · BRG 변형 `KeepAll` | 같은 메시 · 같은 재질을 자동 인스턴싱. `APC/Flat`이 DOTS 인스턴싱 지원. `MaterialPropertyBlock` 렌더러 · TMP · 합친 메시는 효과 없음, GLES3 기기는 자동으로 꺼짐. 최종 형태 같은 프레임 배치 319 → 262 · SetPass 54 → 51 (에디터 PC 에셋). **기기 측정 아직** — 저사양 폰에서 손해면 끈다 |
+| Prop 재질 | `M_Prop`(새 팔레트) · `M_Prop_Old`(옛 팔레트) 2개 (2026-12-07 M40-5) | fbx 내장 · `M_PropUnlit` · `PaletteShade` 버퍼 없앰 — 인스턴싱 · SRP Batcher가 재질 하나로 묶음 |
 
 #### 1.2d 트럭 A/B — 애니(rig)는 원인 아님 (2026-12-04, 브랜치 `rendering-test`)
 

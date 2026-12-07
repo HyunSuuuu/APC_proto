@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 7695189701121405361}
   - component: {fileID: 6351989260468379749}
-  - component: {fileID: 3024777242872261864}
   m_Layer: 0
   m_Name: Decor_WaterPurifier
   m_TagString: Untagged
@@ -47,25 +46,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: DecorWaterPurifier
---- !u!114 &3024777242872261864
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1977209633429948043}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
-  renderers:
-  - {fileID: 2507403227168615964}
-  uvStreams:
-  - {fileID: -2444549542810768092, guid: f96eff15184f38848a53b67dcca7e119, type: 2}
-  - {fileID: -2178008963058537252, guid: f96eff15184f38848a53b67dcca7e119, type: 2}
-  - {fileID: -3160049172403183000, guid: f96eff15184f38848a53b67dcca7e119, type: 2}
-  - {fileID: 150189532450350347, guid: f96eff15184f38848a53b67dcca7e119, type: 2}
 --- !u!1001 &3822852750978265752
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -117,7 +97,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 5d7736bd82d6b354ba26557d616ce735, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: -5754084199372789682, guid: 5d7736bd82d6b354ba26557d616ce735, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -134,11 +114,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2982958488500334538}
   m_SourcePrefab: {fileID: 100100000, guid: 5d7736bd82d6b354ba26557d616ce735, type: 3}
---- !u!23 &2507403227168615964 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: 5d7736bd82d6b354ba26557d616ce735, type: 3}
-  m_PrefabInstance: {fileID: 3822852750978265752}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &3640941701604988275 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5d7736bd82d6b354ba26557d616ce735, type: 3}

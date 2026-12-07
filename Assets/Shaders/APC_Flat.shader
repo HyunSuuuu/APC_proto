@@ -6,7 +6,8 @@
 //   _WALL_CUTOUT  — 플레이어를 가린 벽 픽셀 버리기 (WallCutout.hlsl). 런타임에 WallCutout.CutoutCopy가 켜므로 multi_compile.
 //   _VERTEX_COLOR — 정점 색을 곱한다 (DecalBatch 알바 역할 원판, M_RoleRing — 원판마다 다른 색을 메시 하나로, D3).
 //   _WALL_GRADIENT — 부지 벽 안쪽 면 세로 그라데이션 (M_Wall). 합친 벽(SiteWalls.Merge, D1)은 조각 피벗 높이 · 원래 노멀 y를 uv1로 받는다.
-// 반투명은 _SrcBlend · _DstBlend · _ZWrite 값으로만 (변형 없음). 인스턴싱 없음 (SRP Batcher).
+// 반투명은 _SrcBlend · _DstBlend · _ZWrite 값으로만 (변형 없음).
+// 인스턴싱 (M40-5, 2026-12-07): GPU Resident Drawer용 DOTS_INSTANCING_ON + 일반 인스턴싱. 컷아웃 · 벽 그라데이션이 UNITY_MATRIX_M을 읽어 픽셀에서도 인스턴스 ID를 세운다.
 Shader "APC/Flat"
 {
     Properties
@@ -55,6 +56,8 @@ Shader "APC/Flat"
             #pragma shader_feature_local _WALL_GRADIENT
             #pragma shader_feature_local _VERTEX_COLOR
             #pragma multi_compile_local _ _WALL_CUTOUT
+            #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "APC_DayTint.hlsl"
 
@@ -74,6 +77,7 @@ Shader "APC/Flat"
             #if defined(_WALL_GRADIENT)
                 float2 wall : TEXCOORD1; // 합친 벽만: x = 조각 피벗에서 잰 높이, y = 2 + 원래 물체 공간 노멀 y (없으면 0)
             #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -91,11 +95,14 @@ Shader "APC/Flat"
             #if defined(_VERTEX_COLOR)
                 half3 color : TEXCOORD5;
             #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
@@ -115,6 +122,7 @@ Shader "APC/Flat"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(input);
             #if defined(_WALL_CUTOUT)
                 WallCutoutClip(input.positionCS);
             #endif
@@ -149,18 +157,37 @@ Shader "APC/Flat"
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
             #pragma multi_compile_local _ _WALL_CUTOUT
+            #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
 
-            float4 DepthVert(float4 positionOS : POSITION) : SV_POSITION
+            struct DepthAttributes
             {
-                return TransformObjectToHClip(positionOS.xyz);
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct DepthVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            DepthVaryings DepthVert(DepthAttributes input)
+            {
+                DepthVaryings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                return output;
             }
 
-            half DepthFrag(float4 positionCS : SV_POSITION) : SV_Target
+            half DepthFrag(DepthVaryings input) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(input);
             #if defined(_WALL_CUTOUT)
-                WallCutoutClip(positionCS);
+                WallCutoutClip(input.positionCS);
             #endif
-                return positionCS.z;
+                return input.positionCS.z;
             }
             ENDHLSL
         }

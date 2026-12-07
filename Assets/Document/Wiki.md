@@ -2726,6 +2726,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `Start`에서 한 번, 그리고 `Refresh(root)`(아래 전부)를 부를 때만 월드 y 회전(`Rotation`, 90° 단위)의 버퍼를 붙인다. 매 프레임 보지 않는다.
 - **연결**: `Refresh` 호출 = `ObjectPlacer.RotateSelected` · 되돌리기, `SiteGrid` 모듈 옮기기 · 돌리기(`ApplyArrangement` · 기존 모듈 자리 바꿈). `ApcTestTool`이 붙이고 채운다.
 - **주의**: 실행 중 오브젝트를 돌리는 코드를 새로 넣으면 `Refresh`를 부른다. 버퍼를 붙인 렌더러는 정적 · 동적 배칭에서 빠진다(SRP 배처는 유지).
+- **바뀜 (2026-12-07, M40-5)**: 게임 프리팹에서 전부 뗐다(29개, 재질 `M_Prop`으로 — 인스턴싱용 재질 통일). 지금은 `ApcTestTool` 비교 씬에서만 쓴다(`M_PropUnlit` 에셋은 지웠고 도구가 실행할 때 다시 만든다). `Refresh` 호출은 남아 있지만 붙은 게 없어 아무 일도 안 함. 떼면서 남은 `{프리팹}_{i}_Flat` 메시(40개)는 프리팹이 계속 씀.
 
 #### SkinnedCombine (2026-11-27)
 
@@ -2779,7 +2780,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 모델 색 팔레트 고르기 (M22, 2026-11-26). 새 모델(`Art/Model/Prop`)과 옛 모델(`Art/Model/Prop_old`)은 팔레트 텍스처가 달라, 갈아 끼운 모델에 `M_Prop`(새) 또는 `M_Prop_Old`(옛)를 입힌다. 정적 `Pick(fbx 재질, modern, legacy)` · `Apply(렌더러, modern, legacy)`.
 
-- **동작**: fbx 원래 재질의 `_BASE_COLOR_MAP`이 legacy 재질의 `_BaseMap`과 같은 텍스처면 옛 모델로 본다.
+- **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
+- **바뀜 (2026-12-07, M40-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
@@ -2969,8 +2971,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Editor/FlatMaterialImport.cs](../Scripts/Editor/FlatMaterialImport.cs)
 
-- **역할**: `Art/Model/Prop` fbx를 가져올 때 내장 재질(3ds Max 물리 재질 셰이더 그래프, 빛을 받음)을 `APC/Flat` + `_LAMBERT`로 바꾼다 (AssetPostprocessor, 최적화 2차 4.1). 팔레트 `_BASE_COLOR_MAP` · `_BASE_COLOR` → `_BaseMap` · `_BaseColor`. 재질 하위 에셋 ID가 그대로라 프리팹 참조가 안 깨진다.
-- **주의**: `Prop_old`는 뺀다 — `PropPalette`가 내장 재질의 `_BASE_COLOR_MAP`으로 옛 모델을 가린다(실행 중엔 `M_Prop_Old`로 바뀜). 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
+- **역할**: `Art/Model/Prop` fbx를 가져올 때 재질을 만들지 않고 `M_Prop` 하나를 입힌다 (AssetPostprocessor). 옛 (최적화 2차 4.1 ~ 2026-12-07): 내장 재질(3ds Max 물리 재질)을 `APC/Flat` + `_LAMBERT`로 바꿈.
+- **바뀜 (2026-12-07, M40-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
+- **바뀜 (2026-12-07, M40-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
+- **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
 
 #### OfficeWalls (2026-12-02)
 
