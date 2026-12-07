@@ -270,8 +270,8 @@ namespace APC.Site
         }
 
         /// <summary>
-        /// 사무실 방 벽 (M36-2 D2, OfficeWalls 메뉴): 높은 세트 `OfficeWall_` · 낮은 세트 `OfficeLow_`(꺼 둠). 컷아웃 · 통째로 숨김은 안 한다.
-        /// **바뀜** (2026-12-07 사용자): 컷아웃(2026-12-06) 대신 플레이어가 방에 들어가면 앞 변을 낮은 세트로 (UpdateOfficeWalls). 여기선 열린 방만 다시 모은다.
+        /// 사무실 방 벽 (M36-2 D2, OfficeWalls 메뉴) `OfficeWall_`. 여기선 열린 방만 다시 모은다.
+        /// **바뀜** (2026-12-07, M40-3 사용자): 방 안 · 밖 모두 카메라 → 플레이어 선분에 걸린 변만 컷아웃 — 낮은 벽 · 방별 비교 삭제.
         /// </summary>
         void MarkOfficeWalls(SiteGrid grid)
         {
@@ -280,21 +280,25 @@ namespace APC.Site
             {
                 var module = grid.ModuleAt(cell);
                 var walls = IsOffice(module) ? module.transform.Find("Walls") : null;
-                if (walls != null && officeRooms.FindIndex(r => r.module == module) < 0)
-                    officeRooms.Add((module, walls, grid.WorldToCell(module.transform.position)));
+                if (walls == null || officeRooms.FindIndex(r => r.module == module) >= 0) continue;
+                var top = 0f;
+                foreach (var r in walls.GetComponentsInChildren<Renderer>(true))
+                    if (r.name.StartsWith("OfficeWall_", System.StringComparison.Ordinal) || r.transform.parent.name.StartsWith("OfficeWall_", System.StringComparison.Ordinal)) top = Mathf.Max(top, r.bounds.max.y);
+                officeRooms.Add((module, walls, grid.WorldToCell(module.transform.position), top));
             }
+            officeCuts = new int[officeRooms.Count];
             UpdateOfficeWalls(true);
         }
 
         static readonly (char side, Vector3 local)[] OfficeSides = { ('N', Vector3.forward), ('E', Vector3.right), ('S', Vector3.back), ('W', Vector3.left) };
 
-        readonly List<(SiteModule module, Transform walls, Vector2Int cell)> officeRooms = new();
-        static readonly Vector2Int NoCell = new(int.MinValue, int.MinValue);
-        Vector2Int officePlayerCell = NoCell;
+        readonly List<(SiteModule module, Transform walls, Vector2Int cell, float top)> officeRooms = new();
+        int[] officeCuts = System.Array.Empty<int>(); // 마지막으로 적용한 컷 비트 — 바뀐 방만 다시 켠다
+        const float OfficeRayMargin = 1.5f; // 선분이 변 끝을 이만큼(m) 비껴가도 걸린 것으로 (컷아웃 반지름과 같게) `임시`
 
         /// <summary>
-        /// 플레이어가 선 칸이 바뀔 때만(force = 벽을 다시 세운 뒤) 방마다 낮출 변을 정한다 (2026-12-07 사용자).
-        /// 방 안이면 그 방에서 카메라 쪽을 보는 변(기본 시점 남 · 동, 회전 따라감) + 그 변 너머 붙은 방의 마주 보는 변 — 방이 붙어 벽이 두 겹이라 한쪽만 낮추면 다른 쪽이 가린다.
+        /// 매 프레임 방마다 뚫을 변을 정하고, 바뀐 방만 적용한다 (force = 벽을 다시 세운 뒤 전부).
+        /// 카메라 → 플레이어 몸 가운데 선분이 수평으로 변을 지나고 그 자리 높이가 벽 위보다 낮으면 걸림 (방 안 · 밖 같음).
         /// </summary>
         void UpdateOfficeWalls(bool force)
         {
@@ -305,33 +309,42 @@ namespace APC.Site
                 var mover = FindFirstObjectByType<Characters.PlayerMover>();
                 if (mover != null) player = mover.transform;
             }
-            // 플레이어가 없어도 바깥 벽 규칙(ShowOfficeWalls)은 세울 때 적용해야 한다 — 없는 칸으로 두고 진행
-            var cell = player != null ? grid.WorldToCell(player.position) : NoCell;
-            if (!force && cell == officePlayerCell) return;
-            officePlayerCell = cell;
-
-            var lowered = new int[officeRooms.Count]; // 비트 = OfficeSides 순서 (방 로컬 N · E · S · W)
-            var rig = Cameras.CameraRig.Instance;
-            var inRoom = officeRooms.FindIndex(r => r.walls != null && r.cell == cell); // walls == null = 다시 세우기 전에 지워진 방
-            if (inRoom >= 0 && rig != null)
-            {
-                var view = Quaternion.Euler(0f, rig.Yaw, 0f) * Vector3.forward; // 카메라가 보는 수평 방향
-                var cellSize = GameManager.Instance.Database.Site.CellSize;
-                var room = officeRooms[inRoom].module.transform;
-                for (var s = 0; s < OfficeSides.Length; s++)
-                {
-                    var d = room.TransformDirection(OfficeSides[s].local);
-                    if (Vector3.Dot(d, view) >= 0f) continue; // 카메라 반대쪽(뒤) 변
-                    lowered[inRoom] |= 1 << s;
-                    var next = grid.WorldToCell(grid.CellCenter(cell) + d * cellSize);
-                    var j = officeRooms.FindIndex(r => r.walls != null && r.cell == next);
-                    if (j < 0) continue;
-                    for (var t = 0; t < OfficeSides.Length; t++)
-                        if (Vector3.Dot(officeRooms[j].module.transform.TransformDirection(OfficeSides[t].local), -d) > 0.5f) lowered[j] |= 1 << t;
-                }
-            }
+            var cellSize = GameManager.Instance.Database.Site.CellSize;
+            var cam = Camera.main;
             for (var i = 0; i < officeRooms.Count; i++)
-                if (officeRooms[i].walls != null) ShowOfficeWalls(grid, officeRooms[i].module, officeRooms[i].walls, lowered[i]);
+            {
+                var (module, walls, roomCell, top) = officeRooms[i];
+                if (walls == null) continue; // 다시 세우기 전에 지워진 방
+                var cut = 0; // 비트 = OfficeSides 순서 (방 로컬 N · E · S · W)
+                // 플레이어가 없어도 바깥 벽 규칙(ShowOfficeWalls)은 세울 때 적용해야 한다 — 컷 없이 진행
+                if (player != null && cam != null)
+                {
+                    var from = cam.transform.position;
+                    var to = player.position + Vector3.up; // 몸 가운데 (WallCutout 구멍 높이와 같음)
+                    var center = grid.CellCenter(roomCell);
+                    for (var s = 0; s < OfficeSides.Length; s++)
+                    {
+                        var d = module.transform.TransformDirection(OfficeSides[s].local);
+                        if (CrossesSide(from, to, center + d * (cellSize * 0.5f), new Vector3(-d.z, 0f, d.x), cellSize * 0.5f + OfficeRayMargin, top)) cut |= 1 << s;
+                    }
+                }
+                if (!force && officeCuts[i] == cut) continue;
+                officeCuts[i] = cut;
+                ShowOfficeWalls(grid, module, walls, cut);
+            }
+        }
+
+        /// <summary>선분 from → to가 수평으로 변(가운데 center, 방향 along, 반 길이 half)을 지나고, 그 자리 선분 높이가 벽 위(top)보다 낮은가.</summary>
+        static bool CrossesSide(Vector3 from, Vector3 to, Vector3 center, Vector3 along, float half, float top)
+        {
+            var ray = new Vector2(to.x - from.x, to.z - from.z);
+            var dir = new Vector2(along.x, along.z);
+            var denom = ray.x * dir.y - ray.y * dir.x;
+            if (Mathf.Abs(denom) < 1e-5f) return false; // 나란함
+            var rel = new Vector2(center.x - from.x, center.z - from.z);
+            var t = (rel.x * dir.y - rel.y * dir.x) / denom; // 선분 위 비율
+            var u = (rel.x * ray.y - rel.y * ray.x) / denom; // 변 위 거리 (m, 가운데 0)
+            return t > 0f && t < 1f && Mathf.Abs(u) <= half && Mathf.Lerp(from.y, to.y, t) < top;
         }
 
         static int OfficeSideBit(char side)
@@ -344,10 +357,9 @@ namespace APC.Site
         /// <summary>
         /// 사무실 방 변이 바깥 벽(열리지 않은 칸 쪽)에 닿으면 그 변 · 양 모서리를 끄고 바깥 벽만 남긴다. 옆 변은 꺼 둔 늘림 조각 `cap_{변}_{쪽}`을 켜
         /// 바깥 벽 안쪽 면까지 잇는다 (2026-12-02 사용자). 이름 규칙(side_X · corner_XY · cap_X_Y, 막기도 같은 이름 꼬리)은 OfficeWalls 메뉴가 만든다.
-        /// lowered (비트 = OfficeSides 순서): 그 변 · 그 변의 cap · 그 변에 닿은 모서리는 높은 `OfficeWall_` 대신 낮은 `OfficeLow_`를 켠다 (2026-12-07 사용자).
-        /// 문(side_S_door)은 낮은 짝이 없어 그 변이 낮으면 꺼져 빈칸이 된다. 막기(Blocker_ · CornerCollider_)는 높낮이와 상관없이 그대로.
+        /// cut (M40-3, 비트 = OfficeSides 순서): 그 변 · cap · 닿은 모서리 조각을 `WallCutout.Force`로 플레이어 구멍을 뚫는다(나머지는 안 뚫음).
         /// </summary>
-        void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls, int lowered)
+        void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls, int cut)
         {
             var cellSize = GameManager.Instance.Database.Site.CellSize;
             var cell = grid.WorldToCell(module.transform.position);
@@ -358,27 +370,30 @@ namespace APC.Site
             {
                 var name = child.name;
                 int i;
-                bool show, low;
+                bool show;
+                int bits; // 이 조각이 속한 변
                 if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0)
                 {
                     show = !outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]);
-                    low = (lowered & OfficeSideBit(name[i + 4])) != 0;
+                    bits = OfficeSideBit(name[i + 4]);
                 }
                 else if ((i = name.IndexOf("corner_", System.StringComparison.Ordinal)) >= 0)
                 {
                     show = !outer.Contains(name[i + 7]) && !outer.Contains(name[i + 8]);
-                    low = (lowered & (OfficeSideBit(name[i + 7]) | OfficeSideBit(name[i + 8]))) != 0;
+                    bits = OfficeSideBit(name[i + 7]) | OfficeSideBit(name[i + 8]);
                 }
                 else if ((i = name.IndexOf("side_", System.StringComparison.Ordinal)) >= 0)
                 {
                     show = !outer.Contains(name[i + 5]);
-                    low = (lowered & OfficeSideBit(name[i + 5])) != 0;
+                    bits = OfficeSideBit(name[i + 5]);
                 }
                 else continue;
-                // 막기는 늘 높은 쪽 기준, 조각은 높낮이 중 하나만
-                if (name.StartsWith("OfficeLow_", System.StringComparison.Ordinal)) show &= low;
-                else if (name.StartsWith("OfficeWall_", System.StringComparison.Ordinal)) show &= !low;
                 child.gameObject.SetActive(show);
+                if (show && name.StartsWith("OfficeWall_", System.StringComparison.Ordinal))
+                {
+                    var hole = (cut & bits) != 0;
+                    foreach (var r in child.GetComponentsInChildren<Renderer>()) Visuals.WallCutout.Force(r, hole);
+                }
             }
         }
 

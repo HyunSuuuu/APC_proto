@@ -13,8 +13,7 @@ namespace APC.EditorTools
     /// 조각 크기는 fbx에서 잰다 — 바깥 면이 칸 경계(±CellSize/2)에 닿게. 막기는 조각 메시와 따로, 변 · 모서리마다 높이 BlockHeight 상자
     /// (낮은 Wall은 CharacterController가 계단처럼 넘고 길찾기 높이 띠에도 안 걸렸다).
     /// 열린 씬의 세 방은 문이 동쪽(회전 270)을 보게 돌린다 — 세 방이 한 열로 서 있어 기본 0이면 문이 다음 방 · 잠긴 칸을 봄. 씬은 직접 저장.
-    /// 낮은 세트 (2026-12-07 사용자): 같은 배치로 낮은 벽(`OfficeLow_{묶음}`, 꺼 둠)도 만든다 — 플레이어가 방에 들어가면 SiteWalls가 앞 변을 낮은 세트로 바꾼다.
-    /// 낮은 세트엔 문 · 이름표 · 막기 · 모서리 콜라이더가 없다 (문 자리는 빈칸, 막기는 높은 세트 것). 방 벽은 컷아웃하지 않는다 (`OfficeWall_`, M_Prop).
+    /// 방 벽(`OfficeWall_`, M_Prop)은 SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 컷아웃한다 (M40-3). 낮은 세트(2026-12-07)는 M40-3에서 삭제.
     /// </summary>
     static class OfficeWalls
     {
@@ -30,12 +29,12 @@ namespace APC.EditorTools
         // 조각을 변 · 모서리별로 묶어 메시 하나로 합친다 (조각마다 컷아웃이 따로 놀아 부자연스러웠음, 2026-12-02 사용자). 이름 끝 = 로컬 방향 (N=+z, E=+x, S=−z 문 쪽, W=−x)
         static readonly Dictionary<string, List<GameObject>> groups = new();
 
-        static readonly (string prefab, string label, string straight, string curve, string lowStraight, string lowCurve)[] Rooms =
+        static readonly (string prefab, string label, string straight, string curve)[] Rooms =
         {
-            // 세 방 모두 높은 벽 Wall_L (M38-4, 2026-12-03 사용자). 낮은 세트는 높이 비교 (2026-12-07 사용자 `임시`): 사장실 Wall 0.3m · 사무실 Wall_S 1.5m, 인사 담당실 Wall_S
-            ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall_L", "Wall_curve_L", "Wall", "Wall_curve"),
-            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_L", "Wall_curve_L", "Wall_S", "Wall_curve_S"),
-            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall_L", "Wall_curve_L", "Wall_S", "Wall_curve_S"),
+            // 세 방 모두 높은 벽 Wall_L (M38-4, 2026-12-03 사용자)
+            ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall_L", "Wall_curve_L"),
+            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_L", "Wall_curve_L"),
+            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall_L", "Wall_curve_L"),
         };
 
         [MenuItem("APC/Setup/Office Walls (벽 비교)")]
@@ -57,16 +56,13 @@ namespace APC.EditorTools
                     }
                     for (var i = walls.childCount - 1; i >= 0; i--) Object.DestroyImmediate(walls.GetChild(i).gameObject);
                     groups.Clear();
-                    BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, room.label, false);
-                    // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 컷아웃 안 함 (2026-12-07 사용자, 낮은 벽으로 대신)
-                    Merge(walls, root.name, "OfficeWall_", material, true);
-                    groups.Clear();
-                    BuildRoom(walls, Load(room.lowStraight), Load(room.lowCurve), door, material, half, room.label, true);
-                    Merge(walls, root.name + "_low", "OfficeLow_", material, false);
+                    BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, room.label);
+                    // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M40-3)
+                    Merge(walls, root.name, "OfficeWall_", material);
                     foreach (Transform child in walls)
-                        if (child.name.Contains("cap_") || child.name.StartsWith("OfficeLow_")) child.gameObject.SetActive(false);
+                        if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
                     PrefabUtility.SaveAsPrefabAsset(root, room.prefab);
-                    Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}, 낮은 세트 {room.lowStraight} · {room.lowCurve}: {walls.childCount}개");
+                    Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}: {walls.childCount}개");
                 }
                 finally
                 {
@@ -99,8 +95,8 @@ namespace APC.EditorTools
             list.Add(piece);
         }
 
-        /// <summary>묶음마다 조각 메시를 walls 로컬로 합쳐 `{MeshFolder}/{meshName}_{묶음}.asset`에 저장하고, 조각은 지운다. colliders = 모서리 MeshCollider (높은 세트만).</summary>
-        static void Merge(Transform walls, string meshName, string prefix, Material material, bool colliders)
+        /// <summary>묶음마다 조각 메시를 walls 로컬로 합쳐 `{MeshFolder}/{meshName}_{묶음}.asset`에 저장하고, 조각은 지운다. 모서리는 MeshCollider도.</summary>
+        static void Merge(Transform walls, string meshName, string prefix, Material material)
         {
             if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Art/Model", "OfficeWalls");
             foreach (var (group, pieces) in groups)
@@ -121,7 +117,7 @@ namespace APC.EditorTools
                 go.transform.SetParent(walls, false);
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 go.GetComponent<MeshRenderer>().sharedMaterial = material;
-                if (colliders && group.StartsWith("corner_"))
+                if (group.StartsWith("corner_"))
                 {
                     // 곡선 벽 두께 그대로 막기. 위로 BlockHeight까지 늘림 — 낮은 Wall은 CharacterController가 계단처럼 넘는다
                     var block = new GameObject("CornerCollider_" + group, typeof(MeshCollider));
@@ -144,10 +140,8 @@ namespace APC.EditorTools
             return go;
         }
 
-        /// <summary>low = 낮은 세트: 같은 자리에 조각만 (문 · 이름표 · 막기 없음, 문 자리는 빈칸).</summary>
-        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, string label, bool low)
+        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, string label)
         {
-            var block = !low;
             // 직선: 회전 0에서 길이 = x, 두께 = z. 바깥 면이 칸 경계에 닿도록 중심선 = half − 두께/2
             var size = Measure(walls, straight).size;
             var line = half - size.z * 0.5f;
@@ -165,25 +159,24 @@ namespace APC.EditorTools
             }
 
             var doorWidth = Measure(walls, door).size.x;
-            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -end, end, size, material, "side_N", block);   // 뒤 (+z)
-            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_E", block); // 오른쪽 (+x)
-            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_W", block);
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -end, -doorWidth * 0.5f, size, material, "side_S", block); // 앞 (−z) 문 양옆
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, doorWidth * 0.5f, end, size, material, "side_S", block);
+            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -end, end, size, material, "side_N");   // 뒤 (+z)
+            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_E"); // 오른쪽 (+x)
+            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_W");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -end, -doorWidth * 0.5f, size, material, "side_S"); // 앞 (−z) 문 양옆
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, doorWidth * 0.5f, end, size, material, "side_S");
 
             // 늘림 조각 cap_{변}_{쪽}: 그 쪽 변이 바깥 벽에 닿아 꺼지면(SiteWalls.ShowOfficeWalls) 모서리 대신 바깥 벽 안쪽 면까지 잇는다. 처음엔 꺼 둠
             var reach = half - OuterWallHalfDepth + CapSink; // 끝면이 바깥 벽 안쪽 면과 같은 평면이면 깜빡임(z-fighting) — 벽 속으로 묻는다
-            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, end, reach, size, material, "cap_N_E", block);
-            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -reach, -end, size, material, "cap_N_W", block);
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, end, reach, size, material, "cap_S_E", block);
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -reach, -end, size, material, "cap_S_W", block);
-            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_E_N", block);
-            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_E_S", block);
-            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_W_N", block);
-            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_W_S", block);
-            if (low) return;
+            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, end, reach, size, material, "cap_N_E");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -reach, -end, size, material, "cap_N_W");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, end, reach, size, material, "cap_S_E");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -reach, -end, size, material, "cap_S_W");
+            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_E_N");
+            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_E_S");
+            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_W_N");
+            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_W_S");
             var doorPiece = Place(walls, door, 0f, new Vector3(0f, 0f, -line), 1f, material);
-            Add("side_S_door", doorPiece); // 문은 따로 — 앞 변이 낮아지면 문만 꺼져 빈칸 (SiteWalls.ShowOfficeWalls, 2026-12-07 사용자). 이름에 side_S가 있어 변과 같이 켜고 꺼진다
+            Add("side_S_door", doorPiece); // 문은 따로 묶음 — 이름에 side_S가 있어 변과 같이 켜고 꺼지고 뚫린다 (SiteWalls.ShowOfficeWalls)
 
             var top = BoundsOf(walls, doorPiece).max.y;
             var text = BuildKit.BillboardLabel(walls, label, new Vector3(0f, top + 0.9f, -line), 10f);
@@ -196,12 +189,11 @@ namespace APC.EditorTools
 
         /// <summary>from ~ to 구간을 직선 조각 하나를 길이만큼 늘여 채우고 구간 전체를 막는다.
         /// 한 조각 (2026-12-06 사용자): 1m 조각을 이으면 조각마다 막힌 끝면이 벽 속에 남아 컷아웃 구멍 안에 세로 줄로 보였다.</summary>
-        static void Row(Transform walls, GameObject piece, float yaw, Vector3 lineCenter, Vector3 along, float from, float to, Vector3 pieceSize, Material material, string group, bool block)
+        static void Row(Transform walls, GameObject piece, float yaw, Vector3 lineCenter, Vector3 along, float from, float to, Vector3 pieceSize, Material material, string group)
         {
             var length = to - from;
             if (length <= 0.01f) return;
             Add(group, Place(walls, piece, yaw, lineCenter + along * ((from + to) * 0.5f), length / pieceSize.x, material));
-            if (!block) return;
             var across = new Vector3(along.z, 0f, along.x);
             Blocker(walls, lineCenter + along * ((from + to) * 0.5f), along * length + across * pieceSize.z, group);
         }
