@@ -24,6 +24,8 @@ namespace APC.Visuals
         const string WholePrefix = "pillar_";
         /// <summary>이 비트가 켜진 렌더러는 뚫지 않는다 (WallCutout.hlsl WALL_CUTOUT_KEEP_BIT). 벽 재질(M_Wall)은 처음부터 컷아웃 셰이더라 재질을 안 바꾸는 것만으론 못 막는다 (북쪽 벽, 2026-12-02)</summary>
         public const uint KeepLayerBit = 1u << 6;
+        /// <summary>이 비트가 켜진 렌더러는 앞뒤 판정 없이 구멍 원기둥 안을 모두 뚫는다 (WallCutout.hlsl WALL_CUTOUT_FORCE_BIT) — 플레이어를 가린다고 이미 정한 사무실 방 변 (M41-3)</summary>
+        public const uint ForceLayerBit = 1u << 5;
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
@@ -93,6 +95,23 @@ namespace APC.Visuals
             var active = Active;
             if (active == null || active.cutoutMaterial == null || r == null || !active.checkedRenderers.Add(r)) return;
             if (!active.originals.ContainsKey(r)) active.Swap(r);
+        }
+
+        /// <summary>
+        /// 사무실 방 벽 조각에 구멍을 뚫거나(hole) 막는다 (M41-3, SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 부른다).
+        /// 뚫을 땐 컷아웃 재질로 바꾸고 Force 비트, 막을 땐 Keep 비트(재질은 둠). 컷아웃이 없으면 아무것도 안 함.
+        /// </summary>
+        public static void Force(Renderer r, bool hole)
+        {
+            var active = Active;
+            if (r == null || active == null || active.cutoutMaterial == null) return;
+            if (hole)
+            {
+                active.checkedRenderers.Add(r);
+                if (!active.originals.ContainsKey(r)) active.Swap(r);
+                r.renderingLayerMask = (r.renderingLayerMask | ForceLayerBit) & ~KeepLayerBit;
+            }
+            else if (active.originals.ContainsKey(r)) r.renderingLayerMask = (r.renderingLayerMask & ~ForceLayerBit) | KeepLayerBit;
         }
 
         void Start()
@@ -209,7 +228,7 @@ namespace APC.Visuals
                 if (r != null)
                 {
                     r.sharedMaterials = materials;
-                    r.renderingLayerMask &= ~WholeLayerBit;
+                    r.renderingLayerMask &= ~(WholeLayerBit | ForceLayerBit);
                 }
             originals.Clear();
             foreach (var copy in copies.Values) Destroy(copy);

@@ -66,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+  - {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -583,7 +583,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+  - {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -829,7 +829,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+  - {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -863,7 +863,6 @@ GameObject:
   m_Component:
   - component: {fileID: 3604739159406255067}
   - component: {fileID: 8167232896268519536}
-  - component: {fileID: 7907861049742282548}
   m_Layer: 0
   m_Name: PiggyBankObject
   m_TagString: Untagged
@@ -900,40 +899,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: PiggyBank
---- !u!114 &7907861049742282548
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6930111219650074952}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
-  renderers:
-  - {fileID: 2641495937287024441}
-  - {fileID: 5671883627987986529}
-  - {fileID: 8073269691286219415}
-  - {fileID: 3622962341891271270}
-  uvStreams:
-  - {fileID: 7292124149656142759, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: 8701522993506149314, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -8853937923644936038, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: 1776549802025586124, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: 390088445298240249, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: 5004122302376064163, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -2508617510726350102, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: 716747736146955508, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -8336907532344566716, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -1583883909579738648, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -2884291522417194830, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -8907000936393780511, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -1796033980105442861, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: 3074579344609701887, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -4002005648897545873, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
-  - {fileID: -7656193851504239178, guid: ff2b43c9e31ac7348af783b13f6ba251, type: 2}
 --- !u!1 &7310298338933713947
 GameObject:
   m_ObjectHideFlags: 0
@@ -1029,7 +994,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: a14c8db66e9d0f44381b4fd3f2476914, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: -5754084199372789682, guid: a14c8db66e9d0f44381b4fd3f2476914, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -1046,10 +1011,5 @@ PrefabInstance:
 --- !u!4 &2453465438912516361 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: a14c8db66e9d0f44381b4fd3f2476914, type: 3}
-  m_PrefabInstance: {fileID: 2704073666155083490}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &3622962341891271270 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: a14c8db66e9d0f44381b4fd3f2476914, type: 3}
   m_PrefabInstance: {fileID: 2704073666155083490}
   m_PrefabAsset: {fileID: 0}

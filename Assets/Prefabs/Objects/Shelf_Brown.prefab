@@ -188,7 +188,6 @@ GameObject:
   - component: {fileID: 524956004609007442}
   - component: {fileID: 7368989241993482830}
   - component: {fileID: 6762257595807388714}
-  - component: {fileID: 5897975117354631059}
   m_Layer: 0
   m_Name: Shelf_Brown
   m_TagString: Untagged
@@ -260,30 +259,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: ShelfBrown
---- !u!114 &5897975117354631059
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4487216312243251542}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
-  renderers:
-  - {fileID: 5257607766945308846}
-  - {fileID: 313198645198706662}
-  uvStreams:
-  - {fileID: -1674945659133135342, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: -4500829333266245221, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: -1555730829118104452, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: -1171766860966378347, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: 6520262091086049794, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: -7323223295139136306, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: 3211354794244593401, guid: 4303abf1036522648b9d4e260b313673, type: 2}
-  - {fileID: 4158866280544115891, guid: 4303abf1036522648b9d4e260b313673, type: 2}
 --- !u!1 &5130144548154412422
 GameObject:
   m_ObjectHideFlags: 0
@@ -618,7 +593,7 @@ PrefabInstance:
     - target: {fileID: 3791679333729007499, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 5268393577406329348, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
       propertyPath: m_Name
       value: ShelfModel_Brown
@@ -670,24 +645,14 @@ PrefabInstance:
     - target: {fileID: 8660618525023699139, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
---- !u!23 &313198645198706662 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 8660618525023699139, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
-  m_PrefabInstance: {fileID: 8964421843121821477}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1224596972081636257 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7824619929393869956, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
-  m_PrefabInstance: {fileID: 8964421843121821477}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &5257607766945308846 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 3791679333729007499, guid: 5875e68bf56ea7f479e6f05cef8c24e5, type: 3}
   m_PrefabInstance: {fileID: 8964421843121821477}
   m_PrefabAsset: {fileID: 0}

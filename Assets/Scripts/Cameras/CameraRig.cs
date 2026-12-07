@@ -66,6 +66,9 @@ namespace APC.Cameras
         /// <summary>시점 회전 단계 0~3 (시계 방향 90°씩, M38-1). 다 돈 뒤에 바뀐다 — 셰이딩 · 바깥 벽 · 구운 그림자가 따라 바뀐다.</summary>
         public static ReactiveProperty<int> Quarter { get; } = new(0);
 
+        /// <summary>시점 회전이 시작될 때 (도착 빛 방향, 도는 시간) — 구운 그림자가 미리 굽고 도는 동안 섞는다 (M41-4).</summary>
+        public static Subject<(Quaternion sun, float seconds)> Turning { get; } = new();
+
         /// <summary>단계만큼 돌린 각도 (도).</summary>
         public static float QuarterYaw => Quarter.Value * 90f;
 
@@ -114,6 +117,7 @@ namespace APC.Cameras
             if (config == null || rotateTween != null) return;
             var next = (Quarter.Value + 1) & 3;
             var from = yawOffset;
+            if (sun != null) Turning.OnNext((Quaternion.Euler(0f, from + 90f, 0f) * sunBase, RotateDuration));
             rotateTween = DOVirtual.Float(from, from + 90f, RotateDuration, v =>
                 {
                     yawOffset = v;

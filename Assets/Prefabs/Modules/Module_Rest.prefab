@@ -2472,6 +2472,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 244379816454713835, guid: d5b95c229dbf48e48b86aed819e3a7b3, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 3861276435424912873, guid: d5b95c229dbf48e48b86aed819e3a7b3, type: 3}
       propertyPath: m_Name
       value: RestTrashBin
@@ -3682,6 +3686,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8926603745487393753}
     m_Modifications:
+    - target: {fileID: 4349137674712759951, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
       propertyPath: m_Name
       value: RestSofa
@@ -5460,6 +5468,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8926603745487393753}
     m_Modifications:
+    - target: {fileID: 2367452143215107425, guid: ce570fd3e14cbdc4aa251b437dd7fbd3, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 3607631007960718195, guid: ce570fd3e14cbdc4aa251b437dd7fbd3, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.5
