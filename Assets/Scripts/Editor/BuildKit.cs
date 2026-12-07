@@ -140,7 +140,7 @@ namespace APC.EditorTools
         /// 외곽선이 켜진 공유 재질 에셋. tmp.outlineWidth를 코드에서 바꾸면 재질 복사본이 생겨
         /// 프리팹에 저장되지 않으므로, 재질 에셋을 하나 만들어 같이 쓴다.
         /// </summary>
-        static Material OutlineMaterial(TMP_FontAsset font)
+        public static Material OutlineMaterial(TMP_FontAsset font)
         {
             var path = $"Assets/Fonts/{font.name} Outline.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);

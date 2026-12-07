@@ -12,7 +12,7 @@ namespace APC.Logistics
     /// 현금 존 (GDD 7.6). 상차장마다 상차 존 옆에 있다. 출고 트럭이 출발하면 `실린 상자 수 × 계약 단가`가 쌓인다.
     /// 10원당 지폐 다발 1개로 보여 주되 **최대 40개**까지만 보이고, 넘으면 위에 `+금액`을 띄운다.
     /// 플레이어가 **이 존이 있는 상차장 모듈 칸 안에 들어서면** 멈추지 않아도 다발이 하나씩 플레이어에게 날아가고, 닿으면 달러 아이콘이
-    /// HUD 저금통으로 날아가 도착할 때 **저금통**에 들어간다 (CashFlyEffect, 알바는 줍지 않음). 2026-11-19 반경 → 모듈 칸.
+    /// **저금통**에 들어가고 머리 위에 `+금액`이 뜬다 (CashFlyEffect.PopAmount, M41-9 — 옛: 달러가 HUD로 날아감. 알바는 줍지 않음). 2026-11-19 반경 → 모듈 칸.
     /// 상차 존도 같은 모듈 안이라 상차하는 동안에도 돈이 들어온다 (2026-11-19 사용자 확정). 돈 때문에 벽을 반투명하게 하지는 않는다 (2026-11-19 삭제).
     /// 줍지 않은 돈은 사라지지 않는다 (다음 파트로 넘어감).
     /// </summary>
@@ -151,10 +151,9 @@ namespace APC.Logistics
                     .SetLink(bundle.gameObject)
                     .OnComplete(() =>
                     {
-                        // 플레이어에게 닿으면 달러 아이콘이 HUD 저금통으로 날아가고, 도착할 때 저금통에 더한다
-                        var fx = UI.CashFlyEffect.Instance;
-                        if (fx != null) fx.Fly(bundle.position, () => wallet.AddToPiggy(value));
-                        else wallet.AddToPiggy(value);
+                        // 플레이어에게 닿으면 바로 저금통에 더하고 머리 위에 +금액 (M41-9, 옛 HUD로 날아가는 달러 대신)
+                        wallet.AddToPiggy(value);
+                        if (collector != null && UI.CashFlyEffect.Instance != null) UI.CashFlyEffect.Instance.PopAmount(collector.transform, value);
                         ReturnBundle(bundle);
                     });
 
