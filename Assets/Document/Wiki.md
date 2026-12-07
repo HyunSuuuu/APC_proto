@@ -1766,6 +1766,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+
 ### 4.7c Offline — 오프라인 수익 (2026-11-23)
 
 
@@ -2927,7 +2928,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: FPS 한 줄 (2026-11-26, `TestOne` 씬). 0.5초마다 `FPS n  ms` — `TMP_Text.SetText` 서식이라 갱신해도 문자열을 만들지 않는다.
 
-- **주의**: Awake에서 `Application.targetFrameRate = 120`(인스펙터 `targetFPS`) — 없으면 Android 기본 30에 묶여 실제 FPS가 안 보인다.
+- **주의**: Awake에서 `Application.targetFrameRate = 120`(인스펙터 `targetFPS`) — 없으면 Android 기본 30에 묶여 실제 FPS가 안 보인다. **바뀜 (2026-12-07, M40-1)**: `FrameLimit.Apply(targetFPS)` — DEBUG에서 고른 값이 있으면 그것.
+
+#### FrameLimit
+
+[Debugging/FrameLimit.cs](../Scripts/Debugging/FrameLimit.cs)
+
+- **역할**: 목표 프레임 고르기 (M40-1, 2026-12-07, GDD 14.5). 정적 `Options` {30, 60, 120} · `Set(fps)`(목표 프레임 + PlayerPrefs `APC.FrameLimit` 저장) · `Apply(기본값)`(저장 값 없으면 기본값).
+- **연결**: `DebugMenu` DEBUG 탭 Speed 아래 [30fps] [60fps] [120fps](고른 것 `[ ]`). `GameManager.Awake`(목표 프레임이 아직 없을 때, 기본 30) · `PerformanceHUD.Awake` · `FpsCounter.Awake`(기본 120)가 `Apply`.
+- **주의**: Game 씬의 `PerformanceHUD` 오브젝트는 꺼져 있어 Awake가 안 돈다 → 고르지 않으면 게임 기본은 `GameManager`의 **30**. 에디터에서는 `targetFrameRate`가 Play 사이에 남아 `GameManager`가 다시 읽지 않는다(저장 값은 같음).
 
 #### RenderingProbe
 
