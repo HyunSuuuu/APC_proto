@@ -112,7 +112,8 @@ namespace APC.Logistics
         /// 이을 수 있는 Start → End: **하차 칸 공간 → 스캔 모듈 팔레트** 하나뿐 (2026-11-24 축소, 옛 7구간 삭제 — GDD 7.10).
         /// </summary>
         public static bool CanConnect(IBeltStart start, IBeltEnd end)
-            => start is SharedStorage { Kind: StorageKind.Pallet } && end is SharedStorage { Kind: StorageKind.Scan } && !HasBeltInto(end);
+            => (start is SharedStorage { Kind: StorageKind.Pallet } || start is BeltJunction) // 합류 · 분리 지점도 (M40, GDD 7.10a)
+            && (end is SharedStorage { Kind: StorageKind.Scan } && !HasBeltInto(end) || end is BeltJunction); // 그리기 규칙(벨트 → 벨트 금지 등)은 설치 화면 (M40-2)
 
         /// <summary>그 끝으로 들어오는 벨트가 이미 있는가 — 스캔 작업대마다 1줄 (M28-3).</summary>
         public static bool HasBeltInto(IBeltEnd end)
@@ -173,6 +174,8 @@ namespace APC.Logistics
                 if (belt.points.Count == 0 || belt.points[^1] != p) belt.points.Add(p); // 길이 0 구간 빼기 (방향을 못 정함)
             }
             for (var i = 1; i < belt.points.Count; i++) belt.length += Vector3.Distance(belt.points[i - 1], belt.points[i]);
+            if (start is BeltJunction from) from.Attach(belt); // 합류 · 분리 지점 (M40)
+            if (end is BeltJunction to) to.Attach(belt);
             belt.BuildVisual();
             Staff.StaffNav.NotifyObstacleChanged(belt.points, Width); // 알바 A* 격자에 막는 상자 반영
             return belt;
@@ -191,8 +194,179 @@ namespace APC.Logistics
             }
             cargos.Clear();
             distances.Clear();
+            if (start is BeltJunction from && from != null) from.Detach(this);
+            if (end is BeltJunction to && to != null) to.Detach(this);
             gameObject.SetActive(false); // 바로 목록에서 빠지게 (Destroy는 프레임 끝)
             Staff.StaffNav.NotifyObstacleChanged(points, Width); // 꺼진 막는 상자는 물리에서 빠졌으므로 바로 다시 굽는다
+            Destroy(gameObject);
+        }
+
+        /// <summary>
+        /// 경로 위 거리 along 자리에서 둘로 자른다 (M40-2): Start → junction, junction → End. 위 상자 · 게이트 · 설치비를 나눠 옮기고 이 벨트는 없앤다.
+        /// along은 꺾임 점 · 양 끝과 겹치지 않아야 한다 (설치 화면이 1m 떨어진 곳만 고름).
+        /// </summary>
+        public void SplitAt(float along, BeltJunction junction)
+        {
+            var first = new List<Vector3> { points[0] };
+            var second = new List<Vector3>();
+            Pose(along, out var cut, out _);
+            cut.y = 0f;
+            var walked = 0f;
+            for (var i = 1; i < points.Count; i++)
+            {
+                walked += Vector3.Distance(points[i - 1], points[i]);
+                if (Mathf.Abs(walked - along) < 0.01f) // 꺾인 점에서 자름 — 그 점을 자른 점으로 (부동소수 오차로 짧은 토막이 안 생기게)
+                {
+                    cut = points[i];
+                    continue;
+                }
+                (walked < along ? first : second).Add(points[i]);
+            }
+            first.Add(cut);
+            second.Insert(0, cut);
+
+            if (start is BeltJunction from && from != null) from.Detach(this);
+            if (end is BeltJunction to && to != null) to.Detach(this);
+            var a = Create(start, junction, first);
+            var b = Create(junction, end, second);
+            a.lastFeed = lastFeed;
+            a.Cost = Mathf.RoundToInt(Cost * along / Mathf.Max(0.01f, length)); // shortcut: 게이트 값도 길이 비율로 나뉨 — 환불 몇 원 차이
+            b.Cost = Cost - a.Cost;
+            MoveContents(b, d => d >= along, -along); // 0 = End 쪽 순서 그대로
+            MoveContents(a, d => d < along, 0f);
+            Retire();
+        }
+
+        /// <summary>
+        /// 지점에 줄이 2개(들어옴 1 · 나감 1)만 남았을 때 (M40-6, GDD 7.10a): 두 구간을 한 벨트로 다시 잇고 지점을 없앤다.
+        /// 위 상자 · 게이트 · 설치비는 그대로 옮긴다. 지점 값 환불은 부르는 쪽.
+        /// </summary>
+        public static ConveyorBelt JoinAt(BeltJunction junction)
+        {
+            var a = junction.Inputs[0];
+            var b = junction.Outputs[0];
+            var path = new List<Vector3>(a.points);
+            for (var i = 1; i < b.points.Count; i++) path.Add(b.points[i]);
+            var k = a.points.Count - 1; // 지점 점 — 곧게 이어지면 빼서 꺾임으로 안 남김
+            if (k > 0 && k + 1 < path.Count && Vector3.Cross(path[k] - path[k - 1], path[k + 1] - path[k]).sqrMagnitude < 0.0001f) path.RemoveAt(k);
+            junction.Detach(a);
+            junction.Detach(b);
+            if (a.start is BeltJunction from && from != null) from.Detach(a);
+            if (b.end is BeltJunction to && to != null) to.Detach(b);
+            var joined = Create(a.start, b.end, path);
+            joined.Cost = a.Cost + b.Cost;
+            joined.lastFeed = a.lastFeed;
+            b.MoveContents(joined, _ => true, a.length); // End 쪽(b) 먼저 — 0 = End 쪽 순서
+            a.MoveContents(joined, _ => true, 0f);
+            a.Retire();
+            b.Retire();
+            junction.gameObject.SetActive(false);
+            Destroy(junction.gameObject);
+            return joined;
+        }
+
+        /// <summary>
+        /// 철거 묶음 (M40-6, GDD 7.10a): seeds + 그 바람에 하차 팔레트나 스캔 작업대에 안 닿게 된 구간(지점 너머로 이어 따라감).
+        /// junctions = 남는 줄이 0개(없앰)이거나 들어옴 1 · 나감 1(한 줄로 이음)이 되어 값을 돌려줄 지점.
+        /// </summary>
+        public static void CollectRemoval(IEnumerable<ConveyorBelt> seeds, List<ConveyorBelt> belts, List<BeltJunction> junctions)
+        {
+            belts.Clear();
+            junctions.Clear();
+            foreach (var seed in seeds)
+            {
+                if (seed != null && !belts.Contains(seed)) belts.Add(seed);
+            }
+            for (var changed = true; changed;)
+            {
+                changed = false;
+                foreach (var belt in Registered)
+                {
+                    if (belts.Contains(belt) || (!Cut(belt.start, belts, true) && !Cut(belt.end, belts, false))) continue;
+                    belts.Add(belt);
+                    changed = true;
+                }
+            }
+            foreach (var junction in BeltJunction.All)
+            {
+                int inputs = Alive(junction.Inputs, belts), outputs = Alive(junction.Outputs, belts);
+                if (inputs + outputs == 0 || inputs == 1 && outputs == 1) junctions.Add(junction); // 성한 지점은 늘 3줄 이상 — 불러오기에서 줄이 빠진 지점도 잡힘 (M40-7)
+            }
+        }
+
+        /// <summary>그 끝이 끊겼나: 없어졌거나, 지점인데 (Start 쪽이면) 남는 들어오는 줄 · (End 쪽이면) 남는 나가는 줄이 없음.</summary>
+        static bool Cut(object part, List<ConveyorBelt> removed, bool isStart)
+        {
+            if ((part as Object) == null) return true;
+            return part is BeltJunction junction && Alive(isStart ? junction.Inputs : junction.Outputs, removed) == 0;
+        }
+
+        static int Alive(IReadOnlyList<ConveyorBelt> lines, List<ConveyorBelt> removed)
+        {
+            var n = 0;
+            foreach (var line in lines)
+            {
+                if (line != null && !removed.Contains(line)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// 철거 묶음을 실제로 철거하고 돌려줄 돈을 센다 (구간 Cost · 지점 Cost × rate, 내림 — 설치 화면 50% · 모듈 재배치 100%).
+        /// 구간 위 상자는 처음 하차 팔레트로. 남는 줄 0개 지점은 없애고, 1 · 1 남은 지점은 한 줄로 이음(`JoinAt`).
+        /// </summary>
+        public static int Remove(List<ConveyorBelt> belts, List<BeltJunction> junctions, float rate)
+        {
+            var refund = 0;
+            foreach (var belt in belts)
+            {
+                if (belt == null) continue;
+                refund += Mathf.FloorToInt(belt.Cost * rate);
+                belt.Dismantle();
+            }
+            foreach (var junction in junctions)
+            {
+                if (junction == null) continue;
+                refund += Mathf.FloorToInt(junction.Cost * rate);
+                if (junction.Inputs.Count == 1 && junction.Outputs.Count == 1) JoinAt(junction);
+                else
+                {
+                    junction.gameObject.SetActive(false);
+                    Destroy(junction.gameObject);
+                }
+            }
+            return refund;
+        }
+
+        /// <summary>위 상자 · 게이트 중 keep(거리)인 것을 target으로 (target 거리 = 거리 + shift). 이 벨트 순서(0 = End 쪽)대로 붙인다.</summary>
+        void MoveContents(ConveyorBelt target, System.Func<float, bool> keep, float shift)
+        {
+            for (var i = 0; i < cargos.Count; i++)
+            {
+                if (!keep(distances[i])) continue;
+                cargos[i].transform.SetParent(target.transform, true);
+                target.cargos.Add(cargos[i]);
+                target.distances.Add(distances[i] + shift);
+            }
+            foreach (var gate in gates)
+            {
+                if (gate != null && keep(gate.Distance)) BeltGate.Create(target, gate.Distance + shift);
+            }
+        }
+
+        /// <summary>내용을 옮긴 뒤 이 벨트만 없앤다 (상자는 되돌리지 않음 — 이미 옮김).</summary>
+        void Retire()
+        {
+            cargos.Clear();
+            distances.Clear();
+            foreach (var gate in new List<BeltGate>(gates))
+            {
+                if (gate != null) Destroy(gate.gameObject);
+            }
+            gates.Clear();
+            if (start is BeltJunction from && from != null) from.Detach(this);
+            if (end is BeltJunction to && to != null) to.Detach(this);
+            gameObject.SetActive(false);
             Destroy(gameObject);
         }
 
@@ -274,7 +448,21 @@ namespace APC.Logistics
             }
         }
 
-        bool ReadyToFeed => cargos.Count == 0 || distances[^1] >= GameManager.Instance.Database.Logistics.BeltCellSize;
+        /// <summary>첫 칸이 비었다 (Start가 하나 올리거나 지점이 넘길 수 있음).</summary>
+        internal bool ReadyToFeed => cargos.Count == 0 || distances[^1] >= GameManager.Instance.Database.Logistics.BeltCellSize;
+
+        /// <summary>End에 닿아 기다리는 맨 앞 상자 (없으면 null) — 합류 지점이 차례를 정할 때 (M40).</summary>
+        internal Cargo Arrived => cargos.Count > 0 && distances[0] >= length ? cargos[0] : null;
+
+        /// <summary>지점에서 넘겨받은 상자를 첫 칸(거리 0)에 바로 놓는다 — 지점 = 이 구간의 시작점이라 위치가 이어진다 (M40).</summary>
+        internal void PushFromStart(Cargo cargo)
+        {
+            cargo.transform.DOKill();
+            cargo.transform.SetParent(transform, true);
+            cargos.Add(cargo);
+            distances.Add(0f);
+            Place(cargo, 0f);
+        }
 
         /// <summary>한 프레임에 한 번: 첫 칸이 빈 벨트마다 Start에서 하나 올린다. 오래 못 받은 벨트부터 → 같은 Start의 벨트끼리 번갈아.</summary>
         static void FeedAll()

@@ -49,6 +49,15 @@ namespace APC.Core
             public Vector3 end;   // 스캔 작업대 자리
             public int cost;      // 게이트 값 포함
             public List<float> gates;
+            public int startNode; // 합류 · 분리 지점 번호 + 1 (0 = 하차 팔레트 — 옛 세이브도 0, M40-7)
+            public int endNode;   // 0 = 스캔 작업대
+        }
+
+        [Serializable]
+        sealed class JunctionSave
+        {
+            public Vector3 position;
+            public int cost;
         }
 
         [Serializable]
@@ -89,6 +98,7 @@ namespace APC.Core
             public List<ModuleSave> modules;
             public List<ObjectSave> objects;
             public List<BeltSave> belts;
+            public List<JunctionSave> junctions; // M40-7
             // 알바 · 강화 (3단계)
             public List<StaffSave> staff;
             public List<CandidateSave> candidates;
@@ -232,6 +242,9 @@ namespace APC.Core
                     stage = placed.Stage,
                 });
             }
+            data.junctions = new List<JunctionSave>();
+            var junctions = new List<Logistics.BeltJunction>(Logistics.BeltJunction.All);
+            foreach (var junction in junctions) data.junctions.Add(new JunctionSave { position = junction.transform.position, cost = junction.Cost });
             data.belts = new List<BeltSave>();
             foreach (var belt in Logistics.ConveyorBelt.All)
             {
@@ -240,6 +253,8 @@ namespace APC.Core
                 {
                     points = new List<Vector3>(belt.Points), start = start.transform.position, end = end.transform.position, cost = belt.Cost,
                     gates = new List<float>(),
+                    startNode = junctions.IndexOf(start as Logistics.BeltJunction) + 1,
+                    endNode = junctions.IndexOf(end as Logistics.BeltJunction) + 1,
                 };
                 foreach (var gate in belt.Gates) save.gates.Add(gate.Distance);
                 data.belts.Add(save);
@@ -305,15 +320,28 @@ namespace APC.Core
             return best;
         }
 
-        /// <summary>벨트 · 게이트를 다시 깐다. 시작 · 끝을 못 찾으면 빼고 설치비를 돌려준다 (GDD 19b).</summary>
-        static void LoadBelts(List<BeltSave> belts)
+        /// <summary>
+        /// 합류 · 분리 지점 → 벨트 · 게이트를 다시 깐다. 시작 · 끝을 못 찾으면 빼고 설치비를 돌려준다 (GDD 19b).
+        /// 그 바람에 끊긴 구간 · 줄이 모자란 지점도 같은 규칙으로 빼거나 한 줄로 잇고 전액 돌려준다 (M40-7, GDD 7.10a).
+        /// </summary>
+        static void LoadBelts(List<BeltSave> belts, List<JunctionSave> junctionSaves)
         {
             if (belts == null) return;
+            var junctions = new List<Logistics.BeltJunction>();
+            if (junctionSaves != null)
+            {
+                foreach (var j in junctionSaves)
+                {
+                    var junction = Logistics.BeltJunction.Create(j.position);
+                    junction.Cost = j.cost;
+                    junctions.Add(junction);
+                }
+            }
             foreach (var b in belts)
             {
-                var start = NearestStorage(b.start, Logistics.StorageKind.Pallet);
-                var end = NearestStorage(b.end, Logistics.StorageKind.Scan);
-                if (start == null || end == null || b.points == null || b.points.Count < 2)
+                Logistics.IBeltStart start = b.startNode > 0 && b.startNode <= junctions.Count ? junctions[b.startNode - 1] : NearestStorage(b.start, Logistics.StorageKind.Pallet);
+                Logistics.IBeltEnd end = b.endNode > 0 && b.endNode <= junctions.Count ? junctions[b.endNode - 1] : NearestStorage(b.end, Logistics.StorageKind.Scan);
+                if ((start as UnityEngine.Object) == null || (end as UnityEngine.Object) == null || b.points == null || b.points.Count < 2)
                 {
                     if (b.cost > 0) GameManager.Instance.Wallet.Add(b.cost);
                     Debug.LogWarning($"[GameSave] 벨트를 이을 곳을 못 찾아 빼고 ₩{b.cost:N0}을 돌려줬습니다 (시작 {b.start} → 끝 {b.end}).");
@@ -323,6 +351,14 @@ namespace APC.Core
                 belt.Cost = b.cost;
                 if (b.gates != null) foreach (var d in b.gates) Logistics.BeltGate.Create(belt, d);
             }
+            if (junctions.Count == 0) return;
+            var cut = new List<Logistics.ConveyorBelt>();
+            var loose = new List<Logistics.BeltJunction>();
+            Logistics.ConveyorBelt.CollectRemoval(new Logistics.ConveyorBelt[0], cut, loose);
+            if (cut.Count + loose.Count == 0) return;
+            var refund = Logistics.ConveyorBelt.Remove(cut, loose, 1f);
+            GameManager.Instance.Wallet.Add(refund);
+            Debug.LogWarning($"[GameSave] 끊긴 벨트 {cut.Count}개 · 지점 {loose.Count}개를 정리하고 ₩{refund:N0}을 돌려줬습니다.");
         }
 
         static Transform ContentOf(SiteModule module)
@@ -409,7 +445,7 @@ namespace APC.Core
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
                 }
             }
-            LoadBelts(data.belts);
+            LoadBelts(data.belts, data.junctions);
             if (expansion != null) expansion.MovePadToPiggy();
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
         }
