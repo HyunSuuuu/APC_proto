@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1552819342178388140}
   - component: {fileID: 7986259535452220324}
-  - component: {fileID: 2191348753212050638}
   m_Layer: 0
   m_Name: Decor_TrashBin
   m_TagString: Untagged
@@ -47,25 +46,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.PlacedObject
   id: DecorTrashBin
---- !u!114 &2191348753212050638
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3016297854820179626}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cd00c66c9b983fc43938b53c3c0d9e21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::APC.Visuals.PaletteShade
-  renderers:
-  - {fileID: 682049253539459732}
-  uvStreams:
-  - {fileID: 60122437498263596, guid: db42dca9a24800345813e9f1c4145d2c, type: 2}
-  - {fileID: -4287592717323667141, guid: db42dca9a24800345813e9f1c4145d2c, type: 2}
-  - {fileID: 9056681588817398389, guid: db42dca9a24800345813e9f1c4145d2c, type: 2}
-  - {fileID: -2705629186086282104, guid: db42dca9a24800345813e9f1c4145d2c, type: 2}
 --- !u!1001 &2213155894398070288
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -117,7 +97,7 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 7bef0fbe5ce1d6045a9a9c97f5f753cf, type: 2}
+      objectReference: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
     - target: {fileID: 919132149155446097, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
       propertyPath: m_Name
       value: TrashBin
@@ -130,11 +110,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 3996141100135868632}
   m_SourcePrefab: {fileID: 100100000, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
---- !u!23 &682049253539459732 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
-  m_PrefabInstance: {fileID: 2213155894398070288}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1330774513379808065 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: e90a5372351a9da448cab4a6e24cf7cc, type: 3}
