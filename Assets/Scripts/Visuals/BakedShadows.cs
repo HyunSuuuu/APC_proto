@@ -56,7 +56,7 @@ namespace APC.Visuals
                 grid.OnMoved.Subscribe(_ => Schedule()).AddTo(this);
             }
             if (GameManager.Instance != null) GameManager.Instance.Level.Level.Subscribe(_ => Schedule()).AddTo(this);
-            Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => Schedule()).AddTo(this); // 시점 회전 = 빛 방향이 바뀜 (M38-1)
+            Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => BakeNextFrame()).AddTo(this); // 시점 회전 = 빛 방향만 바뀜 (M38-1) — 팝 · 2초 뒤 재굽기 없이 한 번 (2026-12-05)
             Schedule();
         }
 
@@ -224,7 +224,7 @@ namespace APC.Visuals
         {
             if (RenderSettings.sun != null) return RenderSettings.sun;
             foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
-                if (light.type == LightType.Directional && light.isActiveAndEnabled) return light;
+                if (light.type == LightType.Directional && light.gameObject.activeInHierarchy) return light; // 컴포넌트는 CameraRig가 Play 중 끈다(그러면 RenderSettings.sun도 null) — 방향만 읽음
             return null;
         }
 

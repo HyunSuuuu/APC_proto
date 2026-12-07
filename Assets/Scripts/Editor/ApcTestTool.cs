@@ -246,6 +246,55 @@ namespace APC.EditorTools
             target.RecalculateBounds();
         }
 
+        /// <summary>
+        /// 평면 사본(삼각형마다 꼭짓점)에서 위치 · 노멀 · 원래 UV · 색 · 회전 4개 팔레트 UV가 모두 같은 꼭짓점을 하나로 합친다 (최적화 2차 V1, 2026-12-05).
+        /// 합친 꼭짓점은 값이 바이트까지 같아 모습이 그대로다 — 삼각형 순서도 그대로. 결과를 target에 쓰고 합친 UV 버퍼를 돌려준다.
+        /// </summary>
+        static Vector2[][] Weld(Mesh flat, Vector2[][] uvs, Mesh target)
+        {
+            var vertices = flat.vertices; var normals = flat.normals; var uv = flat.uv; var colors = flat.colors;
+            var map = new Dictionary<(Vector3, Vector3, Vector2, Color, Vector2, Vector2, Vector2, (Vector2, int)), int>();
+            var remap = new int[vertices.Length];
+            var keep = new List<int>();
+            for (var v = 0; v < vertices.Length; v++)
+            {
+                var key = (vertices[v], normals.Length > 0 ? normals[v] : default, uv.Length > 0 ? uv[v] : default, colors.Length > 0 ? colors[v] : default,
+                    uvs[0][v], uvs[1][v], uvs[2][v], (uvs[3][v], 0));
+                if (!map.TryGetValue(key, out var index))
+                {
+                    map[key] = index = keep.Count;
+                    keep.Add(v);
+                }
+                remap[v] = index;
+            }
+            target.Clear();
+            target.indexFormat = keep.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            target.SetVertices(keep.Select(v => vertices[v]).ToList());
+            if (normals.Length > 0) target.SetNormals(keep.Select(v => normals[v]).ToList());
+            if (uv.Length > 0) target.SetUVs(0, keep.Select(v => uv[v]).ToList());
+            if (colors.Length > 0) target.SetColors(keep.Select(v => colors[v]).ToList());
+            target.subMeshCount = flat.subMeshCount;
+            for (var s = 0; s < flat.subMeshCount; s++) target.SetTriangles(flat.GetTriangles(s).Select(i => remap[i]).ToArray(), s);
+            target.RecalculateBounds();
+            var welded = new Vector2[4][];
+            for (var r = 0; r < 4; r++) welded[r] = keep.Select(v => uvs[r][v]).ToArray();
+            return welded;
+        }
+
+        static void CopyMesh(Mesh from, Mesh to)
+        {
+            var normals = from.normals; var uv = from.uv; var colors = from.colors;
+            to.Clear();
+            to.indexFormat = from.indexFormat;
+            to.SetVertices(from.vertices);
+            if (normals.Length > 0) to.SetNormals(normals);
+            if (uv.Length > 0) to.SetUVs(0, uv);
+            if (colors.Length > 0) to.SetColors(colors);
+            to.subMeshCount = from.subMeshCount;
+            for (var s = 0; s < from.subMeshCount; s++) to.SetTriangles(from.GetTriangles(s), s);
+            to.RecalculateBounds();
+        }
+
         /// <summary>UV0 하나만 든 메시 (위치 없음) — additionalVertexStreams 용.</summary>
         static void WriteStream(Mesh stream, Vector2[] uvs)
         {
@@ -258,7 +307,7 @@ namespace APC.EditorTools
         }
 
         /// <summary>프리팹 하나의 버퍼 에셋 (이름이 같은 하위 에셋은 다시 씀 → 참조 유지).</summary>
-        static Mesh[] SaveStreams(string prefabName, List<Vector2[][]> perRenderer, Mesh[] flatSources, out Mesh[] flats)
+        static Mesh[] SaveStreams(string prefabName, List<Vector2[][]> perRenderer, Mesh[] flatSources, Mesh[] built, out Mesh[] flats)
         {
             var path = $"{StreamFolder}/{prefabName}.asset";
             // 대표 객체 = 빈 메시 (다시 쓰지 않음) — 대표를 Clear · 다시 쓰면 두 번째 실행부터 "Main Object could not be found"
@@ -271,7 +320,7 @@ namespace APC.EditorTools
                 if (flatSources[i] == null) continue;
                 var name = $"{prefabName}_{i}_Flat"; // 이름이 같으면 다시 써서 프리팹 참조 유지
                 if (!existing.Remove(name, out var flat)) AssetDatabase.AddObjectToAsset(flat = new Mesh { name = name }, path);
-                if (flat != flatSources[i]) Flatten(flatSources[i], flat);
+                if (built[i] != null) CopyMesh(built[i], flat); // 새로 나누고 합친 것 (지난번 사본이 그대로면 null)
                 EditorUtility.SetDirty(flat);
                 flats[i] = flat;
             }
@@ -324,26 +373,30 @@ namespace APC.EditorTools
                 var result = new Result();
                 var uvs = new List<Vector2[][]>();
                 var flatSources = new Mesh[targets.Length];
+                var built = new Mesh[targets.Length];
                 for (var k = 0; k < targets.Length; k++)
                 {
                     var renderer = renderers[targets[k]];
                     var source = renderer.GetComponent<MeshFilter>().sharedMesh;
                     var probe = new Result();
                     Shade(renderer, source, prefab.transform, palette, ref probe);
-                    if (probe.conflicts == 0)
+                    if (probe.conflicts == 0 && !AssetDatabase.GetAssetPath(source).StartsWith(StreamFolder))
                     {
-                        if (AssetDatabase.GetAssetPath(source).StartsWith(StreamFolder)) flatSources[k] = source; // 지난번에 만든 평면 사본 — 지우지 않고 그대로 둔다
-                        uvs.Add(Shade(renderer, source, prefab.transform, palette, ref result));
+                        uvs.Add(Shade(renderer, source, prefab.transform, palette, ref result)); // 원본 메시 그대로
                         continue;
                     }
-                    // 충돌 꼭짓점이 있으면 삼각형마다 꼭짓점을 나눈 사본으로 굽는다 (충돌 0)
+                    // 충돌 꼭짓점이 있거나 지난번에 만든 사본이면: 삼각형마다 꼭짓점을 나눠 굽고(충돌 0) 같은 꼭짓점을 다시 합친다
                     flatSources[k] = source;
                     var flat = new Mesh();
                     Flatten(source, flat);
-                    uvs.Add(Shade(renderer, flat, prefab.transform, palette, ref result));
+                    var flatUVs = Shade(renderer, flat, prefab.transform, palette, ref result);
+                    built[k] = new Mesh();
+                    uvs.Add(Weld(flat, flatUVs, built[k])); // 같은 꼭짓점 합치기 (V1) — 모습 그대로
+                    result.vertices -= flat.vertexCount - built[k].vertexCount;
                     DestroyImmediate(flat);
                 }
-                jobs.Add((prefab, targets, SaveStreams(prefab.name, uvs, flatSources, out var flats), flats));
+                jobs.Add((prefab, targets, SaveStreams(prefab.name, uvs, flatSources, built, out var flats), flats));
+                foreach (var mesh in built) if (mesh != null) DestroyImmediate(mesh);
                 table.AppendLine($"{prefab.name} | {targets.Length} | {result.vertices} | {result.conflicts} ({100f * result.conflicts / result.vertices:0}%) | {result.vertices * 4 * 4 / 1024f:0.0}");
                 total.vertices += result.vertices;
                 total.conflicts += result.conflicts;
@@ -364,7 +417,7 @@ namespace APC.EditorTools
 
         static Material UnlitMaterial(Texture palette)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var shader = Shader.Find("APC/Flat"); // 키워드 없음 = 빛 없이 팔레트 색 그대로 (최적화 2차 4.1)
             var material = AssetDatabase.LoadAssetAtPath<Material>(UnlitPath);
             if (material == null) AssetDatabase.CreateAsset(material = new Material(shader), UnlitPath);
             material.shader = shader;

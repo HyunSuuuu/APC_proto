@@ -17,7 +17,9 @@ namespace APC.Staff
         StaffWorker worker;
         Transform fill;
         SpriteRenderer fillRenderer;
+        GameObject back;
         float shown = -1f;
+        bool visible = true; // 막대 둘이 켜져 있나 (만들 때 켜짐)
 
         public static StressGauge Attach(StaffWorker worker)
         {
@@ -30,6 +32,7 @@ namespace APC.Staff
             var back = Bar(root.transform, "Back", new Color(0.1f, 0.1f, 0.1f, 0.8f), 0);
             back.transform.localScale = new Vector3(Width + 0.06f, Height + 0.06f, 1f);
             back.transform.localPosition = new Vector3(-(Width + 0.06f) * 0.5f, 0f, 0.001f);
+            gauge.back = back.gameObject;
             gauge.fillRenderer = Bar(root.transform, "Fill", Color.green, 1);
             gauge.fill = gauge.fillRenderer.transform;
             gauge.fill.localPosition = new Vector3(-Width * 0.5f, 0f, 0f);
@@ -50,9 +53,15 @@ namespace APC.Staff
         void LateUpdate()
         {
             var ratio = worker.StressMax > 0f ? worker.Stress / worker.StressMax : 0f;
-            var visible = ratio > 0f && RestArea.AnyOpen;
-            foreach (Transform child in transform) child.gameObject.SetActive(visible);
-            if (!visible) return;
+            // 보임 · 색은 바뀔 때만 건드린다 (최적화 2차 4.6 — foreach (Transform)이 알바마다 매 프레임 GC를 냈다)
+            var show = ratio > 0f && RestArea.AnyOpen;
+            if (show != visible)
+            {
+                visible = show;
+                back.SetActive(show);
+                fill.gameObject.SetActive(show);
+            }
+            if (!show) return;
             var camera = Camera.main;
             if (camera != null) transform.rotation = camera.transform.rotation; // 화면을 본다
             if (!Mathf.Approximately(shown, ratio))
@@ -62,7 +71,7 @@ namespace APC.Staff
             }
             var color = ratio < 0.5f ? Color.Lerp(Color.green, Color.yellow, ratio * 2f) : Color.Lerp(Color.yellow, Color.red, ratio * 2f - 1f);
             if (worker.RunawayProgress > 0f && Mathf.Repeat(Time.time * 4f, 1f) < 0.5f) color = Color.white; // 도망 경고: 깜빡임
-            fillRenderer.color = color;
+            if (fillRenderer.color != color) fillRenderer.color = color;
         }
     }
 }

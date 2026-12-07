@@ -3,8 +3,8 @@ using UnityEngine;
 namespace APC.Visuals
 {
     /// <summary>
-    /// 캐릭터 발밑 원형 그림자 (2026-11-26). 메인 라이트 그림자를 끈 대신 플레이어 · 알바에 자식 쿼드로 붙인다.
-    /// 재질 `Resources/M_BlobShadow`(셰이더 `APC/BlobShadow`)는 SRP Batcher로 그린다 — shortcut: 그림자 하나 = 드로 하나(GPU 인스턴싱 경로가 이 프로젝트에서 안 그려짐), 드로가 문제면 인스턴싱 원인부터 찾기.
+    /// 캐릭터 발밑 원형 그림자 (2026-11-26). 메인 라이트 그림자를 끈 대신 플레이어 · 알바 · 트럭에 자식 표시(눕힌 1 × 1 쿼드 자리)를 붙인다.
+    /// 그리기는 DecalBatch가 모든 그림자를 메시 하나로 (재질 `Resources/M_BlobShadow`, 셰이더 `APC/BlobShadow`). **바뀜** (최적화 2차 D3, 2026-12-05): 예전엔 그림자마다 쿼드 렌더러 = 드로 하나.
     /// </summary>
     public static class BlobShadow
     {
@@ -24,7 +24,6 @@ namespace APC.Visuals
             foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (r.sharedMaterial != null && (r.sharedMaterial == material || r.sharedMaterial == baked)) r.enabled = !hidden;
         }
-        static Mesh quad;
 
         /// <summary>그림자를 붙이거나(이미 있으면) 지름(m)만 바꾼다.</summary>
         public static void Attach(GameObject target, float diameter) => Attach(target, ChildName, new Vector2(diameter, diameter), Vector3.zero);
@@ -38,21 +37,10 @@ namespace APC.Visuals
             var shadow = target.transform.Find(childName);
             if (shadow == null)
             {
-                if (material == null) material = Resources.Load<Material>("M_BlobShadow");
-                if (quad == null) quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
-                if (material == null || quad == null) return null;
-
-                var go = new GameObject(childName);
-                go.layer = target.layer;
-                shadow = go.transform;
+                shadow = new GameObject(childName) { layer = target.layer }.transform;
                 shadow.SetParent(target.transform, false);
                 shadow.localRotation = Quaternion.Euler(90f, 0f, 0f); // 쿼드(XY)를 바닥(XZ)에 눕힘
-                go.AddComponent<MeshFilter>().sharedMesh = quad;
-                var renderer = go.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = material;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-                renderer.enabled = !Hidden;
+                DecalBatch.AddBlob(shadow);
             }
             shadow.localPosition = new Vector3(localCenter.x, Lift, localCenter.z);
             shadow.localScale = new Vector3(size.x, size.y, 1f); // 눕힌 쿼드: 로컬 x = 가로, y = 세로(z)

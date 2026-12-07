@@ -18,12 +18,6 @@ MonoBehaviour:
   bodyColor: {r: 1, g: 0.82, b: 0.25, a: 1}
   pulseColor: {r: 1, g: 0.97, b: 0.7, a: 1}
   pulsePeriod: 1.2
-  useLight: 1
-  lightColor: {r: 1, g: 0.8, b: 0.3, a: 1}
-  lightIntensity: 4
-  lightRange: 9
-  lightOffset: {x: 0, y: 3, z: 0}
-  lightFlicker: 0.3
   useSparkle: 1
   sparkleMaterial: {fileID: 2100000, guid: 19baa04fc3ea67b44ad3cfd8ec7e585e, type: 2}
   sparkleColor: {r: 1, g: 0.95, b: 0.55, a: 1}

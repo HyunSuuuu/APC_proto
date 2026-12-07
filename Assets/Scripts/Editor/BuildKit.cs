@@ -45,9 +45,10 @@ namespace APC.EditorTools
             var path = $"{MaterialRoot}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null) return material;
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            material = new Material(Shader.Find("APC/Flat")); // 빛 없는 셰이더 + 고정 빛 (최적화 2차 4.1)
+            material.EnableKeyword("_LAMBERT");
+            material.SetFloat("_Lambert", 1f);
             material.SetColor("_BaseColor", color);
-            material.SetFloat("_Smoothness", 0.2f);
             AssetDatabase.CreateAsset(material, path);
             return material;
         }
@@ -105,20 +106,18 @@ namespace APC.EditorTools
             return tmp;
         }
 
-        /// <summary>반투명 재질 (URP Lit, Transparent · Alpha). 유리 저금통 등.</summary>
+        /// <summary>반투명 재질 (APC/Flat + 고정 빛, 알파 섞기). 유리 저금통 등.</summary>
         public static Material TransparentMat(string name, Color color)
         {
             var path = $"{MaterialRoot}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null) return material;
-            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            material.SetFloat("_Surface", 1f); // Transparent
-            material.SetFloat("_Blend", 0f);   // Alpha
+            material = new Material(Shader.Find("APC/Flat"));
+            material.EnableKeyword("_LAMBERT");
+            material.SetFloat("_Lambert", 1f);
             material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             material.SetFloat("_ZWrite", 0f);
-            material.SetFloat("_Smoothness", 0.85f);
-            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.SetOverrideTag("RenderType", "Transparent");
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             material.SetColor("_BaseColor", color);
@@ -126,13 +125,13 @@ namespace APC.EditorTools
             return material;
         }
 
-        /// <summary>파티클용 재질 (URP Particles/Unlit, 텍스처 없음 = 네모 조각). 색은 파티클 색을 따른다.</summary>
+        /// <summary>파티클용 재질 (APC/ParticleFlat, 텍스처 없음 = 네모 조각). 색은 파티클 색을 따른다.</summary>
         public static Material ParticleMat(string name)
         {
             var path = $"{MaterialRoot}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null) return material;
-            material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            material = new Material(Shader.Find("APC/ParticleFlat"));
             AssetDatabase.CreateAsset(material, path);
             return material;
         }

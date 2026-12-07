@@ -12,12 +12,12 @@ namespace APC.Visuals
     /// 벽 컷아웃. 이 오브젝트(플레이어)를 가리는 벽에 원형 구멍을 뚫는다. 셰이더는 최대 8개 배열을 받지만 지금은 [0] 플레이어만 쓴다 (트럭 대상 2026-11-23 삭제).
     /// 플레이어에 붙인다. 매 프레임 위치 · 반지름을 전역 셰이더 배열로 넘기고 (Assets/Shaders/WallCutout.hlsl),
     /// Play 중에만 이름이 structurePrefixes로 시작하는 렌더러(또는 그 부모)와 extraWalls 아래 렌더러의 재질을
-    /// "원래 재질 사본 + APC/WallCutout 셰이더"로 바꾼다 — 색 · 텍스처는 원래 재질 그대로.
+    /// "원래 재질(APC/Flat) 사본 + `_WALL_CUTOUT` 키워드"로 바꾼다 — 색 · 텍스처는 원래 재질 그대로 (최적화 2차 4.1, 2026-12-05).
     /// 끄면 원래 재질로 돌린다. 에셋 · 프리팹 · 기존 스크립트는 바꾸지 않는다.
     /// </summary>
     public sealed class WallCutout : MonoBehaviour
     {
-        const string LitShaderName = "Universal Render Pipeline/Lit";
+        const string CutoutKeyword = "_WALL_CUTOUT";
         const int MaxTargets = 8; // WallCutout.hlsl WALL_CUTOUT_MAX와 같아야 한다
         // 기둥 표시 (WallCutout.hlsl WALL_CUTOUT_WHOLE_BIT). 재질을 나누지 않아 SRP Batcher 그대로, 이름 있는 레이어(0~3)와 안 겹침 (2026-12-01)
         const uint WholeLayerBit = 1u << 7;
@@ -27,14 +27,9 @@ namespace APC.Visuals
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
-        // M22 fbx 내장 재질(Shader Graphs/PhysicalMaterial3DsMax) — 팔레트 텍스처가 여기 들어 있다
-        static readonly int BaseColorMapId = Shader.PropertyToID("_BASE_COLOR_MAP");
-        static readonly int BaseColor3DsMaxId = Shader.PropertyToID("_BASE_COLOR");
-        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         readonly Vector4[] centers = new Vector4[MaxTargets];
 
-        [SerializeField, Tooltip("M_WallCutout — 셰이더(APC/WallCutout)만 쓴다. 빌드에 셰이더가 들어가도록 참조로 둔다")] Material cutoutMaterial;
+        [SerializeField, Tooltip("M_WallCutout — 셰이더(APC/Flat)를 가려내고, 빌드에 _LAMBERT + _WALL_CUTOUT 변형이 들어가도록 참조로 둔다")] Material cutoutMaterial;
         // 구조물 · 배경만 뚫는다. 선반 · 상자 · 팔레트 · 트럭 · 책상 같은 필드 위 작업 물건, 캐릭터, 바닥(floor_ · crosswalk_)은 넣지 않는다
         [SerializeField, Tooltip("이름이 이것으로 시작하면 구조물로 본다 (대소문자 무시). 렌더러 자신 또는 바로 위 부모 이름")]
         string[] structurePrefixes =
@@ -186,30 +181,21 @@ namespace APC.Visuals
             if (IsPillar(r.transform)) r.renderingLayerMask |= WholeLayerBit; // 기둥은 피벗 하나로 앞뒤 판정
         }
 
-        static bool IsPillar(Transform t)
+        /// <summary>피벗 하나로 앞뒤를 정하는 기둥인가 (이름이 pillar_로 시작). SiteWalls.Merge가 이것은 안 합친다.</summary>
+        public static bool IsPillar(Transform t)
             => t.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase)
                || (t.parent != null && t.parent.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
-        /// URP Lit 재질은 사본을 만들어 셰이더를 바꾼다 (속성 이름이 같아 색 · 텍스처가 그대로 옮겨진다).
-        /// fbx 내장 재질(3ds Max 물리 재질, `_BASE_COLOR_MAP`)은 컷아웃 재질 사본에 팔레트 텍스처 · 색만 옮긴다 (2026-11-27 — 하차 · 상차 주차장 기둥이 안 뚫리던 것).
-        /// 그 밖의 셰이더는 그대로 둔다.
+        /// APC/Flat 재질은 사본을 만들어 컷아웃 키워드를 켠다 (옛 URP Lit · fbx 내장 3ds Max 재질도 이제 APC/Flat — FlatMaterialImport).
+        /// 이미 켜진 재질(M_Wall)과 다른 셰이더(TMP 등)는 그대로 둔다.
         /// </summary>
         Material CutoutCopy(Material original)
         {
-            if (original == null || original.shader == null) return original;
-            var lit = original.shader.name == LitShaderName;
-            if (!lit && !original.HasProperty(BaseColorMapId)) return original;
+            if (original == null || original.shader != cutoutMaterial.shader || original.IsKeywordEnabled(CutoutKeyword)) return original;
             if (copies.TryGetValue(original, out var copy)) return copy;
-            if (!lit)
-            {
-                copy = new Material(cutoutMaterial) { name = original.name + " (Cutout)" };
-                copy.SetTexture(BaseMapId, original.GetTexture(BaseColorMapId));
-                if (original.HasProperty(BaseColor3DsMaxId)) copy.SetColor(BaseColorId, original.GetColor(BaseColor3DsMaxId));
-                copies[original] = copy;
-                return copy;
-            }
-            copy = new Material(original) { name = original.name + " (Cutout)", shader = cutoutMaterial.shader };
+            copy = new Material(original) { name = original.name + " (Cutout)" };
+            copy.EnableKeyword(CutoutKeyword);
             copies[original] = copy;
             return copy;
         }

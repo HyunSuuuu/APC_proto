@@ -22,7 +22,7 @@ namespace APC.EditorTools
         public const string Player = "player_SBS2"; // 2026-12-02 SBS2로 교체 (옛 player_SBS · player.fbx 삭제)
         /// <summary>알바 모델. [0] = 물류 유니폼, 나머지 = 코스튬 (GDD 11.1, StaffWorker.models 순서).</summary>
         public static readonly string[] Workers = { "worker_uniformT2", "worker_macaron", "worker_rabbit" }; // 기본 알바 = uniformT2 (2026-12-02, 옛 uniformT 삭제)
-        static readonly string[] States = { "idle", "walk", "carry_idle", "carry_move", "push_wagon_idle", "push_wagon", "push_rolltainer_idle", "push_rolltainer", "riding" };
+        static readonly string[] States = { "idle", "walk", "carry_idle", "carry_move", "push_wagon_idle", "push_wagon", "push_rolltainer_idle", "push_rolltainer", "riding", "handling" };
 
         [MenuItem("APC/Art/Apply Character Models (플레이어 · 알바)")]
         static void Apply()

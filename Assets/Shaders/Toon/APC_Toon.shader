@@ -1,6 +1,6 @@
 // 캐릭터 툰 + 스텐실 외곽선 (2026-11-24, Shader Graph APC_Toon을 옮김).
-// 색: 텍스처 × _BaseColor. 메인 라이트 N·L을 0.5 ± _ShadowSoftness smoothstep으로 가르고, 그늘 쪽은 채도(_ShadowSaturation) ·
-//     명도(_ShadowBrightness) · 텍스처 알파로 섞은 웜/쿨 색을 곱한다. 라이트 색 · 그림자 받기 · 안개는 쓰지 않는다 (그래프와 같음). SSAO는 곱한다.
+// 색: 텍스처 × _BaseColor. 가상 빛(_APC_ShadeDir, 게임 Light 아님 — 최적화 2차 4.1) N·L을 0.5 ± _ShadowSoftness smoothstep으로 가르고, 그늘 쪽은 채도(_ShadowSaturation) ·
+//     명도(_ShadowBrightness) · 텍스처 알파로 섞은 웜/쿨 색을 곱한다. 라이트 색 · 그림자 받기 · 안개는 쓰지 않는다 (그래프와 같음). SSAO는 곱한다. 끝에 시간대 색(APC_DayTint.hlsl).
 // 외곽선: APC/OutlineStencil과 같은 3패스(함수는 Outline/APC_Outline.hlsl). Visuals/OutlinePasses.cs가 LightMode로 그린다.
 //   OutlineOuter 패스는 관찰 재질(_StencilGroup 255)에서만 켠다 (Material.SetShaderPassEnabled, CharacterToon · ObserveOutline).
 // 재질은 런타임에 CharacterToon이 URP Lit 사본으로 만든다 (_BaseMap · _BaseColor 이름 유지). 스킨 메시 전용이라 인스턴싱 변형은 넣지 않는다.
@@ -62,12 +62,14 @@ Shader "APC/Toon"
             float4 positionCS : SV_POSITION;
             float2 uv : TEXCOORD0;
             float3 normalWS : TEXCOORD1;
+            float3 positionWS : TEXCOORD2;
         };
 
         Varyings Vert(Attributes input)
         {
             Varyings output;
-            output.positionCS = TransformObjectToHClip(input.positionOS);
+            output.positionWS = TransformObjectToWorld(input.positionOS);
+            output.positionCS = TransformWorldToHClip(output.positionWS);
             output.uv = input.uv; // 그래프처럼 _BaseMap_ST(타일링)는 쓰지 않는다
             output.normalWS = TransformObjectToWorldNormal(input.normalOS);
             return output;
@@ -87,15 +89,17 @@ Shader "APC/Toon"
             #pragma fragment Frag
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "../APC_DayTint.hlsl"
+
+            float4 _APC_ShadeDir; // 빛 쪽 방향 — 게임 Light 대신 CameraRig가 시점 회전과 같이 넣는다 (최적화 2차 4.1)
 
             half4 Frag(Varyings input) : SV_Target
             {
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 float3 albedo = tex.rgb * _BaseColor.rgb;
 
-                Light mainLight = GetMainLight();
-                // No Directional Light: URP reports a black light along +Z, which would shade every surface facing the camera.
-                float3 lightDir = any(mainLight.color) ? mainLight.direction : normalize(float3(0.3, 0.8, -0.5));
+                // 전역이 안 들어온 씬(0)이면 고정 방향
+                float3 lightDir = any(_APC_ShadeDir.xyz) ? _APC_ShadeDir.xyz : normalize(float3(0.3, 0.8, -0.5));
                 float ndl = saturate(dot(normalize(input.normalWS), lightDir));
                 float lit = smoothstep(0.5 - _ShadowSoftness, 0.5 + _ShadowSoftness, ndl);
 
@@ -107,7 +111,7 @@ Shader "APC/Toon"
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                 color *= GetScreenSpaceAmbientOcclusion(GetNormalizedScreenSpaceUV(input.positionCS)).directAmbientOcclusion;
                 #endif
-                return half4(color, 1);
+                return half4(ApplyDayTint(color, input.positionWS), 1);
             }
             ENDHLSL
         }
