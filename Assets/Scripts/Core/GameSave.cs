@@ -19,7 +19,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 1;
+        const int Version = 2; // 2 = 덩어리 4개 (2026-12-08). 1 = 한 층 — 읽을 때 옮긴다
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
 
@@ -80,29 +80,57 @@ namespace APC.Core
             public bool costume, free, hired;
         }
 
+        // 덩어리 4개 (2026-12-08, 세이브 분할 저장 준비). 필드 이름은 v1(한 층) 세이브와 같게 둔다 — v1 JSON을 그대로 덩어리마다 FromJson해서 옮긴다.
+
+        /// <summary>구조: 장 · 산 구역 · 구역 배치 · 오브젝트 · 벨트.</summary>
+        [Serializable]
+        sealed class LayoutData
+        {
+            public int stage;
+            public List<string> owned;
+            public int forklifts;
+            public List<ModuleSave> modules;
+            public List<ObjectSave> objects;
+            public List<BeltSave> belts;
+            public List<JunctionSave> junctions; // M40-7
+        }
+
+        /// <summary>알바 · 지원자.</summary>
+        [Serializable]
+        sealed class StaffData
+        {
+            public List<StaffSave> staff;
+            public List<CandidateSave> candidates;
+        }
+
+        /// <summary>성장: 레벨 · 강화.</summary>
+        [Serializable]
+        sealed class ProgressData
+        {
+            public int level;
+            public int xp;
+            public int carryStep, speedStep, truckStep;
+        }
+
+        /// <summary>경제: 돈 · 파트 · 오브젝트 보관함 · 발판에 낸 돈.</summary>
+        [Serializable]
+        sealed class EconomyData
+        {
+            public int cash;
+            public PartService.State part;
+            public string inventory; // ObjectInventory.Export
+            public int padPaid;
+        }
+
         [Serializable]
         sealed class Data
         {
             public int version;
             public string savedAt;
-            public int cash;
-            public int level;
-            public int xp;
-            public PartService.State part;
-            public string inventory; // ObjectInventory.Export
-            // 구조 (2단계)
-            public int stage;
-            public List<string> owned;
-            public int forklifts;
-            public int padPaid;
-            public List<ModuleSave> modules;
-            public List<ObjectSave> objects;
-            public List<BeltSave> belts;
-            public List<JunctionSave> junctions; // M40-7
-            // 알바 · 강화 (3단계)
-            public List<StaffSave> staff;
-            public List<CandidateSave> candidates;
-            public int carryStep, speedStep, truckStep;
+            public LayoutData layout;
+            public StaffData staff;
+            public ProgressData progress;
+            public EconomyData economy;
         }
 
         public static GameSave Instance { get; private set; }
@@ -172,8 +200,8 @@ namespace APC.Core
             yield return null; // 다른 서비스 Start 뒤 (장 확장 발판 · 구역)
             if (data != null)
             {
-                LoadStructure(data);
-                LoadStaff(data); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
+                LoadStructure(data.layout, data.economy.padPaid);
+                LoadStaff(data.staff, data.progress); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
             }
             ready = true;
             if (PartService.Instance != null)
@@ -196,19 +224,38 @@ namespace APC.Core
             {
                 version = Version,
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                cash = gm.Wallet.Cash.CurrentValue,
-                level = gm.Level.Level.CurrentValue,
-                xp = gm.Level.Xp.CurrentValue,
-                part = PartService.Instance.Capture(),
-                inventory = gm.Objects != null ? gm.Objects.Export() : null,
+                layout = CaptureLayout(),
+                staff = CaptureStaff(),
+                progress = CaptureProgress(gm),
+                economy = CaptureEconomy(gm),
             };
-            CaptureStructure(data);
-            CaptureStaff(data);
             ServerService.WriteSave(JsonUtility.ToJson(data)); // 서버에 통째로 (실패는 ServerService가 로그)
         }
 
-        static void CaptureStructure(Data data)
+        static EconomyData CaptureEconomy(GameManager gm)
         {
+            var pad = SiteExpansion.Instance != null ? SiteExpansion.Instance.Pad : null;
+            return new EconomyData
+            {
+                cash = gm.Wallet.Cash.CurrentValue,
+                part = PartService.Instance.Capture(),
+                inventory = gm.Objects != null ? gm.Objects.Export() : null,
+                padPaid = pad != null ? pad.Paid : 0,
+            };
+        }
+
+        static ProgressData CaptureProgress(GameManager gm) => new()
+        {
+            level = gm.Level.Level.CurrentValue,
+            xp = gm.Level.Xp.CurrentValue,
+            carryStep = gm.Upgrades.CarryStep.CurrentValue,
+            speedStep = gm.Upgrades.SpeedStep.CurrentValue,
+            truckStep = gm.Upgrades.TruckStep.CurrentValue,
+        };
+
+        static LayoutData CaptureLayout()
+        {
+            var data = new LayoutData();
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;
             if (expansion != null)
@@ -216,9 +263,8 @@ namespace APC.Core
                 data.stage = expansion.Stage.CurrentValue;
                 data.owned = new List<string>(expansion.OwnedIds);
                 data.forklifts = expansion.Forklifts;
-                data.padPaid = expansion.Pad != null ? expansion.Pad.Paid : 0;
             }
-            if (grid == null) return;
+            if (grid == null) return data;
             data.modules = new List<ModuleSave>();
             foreach (var entry in grid.Entries)
             {
@@ -259,16 +305,14 @@ namespace APC.Core
                 foreach (var gate in belt.Gates) save.gates.Add(gate.Distance);
                 data.belts.Add(save);
             }
+            return data;
         }
 
-        static void CaptureStaff(Data data)
+        static StaffData CaptureStaff()
         {
-            var upgrades = GameManager.Instance.Upgrades;
-            data.carryStep = upgrades.CarryStep.CurrentValue;
-            data.speedStep = upgrades.SpeedStep.CurrentValue;
-            data.truckStep = upgrades.TruckStep.CurrentValue;
+            var data = new StaffData();
             var service = Staff.StaffService.Instance;
-            if (service == null) return;
+            if (service == null) return data;
             data.staff = new List<StaffSave>();
             foreach (var w in service.Workers)
             {
@@ -278,12 +322,13 @@ namespace APC.Core
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
                 data.candidates.Add(new CandidateSave { role = (int)c.Role, stats = c.Stats, costume = c.Costume, free = c.Free, hired = c.Hired });
+            return data;
         }
 
         /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
-        static void LoadStaff(Data data)
+        static void LoadStaff(StaffData data, ProgressData progress)
         {
-            GameManager.Instance.Upgrades.Restore(data.carryStep, data.speedStep, data.truckStep);
+            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
             if (data.candidates != null && data.candidates.Count > 0)
@@ -391,7 +436,16 @@ namespace APC.Core
             try
             {
                 var data = JsonUtility.FromJson<Data>(json);
-                return data != null && data.version == Version ? data : null;
+                if (data == null) return null;
+                if (data.version == 1) // 한 층 세이브 → 덩어리 (필드 이름이 같아 그대로 읽힘)
+                {
+                    data.layout = JsonUtility.FromJson<LayoutData>(json);
+                    data.staff = JsonUtility.FromJson<StaffData>(json);
+                    data.progress = JsonUtility.FromJson<ProgressData>(json);
+                    data.economy = JsonUtility.FromJson<EconomyData>(json);
+                    data.version = Version;
+                }
+                return data.version == Version && data.layout != null && data.staff != null && data.progress != null && data.economy != null ? data : null;
             }
             catch (Exception e)
             {
@@ -403,20 +457,21 @@ namespace APC.Core
         void LoadEconomy(Data data)
         {
             var gm = GameManager.Instance;
-            gm.Wallet.SettleDay(data.cash);
-            gm.Level.Restore(data.level, data.xp);
-            if (gm.Objects != null && data.inventory != null) gm.Objects.Import(data.inventory);
-            if (PartService.Instance != null) PartService.Instance.Restore(data.part);
+            var economy = data.economy;
+            gm.Wallet.SettleDay(economy.cash);
+            gm.Level.Restore(data.progress.level, data.progress.xp);
+            if (gm.Objects != null && economy.inventory != null) gm.Objects.Import(economy.inventory);
+            if (PartService.Instance != null) PartService.Instance.Restore(economy.part);
             Loaded = true; // 튜토리얼은 이것을 보고 시작하지 않는다 (TutorialGuide.Start, M29에서 다시 정리)
-            Debug.Log($"[GameSave] 불러옴: {data.savedAt} · {data.part?.settled + 1}일 {PartService.PartName(data.part?.part ?? 0)} · ₩{data.cash:N0} · Lv.{data.level}");
+            Debug.Log($"[GameSave] 불러옴: {data.savedAt} · {economy.part?.settled + 1}일 {PartService.PartName(economy.part?.part ?? 0)} · ₩{economy.cash:N0} · Lv.{data.progress.level}");
         }
 
         /// <summary>장 → 구역 자리 → 오브젝트(지금 것을 지우고 저장대로) → 발판 · 길찾기.</summary>
-        void LoadStructure(Data data)
+        void LoadStructure(LayoutData data, int padPaid)
         {
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;
-            if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, data.padPaid);
+            if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, padPaid);
             if (grid == null || data.modules == null) return;
             foreach (var m in data.modules) grid.RestoreModule(m.id, new Vector2Int(m.col, m.row), m.yaw, m.active);
 
