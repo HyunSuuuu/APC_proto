@@ -126,6 +126,11 @@ namespace APC.UI
             if (rig == null) return;
             IsActive = true;
             GameManager.Instance.OpenPopup(); // 게임 멈춤 + 이동 · 상호작용 막음
+            // 구역 배치 [적용]의 팝 연출(크기 0 → 1)은 멈춘 시간으로 돌아 이 화면에선 크기 0 = 빈 칸으로 보였다 → 멈춘 시간과 상관없이 다시 재생 (M42-2)
+            foreach (var entry in SiteGrid.Instance.Entries)
+            {
+                if (entry.instance != null && DOTween.IsTweening(entry.instance.transform)) FacilityPop.Play(entry.instance.transform).SetUpdate(true);
+            }
             var banner = FindFirstObjectByType<LevelUpBanner>();
             if (banner != null) banner.Dismiss();
             hiddenWasActive.Clear();

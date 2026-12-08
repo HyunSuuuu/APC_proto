@@ -6,6 +6,7 @@
 //   _WALL_CUTOUT  — 플레이어를 가린 벽 픽셀 버리기 (WallCutout.hlsl). 런타임에 WallCutout.CutoutCopy가 켜므로 multi_compile.
 //   _VERTEX_COLOR — 정점 색을 곱한다 (DecalBatch 알바 역할 원판, M_RoleRing — 원판마다 다른 색을 메시 하나로, D3).
 //   _WALL_GRADIENT — 부지 벽 안쪽 면 세로 그라데이션 (M_Wall). 합친 벽(SiteWalls.Merge, D1)은 조각 피벗 높이 · 원래 노멀 y를 uv1로 받는다.
+//   _MARBLE       — 바닥 대리석 시험 (M42-8, 2026-12-08). 알베도를 월드 xz 절차 무늬(값 노이즈 fbm 3옥타브 + 사인 결)로 바꾸고 타일 줄눈을 긋는다 — 텍스처 없음, 타일을 넘어 결이 이어진다.
 // 반투명은 _SrcBlend · _DstBlend · _ZWrite 값으로만 (변형 없음).
 // 인스턴싱 (M41-5, 2026-12-07): GPU Resident Drawer용 DOTS_INSTANCING_ON + 일반 인스턴싱. 컷아웃 · 벽 그라데이션이 UNITY_MATRIX_M을 읽어 픽셀에서도 인스턴스 ID를 세운다.
 Shader "APC/Flat"
@@ -17,6 +18,13 @@ Shader "APC/Flat"
         [Toggle(_LAMBERT)] _Lambert("Fixed Light (옛 Lit 모습)", Float) = 0
         [Toggle(_WALL_GRADIENT)] _WallGradient("Wall Gradient (M_Wall)", Float) = 0
         [Toggle(_VERTEX_COLOR)] _VertexColor("Vertex Color (M_RoleRing)", Float) = 0
+        [Toggle(_MARBLE)] _Marble("Marble (바닥 대리석 시험)", Float) = 0
+        _MarbleBase("Marble Base", Color) = (0.96, 0.95, 0.93, 1)
+        _MarbleVein("Marble Vein", Color) = (0.58, 0.57, 0.62, 1)
+        _MarbleScale("Marble Scale (1/m)", Float) = 0.18
+        _MarbleSharp("Marble Vein Sharpness", Range(1, 30)) = 9
+        _MarbleTile("Marble Tile Size (m)", Float) = 2
+        _MarbleGrout("Marble Grout Color", Color) = (0.8, 0.79, 0.78, 1)
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend("Src Blend", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend("Dst Blend", Float) = 0
         [Enum(Off, 0, On, 1)] _ZWrite("ZWrite", Float) = 1
@@ -33,6 +41,12 @@ Shader "APC/Flat"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
+            half4 _MarbleBase;
+            half4 _MarbleVein;
+            half4 _MarbleGrout;
+            float _MarbleScale;
+            float _MarbleSharp;
+            float _MarbleTile;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -55,11 +69,34 @@ Shader "APC/Flat"
             #pragma shader_feature_local _LAMBERT
             #pragma shader_feature_local _WALL_GRADIENT
             #pragma shader_feature_local _VERTEX_COLOR
+            #pragma shader_feature_local _MARBLE
             #pragma multi_compile_local _ _WALL_CUTOUT
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "APC_DayTint.hlsl"
+
+        #if defined(_MARBLE)
+            float MarbleHash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+            float MarbleNoise(float2 p)
+            {
+                float2 i = floor(p), f = frac(p);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(MarbleHash(i), MarbleHash(i + float2(1, 0)), u.x), lerp(MarbleHash(i + float2(0, 1)), MarbleHash(i + 1), u.x), u.y);
+            }
+            float MarbleFbm(float2 p) { return MarbleNoise(p) * 0.5 + MarbleNoise(p * 2.03) * 0.25 + MarbleNoise(p * 4.01) * 0.125; }
+
+            // 월드 xz(m) → 대리석 색. 결 = 비스듬한 사인을 fbm으로 비튼 것, 줄눈 = _MarbleTile 간격 2cm 선
+            half3 MarbleAlbedo(float2 xz)
+            {
+                float2 p = xz * _MarbleScale;
+                float turb = MarbleFbm(p * 2.0);
+                float vein = pow(1.0 - abs(sin((p.x * 0.8 + p.y * 0.6) * 6.2832 + turb * 6.0)), _MarbleSharp);
+                half3 color = lerp(_MarbleBase.rgb * (0.94h + 0.06h * (half)MarbleFbm(p * 5.0 + 17.0)), _MarbleVein.rgb, (half)vein * 0.8h);
+                float2 cell = abs(frac(xz / _MarbleTile + 0.5) - 0.5) * _MarbleTile; // 줄눈까지 거리 (m)
+                return lerp(_MarbleGrout.rgb, color, (half)step(0.01, min(cell.x, cell.y)));
+            }
+        #endif
 
             // 옛 Lit(거칠기 약 0.8)의 정반사 · 환경 반사가 평평한 윗면에 더하던 몫 (선형). 2026-12-05 캡처 — 어두운 길이 52 → 41로 어두워졌던 것
             #define LIT_SHEEN 0.012h
@@ -133,6 +170,9 @@ Shader "APC/Flat"
             #endif
             #if defined(_WALL_GRADIENT)
                 color = WallGradientAlbedo(color, input.uv, input.wall.x, input.wall.y);
+            #endif
+            #if defined(_MARBLE)
+                color = MarbleAlbedo(input.positionWS.xz);
             #endif
             #if defined(_LAMBERT)
                 // URP Lit(금속 0) 확산 = 알베도 × 0.96 × (주변광 + N·L × 빛). N·L은 픽셀에서 — 둥근 모델(나무)을 정점에서 재면 그늘 쪽이 밝아졌다

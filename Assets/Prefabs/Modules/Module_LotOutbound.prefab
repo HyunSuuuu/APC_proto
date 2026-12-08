@@ -6350,6 +6350,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3792664431824637321, guid: d338f0c119bd3b246b3232248c978b7a, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 93a227dff5db513468b305c3477c5577, type: 2}
     - target: {fileID: 919132149155446097, guid: d338f0c119bd3b246b3232248c978b7a, type: 3}
       propertyPath: m_Name
       value: truck_parking1
