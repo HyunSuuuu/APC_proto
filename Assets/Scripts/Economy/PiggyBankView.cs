@@ -22,7 +22,7 @@ namespace APC.Economy
         [Header("안내 말풍선 (M42-3)")]
         [SerializeField, Tooltip("플레이어가 가까이 오면 저금통 위에 보이는 글자")] string hintText = "발판에 돈을 넣어 가득 채우면\n공장이 넓어져요";
         [SerializeField, Min(0f), Tooltip("이 거리(m) 안에 플레이어가 있으면 보임 `임시`")] float hintRadius = 3f;
-        [SerializeField, Min(0f), Tooltip("말풍선 높이 (저금통 바닥 기준 m)")] float hintHeight = 3f;
+        [SerializeField, Min(0f), Tooltip("말풍선 높이 (저금통 바닥 기준 m). 말풍선 아래 끝이 저금통 · 금액 글자(3.1m) 위로 — 45° 시점에서 5.5 `임시`")] float hintHeight = 5.5f;
         [Header("다음 확장 필요 레벨 (M43-4) — 말풍선 마지막 줄")]
         [SerializeField, Tooltip("누적 금액(레벨)을 달성했을 때 레벨 줄 색 `임시`")] Color levelReadyColor = new(0.1f, 0.6f, 0.25f);
 

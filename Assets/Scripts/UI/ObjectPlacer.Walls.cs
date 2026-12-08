@@ -21,6 +21,16 @@ namespace APC.UI
         const int MaxWallPushSteps = 3; // 한 오브젝트를 여러 벽에서 연달아 밀 때 (모서리)
         const float WallOverlapEpsilon = 0.02f;
 
+        /// <summary>벽 하나 = 범위 상자 + (모서리 곡선이면) 그 곡선 충돌체. 곡선은 상자 겹침 뒤 충돌체로 다시 본다.</summary>
+        readonly struct Wall
+        {
+            readonly Bounds box;
+            readonly Collider curve;
+            Wall(Bounds box, Collider curve) { this.box = box; this.curve = curve; }
+            public void Deconstruct(out Bounds box, out Collider curve) { box = this.box; curve = this.curve; }
+            public static implicit operator Wall((Bounds box, Collider curve) t) => new(t.box, t.curve);
+        }
+
         const int WallEscapeSearch = 6; // 밀어도 벽에 남을 때 놓을 수 있는 칸을 찾는 반경 (칸, M43-2 `임시`)
 
         Tween wallPush;
@@ -66,7 +76,7 @@ namespace APC.UI
         }
 
         /// <summary>벽과 겹치면 안쪽 격자로 옮긴다. 옮겼으면 true. 모듈 밖으로 나가게 되면 그 자리에서 멈춘다.</summary>
-        static bool PushOut(PlacedObject placed, List<Bounds> walls)
+        static bool PushOut(PlacedObject placed, List<Wall> walls)
         {
             var definition = Catalog.Get(placed.Id);
             var module = placed.GetComponentInParent<SiteModule>();
@@ -142,7 +152,7 @@ namespace APC.UI
 
         // 오브젝트 종류별 모델 범위 (루트 기준, 납작한 표시 뺌) — 배치 판정은 아직 없는 오브젝트도 봐야 해서 프리팹 메시로 잰다 (M43-1)
         static readonly Dictionary<ObjectDefinition, Bounds> localVisuals = new();
-        static readonly List<Bounds> frameWalls = new();
+        static readonly List<Wall> frameWalls = new();
         static int frameWallsAt = -1;
 
         /// <summary>definition 모델을 center · yaw에 놓으면 켜진 벽과 겹치나 (TryFindOverlap과 같은 기준). 벽 목록은 프레임마다 한 번 모음.</summary>
@@ -202,29 +212,47 @@ namespace APC.UI
             return has;
         }
 
-        static bool TryFindOverlap(Bounds visual, List<Bounds> walls, out Bounds hit)
+        static bool TryFindOverlap(Bounds visual, List<Wall> walls, out Bounds hit)
         {
             var best = 0f;
             hit = default;
-            foreach (var wall in walls)
+            var synced = false;
+            foreach (var (wall, curve) in walls)
             {
                 var x = Mathf.Min(visual.max.x, wall.max.x) - Mathf.Max(visual.min.x, wall.min.x);
                 var z = Mathf.Min(visual.max.z, wall.max.z) - Mathf.Max(visual.min.z, wall.min.z);
                 if (x <= WallOverlapEpsilon || z <= WallOverlapEpsilon) continue;
                 var area = x * z;
                 if (area <= best) continue;
+                if (curve != null)
+                {
+                    // 곡선 모서리: 상자(1.6m 정사각)는 안쪽 구석까지 덮어 빡빡하다 → 곡선 충돌체에 실제로 닿을 때만 (2026-12-08 사용자)
+                    if (!synced) { Physics.SyncTransforms(); synced = true; } // 배치 화면은 시간이 멈춰 물리 위치가 늦다
+                    if (!TouchesCurve(visual, curve)) continue;
+                }
                 best = area;
                 hit = wall;
             }
             return best > 0f;
         }
 
-        /// <summary>지금 서 있는 벽: 부지 바깥 벽(SiteWalls.Root) + 열린 모듈의 사무실 방 벽(`Walls`, 켜진 것만).</summary>
-        static List<Bounds> WallBounds()
+        static readonly Collider[] curveHits = new Collider[16];
+
+        static bool TouchesCurve(Bounds visual, Collider curve)
         {
-            var result = new List<Bounds>();
+            var half = visual.extents - new Vector3(WallOverlapEpsilon, 0f, WallOverlapEpsilon);
+            var count = Physics.OverlapBoxNonAlloc(visual.center, half, curveHits, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < count; i++)
+                if (curveHits[i] == curve) return true;
+            return false;
+        }
+
+        /// <summary>지금 서 있는 벽: 부지 바깥 벽(SiteWalls.Root) + 열린 모듈의 사무실 방 벽(`Walls`, 켜진 것만).</summary>
+        static List<Wall> WallBounds()
+        {
+            var result = new List<Wall>();
             var siteWalls = FindFirstObjectByType<SiteWalls>();
-            if (siteWalls != null) result.AddRange(siteWalls.PieceBounds); // 조각은 합쳐져 없을 수 있어 세울 때 잰 상자로 (D1)
+            if (siteWalls != null) foreach (var b in siteWalls.PieceBounds) result.Add((b, null)); // 조각은 합쳐져 없을 수 있어 세울 때 잰 상자로 (D1)
             var grid = SiteGrid.Instance;
             if (grid == null) return result;
             foreach (var entry in grid.Entries)
@@ -236,14 +264,18 @@ namespace APC.UI
             return result;
         }
 
-        static void AddWalls(Transform root, List<Bounds> result)
+        static void AddWalls(Transform root, List<Wall> result)
         {
             foreach (var r in root.GetComponentsInChildren<Renderer>())
             {
                 if (!r.enabled || r is not MeshRenderer) continue; // 방 이름표(글자) 등은 뺌
                 var b = r.bounds;
                 if (b.size.y < 0.5f) continue; // 바닥 표시
-                result.Add(b);
+                // 모서리 곡선 조각 OfficeWall_corner_XY ↔ 막기 CornerCollider_corner_XY (OfficeWalls 메뉴 이름 규칙)
+                var at = r.name.IndexOf("corner_", System.StringComparison.Ordinal);
+                var curve = at >= 0 ? root.Find("CornerCollider_" + r.name.Substring(at))?.GetComponent<Collider>() : null;
+                if (curve != null && (!curve.enabled || !curve.gameObject.activeInHierarchy)) curve = null; // 꺼진 막기면 상자로
+                result.Add((b, curve));
             }
         }
     }

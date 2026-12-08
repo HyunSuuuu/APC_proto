@@ -263,9 +263,7 @@ namespace APC.EditorTools
             var text = BuildKit.BillboardLabel(walls, label, new Vector3(0f, top + 0.9f, -line), 10f);
             text.name = "RoomLabel";
             text.rectTransform.sizeDelta = new Vector2(8f, 2f);
-            var floor = BuildKit.FlatLabel(walls, label, new Vector3(0f, FloorY + 0.03f, -line + 3f), 10f, new Color(1f, 1f, 1f, 0.55f));
-            floor.name = "RoomFloorLabel";
-            floor.rectTransform.sizeDelta = new Vector2(8f, 2f);
+            // 바닥 이름 글자(RoomFloorLabel)는 뺌 (2026-12-08 사용자)
         }
 
         /// <summary>from ~ to 구간을 직선 조각 하나를 길이만큼 늘여 채우고 구간 전체를 막는다.
