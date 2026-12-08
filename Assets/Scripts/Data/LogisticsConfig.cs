@@ -36,8 +36,8 @@ namespace APC.Data
         [SerializeField, Min(0.3f), Tooltip("벨트 폭 (m) — 판 · 막는 상자 · 설치 판정 (2026-11-26 1.4 → 1.0, 임시)")] float beltWidth = 1f;
         [SerializeField, Tooltip("벨트 판 재질 (임시 회색, 빌드에 들어가게 에셋 참조) — 조각 모델이 비었을 때 회색 판에 씀")] Material beltMaterial;
         [SerializeField, Tooltip("벨트 조각 1×1m (M36-2 C): 가운데 직선 (Line_1)")] BeltPiece beltLine;
-        [SerializeField, Tooltip("시작 끝 — 하차 팔레트 쪽 첫 칸, 끝막음이 뒤 (Line_3)")] BeltPiece beltLineStart;
-        [SerializeField, Tooltip("도착 끝 — 스캔 작업대 쪽 마지막 칸, 끝막음이 앞 (Line_2)")] BeltPiece beltLineEnd;
+        [SerializeField, Tooltip("시작 끝 — 하차 팔레트 쪽 첫 칸, 끝막음이 뒤 (Line_2)")] BeltPiece beltLineStart;
+        [SerializeField, Tooltip("도착 끝 — 스캔 작업대 쪽 마지막 칸, 끝막음이 앞 (Line_3, yaw 180)")] BeltPiece beltLineEnd;
         [SerializeField, Tooltip("우회전 꺾임 칸 (화살표 기준)")] BeltPiece beltCurveRight;
         [SerializeField, Tooltip("좌회전 꺾임 칸 (화살표 기준)")] BeltPiece beltCurveLeft;
         [SerializeField, Tooltip("합류 · 분리 지점 (M40-8, Middle) — 들어오는 첫 줄 방향으로 돌림")] BeltPiece beltJunction;
