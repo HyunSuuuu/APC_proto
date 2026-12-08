@@ -1,5 +1,22 @@
 {
   "dependencies": {
+    "com.backnd.database": {
+      "version": "1.0.1",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.backnd.tools": "0.0.6",
+        "com.unity.nuget.newtonsoft-json": "3.2.2"
+      },
+      "url": "https://registry.npmjs.org"
+    },
+    "com.backnd.tools": {
+      "version": "0.0.6",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://registry.npmjs.org"
+    },
     "com.company.csvsystem": {
       "version": "file:com.company.csvsystem",
       "depth": 0,

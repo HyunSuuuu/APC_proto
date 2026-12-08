@@ -11,6 +11,8 @@ namespace APC.Server
         Firebase = 1,
         /// <summary>자체 서버 — 아직 구현 안 함</summary>
         SelfHosted = 2,
+        /// <summary>뒤끝 데이터베이스 (테이블 에디터, 2026-12-08) — 유저 테이블 `save`, 덩어리마다 컬럼. ServerConfig에 DB UUID 필요</summary>
+        BackendDatabase = 3,
     }
 
     /// <summary>세이브 불러오기 결과. Ok인데 Json이 null이면 "서버에 세이브 없음(새 게임)".</summary>

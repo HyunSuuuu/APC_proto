@@ -12,4 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7591da9d00f995349b35a0cf156d43b5, type: 3}
   m_Name: ServerConfig
   m_EditorClassIdentifier: Assembly-CSharp::APC.Server.ServerConfig
-  provider: 0
+  provider: 3
+  databaseUuid: 01a23eb1-0f85-71cd-b527-3bc38c9fe278
