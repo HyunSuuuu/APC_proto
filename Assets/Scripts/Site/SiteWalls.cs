@@ -429,7 +429,9 @@ namespace APC.Site
                 var bits = PieceBits(name); // 이 조각이 속한 변
                 int i;
                 bool show;
-                if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]);
+                if ((i = name.IndexOf("floor_", System.StringComparison.Ordinal)) >= 0) show = outer.IsSupersetOf(name.Substring(i + 6)); // 방 밖 바닥 띠: 그 변(모서리는 두 변)이 바깥 벽이라 방이 이어질 때만 (M42-6)
+                else if ((i = name.IndexOf("basic_", System.StringComparison.Ordinal)) >= 0) show = !outer.IsSupersetOf(name.Substring(i + 6)); // 그 반대 자리(벽 밖) = 공장 바닥 floor_basic
+                else if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]);
                 else if ((i = name.IndexOf("corner_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 7]) && !outer.Contains(name[i + 8]);
                 else if ((i = name.IndexOf("side_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 5]);
                 else continue;

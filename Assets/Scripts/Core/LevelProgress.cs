@@ -44,6 +44,19 @@ namespace APC.Core
         /// <summary>처음부터 모은 누적 XP (HUD `누적 / 다음 레벨 누적`, GDD 10.1).</summary>
         public int TotalXp => LevelStartXp + xp.Value;
 
+        /// <summary>누적 total이면 몇 레벨인가 (장 확장 누적 금액 → 저금통 필요 레벨 표시, M43-4).</summary>
+        public int LevelAtTotal(int total)
+        {
+            var l = 1;
+            for (var sum = 0; l < 1000; l++)
+            {
+                var step = table.GetXpToNext(l);
+                if (step <= 0 || sum + step > total) break;
+                sum += step;
+            }
+            return l;
+        }
+
         /// <summary>다음 레벨이 되는 누적 XP.</summary>
         public int NextLevelXp => LevelStartXp + XpToNext;
         public int MaxStaff => table.GetMaxStaff(level.Value);

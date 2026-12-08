@@ -147,6 +147,13 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 - **M3** TMP 글꼴 4096² × 2(32MB) → 2048² × 2(16MB): KS X 1001 한글 2,350 + 프로젝트에서 쓰는 한글 · 기호. `SUITE-Medium` 표본 크기 81 → 36pt.
 - SetPass 67(줌아웃)이 아직 높다 — 원인(TMP 인스턴스 · 툰 외곽선 패스 · 알바 재질 사본) 안 가림.
 
+#### 1.2h 에디터 20fps 아래 — 원인 조사 (2026-12-08, M42-7, 브랜치 `1208branch`, 고친 것 없음)
+- 측정: 에디터 Play(GTX 1660 · D3D12 · Quality `PC` = `PC_RPAsset` SSAO · Game 뷰 756×915 + Scene 뷰 열림, targetFrameRate 60). 프로파일러 20초 1,195프레임 + 프레임 시간 기록 158초.
+- 결과: 50ms(20fps) 넘는 프레임은 **MCP로 코드를 실행한 순간 2번(115ms · 1,265ms)뿐**, 그 밖엔 재현 안 됨. 최대 34.7ms. 게임 스크립트 ≤ 0.1ms, PlayerLoop 평균 2.1ms · 최대 3.9ms. GC 할당 평균 62KB/프레임(최대 262KB, 증분 GC, `GC.Collect` 없음).
+- 튀는 프레임의 모습: 렌더 스레드 `RenderLoop`(GPU 대기) + 메인 `EditorLoop` · `Gfx.WaitForGfxCommandsFromMainThread` — 1.2f와 같은 **에디터 GPU 대기**. D3D12 `CreateCommittedResourceWithTag`도 보임(첫 그리기 때 PSO · 자원 만들기 끊김).
+- 원인 후보(효과 큰 순): ① 에디터가 `PC_RPAsset`(SSAO · 깊이 프리패스)로 그림 — 폰 빌드는 `Mobile_RPAsset`이라 기기와 무관 ② Play 중 Scene 뷰도 같이 그림(창 2개 GPU) ③ 에디터 D3D12의 셰이더 · 자원 첫 생성 끊김 ④ 컴파일 · 에셋 가져오기 · MCP 같은 에디터 작업(주기적이면 자동 새로고침 · 외부 도구 확인).
+- 해 볼 것(사용자 결정, 적용 안 함): 에디터 Quality를 `Mobile`로 / Play 중 Scene 뷰 닫기 / Player Settings 에디터 그래픽 API를 D3D11로. 기기 성능 판단은 에디터가 아니라 기기 측정(0절)으로.
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
 1. ~~알바 링 · 블롭 그림자 · 먼지 합치기~~ 링 · 블롭은 2차 D3(`DecalBatch`)로 끝 (2026-12-05). 먼지 파티클은 아직 — 측정 뒤 결정.

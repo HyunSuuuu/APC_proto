@@ -41,7 +41,7 @@ namespace APC.UI
             }
             if (RouteBlocked(out var blocked))
             {
-                Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 알바가 갈 수 없어요", true);
+                Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 갈 수 없어요", true);
 
                 if (blocked != null) rig.PanTopDown(Camera.main.WorldToScreenPoint(blocked.transform.position), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
                 return;
@@ -117,7 +117,11 @@ namespace APC.UI
             return blocked != null;
         }
 
+        // 방 컴퓨터(ContractPC)도 센다 — 알바는 안 가도 플레이어는 닿아야 한다 (2026-12-08 사용자)
         static bool Counts(InteractionZone zone) => zone != null && zone.isActiveAndEnabled && !(zone is PurchasePad);
+
+        /// <summary>놓기 판정에서 작업 자리를 칸 단위로 지키지 않는 존 — 구매 발판, 방 컴퓨터(ContractPC: 알바는 안 가고, 플레이어가 닿는지는 [적용] 동선 검사만, 2026-12-08 사용자).</summary>
+        static bool Unguarded(InteractionZone zone) => zone is PurchasePad || zone is Contracts.ContractPC;
 
         // ── 디버그 [최종 형태] (2026-12-03) ─────────────────────
 
@@ -297,6 +301,8 @@ namespace APC.UI
             {
                 if (!Counts(zone)) continue;
                 var rect = zone.WorldRect;
+                // 방 컴퓨터 작업 자리는 제 책상 몸체(+반경) 안에 다 들어가 있다 — 1m 넓혀 책상 바로 옆에 설 수 있으면 닿는 것으로 (2026-12-08)
+                if (zone is Contracts.ContractPC) rect = Rect.MinMaxRect(rect.xMin - 1f, rect.yMin - 1f, rect.xMax + 1f, rect.yMax + 1f);
                 var x0 = Mathf.Max(0, Mathf.FloorToInt((rect.xMin - area.xMin) / WalkStep));
                 var x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((rect.xMax - area.xMin) / WalkStep));
                 var z0 = Mathf.Max(0, Mathf.FloorToInt((rect.yMin - area.yMin) / WalkStep));

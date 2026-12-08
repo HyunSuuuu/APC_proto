@@ -381,7 +381,7 @@ namespace APC.UI
             var place = Matrix4x4.TRS(center, Quaternion.Euler(0f, yaw, 0f), Vector3.one) * root.worldToLocalMatrix;
             foreach (var zone in root.GetComponentsInChildren<InteractionZone>(true))
             {
-                if (zone is PurchasePad) continue;
+                if (Unguarded(zone)) continue;
                 var m = place * zone.transform.localToWorldMatrix;
                 var half = zone.Size * 0.5f;
                 var a = m.MultiplyPoint3x4(new Vector3(-half.x, 0f, -half.y));
@@ -471,10 +471,17 @@ namespace APC.UI
                 return false;
             }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
+            // 모델이 지금 서 있는 벽(바깥 벽 · 사무실 방 벽)과 겹치면 못 놓음 — 벽에 묻힘 방지 (M43-1). 외벽에 붙어 꺼진 방 벽은 안 봄
+            if (OverlapsWall(definition, center, yaw, out var wall))
+            {
+                why = "벽과 겹쳐요";
+                SetConflict(Rect.MinMaxRect(wall.min.x, wall.min.z, wall.max.x, wall.max.z));
+                return false;
+            }
             // 몸체가 다른 작업 자리를 덮음 (놓인 오브젝트 · 고정 시설 모두)
             foreach (var zone in InteractionZone.Active)
             {
-                if (zone == null || !zone.isActiveAndEnabled || zone is PurchasePad) continue;
+                if (zone == null || !zone.isActiveAndEnabled || Unguarded(zone)) continue;
                 var owner = zone.GetComponentInParent<PlacedObject>();
                 if (owner != null && owner == self) continue;
                 if (!inner.Overlaps(zone.WorldRect)) continue;

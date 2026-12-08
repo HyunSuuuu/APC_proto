@@ -1,7 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
+using APC.Cameras;
 using APC.Core;
 using APC.Data;
 using R3;
+using DG.Tweening;
 using UnityEngine;
 
 namespace APC.Site
@@ -13,10 +16,16 @@ namespace APC.Site
     /// 넓어지면: 그 장의 빈 공간 칸(SiteLayout `stage`)이 열리고, 넓어진 쪽 가장자리에서 바깥을 보던 하차 · 상차 구역은 새 가장자리로 한 칸 밀린다
     /// (PPT '상차 구역은 이 줄로 내려간다'), 배경(도로 · 주차장)을 다시 깐다.
     /// 저금통 발판은 사무실(사장실) 저금통 옆에 놓는다. SiteGrid 오브젝트에 붙는다.
+    /// 발판으로 넓히면 새로 열린 칸을 보여 준다(2026-12-08 사용자): 게임 멈춤 → 카메라가 새 칸으로 → 칸이 빛남 → 시간이 지나거나 탭하면 돌아옴.
     /// </summary>
     public sealed class SiteExpansion : MonoBehaviour
     {
         [SerializeField, Tooltip("저금통 발판 위치: 사무실 저금통(PiggyBankView) 로컬 (m, −z = 앞)")] Vector3 padOffset = new(0f, 0f, -2.2f);
+        [Header("새 칸 보여 주기")]
+        [SerializeField, Tooltip("새 칸 빛 색 (알파 = 가장 밝을 때) `임시`")] Color revealColor = new(1f, 0.9f, 0.35f, 0.55f);
+        [SerializeField, Min(0.1f), Tooltip("카메라 거리 배율 (기본 거리 ×) `임시`")] float revealZoom = 1.8f;
+        [SerializeField, Min(0f), Tooltip("카메라가 새 칸까지 가는 시간 (초)")] float revealFly = 0.8f;
+        [SerializeField, Min(0f), Tooltip("새 칸을 보여 주는 시간 (초, 탭하면 바로 돌아옴) `임시`")] float revealHold = 2.5f;
 
         public static SiteExpansion Instance { get; private set; }
 
@@ -196,7 +205,7 @@ namespace APC.Site
             pad.name = $"StagePad_{stage.Value + 1}";
             pad.Setup(null, $"{stage.Value + 1}장 확장", NextStage.cost);
             pad.FinishGate = () => EarnedReady;
-            pad.Purchased += Expand;
+            pad.Purchased += ExpandAndReveal;
             FacilityPop.Play(pad.transform);
         }
 
@@ -229,6 +238,89 @@ namespace APC.Site
             var background = GetComponent<SiteBackground>();
             if (background != null) background.RequestRebuild(); // 프레임 끝에 한 번 (불러오기는 Expand를 여러 번 연달아 부른다)
             SpawnPad();
+        }
+
+        /// <summary>발판 완료: 넓히고 새로 열린 칸을 보여 준다 (세이브 불러오기 · 디버그의 Expand는 안 보여 줌).</summary>
+        void ExpandAndReveal()
+        {
+            var before = OpenCells();
+            Expand();
+            var fresh = OpenCells();
+            fresh.ExceptWith(before);
+            if (fresh.Count > 0) StartCoroutine(Reveal(fresh));
+        }
+
+        HashSet<Vector2Int> OpenCells()
+        {
+            var result = new HashSet<Vector2Int>();
+            var size = layout.Stages[layout.Stages.Count - 1].size;
+            for (var x = -1; x <= size.x + 1; x++)
+            for (var y = -1; y <= size.y + 1; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (grid.IsCellOpen(cell)) result.Add(cell);
+            }
+            return result;
+        }
+
+        IEnumerator Reveal(HashSet<Vector2Int> cells)
+        {
+            var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
+            var gm = GameManager.Instance;
+            var cellSize = layout.CellSize;
+            var center = Vector3.zero;
+            foreach (var cell in cells) center += grid.CellCenter(cell);
+            center /= cells.Count;
+
+            // 칸마다 바닥 위 사각형 하나 (메시 하나), 색 알파를 깜빡인다
+            var glow = new GameObject("ExpansionReveal");
+            var mesh = new Mesh();
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            var half = cellSize * 0.5f - 0.1f;
+            foreach (var cell in cells)
+            {
+                var c = grid.CellCenter(cell) + Vector3.up * 0.07f;
+                var i = verts.Count;
+                verts.Add(c + new Vector3(-half, 0f, -half));
+                verts.Add(c + new Vector3(-half, 0f, half));
+                verts.Add(c + new Vector3(half, 0f, half));
+                verts.Add(c + new Vector3(half, 0f, -half));
+                tris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            }
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            glow.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var material = new Material(gm.Database.Logistics.BeltOverlayMaterial) { color = new Color(revealColor.r, revealColor.g, revealColor.b, 0f) };
+            glow.AddComponent<MeshRenderer>().sharedMaterial = material;
+            var pulse = DOTween.Sequence()
+                .Append(material.DOFade(revealColor.a, 0.45f).SetEase(Ease.OutQuad))
+                .Append(material.DOFade(revealColor.a * 0.35f, 0.45f).SetEase(Ease.InQuad))
+                .SetLoops(-1)
+                .SetUpdate(true)
+                .SetLink(glow);
+
+            if (rig != null)
+            {
+                gm.OpenPopup();
+                yield return rig.Spotlight(center, revealZoom, revealFly).WaitForCompletion();
+                for (var t = 0f; t < revealHold && !Tapped(); t += Time.unscaledDeltaTime) yield return null;
+                rig.EndSpotlight();
+                gm.ClosePopup();
+            }
+            else yield return new WaitForSecondsRealtime(revealHold);
+
+            pulse.Kill();
+            yield return material.DOFade(0f, 0.6f).SetUpdate(true).SetLink(glow).WaitForCompletion();
+            Destroy(glow);
+            Destroy(mesh);
+            Destroy(material);
+        }
+
+        static bool Tapped()
+        {
+            var pointer = UnityEngine.InputSystem.Pointer.current;
+            return pointer != null && pointer.press.wasPressedThisFrame;
         }
 
         /// <summary>

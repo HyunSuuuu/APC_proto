@@ -24,8 +24,10 @@ namespace APC.EditorTools
         const float OuterWallHalfDepth = 0.35f; // 바깥 벽 wall_outside_S · L 두께 0.7의 반 — 칸 경계 중심 (MCP 측정 2026-12-02)
 
         const float CapSink = 0.1f; // 늘림 조각이 바깥 벽 속으로 들어가는 길이 (2026-12-02, 벽 두께 0.7 안)
+        const float RoomSize = 10f; // 방 바깥 면 한 변 (m) — 칸(12m)에서 사방 1m 안쪽 (M42-6, 2026-12-08 사용자 — 11m에서 10m로 바뀜). 바깥 벽 쪽은 cap이 칸 경계 바깥 벽까지 잇는다
 
         const string MeshFolder = "Assets/Art/Model/OfficeWalls";
+        const string BasicFloorModule = "Assets/Prefabs/Modules/Module_Empty.prefab"; // 방 밖 띠를 채울 빈 공장 칸 바닥 (floor_basic8)
         // 조각을 변 · 모서리별로 묶어 메시 하나로 합친다 (조각마다 컷아웃이 따로 놀아 부자연스러웠음, 2026-12-02 사용자). 이름 끝 = 로컬 방향 (N=+z, E=+x, S=−z 문 쪽, W=−x)
         static readonly Dictionary<string, List<GameObject>> groups = new();
 
@@ -40,7 +42,8 @@ namespace APC.EditorTools
         [MenuItem("APC/Setup/Office Walls (벽 비교)")]
         static void Build()
         {
-            var half = BuildKit.Database.Site.CellSize * 0.5f;
+            var cellHalf = BuildKit.Database.Site.CellSize * 0.5f;
+            var half = Mathf.Min(RoomSize * 0.5f, cellHalf);
             var material = WallMaterial();
             var door = Load("Wall_door");
             foreach (var room in Rooms)
@@ -56,11 +59,21 @@ namespace APC.EditorTools
                     }
                     for (var i = walls.childCount - 1; i >= 0; i--) Object.DestroyImmediate(walls.GetChild(i).gameObject);
                     groups.Clear();
-                    BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, room.label);
+                    BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, cellHalf, room.label);
                     // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M41-3)
                     Merge(walls, root.name, "OfficeWall_", material);
+                    groups.Clear();
+                    StripFloor(root.transform, walls, half);
+                    Merge(walls, root.name, "OfficeFloor_", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat"));
                     foreach (Transform child in walls)
+                    {
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
+                        if (child.name.StartsWith("OfficeFloor_"))
+                        {
+                            child.gameObject.SetActive(child.name.Contains("basic_")); // 처음 = 벽이 다 선 모습
+                            child.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        }
+                    }
                     PrefabUtility.SaveAsPrefabAsset(root, room.prefab);
                     Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}: {walls.childCount}개");
                 }
@@ -88,6 +101,36 @@ namespace APC.EditorTools
         }
 
         static readonly string[] Corners = { "corner_NE", "corner_SE", "corner_SW", "corner_NW" }; // 회전 0 / 90 / 180 / 270
+
+        /// <summary>
+        /// 방(half) 밖 바닥 타일 띠 (M42-6, 2026-12-08 사용자 — 벽 밖 1m 띠 숨김): `FloorArt`에서 방 밖 타일은 렌더러를 꺼 합치기(ModuleFloor)에서 빼고,
+        /// 복사본을 변 · 모서리별 묶음 `floor_{변들}`(N · S · E · W, 모서리 NE 등)로 모아 `OfficeFloor_floor_X`로 합친다.
+        /// 그 변이 바깥 벽에 닿아 방이 바깥 벽까지 이어질 때만 SiteWalls.ShowOfficeWalls가 켠다 (모서리는 두 변 다). 처음엔 꺼 둠.
+        /// 꺼진 자리(벽 밖)는 `basic_{변들}` = 빈 공장 칸(Module_Empty)의 같은 자리 타일(floor_basic, 회전 그대로)로 채운다 (2026-12-08 사용자) — floor_와 반대로 켜짐.
+        /// </summary>
+        static void StripFloor(Transform root, Transform walls, float half)
+        {
+            var art = root.Find("FloorArt");
+            var basicArt = AssetDatabase.LoadAssetAtPath<GameObject>(BasicFloorModule).transform.Find("FloorArt");
+            if (art == null) return;
+            foreach (var renderer in art.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var local = root.InverseTransformPoint(renderer.transform.position);
+                var sides = (local.z > half ? "N" : local.z < -half ? "S" : "") + (local.x > half ? "E" : local.x < -half ? "W" : "");
+                renderer.enabled = sides.Length == 0;
+                if (sides.Length == 0) continue;
+                Add("floor_" + sides, Object.Instantiate(renderer.gameObject, walls, true));
+                var cell = renderer.name.Substring(renderer.name.IndexOf('_')); // "_x_z" — 같은 12 × 12 격자
+                foreach (Transform basic in basicArt)
+                {
+                    if (!basic.name.EndsWith(cell)) continue;
+                    var copy = Object.Instantiate(basic.gameObject, walls);
+                    copy.transform.SetPositionAndRotation(root.TransformPoint(basicArt.parent.InverseTransformPoint(basic.position)), root.rotation * basic.rotation);
+                    Add("basic_" + sides, copy);
+                    break;
+                }
+            }
+        }
 
         static void Add(string group, GameObject piece)
         {
@@ -178,7 +221,7 @@ namespace APC.EditorTools
             return go;
         }
 
-        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, string label)
+        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, float cellHalf, string label)
         {
             // 직선: 회전 0에서 길이 = x, 두께 = z. 바깥 면이 칸 경계에 닿도록 중심선 = half − 두께/2
             var size = Measure(walls, straight).size;
@@ -204,7 +247,7 @@ namespace APC.EditorTools
             Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, doorWidth * 0.5f, end, size, material, "side_S");
 
             // 늘림 조각 cap_{변}_{쪽}: 그 쪽 변이 바깥 벽에 닿아 꺼지면(SiteWalls.ShowOfficeWalls) 모서리 대신 바깥 벽 안쪽 면까지 잇는다. 처음엔 꺼 둠
-            var reach = half - OuterWallHalfDepth + CapSink; // 끝면이 바깥 벽 안쪽 면과 같은 평면이면 깜빡임(z-fighting) — 벽 속으로 묻는다
+            var reach = cellHalf - OuterWallHalfDepth + CapSink; // 바깥 벽은 칸 경계에 선다 — 방이 10m여도 칸 기준 // 끝면이 바깥 벽 안쪽 면과 같은 평면이면 깜빡임(z-fighting) — 벽 속으로 묻는다
             Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, end, reach, size, material, "cap_N_E");
             Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -reach, -end, size, material, "cap_N_W");
             Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, end, reach, size, material, "cap_S_E");
@@ -220,9 +263,7 @@ namespace APC.EditorTools
             var text = BuildKit.BillboardLabel(walls, label, new Vector3(0f, top + 0.9f, -line), 10f);
             text.name = "RoomLabel";
             text.rectTransform.sizeDelta = new Vector2(8f, 2f);
-            var floor = BuildKit.FlatLabel(walls, label, new Vector3(0f, FloorY + 0.03f, -line + 3f), 10f, new Color(1f, 1f, 1f, 0.55f));
-            floor.name = "RoomFloorLabel";
-            floor.rectTransform.sizeDelta = new Vector2(8f, 2f);
+            // 바닥 이름 글자(RoomFloorLabel)는 뺌 (2026-12-08 사용자)
         }
 
         /// <summary>from ~ to 구간을 직선 조각 하나를 길이만큼 늘여 채우고 구간 전체를 막는다.
@@ -232,7 +273,8 @@ namespace APC.EditorTools
             var length = to - from;
             if (length <= 0.01f) return;
             Add(group, Place(walls, piece, yaw, lineCenter + along * ((from + to) * 0.5f), length / pieceSize.x, material));
-            var across = new Vector3(along.z, 0f, along.x);
+            // 막기는 벽 두께만 — 방 밖 1m 띠 · 붙은 방 사이 틈은 걸어 다닌다 (M42-6 바뀜, 2026-12-08 사용자)
+            var across = new Vector3(Mathf.Abs(along.z), 0f, Mathf.Abs(along.x));
             Blocker(walls, lineCenter + along * ((from + to) * 0.5f), along * length + across * pieceSize.z, group);
         }
 
