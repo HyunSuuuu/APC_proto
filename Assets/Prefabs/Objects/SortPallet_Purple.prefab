@@ -160,7 +160,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4281556108
   m_fontColor: {r: 0.55, g: 0.36, b: 0.2, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -376,8 +376,8 @@ MonoBehaviour:
   item: {fileID: 11400000, guid: dead8f60eb668074498a6a352e3a3862, type: 2}
   pileRoot: {fileID: 3594959325831155479}
   layout:
-    columns: 2
-    rows: 2
+    columns: 1
+    rows: 1
     spacing: 0.6
     layerHeight: 0.5
     rowSpacing: 0
