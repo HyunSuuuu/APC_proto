@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using APC.Core;
+using APC.Data;
 using APC.Site;
 using APC.Staff;
 using DG.Tweening;
@@ -12,12 +13,15 @@ namespace APC.UI
     /// 벽에 박힌 오브젝트 밀어내기 (2026-12-03 사용자): 오브젝트 모델이 벽(부지 바깥 벽 · 사무실 방 벽)과 겹치면
     /// 벽 안쪽의 가장 바깥 1m 격자로 옮긴다 — 몸체 바깥 끝 = 벽 안쪽 면을 넘는 첫 격자선, 다른 축은 지금 격자 그대로.
     /// 모듈 이동 · 회전 · 해금(세이브 불러오기 끝의 NotifyMoved 포함)과 배치 화면을 나간 뒤, 팝 연출이 끝나면 한 번.
-    /// 배치 판정(CanPlaceAt)은 벽을 안 보고, 사무실 방 벽은 변이 바깥을 보는지에 따라 켜지고 꺼져 회전하면 겹칠 수 있다.
+    /// 배치 판정(CanPlaceAt)도 같은 벽 상자로 모델 겹침을 막는다(M43-1). 사무실 방 벽은 변이 바깥을 보는지에 따라 켜지고 꺼져, 구역을 옮기면 겹칠 수 있다 → 여기서 민다.
+    /// 밀어도 벽에 남으면(모듈 밖 · 한도) 가까운 놓을 수 있는 칸을 찾는다(M43-2).
     /// </summary>
     public sealed partial class ObjectPlacer
     {
         const int MaxWallPushSteps = 3; // 한 오브젝트를 여러 벽에서 연달아 밀 때 (모서리)
         const float WallOverlapEpsilon = 0.02f;
+
+        const int WallEscapeSearch = 6; // 밀어도 벽에 남을 때 놓을 수 있는 칸을 찾는 반경 (칸, M43-2 `임시`)
 
         Tween wallPush;
 
@@ -108,7 +112,80 @@ namespace APC.UI
                 placed.transform.position = position;
                 moved = true;
             }
+            // 밀어도 벽에 묻혀 있으면 (모듈 밖으로 나가야 하거나 한도) 가까운 칸부터 놓을 수 있는 자리를 찾는다 (M43-2)
+            if (TryVisualBounds(placed, out var still) && TryFindOverlap(still, walls, out _))
+            {
+                var yawNow = placed.transform.eulerAngles.y;
+                var origin = Snap(placed.transform.position, RotatedSize(definition, yawNow));
+                origin.y = placed.transform.position.y;
+                for (var r = 1; r <= WallEscapeSearch; r++)
+                {
+                    var best = float.MaxValue;
+                    var spot = origin;
+                    for (var dx = -r; dx <= r; dx++)
+                    for (var dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r || dx * dx + dz * dz >= best) continue;
+                        var p = origin + new Vector3(dx, 0f, dz);
+                        if (!CanPlaceAt(definition, placed, p, yawNow, out _)) continue;
+                        best = dx * dx + dz * dz;
+                        spot = p;
+                    }
+                    if (best == float.MaxValue) continue;
+                    placed.transform.position = spot;
+                    return true;
+                }
+                Debug.LogWarning($"[ObjectPlacer] {placed.Id}가 벽에 묻혔는데 {WallEscapeSearch}칸 안에 놓을 자리가 없어요: {placed.transform.position}");
+            }
             return moved;
+        }
+
+        // 오브젝트 종류별 모델 범위 (루트 기준, 납작한 표시 뺌) — 배치 판정은 아직 없는 오브젝트도 봐야 해서 프리팹 메시로 잰다 (M43-1)
+        static readonly Dictionary<ObjectDefinition, Bounds> localVisuals = new();
+        static readonly List<Bounds> frameWalls = new();
+        static int frameWallsAt = -1;
+
+        /// <summary>definition 모델을 center · yaw에 놓으면 켜진 벽과 겹치나 (TryFindOverlap과 같은 기준). 벽 목록은 프레임마다 한 번 모음.</summary>
+        static bool OverlapsWall(ObjectDefinition definition, Vector3 center, float yaw, out Bounds wall)
+        {
+            wall = default;
+            if (definition == null || definition.prefab == null) return false;
+            if (!localVisuals.TryGetValue(definition, out var local)) localVisuals[definition] = local = LocalVisual(definition.prefab.transform);
+            if (local.size == Vector3.zero) return false;
+            if (frameWallsAt != Time.frameCount)
+            {
+                frameWallsAt = Time.frameCount;
+                frameWalls.Clear();
+                frameWalls.AddRange(WallBounds());
+            }
+            var turn = Quaternion.Euler(0f, yaw, 0f);
+            var world = new Bounds(center + turn * local.center, Vector3.zero);
+            for (var i = 0; i < 8; i++)
+            {
+                var corner = new Vector3((i & 1) == 0 ? local.min.x : local.max.x, (i & 2) == 0 ? local.min.y : local.max.y, (i & 4) == 0 ? local.min.z : local.max.z);
+                world.Encapsulate(center + turn * corner);
+            }
+            return TryFindOverlap(world, frameWalls, out wall);
+        }
+
+        static Bounds LocalVisual(Transform root)
+        {
+            var has = false;
+            var result = default(Bounds);
+            var toRoot = root.worldToLocalMatrix;
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null || !filter.TryGetComponent<Renderer>(out var renderer) || !renderer.enabled) continue;
+                var m = toRoot * filter.transform.localToWorldMatrix;
+                var b = filter.sharedMesh.bounds;
+                var box = new Bounds(m.MultiplyPoint3x4(b.center), Vector3.zero);
+                for (var i = 0; i < 8; i++)
+                    box.Encapsulate(m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
+                if (box.size.y < 0.05f) continue; // 바닥에 붙은 납작한 표시 (TryVisualBounds와 같음)
+                if (!has) { result = box; has = true; }
+                else result.Encapsulate(box);
+            }
+            return result;
         }
 
         /// <summary>모델(렌더러) 범위. 바닥에 붙은 납작한 표시(작업 자리 등)는 뺀다.</summary>

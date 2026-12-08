@@ -634,6 +634,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: `Xp`(이번 레벨 안에서 모은 양), 누적 표시용 `LevelStartXp` · `TotalXp` · `NextLevelXp` (레벨 표는 레벨마다 필요한 양 그대로, 누적은 계산).
 
+- **M43-4 (2026-12-08)**: `LevelAtTotal(누적)` = 그 누적 XP(₩)로 도달하는 레벨(표를 1부터 더해 감). 저금통 "다음 확장 Lv.N"이 장 조건 `earnedRequired`로 부른다.
+
 
 
 #### FacilityPop
@@ -812,6 +814,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다. **바뀜** (2026-12-01): 자유 카메라 화면 이동은 알바를 잡은 손가락(`StaffDragger.ClaimsPointer`)을 쓰지 않는다 — 카메라 모드에서 알바 끌기와 화면 이동이 같이 되던 것.
 
 - **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
+
+- **M43-3 (2026-12-08)**: `BeginTopDown(..., turns = true)`면 위에서 보기 yaw에 시점 회전 `yawOffset`을 더한다(오브젝트 배치 화면만 — 벨트는 그대로). 배치 화면 [시점 회전]이 `RotateClockwise`를 부르므로 나가도 돌린 시점 유지.
 
 - **동작**:
 
@@ -1783,6 +1787,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **M28-1 (2026-11-29)**: 저금통 = **장 확장 발판에 넣은 돈**(`SiteExpansion.Pad.Paid`, 가득 = 확장 비용)을 매 프레임 확인해 지폐 층. 옛: 이번 파트 주운 돈.
 - **안내 말풍선 (M42-3, 2026-12-08)**: `Start`에서 월드 캔버스 `PiggyHint`(스캔 말풍선 스프라이트 · 글꼴 `LogisticsConfig`, 꼬리 포함)를 만들고, 매 프레임 플레이어(`PlayerMover`, 없으면 30프레임마다 찾음)가 `hintRadius`(3m `임시`) 안 · 확장 발판이 있을 때만 켠다(0.2초 팝, 배율 0.015), 저금통 위 `hintHeight`에서 카메라를 봄. 글자 `hintText` 인스펙터.
+- **다음 확장 필요 레벨 (M43-4, 2026-12-08)**: 말풍선이 보일 때 `UpdateHintLevel`이 셋째 줄 "다음 확장 Lv.N"(`LevelProgress.LevelAtTotal(NextStage.earnedRequired)`)을 붙인다 — 레벨 · 달성이 바뀔 때만 글자를 다시 짬, `EarnedReady`면 그 줄만 `levelReadyColor`(초록 `임시`) 리치 텍스트. 말풍선 560×160(3줄). **바뀜**(사용자): 처음 만든 항상 뜨는 `PiggyLevel` 알약은 지움.
+  - 벽보다 앞: `DrawOnTop` = Image는 `defaultMaterial`, TMP는 `fontSharedMaterial` 복사본에 `unity_GUIZTestMode` = Always(복사본은 `OnDestroy`에서 지움). 말풍선도 같음.
 
 [Economy/PiggyBankView.cs](../Scripts/Economy/PiggyBankView.cs)
 
@@ -2420,6 +2426,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 위 [구역](`End` → `ContractPopup.OpenPlacement`) · [되돌리기](`Revert`) · [적용](`Apply`) · [닫기](`End`) — 적용 안 한 변경이 있으면 [구역] · [닫기]는 `DiscardConfirm`(벨트 철거 확인창 복제, [버리기] · [계속 배치]) 뒤 되돌리고 나감. 아래 보관함 카드 줄 = `ObjectInventory.Entries()`마다 `cardTemplate` 복제(Frame 색 = `stageColors` 흰 · 동 · 은 · 금, Icon · Name(2단계↑ `N단계`) · Count `×n`), 보관함이 바뀌면 다시 만듦, 비면 `emptyLabel`. 빈 곳 한 손가락 끌기 = `PanTopDown`, 두 손가락 · 휠 = `ZoomTopDown`(UI 위에서 시작한 포인터는 무시). 적용 · 되돌리기는 3단계.
 - **구역 배치 뒤 팝 (M42-2, 2026-12-08)**: `Begin`이 모듈 중 DOTween이 돌고 있는 것(구역 배치 [적용]의 `FacilityPop`)을 `FacilityPop.Play(...).SetUpdate(true)`로 다시 재생 — 팝이 멈춘 시간(팝업 timeScale 0)으로 돌아 이 화면에서 크기 0(빈 구역)으로 보였다.
 - **벽 밀어내기 (2026-12-03, [UI/ObjectPlacer.Walls.cs](../Scripts/UI/ObjectPlacer.Walls.cs))**: 놓인 오브젝트 모델(렌더러)이 벽(`SiteWalls.Root` + 모듈 `Walls`의 켜진 메시)과 겹치면 벽 두께 축으로 모듈 가운데 쪽, 벽 안쪽 면을 넘는 첫 1m 격자선에 몸체 바깥 끝을 맞춘다(다른 축은 `Snap`). `SiteGrid.OnMoved` · `OnUnlocked`(세이브 불러오기 끝 `NotifyMoved` 포함) · 배치 화면 `End` 뒤 팝 연출 시간 + 0.1초(unscaled)에 한 번, 배치 화면 중엔 안 함. 옮기면 `StaffNav.NotifyObstacleChanged` · 알바 `Replan` · `Reshadow`, 로그 `벽에 박힌 …를 안쪽으로 옮김`. 모듈 밖으로 나가면 멈춤, 다른 오브젝트와 겹침은 안 봄.
+- **벽 겹침 (M43-1 · 2, 2026-12-08)**: `OverlapsWall(정의, 자리, yaw)` = 정의별 모델 로컬 범위(`LocalVisual` — MeshFilter 범위, 높이 0.05 미만 제외, 캐시)를 yaw로 돌려 `WallBounds`(프레임당 1번)와 겹치는지. `CanPlaceAt`이 겹치면 "벽과 겹쳐요" + 벽 범위 빨간 칸. `PushOut`이 끝나도 겹치면 둘레 1~6칸(`WallEscapeSearch`)에서 `CanPlaceAt` 통과하는 가장 가까운 칸으로, 없으면 경고 로그.
+- **시점 회전 (M43-3, 2026-12-08)**: `viewButton` = 씬 `UI/ViewRotate`([되돌리기] 복제, 위쪽, 글자 "시점 회전") → `CameraRig.RotateClockwise`(HUD ↻와 같음). `Begin`은 `BeginTopDown(..., turns: true)`.
+- **안 지키는 존** (2026-12-08, 사용자): `Unguarded(zone)` = `PurchasePad` · `ContractPC`(방 컴퓨터, 알바 안 감) — `CanPlaceAt`의 작업 자리 덮음/덮임 · `ZoneRects`(그리기 포함)가 쓴다. 동선 검사(`Counts`)는 컴퓨터를 **센다**(플레이어가 닿아야 함) — `ReachableZones`에서 컴퓨터 작업 자리만 1m 넓혀 본다(작업 자리가 제 책상 몸체 + 반경 안에 다 들어가 늘 못 간다고 나오던 것). [적용] 막힘 문구 "…작업 자리에 갈 수 없어요"(옛 "알바가").
   - 주의: `Module_Office` 안 6개(자판기 · 책장 2 · 쓰레기통 · 소파 · 소파 탁자)는 모델 위치가 단독 프리팹과 달라(모듈 안 = 원점에서 0.3~0.9m 안쪽) 세이브를 불러오면 벽 쪽으로 밀려 박혔다 — 이 처리가 불러온 뒤 안쪽으로 옮긴다
 - **편집** ([UI/ObjectPlacer.Edit.cs](../Scripts/UI/ObjectPlacer.Edit.cs), M31-5 2단계): 실제 오브젝트를 바로 움직이고(게임 멈춤), 처음 건드릴 때 원래 부모 · 자리 · 회전을 `edits`에 남긴다(새것 `isNew` · 뺀 것 `removed`, 3단계용). 카드 누르기(`PickCard`) = `ObjectInventory.Take` → 화면 가운데 칸에 프리팹 생성(그 모듈 `Content` 아래, 강화 선반은 다음 프레임 `Stage` · 용량 되살림). 누르기(`Press`) = 차지 칸 안이면 고르고 끌기(`DragTo` = 1m 칸 맞춤 `Snap`, 화면 가장자리 `edgePan`이면 카메라 밀기), 떼면(`EndDrag`) 그 모듈 `Content`로 옮겨 붙임, 빈 곳이면 고르기 풀고 카메라. `SelectPanel`(오브젝트 위 `selectPanelOffset`) [돌리기] = 90° + 다시 칸 맞춤 → 제자리에 못 놓으면 `FindRotateSpot`이 가까운 칸부터 `rotateSearch`(3칸 `임시`) 고리를 훑어 놓을 수 있는 곳으로 옮겨 돌리고(그 모듈 `Content`로 다시 붙임), 없을 때만 안 돌림(M39-1, 2026-12-04) · [빼기] = 보관함 +1(단계 유지), 새것은 지우고 원래 것은 끔(상자는 [적용] 때 삭제) — 필수는 [빼기] 숨김. **못 놓는 배치는 미리 막음** (M31-5 3단계): 끄는 동안만 빨강, 못 놓는 곳에서 떼면 `lastValid`(마지막으로 놓을 수 있던 자리)로, 카드에서 꺼낼 땐 `FindSpot`(화면 가운데부터 고리 모양으로 `spotSearch` 8칸)이 자리를 못 찾으면 안 꺼냄. **바뀜** (2026-12-01, 버그): 겹침 · 경계 · 고르기 = 몸체(`Body` — 원점 가운데 `size` 사각형, M32-3)만, 작업 자리는 칸 수에 안 듦. 대신 몸체가 다른(놓인 오브젝트 포함) 작업 존을 덮거나 내 존(`ZoneRects` — 놓인 것은 자기, 새것은 프리팹의 InteractionZone)을 다른 몸체가 덮으면 못 놓음, 존끼리 겹침은 됨. 격자 = 몸체 칸 + 실제 존 사각형(연하게). **그림자** (2026-12-01 바뀜, 놓을 때 다시 그려져 렉처럼 보임): 고른 오브젝트는 `BakedShadows.Excluded`로 그림자에서 빠짐 — 고르면 바닥 그림자가 바로 지워지고, 고르기를 풀거나 되돌림 · 적용 · 닫기 때 `Reshadow` → `BakeNextFrame`(한 번만 굽기)으로 다시 그림.
 - **적용 · 되돌리기** ([UI/ObjectPlacer.Apply.cs](../Scripts/UI/ObjectPlacer.Apply.cs), M31-5 3단계): `Apply` = 필수(`required`)가 모두 놓였는지 → 동선(`RouteBlocked`) → 뺀 것 `Shelf.ClearCargo` · `SharedStorage.ClearCargo` 후 지움 · `StaffNav.NotifyObstacleChanged`(전 · 후 자리 둘레 A* 다시 굽기) · 알바 `Replan` · `SiteExpansion.MovePadToPiggy` · 기록 비움. `Revert` = 새것 → 보관함 · 지움, 뺀 것 → 다시 켜고 보관함에서 뺌, 옮긴 것 → 원래 부모 · 자리 · 회전. 동선 = 0.5m 격자에서 열린 모듈 − 오브젝트 몸체(`BodyOf`) − 벨트(`ConveyorBelt.BlockRects`)를 사람 반지름(`beltWalkerRadius`)만큼 키워 막고, 가장 큰 덩어리에 닿는 작업 존 — 시작(`BeginEditing`) 때 닿던 존 · 오브젝트의 존이 하나라도 안 닿으면 막힘(발판 `PurchasePad` 제외). 막히면 그 존 쪽으로 카메라 + 막힌 존 전부 `blockedRects`에 담아 격자에 빨갛게 깜빡(`Blink` · `AddFrame`, 2026-12-02) — 오브젝트를 다시 잡을 때(`Press`가 오브젝트에 맞음) · 적용 · 되돌리기 · 닫기 때 지움(빈 곳 끌기 = 화면 이동은 안 지움). `CanPlaceAt`이 겹침 · 작업 자리 막힘으로 실패하면 걸린 상대 사각형(`conflictRect`)에 빨간 테두리. shortcut: 모듈 고정 소품 · 벽은 막는 것으로 안 셈(벨트 설치 `facilityRects`와 다름). 판정 `CanPlace` = 열린 모듈 안 · 경계 안 · `ObjectZone` 허용(모듈 id 앞글자 → 구역, shortcut) · 다른 `PlacedObject`와 안 겹침 · 벨트 경로 칸(0.25m씩 따라가며) · 오브젝트가 아닌 `InteractionZone`(발판 `PurchasePad` 제외) — 안 되면 이유 문자열. 격자 = 고른 오브젝트 밑 모듈 1m 선 + 몸체 칸(초록 `okColor` / 빨강 `badColor`) + 상호작용 존 사각형(`workAlpha` 연하게), 재질 = 벨트 오버레이 재질 복제. 동선 격자는 칸마다 열린 모듈만 보고, 장애물은 덮는 칸만 지운다(2026-12-03, 10ms → 3ms). **디버그 `DebugFill(ids, share = 1)`** (id마다 최대 개수 × share 올림까지) (static, 2026-12-03 DebugMenu [최종 형태]): 막 지은 구역의 팝을 끝내고(`DOKill(true)` — 크기 0 부모 아래 생성 방지) 열린 구역마다 1m 칸 × 4방향을 훑으며 구역이 맞는 id를 돌아가며 `CanPlaceAt` → 생성 → `ReachableZones`로 전에 닿던 존 · 새 존을 못 가게 되면 도로 지움. id마다 `maxCount`까지, 보관함에 있으면 `Take`.
