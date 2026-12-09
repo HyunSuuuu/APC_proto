@@ -10,7 +10,7 @@ using UnityEngine;
 namespace APC.Core
 {
     /// <summary>
-    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): JSON 한 덩어리로 저장한다. **2026-12-04 로컬 파일(`save.json`) → 뒤끝 서버**(`ServerService`, 게스트 로그인 · 테이블 `Save`).
+    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): JSON 한 덩어리로 저장한다. **2026-12-09 로컬 우선**: 로컬 파일(`save_local.json`, `ServerService`)이 원본이고, 연결돼 있으면 서버에도 올린다 (서버가 더 새것이면 받아서 다시 시작).
     /// 상자 · 트럭 · 벨트 위 물건은 저장하지 않는다(불러오면 빈 상태). 저장 = 파트가 바뀔 때마다 + 앱을 내리거나 닫을 때.
     /// 불러오기 = 시작할 때 파일이 있으면, 저장한 파트를 남은 시간부터. 새로 시작 = 디버그 패널 · 에디터 메뉴 `DeleteAndRestart` · `Delete`.
     /// 경제(돈 · 레벨 · 날짜 · 파트 · 공과금 · 오브젝트 보관함)는 Start에서 바로, 구조(장 · 산 구역 · 구역 배치 · 지게차 · 발판 돈 · 놓인 오브젝트)는
@@ -166,48 +166,36 @@ namespace APC.Core
             DebugBlockSave = false;
         }
 
-        void Awake() => Instance = this;
+        void Awake()
+        {
+            Instance = this;
+            ServerService.OnServerSaveNewer += ReloadWithServerSave;
+        }
 
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            ServerService.OnServerSaveNewer -= ReloadWithServerSave;
         }
 
         void Start()
         {
             DeleteLegacyLocalSave();
 
-            // 서버 세이브 (2026-12-04): 뒤끝은 씬 로드 전에 로그인 · 불러오기를 끝내 둔다(동기).
-            // Firebase처럼 비동기라 아직 대기 중이면, 게임을 멈추고 기다렸다가 씬을 한 번 다시 연다 (임시 — 나중에 로딩 씬으로)
-            if (ServerService.SaveStatus == SaveStatus.Pending)
-            {
-                blocked = true;
-                StartCoroutine(WaitServerThenReload());
-                return;
-            }
-            // 불러오기에 실패했으면 새 게임으로 하되, 서버 세이브를 덮지 않게 이번 실행은 저장하지 않는다 (연결 안 됨 팝업이 뜸)
-            if (ServerService.SaveStatus != SaveStatus.Ready)
-            {
-                blocked = true;
-                Debug.LogWarning($"[GameSave] 서버 세이브를 불러오지 못해({ServerService.SaveStatus}) 새 게임으로 시작합니다 — 이번 실행은 저장하지 않습니다.");
-            }
-            var data = loadOnStart && ServerService.SaveStatus == SaveStatus.Ready && ServerService.LoadedSave != null ? Read(ServerService.LoadedSave) : null;
+            // 로컬 우선 (2026-12-09): 로컬 세이브로 바로 시작한다. 서버는 뒤에서 연결 · 비교하고, 서버가 더 새것이면 ReloadWithServerSave
+            var data = loadOnStart && ServerService.LocalSave != null ? Read(ServerService.LocalSave) : null;
             if (data != null) LoadEconomy(data);
             StartCoroutine(Finish(data));
         }
 
-        /// <summary>서버 준비(비동기 로그인 · 불러오기)를 기다린다. 끝나면 씬을 다시 열어 처음부터 세이브대로 시작 — 실패면 멈춘 채 연결 안 됨 팝업.</summary>
-        IEnumerator WaitServerThenReload()
+        /// <summary>서버 세이브가 로컬보다 새로워 로컬이 바뀌었다 (재설치 · 다른 기기) — 지금 상태를 저장하지 않고 씬을 다시 열어 그 세이브로 시작.</summary>
+        void ReloadWithServerSave()
         {
-            Debug.Log("[GameSave] 서버 세이브를 기다리는 중 — 받으면 씬을 다시 엽니다");
-            while (ServerService.SaveStatus == SaveStatus.Pending)
-            {
-                var gm = GameManager.Instance;
-                if (gm != null && !gm.IsPaused) gm.SetPaused(true); // 기다리는 동안 진행 멈춤 (튜토리얼 · 파트 시계)
-                yield return null;
-            }
-            if (ServerService.SaveStatus != SaveStatus.Ready) yield break; // 실패 — ServerErrorPopup이 뜸, 멈춘 채
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name); // timeScale은 새 GameManager가 되돌린다
+            if (this == null) return;
+            Debug.Log("[GameSave] 서버 세이브가 더 새로워 씬을 다시 엽니다");
+            blocked = true;
+            Time.timeScale = 1f;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
         IEnumerator Finish(Data data)
@@ -220,7 +208,7 @@ namespace APC.Core
             }
             ready = true;
             if (PartService.Instance != null)
-                PartService.Instance.Part.Skip(1).Subscribe(_ => Save()).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날)
+                PartService.Instance.Part.Skip(1).Subscribe(_ => Save(reconnect: true)).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날). 오프라인이면 다시 연결도 시도
         }
 
         void OnApplicationPause(bool paused)
@@ -230,8 +218,9 @@ namespace APC.Core
 
         void OnApplicationQuit() => Save();
 
-        /// <summary>지금 상태를 저장한다 (로컬은 바로, 서버는 Task가 끝날 때). 게임 종료 버튼만 Task를 기다린다.</summary>
-        public System.Threading.Tasks.Task Save()
+        /// <summary>지금 상태를 저장한다 (로컬은 바로, 서버는 연결돼 있으면 Task가 끝날 때). 게임 종료 버튼만 Task를 기다린다.</summary>
+        /// reconnect = 오프라인이면 서버에 다시 연결을 시도 (파트가 바뀔 때만. 백그라운드 · 종료 직전엔 하지 않음)
+        public System.Threading.Tasks.Task Save(bool reconnect = false)
         {
             var gm = GameManager.Instance;
             if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return System.Threading.Tasks.Task.CompletedTask; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
@@ -244,7 +233,7 @@ namespace APC.Core
                 economy = CaptureEconomy(gm),
             };
             CaptureStructure(data);
-            return ServerService.WriteSave(JsonUtility.ToJson(data)); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
+            return ServerService.WriteSave(JsonUtility.ToJson(data), reconnect); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
         }
 
         static EconomyData CaptureEconomy(GameManager gm)
@@ -539,18 +528,10 @@ namespace APC.Core
             shelf.SetCapacity(shelf.CapacityAt(stage));
         }
 
-        /// <summary>서버 세이브를 지운다 (에디터 메뉴 · 디버그). 서버 로그인이 필요해 Play 중에만 된다.</summary>
-        public static void Delete()
-        {
-            if (!Application.isPlaying)
-            {
-                Debug.LogWarning("[GameSave] 세이브는 서버에 있어 Play 중에만 지울 수 있습니다 — Play 후 디버그 메뉴 [세이브 지우고 다시 시작]");
-                return;
-            }
-            ServerService.DeleteSave();
-        }
+        /// <summary>세이브를 지운다 (에디터 메뉴 · 디버그). 로컬은 바로, 서버는 연결돼 있으면 지금 · 아니면 다음 연결 때 (Play 밖에서도 됨).</summary>
+        public static void Delete() => ServerService.DeleteSave();
 
-        /// <summary>디버그 [세이브 지우고 다시 시작]: 서버 세이브를 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
+        /// <summary>디버그 [세이브 지우고 다시 시작]: 로컬 · 서버 세이브를 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
         public void DeleteAndRestart()
         {
             blocked = true;

@@ -28,7 +28,7 @@
 | Visual Studio Editor | 2.0.26 | Unity 레지스트리 | VS Code 연동 |
 | 2D Sprite | 1.0.0 | Unity 레지스트리 | Sprite Editor — `Art/Temp` UI 그림 자르기(Multiple, 2026-11-18). 에디터 전용 |
 | 뒤끝 SDK (TheBackend) | - | `Assets/TheBackend` (`Plugins/Backend.dll`, 키는 `Resources/TheBackendSettings.asset`) | 서버 — 초기화 · 게스트 로그인 · 서버 시각 (`BackendServer`) |
-| 뒤끝 데이터베이스 (`com.backnd.database` · `com.backnd.tools`) | 1.0.1 | Package Manager, scoped registry `backnd` (Preview 패키지 켜야 보임) | 세이브 — 유저 테이블 `save` (`BackendDatabaseServer`, 2026-12-08). 비동기라 `ServerService`가 로컬 먼저 쓰기 |
+| 뒤끝 데이터베이스 (`com.backnd.database` · `com.backnd.tools`) | 1.0.1 | Package Manager, scoped registry `backnd` (Preview 패키지 켜야 보임) | 세이브 — 유저 테이블 `save` (`BackendDatabaseServer`, 2026-12-08). 2026-12-09 로컬 우선(`save_local.json` 원본, 연결되면 `savedAt` 비교 후 올림) — 콘솔 `save` 테이블에 `saved_at`(문자열) 컬럼 필요 |
 
 Git UPM 패키지는 모두 **태그로 버전을 고정**했다 (`Packages/manifest.json`). 업데이트할 때는 태그를 바꾼다.
 

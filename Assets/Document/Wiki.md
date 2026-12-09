@@ -620,6 +620,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **M40-7**: 합류 · 분리 지점은 `junctions`(위치 · 값)에 따로, 벨트 끝이 지점이면 `startNode` · `endNode` = 지점 번호 + 1(0 = 보관소 찾기, 옛 세이브도 0). 불러올 때 지점부터 `BeltJunction.Create` → 벨트 → `ConveyorBelt.CollectRemoval(빈 목록)` + `Remove(1f)`로 끊긴 구간 · 줄 모자란 지점 정리(전액, 경고 로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
 
 - **덩어리 6개 (2026-12-08, `version` 3)**: `Data` = `version` · `savedAt` + `layout`(`LayoutData` 장 · 산 구역 · 지게차 · 구역) · `objects`(`ObjectsData`) · `belts`(`BeltsData` 벨트 · 지점) · `staff`(`StaffData` 알바 · 지원자) · `progress`(`ProgressData` 레벨 · XP · 강화 3종) · `economy`(`EconomyData` 돈 · 파트 · 보관함 · 발판 돈). `Capture*`가 덩어리마다 만들고 JSON 하나로 `ServerService.WriteSave`에 넘긴다 — 뒤끝 DB는 맨 위 키를 컬럼 하나씩으로 나눠 쓴다. v2(덩어리 4개, 에디터에서만 몇 시간)는 읽지 않는다. v1(한 층) 세이브는 `Read`가 덩어리마다 같은 JSON을 `FromJson`해 옮긴다 — 필드 이름이 v1과 같아야 하므로 바꾸지 말 것.
+- **로컬 우선 (2026-12-09)**: `Start`는 `ServerService.LocalSave`(로컬 파일)로 바로 시작 — 서버를 기다리지 않음. 파트가 바뀔 때 `Save(reconnect: true)`(오프라인이면 다시 연결), 백그라운드 · 종료는 `Save()`. 서버 세이브가 더 새것이면 `OnServerSaveNewer` → `ReloadWithServerSave`(저장 막고 씬 다시 열기). 자세한 건 [4.7d](#47d-server--서버-연결-2026-12-04).
 - **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 1 · 2가 아니면 불러오지 않음.
 - **측정용 저장 막기** (2026-12-05): static `DebugBlockSave`를 켜면 이번 실행은 저장하지 않는다(사용자 세이브로 잴 때 — `OptimizationProbe.PrepareStandard`가 켬). 도메인 리로드 때 false.
 
@@ -1840,8 +1841,17 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### ServerService · IGameServer · ServerConfig · Providers
 [Server/](../Scripts/Server/)
 - **동작**: `ServerService`는 씬에 두지 않는다 — `BeforeSceneLoad`에서 1개 만들고 `DontDestroyOnLoad`. `ServerConfig`(`Assets/Resources/ServerConfig.asset`, 없으면 뒤끝)에서 고른 구현(`BackendServer` · `FirebaseServer`)의 `InitializeAsync()` 결과를 `IsInitialized`에.
-- **뒤끝 DB (2026-12-08)**: `ServerProvider.BackendDatabase` → `BackendDatabaseServer`. 초기화 · 게스트 로그인 · 서버 시각은 `BackendServer`(Base SDK) 그대로, 세이브만 뒤끝 데이터베이스 유저 테이블 `save`의 내 행 하나(`SaveRow`: `id` · `version` + json 컬럼 `layout` · `objects` · `belts` · `staff` · `progress` · `economy`). 쓸 때 지난번과 달라진 컬럼만 `Update`(첫 저장은 `Insert`). `ServerConfig.databaseUuid` 필요. `savedAt`은 컬럼이 없어 저장 안 됨.
-- **로컬 먼저 쓰기 (2026-12-08)**: DB SDK는 비동기(`BTask`, Unity 루프에서 진행)라 종료 · 백그라운드 직전 저장이 잘린다. `WriteSave`가 `persistentDataPath/save_pending.json`에 먼저 동기로 쓰고(임시 파일 → 바꿔 넣기) 서버 성공 때 지운다. 시작 때 이 파일이 남아 있으면 서버 세이브 대신 쓰고 서버에 올린다. `DeleteSave`도 먼저 지운다. 기기 하나 = 게스트 계정 하나 가정(다른 기기 같은 계정이면 `savedAt` 비교 필요).
+- **뒤끝 DB (2026-12-08)**: `ServerProvider.BackendDatabase` → `BackendDatabaseServer`. 초기화 · 게스트 로그인 · 서버 시각은 `BackendServer`(Base SDK) 그대로, 세이브만 뒤끝 데이터베이스 유저 테이블 `save`의 내 행 하나(`SaveRow`: `id` · `version` + json 컬럼 `layout` · `objects` · `belts` · `staff` · `progress` · `economy`). 쓸 때 지난번과 달라진 컬럼만 `Update`(첫 저장은 `Insert`). `ServerConfig.databaseUuid` 필요. 2026-12-09 `saved_at`(문자열) 컬럼 추가 — **콘솔 테이블에도 있어야 함**(없으면 읽기 실패 → 오프라인).
+- **로컬 우선 (2026-12-09, 2026-12-08 "로컬 먼저 쓰기"를 바꿈)**: 서버가 없어도 게임이 돈다. 원본 = `persistentDataPath/save_local.json` — `Awake`에서 동기로 읽어 `LocalSave`(GameSave.Start가 바로 씀), `WriteSave(json, reconnect)`는 늘 로컬에 동기로 쓰고(임시 파일 → 바꿔 넣기) `IsOnline`이면 서버에 올림. 옛 `save_pending.json`은 로컬 파일이 없을 때 옮김.
+  - 연결(`Connect`, 뒤에서): 초기화 → 로그인 → (미뤄 둔 서버 지우기) → 서버 세이브 읽기 → `savedAt` 비교(글자 순서): 서버가 더 새것 → 로컬에 받고 `OnServerSaveNewer`(GameSave가 저장 막고 씬 다시 열기) / 로컬이 더 새것 · 서버 없음 → 올림 / 같음 → 그대로. 어느 단계든 실패 → `IsOffline`(오프라인 표시), 다음 파트 바뀜 저장(`reconnect: true`) 때 다시 시도. 백그라운드 · 종료 저장은 다시 연결 안 함(뒤끝 초기화가 동기라 멈출 수 있음).
+  - 올리기 실패도 오프라인으로 돌려 다음 연결 때 `savedAt` 비교로 다시 올린다.
+  - `DeleteSave`: `LocalSave = null` · 로컬 파일 지움(바로 다시 여는 씬이 옛 세이브를 안 읽게 먼저) + PlayerPrefs `save_delete_pending` → 연결돼 있으면 서버도 지금, 아니면 다음 연결 때 지움. Play 밖(에디터 메뉴)에서도 됨.
+
+#### OfflineIndicator
+[Server/OfflineIndicator.cs](../Scripts/Server/OfflineIndicator.cs)
+- **역할**: 오프라인 표시 (2026-12-09, `ServerErrorPopup` 지움 — 게임 멈춤 · 종료 버튼 없음).
+- **동작**: `ServerService.IsOffline` · `OnOfflineChanged`를 보고 `badge`를 켜고 끈다. 첫 연결 중에는 안 켬(시도가 실패한 뒤에만).
+- **연결**: Game 씬 `OfflineCanvas`(옛 `ServerErrorCanvas`, 정렬 2000, 레이캐스터 끔) → `Badge`(왼쪽 아래 24px, 170×48, 반투명 어두운 판 + "오프라인" 26pt, 꺼 둠).
 - **주의**: 뒤끝 키 파일 `TheBackendSettings.asset`은 git에 안 올린다(.gitignore) — 키는 따로 받아 넣는다. `FirebaseServer`는 `#if APC_FIREBASE` 안(SDK 넣고 정의 추가해야 동작). 자세한 정리는 나중에.
 
 ### 4.8 Site — 부지 모듈

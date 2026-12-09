@@ -19,6 +19,7 @@ namespace APC.Server
         [PrimaryKey(AutoIncrement = true)]
         [Column("id")] public int Id { get; set; }
         [Column("version")] public int? Version { get; set; }
+        [Column("saved_at")] public string SavedAt { get; set; } // 로컬 · 서버 중 새것 고르기용 (2026-12-09)
         [Column("layout", DatabaseType.Json)] public string Layout { get; set; }
         [Column("objects", DatabaseType.Json)] public string Objects { get; set; }
         [Column("belts", DatabaseType.Json)] public string Belts { get; set; }
@@ -42,6 +43,7 @@ namespace APC.Server
         int? rowId; // 내 행 id. null = 아직 없음
         readonly Dictionary<string, string> written = new(); // 서버에 있는 컬럼 값 (바뀐 것만 보내려고)
         int? writtenVersion;
+        string writtenSavedAt;
         bool writing; // shortcut: 쓰는 중에 온 저장은 건너뛴다 — 다음 저장(파트 · 백그라운드)이 담는다. 저장이 잦아지면 큐로
 
         public BackendDatabaseServer(string databaseUuid) => this.databaseUuid = databaseUuid;
@@ -79,11 +81,14 @@ namespace APC.Server
                 {
                     rowId = null;
                     writtenVersion = null;
+                    writtenSavedAt = null;
                     return new SaveLoadResult(true, null); // 세이브 없음
                 }
                 rowId = row.Id;
                 writtenVersion = row.Version;
+                writtenSavedAt = row.SavedAt;
                 var sb = new StringBuilder("{\"version\":").Append(row.Version ?? 0);
+                if (row.SavedAt != null) sb.Append(",\"savedAt\":").Append(JsonConvert.ToString(row.SavedAt));
                 foreach (var column in Columns)
                 {
                     var value = Get(row, column);
@@ -94,7 +99,7 @@ namespace APC.Server
             }
             catch (Exception e)
             {
-                Debug.LogError("[Server] 뒤끝 DB 세이브 읽기 실패 — 콘솔에 유저 테이블 'save'와 컬럼이 있는지 확인 : " + e.Message);
+                Debug.LogError("[Server] 뒤끝 DB 세이브 읽기 실패 — 콘솔에 유저 테이블 'save'와 컬럼(saved_at 포함)이 있는지 확인 : " + e.Message);
                 return new SaveLoadResult(false, null);
             }
         }
@@ -107,12 +112,13 @@ namespace APC.Server
             {
                 var root = JObject.Parse(json);
                 var version = root["version"]?.Value<int>();
+                var savedAt = root["savedAt"]?.Value<string>();
                 var values = new Dictionary<string, string>();
                 foreach (var column in Columns) values[column] = root[column]?.ToString(Formatting.None);
 
                 if (rowId == null)
                 {
-                    var row = new SaveRow { Version = version };
+                    var row = new SaveRow { Version = version, SavedAt = savedAt };
                     foreach (var column in Columns) Set(row, column, values[column]);
                     await client.From<SaveRow>().Insert(row); // 자동 증가 id가 row.Id에 들어온다
                     rowId = row.Id;
@@ -123,6 +129,7 @@ namespace APC.Server
                     var query = client.From<SaveRow>().OfCurrentUser().Where(x => x.Id == id);
                     var changed = 0;
                     if (version != writtenVersion) { query = query.Set(x => x.Version, version); changed++; }
+                    if (savedAt != writtenSavedAt) { query = query.Set(x => x.SavedAt, savedAt); changed++; }
                     foreach (var column in Columns)
                     {
                         written.TryGetValue(column, out var old);
@@ -136,6 +143,7 @@ namespace APC.Server
                 }
                 foreach (var column in Columns) written[column] = values[column];
                 writtenVersion = version;
+                writtenSavedAt = savedAt;
                 return true;
             }
             catch (Exception e)
@@ -157,6 +165,7 @@ namespace APC.Server
                 rowId = null;
                 written.Clear();
                 writtenVersion = null;
+                writtenSavedAt = null;
                 return true;
             }
             catch (Exception e)
