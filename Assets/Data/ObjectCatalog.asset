@@ -72,7 +72,7 @@ MonoBehaviour:
   - id: SortPalletBrown
     displayName: "\uAC08\uC0C9 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 3}
+    size: {x: 2, y: 2}
     zones: 4
     required: 0
     price: 80
@@ -86,7 +86,7 @@ MonoBehaviour:
   - id: SortPalletGreen
     displayName: "\uCD08\uB85D \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 3}
+    size: {x: 2, y: 2}
     zones: 4
     required: 0
     price: 100
@@ -100,7 +100,7 @@ MonoBehaviour:
   - id: SortPalletBlue
     displayName: "\uD30C\uB791 \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 3}
+    size: {x: 2, y: 2}
     zones: 4
     required: 0
     price: 120
@@ -114,7 +114,7 @@ MonoBehaviour:
   - id: SortPalletPurple
     displayName: "\uBCF4\uB77C \uBD84\uB958 \uD314\uB808\uD2B8"
     kind: 0
-    size: {x: 3, y: 3}
+    size: {x: 2, y: 2}
     zones: 4
     required: 0
     price: 140
