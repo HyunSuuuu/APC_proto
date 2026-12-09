@@ -492,10 +492,10 @@ MonoBehaviour:
   item: {fileID: 11400000, guid: dead8f60eb668074498a6a352e3a3862, type: 2}
   pileRoot: {fileID: 3594959325831155479}
   layout:
-    columns: 1
-    rows: 1
-    spacing: 3.72
-    layerHeight: 1
+    columns: 2
+    rows: 2
+    spacing: 0.6
+    layerHeight: 0.5
     rowSpacing: 0
   countLabel: {fileID: 4618827748412507403}
 --- !u!114 &668597929109701044
