@@ -2684,10 +2684,23 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 `Shaders/APC_Flat.shader` · `Shaders/APC_ParticleFlat.shader` · `Shaders/APC_DayTint.hlsl` (최적화 2차 4.1)
 
+- **바뀜** (2026-12-09): 불투명 월드 재질은 `APC/MatCap`으로 옮김 — `APC/Flat`은 캐릭터 · 반투명 재질만 남음.
 - **역할**: 게임 Light를 읽지 않는 월드 · 파티클 셰이더. 옛 URP Lit · Unlit · Particles/Unlit · `APC/WallCutout` · fbx 내장 3ds Max 재질을 바꿨다(속성 이름 `_BaseMap` · `_BaseColor` · `_SrcBlend` · `_DstBlend` · `_ZWrite` · `_Cull`이 URP와 같아 셰이더만 바꾸면 값이 옮겨짐). 색 = 텍스처 × 색 → (고정 빛) → 시간대 색(`ApplyDayTint`).
 - **키워드** (`APC/Flat`): `_LAMBERT` = 옛 Lit 모습(주변광 SH + `CameraRig`의 가상 빛 N·L, 정반사는 상수 `LIT_SHEEN`), `_WALL_GRADIENT` = 벽 안쪽 면(합친 벽은 uv1), `_VERTEX_COLOR` = 정점 색(`DecalBatch` 원판), `_WALL_CUTOUT` = 컷아웃(`multi_compile`). `DepthOnly` 패스는 PC 렌더러용(SSAO는 툰에만 걸림).
 - **연결**: 재질 매핑은 `Editor/FlatMaterialImport`(fbx 내장) · 에디터 빌더들, 전역 값은 `DayLighting` · `CameraRig` · `WallCutout`. `APC/Toon`도 끝에 `ApplyDayTint`, 빛은 `_APC_ShadeDir`.
 - **주의**: 반투명은 블렌드 값으로만(변형 없음), 인스턴싱 없음(SRP Batcher). Lab 라이트 베이킹 스냅샷 재질은 옛 셰이더를 가리켜 분홍.
+
+#### 셰이더 APC/MatCap (2026-12-09)
+
+`Shaders/APC_MatCap.shader`
+
+- **역할**: 빛 없이 MatCap 텍스처 한 장으로 음영 · 반사. 색 = `_BaseMap` × `_BaseColor` × lerp(1, MatCap × 2, `_MatCapStrength` × 마스크 R) + 림 × 마스크 G → `ApplyDayTint`. MatCap UV = 뷰 공간 노멀 xy × 0.5 + 0.5 (픽셀에서 정규화). 회색(0.5) MatCap이면 원래 색.
+- **마스크** = **정점 색 RGB** (오브젝트용, 캐릭터 제외, 2026-12-09 사용자 — 처음엔 텍스처 `_MaskMap`으로 만들었다가 바뀜): **R = 메탈 세기**(MatCap 적용량, 0이면 평면 색), **G = 털**(림 라이트 `(1 − 뷰 노멀 z)^_RimPower × _RimColor`, 더하기), **B = 예약**(셰이더가 안 읽음). 정점 색 없는 메시는 Unity가 흰색을 넣어 메탈 전부(림은 `_RimColor` 기본 검정이라 안 보임) — 에디터 캡처로 확인. `_VERTEX_COLOR`(`M_RoleRing`)는 정점 색이 알베도라 마스크 = 흰색. 옛 fbx 37개(트럭 · 팔레트 · 선반 · 저금통 등)에 3ds Max가 딸려 보낸 (0,0,0,0) · 흰색 정점 색은 가져올 때 지운다(`FlatMaterialImport`, 2026-12-09 사용자) — PaletteShade 사본 4개(`PiggyBankObject_3_Flat` · `Decor_OfficeShelfBox/Docs_0_Flat` · `Decor_WaterPurifier_0_Flat`)도 정점 색을 지웠다.
+- **키워드**: `APC/Flat`과 같은 `_WALL_CUTOUT`(`multi_compile`) · `_WALL_GRADIENT`(벽 안쪽 면, 합친 벽 uv1) · `_VERTEX_COLOR`(`M_RoleRing`). `DepthOnly` 패스 · 인스턴싱도 같음. `_LAMBERT`는 없음 — 빛은 MatCap 텍스처가 대신.
+- **쓰는 곳** (**바뀜** 2026-12-09, 사용자: 캐릭터 제외 모든 오브젝트): 불투명 월드 재질 36개(`M_Prop` · 바닥 · 도로 · 벽 `M_Wall` · `M_OfficeWall` · `M_WallCutout` · 소품 · 트럭 · `Resources/M_RoleRing` 등)를 `APC/Flat` + `_LAMBERT`에서 옮김. 남은 `APC/Flat`: 캐릭터 `M_Player` · `M_Staff` · `M_StaffFace`, 반투명 `M_PropFade` · `M_PiggyGlass` · `M_FacingIndicator` · `M_TruckWaitSlot`.
+- **기본 MatCap** `Art/Textures/MatCap_Default.png` (128², sRGB, 밉 없음, 압축 없음): 옛 `_LAMBERT` 빛(주변광 SH + `_APC_ShadeDir` · `_APC_LightColor` N·L) × 0.48을 Game 씬 정사영 카메라(45°, 315°) 뷰 공간으로 구운 것. 가상 빛이 카메라와 같이 돌아 시점 회전해도 맞음. 전환 전후 Game 뷰 차이 평균 3.4/255(옛 `LIT_SHEEN` 상수만 빠짐). 아트 MatCap이 오면 이 텍스처만 바꾼다.
+- **연결**: 에디터 `BuildKit.NewMatCapMaterial()`(새 불투명 재질 = MatCap + 기본 텍스처, `BuildKit.Mat` · `ArtModuleBuilder.PropMaterial`이 씀), `OfficeWalls`는 `M_Prop` 복사. `WallCutout.cutoutMaterial`(`M_WallCutout`)이 MatCap이라 컷아웃 사본은 MatCap 재질만 만든다 — 반투명 `APC/Flat` 재질은 안 뚫림.
+- **주의**: 불투명 전용(블렌드 속성 없음). 재질에 `_LAMBERT` 키워드 이름이 남아 있지만 셰이더가 안 읽음. Play 확인(2026-12-09, 저장 막고): 트럭 음영 · 남쪽 부지 벽 컷아웃 구멍 · 밤(`DayLighting.ForcePart = 3`) 실외 어두워짐 · 실내 그대로, 에러 0.
 
 #### WallCutout
 
@@ -3044,6 +3057,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Editor/FlatMaterialImport.cs](../Scripts/Editor/FlatMaterialImport.cs)
 
 - **역할**: `Art/Model/Prop` fbx를 가져올 때 재질을 만들지 않고 `M_Prop` 하나를 입힌다 (AssetPostprocessor). 옛 (최적화 2차 4.1 ~ 2026-12-07): 내장 재질(3ds Max 물리 재질)을 `APC/Flat` + `_LAMBERT`로 바꿈.
+- **정점 색 지우기** (2026-12-09, 버전 5): Prop · Prop_old 메시의 정점 색이 (0,0,0,0) · 흰색(255) 두 값뿐이면 지운다(`IsLeftoverColor`) — 3ds Max가 딸려 보낸 값이라 `APC/MatCap` 마스크로 읽히면 메탈 0(평면 색)이 됨. 다른 값이 섞인 진짜 마스크는 남긴다.
 - **바뀜 (2026-12-07, M41-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
 - **바뀜 (2026-12-07, M41-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
