@@ -70,7 +70,9 @@ namespace APC.EditorTools
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
                         if (child.name.StartsWith("OfficeFloor_"))
                         {
-                            child.gameObject.SetActive(child.name.Contains("basic_")); // 처음 = 벽이 다 선 모습
+                            var zone = child.name.Substring(child.name.Length - 2); // 처음 = 벽이 다 선 모습: 띠(W · E · S · N)만 공장 바닥
+                            var band = zone.IndexOfAny(new[] { 'W', 'E', 'S', 'N' }) >= 0;
+                            child.gameObject.SetActive(child.name.Contains("basic_") == band);
                             child.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         }
                     }
@@ -103,10 +105,11 @@ namespace APC.EditorTools
         static readonly string[] Corners = { "corner_NE", "corner_SE", "corner_SW", "corner_NW" }; // 회전 0 / 90 / 180 / 270
 
         /// <summary>
-        /// 방(half) 밖 바닥 타일 띠 (M42-6, 2026-12-08 사용자 — 벽 밖 1m 띠 숨김): `FloorArt`에서 방 밖 타일은 렌더러를 꺼 합치기(ModuleFloor)에서 빼고,
-        /// 복사본을 변 · 모서리별 묶음 `floor_{변들}`(N · S · E · W, 모서리 NE 등)로 모아 `OfficeFloor_floor_X`로 합친다.
-        /// 그 변이 바깥 벽에 닿아 방이 바깥 벽까지 이어질 때만 SiteWalls.ShowOfficeWalls가 켠다 (모서리는 두 변 다). 처음엔 꺼 둠.
-        /// 꺼진 자리(벽 밖)는 `basic_{변들}` = 빈 공장 칸(Module_Empty)의 같은 자리 타일(floor_basic, 회전 그대로)로 채운다 (2026-12-08 사용자) — floor_와 반대로 켜짐.
+        /// 방 바닥을 축마다 5구간으로 나눈다 (2026-12-09 사용자 — 방 안 늘 8 × 8): 띠(방 밖 1m, x = W · E, z = S · N) · 가장자리 줄(벽 밑 1m, x = L · R, z = D · U) · 안쪽(0).
+        /// 글자는 대소문자만 다르면 안 됨 — 메시 파일 이름이 겹쳐(Windows) 서로 덮어썼다. 안쪽 8 × 8(`00`)만 `FloorArt`에 남겨 합치기(ModuleFloor)에 두고,
+        /// 나머지 타일은 렌더러를 꺼 구역별 `floor_{x}{z}`(예: `floor_W0` · `floor_RU`)로 모아
+        /// `OfficeFloor_floor_..`로 합친다. 같은 구역의 빈 공장 칸(Module_Empty) 타일(floor_basic, 회전 그대로)은 `basic_{x}{z}`.
+        /// 방이 바깥 벽 쪽으로 1줄 옮겨 갈 때(SiteWalls.ShowOfficeWalls) 구역마다 방 안이면 floor_, 밖이면 basic_을 켠다. 처음 = 벽이 다 선 모습 (띠만 basic_).
         /// </summary>
         static void StripFloor(Transform root, Transform walls, float half)
         {
@@ -115,10 +118,10 @@ namespace APC.EditorTools
             if (art == null) return;
             foreach (var renderer in art.GetComponentsInChildren<MeshRenderer>(true))
             {
-                var local = root.InverseTransformPoint(renderer.transform.position);
-                var sides = (local.z > half ? "N" : local.z < -half ? "S" : "") + (local.x > half ? "E" : local.x < -half ? "W" : "");
-                renderer.enabled = sides.Length == 0;
-                if (sides.Length == 0) continue;
+                var local = root.InverseTransformPoint(renderer.bounds.center); // 타일 피벗은 모서리라 가운데로 나눔 — 피벗으로 나누면 반 칸 밀려 빈 구역 · 빠진 줄이 생겼다 (2026-12-09)
+                var sides = Zone(local.x, half, 'W', 'L', 'R', 'E') + Zone(local.z, half, 'S', 'D', 'U', 'N');
+                renderer.enabled = sides == "00";
+                if (renderer.enabled) continue;
                 Add("floor_" + sides, Object.Instantiate(renderer.gameObject, walls, true));
                 var cell = renderer.name.Substring(renderer.name.IndexOf('_')); // "_x_z" — 같은 12 × 12 격자
                 foreach (Transform basic in basicArt)
@@ -131,6 +134,10 @@ namespace APC.EditorTools
                 }
             }
         }
+
+        /// <summary>축 위치 → 구간 글자: 방 밖 띠(|v| &gt; half) · 가장자리 줄(half − 1 &lt; |v|, 벽 밑 타일 한 줄) · 안쪽 '0'.</summary>
+        static string Zone(float v, float half, char bandNeg, char edgeNeg, char edgePos, char bandPos)
+            => (v > half ? bandPos : v > half - 1f ? edgePos : v < -half ? bandNeg : v < -half + 1f ? edgeNeg : '0').ToString();
 
         static void Add(string group, GameObject piece)
         {
