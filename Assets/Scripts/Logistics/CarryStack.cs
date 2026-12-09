@@ -84,9 +84,8 @@ namespace APC.Logistics
             var t = cargo.transform;
             t.DOKill();
             t.SetParent(anchor, true);
-            var visual = cargo.Visual;
             t.DOLocalJump(SlotPosition(items.Count - 1), config.JumpPower, 1, config.FlyDuration)
-                .OnComplete(() => visual.DOPunchScale(Vector3.one * config.LandPunch, config.LandPunchDuration, 6, 0.5f));
+                .OnComplete(() => cargo.Punch(config.LandPunch, config.LandPunchDuration));
             t.DOLocalRotateQuaternion(Quaternion.identity, config.FlyDuration);
             Bounce();
             return true;
