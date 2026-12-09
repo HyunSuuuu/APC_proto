@@ -36,12 +36,11 @@ namespace APC.Logistics
             items.Add(cargo);
             var config = Config;
             var t = cargo.transform;
-            var visual = cargo.Visual;
             t.DOKill();
             t.SetParent(root, true);
             cargo.LandedAt = Time.time + flyDuration;
             t.DOLocalJump(slotPosition(items.Count - 1), jumpPower, 1, flyDuration)
-                .OnComplete(() => visual.DOPunchScale(Vector3.one * config.LandPunch, config.LandPunchDuration, 6, 0.5f));
+                .OnComplete(() => cargo.Punch(config.LandPunch, config.LandPunchDuration));
             t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration);
         }
 

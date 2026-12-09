@@ -160,8 +160,8 @@ namespace APC.Logistics
             }
         }
 
-        /// <summary>그 사람이 그 품목을 다룰 수 있는가: 지게차 알바는 D만, 나머지(플레이어 포함)는 D 말고만 (GDD 11.3, M11-8). 미분류 상자는 D도 일반 상자처럼 (M31-8).</summary>
-        public static bool CanHandle(Interactor who, ItemDefinition item) => who != null && IsLarge(item) == who.Forklift;
+        /// <summary>그 사람이 그 품목을 다룰 수 있는가: 지게차 알바는 모든 색(2026-12-09, 옛 D만), 나머지(플레이어 포함)는 D 말고만 (GDD 11.3). 미분류 상자는 D도 일반 상자처럼 (M31-8).</summary>
+        public static bool CanHandle(Interactor who, ItemDefinition item) => who != null && (who.Forklift || !IsLarge(item));
 
         /// <summary>D 하차 트럭에서 더 꺼낼 수 있는 수 = 팔레트 랙 빈자리 − 트럭에서 꺼내 든 수. 예외(바로 상차)면 상차 수요까지 (GDD 11.3).</summary>
         public int LargeRoom(ItemDefinition item)

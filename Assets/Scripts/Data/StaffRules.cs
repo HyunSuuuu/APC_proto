@@ -46,7 +46,7 @@ namespace APC.Data
         [SerializeField, Min(0.1f)] float baseMoveSpeed = 2.5f;
         [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율 (0.111 = 10에서 약 2배)")] float moveSpeedPerPoint = 0.111f;
         [SerializeField, Min(0.01f), Tooltip("집기/내려놓기 간격 (초)")] float pickInterval = 0.25f;
-        [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 (스탯 무관 고정, GDD 11.3 임시)")] int forkliftCarry = 4;
+        [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 = 힘 적재량 × 이 배수 (2026-12-09 `임시`, 옛 4개 고정)")] int forkliftCarryMultiplier = 4;
 
         [Header("작업")]
         [SerializeField, Min(0f), Tooltip("작업 지점(슬롯)에서 멈춘 뒤 상호작용을 시작하기까지 (초). 플레이어는 PlayerConfig")] float interactionDelay = 0.5f;
@@ -122,7 +122,7 @@ namespace APC.Data
         public float GetMoveSpeed(int moveSpeed) => baseMoveSpeed * (1f + moveSpeedPerPoint * (moveSpeed - statMin));
 
         /// <summary>그 직무의 최대 적재 수: 지게차는 고정, 나머지는 적재량 스탯 (GDD 11.2 · 11.3).</summary>
-        public int GetCarry(StaffRole role, int carry) => role == StaffRole.Forklift ? forkliftCarry : GetCarryCapacity(carry);
+        public int GetCarry(StaffRole role, int carry) => GetCarryCapacity(carry) * (role == StaffRole.Forklift ? forkliftCarryMultiplier : 1);
 
         /// <summary>고용금 = 스탯 총합 × 계수 (+ 지게차 추가금, GDD 9.4).</summary>
         public int GetHireCost(StaffRole role, int statTotal) => statTotal * hireCostPerStat + (role == StaffRole.Forklift ? forkliftHireBonus : 0);

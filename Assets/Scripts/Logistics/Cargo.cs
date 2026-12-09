@@ -80,8 +80,7 @@ namespace APC.Logistics
             if (TrueItem != null) Item = TrueItem;
             TrueItem = null;
             ApplyLook();
-            visual.DOKill(true);
-            visual.DOPunchScale(Vector3.one * 0.25f, 0.2f, 6, 0.5f);
+            Punch(0.25f, 0.2f);
         }
 
         /// <summary>트럭에서 꺼낸 화물이 가야 할 하차 칸 공간 (하차 칸마다 따로, GDD 7.2). 그 밖에는 null.</summary>
@@ -96,8 +95,19 @@ namespace APC.Logistics
         public Transform Visual => visual;
 
         /// <summary>
+        /// 통 튀기 (스캔 · 검수 · 쌓일 때). 원래 크기로 되돌린 뒤 시작 — 펀치는 시작 크기로 돌아가서, 다른 펀치 도중에 시작하면
+        /// 부푼 크기(1.17 등)에 멈췄다 (2026-12-08 버그 '스캔 뒤 상자 크기 들쭉날쭉').
+        /// </summary>
+        public void Punch(float amount, float duration)
+        {
+            visual.DOKill();
+            visual.localScale = activeModel != null || State == CargoState.Gold ? Vector3.one : new Vector3(1f, HeightScale, 1f); // ApplyLook과 같은 기본 크기
+            visual.DOPunchScale(Vector3.one * amount, duration, 6, 0.5f);
+        }
+
+        /// <summary>
         /// 상자 한 칸 높이(CarryConfig.BoxHeight) 대비 이 화물 높이 — 운반 스택에 쌓을 때 간격.
-        /// 모델이 있으면 모델 높이(기본 크기, D 큰 상자는 약 2.9칸), 없으면 1.
+        /// 모델이 있으면 모델 높이(기본 크기), 없으면 1.
         /// </summary>
         public float HeightScale
         {
@@ -143,8 +153,7 @@ namespace APC.Logistics
             {
                 revealTween = null;
                 ApplyLook();
-                visual.DOKill(true);
-                visual.DOPunchScale(Vector3.one * 0.35f, 0.25f, 6, 0.5f);
+                Punch(0.35f, 0.25f);
             }).SetLink(gameObject);
         }
 
