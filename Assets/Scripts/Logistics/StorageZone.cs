@@ -130,7 +130,7 @@ namespace APC.Logistics
                     scanner = who;
                     scanProgress = 0f;
                     scanElapsed = 0f;
-                    scanBoxes = storage.UnsortedCount;
+                    scanBoxes = Mathf.Min(storage.UnsortedCount, config.ScanMaxBoxes);
                     break;
                 }
             }
@@ -151,12 +151,13 @@ namespace APC.Logistics
             // 사람 수만큼 빨리 찬다 (2명 = 2배, 2026-12-02)
             if (scanner != null && storage.CanScan)
             {
-                scanBoxes = Mathf.Max(scanBoxes, storage.UnsortedCount);
+                // 한 번에 최대 ScanMaxBoxes개 · ScanMaxSeconds초 (2026-12-09) — 넘는 상자는 다음 스캔
+                scanBoxes = Mathf.Min(Mathf.Max(scanBoxes, storage.UnsortedCount), config.ScanMaxBoxes);
                 scanElapsed += Time.deltaTime * ScannerCount;
-                scanProgress = Mathf.Min(1f, scanElapsed / Mathf.Max(0.05f, scanBoxes * config.ScanSecondsPerBox));
+                scanProgress = Mathf.Min(1f, scanElapsed / Mathf.Clamp(scanBoxes * config.ScanSecondsPerBox, 0.05f, config.ScanMaxSeconds));
                 if (scanProgress >= 1f)
                 {
-                    scanner.NotifyWork(storage.RevealUnsorted(scanner.Accuracy)); // 스트레스 (M27-2)
+                    scanner.NotifyWork(storage.RevealUnsorted(scanner.Accuracy, scanBoxes)); // 스트레스 (M27-2)
                     ScanCount++;
                     scanner = null;
                     scanProgress = 0f;

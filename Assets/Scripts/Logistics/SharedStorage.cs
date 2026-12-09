@@ -221,8 +221,8 @@ namespace APC.Logistics
         /// 분류 알바 예약용: 지금 집으면 선반에 갈 화물을 품목별로 최대 max개까지 센다 (꺼내지 않음).
         /// TakeForShelves와 같은 순서(최근 것부터) · 같은 조건. 결과는 plan에 비우고 채운다 (알바가 재사용 — 판단마다 new 방지, 2026-11-26). 합계를 돌려준다.
         /// </summary>
-        /// <param name="large">true = D만 (지게차), false = D 말고만 (운반 알바, M31-8).</param>
-        public int PlanForShelves(int max, Dictionary<ItemDefinition, int> plan, bool large = false)
+        /// <param name="forklift">true = 모든 색 (지게차, 2026-12-09), false = D 말고만 (운반 알바, M31-8).</param>
+        public int PlanForShelves(int max, Dictionary<ItemDefinition, int> plan, bool forklift = false)
         {
             plan.Clear();
             FillSkip(null, null);
@@ -231,7 +231,7 @@ namespace APC.Logistics
             {
                 var item = pile.Items[i].Item;
                 if (pile.Items[i].State != CargoState.Normal || pile.Items[i].Unsorted) continue; // 미분류는 스캔해야 집는다 (GDD 7.2a)
-                if (Warehouse.IsLarge(item) != large) continue;
+                if (!forklift && Warehouse.IsLarge(item)) continue;
                 if (SkipPlanned(item)) continue; // 다른 분류 알바가 이미 계획한 상자
                 plan.TryGetValue(item, out var taken);
                 if (ShelfAllowance(item) - taken <= 0) continue;
@@ -382,7 +382,8 @@ namespace APC.Logistics
         /// 겉모습은 상자마다 `scanRevealInterval` 간격으로 바뀐다. 정한 수를 돌려준다.
         /// </summary>
         /// <param name="accuracy">스캔한 사람 정확도 % (M25-1). 100 − 정확도 확률로 다른 색으로 잘못 정한다.</param>
-        public int RevealUnsorted(int accuracy = 100)
+        /// <param name="max">이번에 정할 최대 수 (한 번 스캔 상한 `ScanMaxBoxes`, 2026-12-09).</param>
+        public int RevealUnsorted(int accuracy = 100, int max = int.MaxValue)
         {
             var config = GameManager.Instance.Database.Logistics;
             CollectScanColors(ScanColors);
@@ -391,6 +392,7 @@ namespace APC.Logistics
             var revealed = 0;
             foreach (var cargo in pile.Items)
             {
+                if (revealed >= max) break;
                 if (!cargo.Unsorted) continue;
                 var total = 0f;
                 foreach (var company in ScanColors)
@@ -536,7 +538,7 @@ namespace APC.Logistics
             StorageKind.Pallet => candidate.Unsorted && ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0,
             StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Loading) > 0, // 정차 트럭이 남은 만큼 (M24-3)
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
-                 && Warehouse.IsLarge(candidate.Item) == (who != null && who.Forklift) // 스캔된 D는 지게차만, 일반 상자는 지게차 말고 (M31-8)
+                 && (who != null ? Warehouse.CanHandle(who, candidate.Item) : !Warehouse.IsLarge(candidate.Item)) // 스캔된 D는 지게차만(벨트도 안 됨), 지게차는 모든 색 (2026-12-09)
                  && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0)
                     - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Storage) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Shelf) > 0,
         };
