@@ -66,36 +66,16 @@ namespace APC.Logistics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
-        const float LargePalletScale = 0.5f; // 팔레트 위 보라(D) 상자 = 원래의 절반 (M38-2, GDD 5.1) `임시`
+        // 보라(D)도 일반 상자와 같은 격자 (2026-12-09 큰 상자 삭제 — 옛 M38-2 절반 크기 · 한 줄 쌓기 없앰)
+        void Awake() => pile = new CargoPile(pileRoot, layout.GetLocalPosition);
 
-        void Awake() => pile = new CargoPile(pileRoot, SlotPosition);
-
-        // 보라(D) 상자는 가운데 한 줄로 위로 쌓는다 (M38-2). 일반 상자는 격자. shortcut: 같은 팔레트에 섞이면 겹침 — 지금 D는 보라 분류대에만 쌓임
-        Vector3 SlotPosition(int index)
-        {
-            var items = pile.Items;
-            if (index >= items.Count || !Warehouse.IsLarge(items[index].Item)) return layout.GetLocalPosition(index);
-            var y = 0f;
-            for (var i = 0; i < index; i++)
-                if (Warehouse.IsLarge(items[i].Item)) y += items[i].HeightScale * GameManager.Instance.Database.Carry.BoxHeight * LargePalletScale;
-            return new Vector3(0f, y, 0f);
-        }
-
-        /// <summary>더미에 얹고, 보라(D) 상자는 절반 크기로 (M38-2).</summary>
         void Put(Cargo cargo)
         {
             pile.Add(cargo);
-            if (Warehouse.IsLarge(cargo.Item)) cargo.transform.DOScale(LargePalletScale, GameManager.Instance.Database.Carry.FlyDuration);
             count.Value = pile.Count;
         }
 
-        /// <summary>더미에서 빼고 원래 크기로 (M38-2).</summary>
-        Cargo Take(int index)
-        {
-            var cargo = pile.RemoveAt(index);
-            cargo.transform.localScale = Vector3.one;
-            return cargo;
-        }
+        Cargo Take(int index) => pile.RemoveAt(index);
 
         // 쌓이는 자리 (첫 두 층, 실행 중엔 용량만큼)
         void OnDrawGizmos()

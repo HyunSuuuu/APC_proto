@@ -22,6 +22,9 @@ namespace APC.Logistics
         readonly ReactiveProperty<int> capacity = new(1);
 
         CarryConfig config;
+        Transform homeAnchor;
+        int gridSide = 1;
+        float gridSpacing;
         Vector3 lastAnchorPosition;
         Vector3 lean;
         Vector3 leanVelocity;
@@ -51,10 +54,17 @@ namespace APC.Logistics
             capacity.Dispose();
         }
 
-        /// <summary>스택 바닥을 바꾼다 (맨손 ↔ 구루마 · 롤테이너, GDD 5.3). 든 상자는 새 바닥으로 옮겨 다시 쌓는다.</summary>
-        public void UseAnchor(Transform newAnchor)
+        /// <summary>
+        /// 스택 바닥을 바꾼다 (맨손 ↔ 지게차 팔레트, GDD 5.3). null = 처음 바닥(머리 위). 든 상자는 새 바닥으로 옮겨 다시 쌓는다.
+        /// perSide > 1 = 한 층에 perSide × perSide 격자로 깔고 위로 쌓음 (지게차 팔레트, 2026-12-09).
+        /// </summary>
+        public void UseAnchor(Transform newAnchor, int perSide = 1, float spacing = 0f)
         {
-            if (newAnchor == null || newAnchor == anchor) return;
+            homeAnchor ??= anchor;
+            if (newAnchor == null) newAnchor = homeAnchor;
+            gridSide = Mathf.Max(1, perSide);
+            gridSpacing = spacing;
+            if (newAnchor == anchor) { if (config != null) Reflow(0); return; }
             bounce?.Kill(true);
             anchor.localScale = Vector3.one;
             anchor = newAnchor;
@@ -129,11 +139,13 @@ namespace APC.Logistics
             lean += leanVelocity * deltaTime;
 
             // 휘어짐: 층마다 기울기 합 = lean × LeanFactor(i) (곡선 — 위로 갈수록 더 크게), 상자는 아래 상자에서 이어진 방향으로 기운다
-            var previous = 0f;
+            var perLayer = gridSide * gridSide; // 격자(지게차 팔레트)면 층 단위로 기운다
             for (var i = 0; i < items.Count; i++)
             {
                 var cargo = items[i];
-                var factor = config.LeanFactor(i);
+                var layer = i / perLayer;
+                var factor = config.LeanFactor(layer);
+                var previous = layer == 0 ? 0f : config.LeanFactor(layer - 1);
                 cargo.Visual.position = cargo.transform.position + lean * factor;
                 if (config.TiltAlongCurve)
                 {
@@ -141,13 +153,19 @@ namespace APC.Logistics
                     var up = anchor.up * height + lean * (factor - previous);
                     cargo.Visual.rotation = Quaternion.FromToRotation(anchor.up, up) * cargo.transform.rotation;
                 }
-                previous = factor;
             }
         }
 
-        /// <summary>아래 화물들의 높이 합 (납작한 쓰레기는 촘촘히 쌓인다).</summary>
+        /// <summary>아래 화물들의 높이 합 (납작한 쓰레기는 촘촘히 쌓인다). 격자면 층 × 상자 한 칸 높이.</summary>
         Vector3 SlotPosition(int index)
         {
+            if (gridSide > 1)
+            {
+                var perLayer = gridSide * gridSide;
+                var cell = index % perLayer;
+                var half = (gridSide - 1) * 0.5f;
+                return new Vector3((cell % gridSide - half) * gridSpacing, index / perLayer * config.BoxHeight, (cell / gridSide - half) * gridSpacing);
+            }
             var y = 0f;
             for (var i = 0; i < index && i < items.Count; i++) y += items[i].HeightScale * config.BoxHeight;
             return new Vector3(0f, y, 0f);

@@ -669,16 +669,16 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 6761874052745556563, guid: 4bb40e7b36117b94583f7f52de22578f, type: 2}
     - target: {fileID: 5370300463667183527, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
-      propertyPath: boxRows
-      value: 1
+      propertyPath: boxSpacing
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 5370300463667183527, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
       propertyPath: levelHeight
-      value: 0.7
+      value: 0.4
       objectReference: {fileID: 0}
     - target: {fileID: 5370300463667183527, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
       propertyPath: boxesPerSide
-      value: 1
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 5370300463667183527, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
       propertyPath: firstLevelHeight
@@ -749,18 +749,8 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8110006897203817763, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
   m_PrefabInstance: {fileID: 8863667215866136299}
   m_PrefabAsset: {fileID: 0}
---- !u!23 &2245197134556372879 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 7217749281590942052, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
-  m_PrefabInstance: {fileID: 8863667215866136299}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &4413971743883307016 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5063033021326470883, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
-  m_PrefabInstance: {fileID: 8863667215866136299}
-  m_PrefabAsset: {fileID: 0}
---- !u!23 &6018770698118031559 stripped
-MeshRenderer:
-  m_CorrespondingSourceObject: {fileID: 2919716090531606060, guid: 8db3d6d82732ac34d908f04ab15329f9, type: 3}
   m_PrefabInstance: {fileID: 8863667215866136299}
   m_PrefabAsset: {fileID: 0}

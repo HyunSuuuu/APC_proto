@@ -88,22 +88,22 @@ namespace APC.UI
             nameLabel.text = role == null ? $"{worker.DisplayName}  <size=75%><color=#888888>보관중</color></size>" : worker.DisplayName;
 
             var stats = worker.Stats;
-            var fixedCarry = role == StaffRole.Forklift;
+            var forkliftCarry = role == StaffRole.Forklift ? $" (지게차 {rules.GetCarry(StaffRole.Forklift, stats.carry)}개)" : ""; // 힘 × 배수 (2026-12-09)
             if (valuesOnly)
             {
                 speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";
                 if (accuracyLabel != null) accuracyLabel.text = $"{stats.accuracy}%";
-                carryLabel.text = fixedCarry ? $"{rules.GetCarry(StaffRole.Forklift, stats.carry)}개 고정" : $"{stats.carry}/{rules.StatMax}";
+                carryLabel.text = $"{stats.carry}/{rules.StatMax}{forkliftCarry}";
             }
             else
             {
                 speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
                 if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
-                carryLabel.text = fixedCarry ? $"적재  {rules.GetCarry(StaffRole.Forklift, stats.carry)}개 고정" : $"힘  {stats.carry}/{rules.StatMax}";
+                carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}{forkliftCarry}";
             }
             if (speedBar != null) speedBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.moveSpeed / rules.StatMax), 1f);
             if (accuracyBar != null) accuracyBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(stats.accuracy / 100f), 1f);
-            if (carryBar != null) carryBar.rectTransform.anchorMax = new Vector2(fixedCarry ? 1f : Mathf.Clamp01((float)stats.carry / rules.StatMax), 1f);
+            if (carryBar != null) carryBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.carry / rules.StatMax), 1f);
             statsLabel.text = wageValueOnly
                 ? $"{rules.GetWage(stats.Total):N0}"
                 : $"<size=70%>시급</size>\n{rules.GetWage(stats.Total):N0}";

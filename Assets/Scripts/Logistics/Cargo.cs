@@ -107,7 +107,7 @@ namespace APC.Logistics
 
         /// <summary>
         /// 상자 한 칸 높이(CarryConfig.BoxHeight) 대비 이 화물 높이 — 운반 스택에 쌓을 때 간격.
-        /// 모델이 있으면 모델 높이(기본 크기, D 큰 상자는 약 2.9칸), 없으면 1.
+        /// 모델이 있으면 모델 높이(기본 크기), 없으면 1.
         /// </summary>
         public float HeightScale
         {

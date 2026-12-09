@@ -45,7 +45,9 @@ namespace APC.Staff
         [SerializeField, Tooltip("역할 색을 칠할 것 (모델이 있으면 발밑 원판)")] Renderer body;
         [SerializeField, Tooltip("외형 후보. [0] = 물류 유니폼, [1..] = 코스튬 (Setup에서 하나만 켠다, GDD 11.1). 비우면 그대로")] GameObject[] models;
         [SerializeField, Tooltip("지게차 모델 (Prop/Forklift + 포크 Plastic_Pallet, 꺼진 채). 지게차 직무일 때만 켠다 (M11-8)")] GameObject forklift;
-        [SerializeField, Tooltip("지게차 포크 팔레트 위 — 큰 상자가 한 줄로 쌓이는 바닥")] Transform forkliftAnchor;
+        [SerializeField, Tooltip("지게차 포크 팔레트 위 — 상자가 격자로 쌓이는 바닥")] Transform forkliftAnchor;
+        [SerializeField, Min(1), Tooltip("지게차 팔레트 한 층 상자 수 = 이 값 × 이 값 (2026-12-09 `임시`)")] int forkliftGrid = 2;
+        [SerializeField, Min(0.1f), Tooltip("지게차 팔레트 위 상자 간격 (m, 분류 팔레트와 같은 0.6 `임시`)")] float forkliftSpacing = 0.6f;
         [SerializeField, Tooltip("퇴사할 때 깜빡이는 색")] Color angryColor = new(0.9f, 0.1f, 0.1f);
 
         float speed;        // 이동 속도 (m/s, 스탯)
@@ -368,11 +370,12 @@ namespace APC.Staff
         void SetRole(StaffRole role)
         {
             Role = role;
-            stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 반품 12 · 지게차 4는 스탯 무관 (GDD 11.3)
+            stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`)
             var isForklift = role == StaffRole.Forklift;
             interactor.Forklift = isForklift; // D 가구만 다룸 (Warehouse.CanHandle)
             if (forklift != null) forklift.SetActive(isForklift);
-            if (isForklift && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor);
+            if (isForklift && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
+            else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
             if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = isForklift; // riding 애니
             SetColor(rules.GetRoleColor(role));
             Visuals.BlobShadow.Attach(gameObject, isForklift ? 2.4f : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
