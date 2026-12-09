@@ -30,7 +30,7 @@ namespace APC.Logistics
     /// 공용 보관소 본체 (GDD 7.2). 트럭에서 꺼낸 화물만 받고, 품목을 섞어 바닥 팔레트에 쌓는다.
     /// 존은 따로 있다 — 내려놓기 존(트럭 쪽) / 집기 존(선반 쪽). 스캔 모듈 팔레트도 같은 더미를 쓴다 (`kind`).
     /// </summary>
-    public sealed class SharedStorage : MonoBehaviour, IBeltStart, IBeltEnd
+    public sealed class SharedStorage : MonoBehaviour, IBeltStart, IBeltEnd, IOverflowStorage
     {
         [SerializeField] StorageKind kind = StorageKind.Pallet;
         [SerializeField, Tooltip("분류대(Sorted)가 받는 색 품목 (M24-2). 다른 종류는 비워 둔다")] ItemDefinition item;
@@ -67,7 +67,20 @@ namespace APC.Logistics
         static void ResetStatics() => Registered.Clear();
 
         // 보라(D)도 일반 상자와 같은 격자 (2026-12-09 큰 상자 삭제 — 옛 M38-2 절반 크기 · 한 줄 쌓기 없앰)
-        void Awake() => pile = new CargoPile(pileRoot, layout.GetLocalPosition);
+        void Awake()
+        {
+            pile = new CargoPile(pileRoot, layout.GetLocalPosition);
+            StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false); // 90% 휘청 · 가득 5초 뒤 넘어짐 (2026-12-09)
+        }
+
+        public int Stored => pile.Count;
+
+        /// <summary>넘침으로 쌓인 상자를 모두 뺀다 (StorageOverflow가 흩뿌린 뒤 Release).</summary>
+        public void DumpAll(List<Cargo> into)
+        {
+            for (var i = pile.Count - 1; i >= 0; i--) into.Add(Take(i));
+            count.Value = 0;
+        }
 
         void Put(Cargo cargo)
         {
@@ -118,6 +131,7 @@ namespace APC.Logistics
             };
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
+            if (countLabel.TryGetComponent<UI.Billboard>(out var billboard)) billboard.PullToCamera = StorageOverflow.LabelPull; // 높이 쌓인 상자에 안 가리게
         }
 
         void OnDestroy() => count.Dispose();

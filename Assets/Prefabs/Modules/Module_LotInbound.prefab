@@ -293,8 +293,8 @@ MonoBehaviour:
   item: {fileID: 0}
   pileRoot: {fileID: 5910479780848170785}
   layout:
-    columns: 2
-    rows: 2
+    columns: 3
+    rows: 3
     spacing: 0.6
     layerHeight: 0.5
     rowSpacing: 0

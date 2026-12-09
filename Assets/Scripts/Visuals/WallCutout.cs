@@ -31,7 +31,7 @@ namespace APC.Visuals
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
         readonly Vector4[] centers = new Vector4[MaxTargets];
 
-        [SerializeField, Tooltip("M_WallCutout — 셰이더(APC/Flat)를 가려내고, 빌드에 _LAMBERT + _WALL_CUTOUT 변형이 들어가도록 참조로 둔다")] Material cutoutMaterial;
+        [SerializeField, Tooltip("M_WallCutout — 셰이더(APC/MatCap, 2026-12-09)를 가려내고, 빌드에 _WALL_CUTOUT 변형이 들어가도록 참조로 둔다")] Material cutoutMaterial;
         // 구조물 · 배경만 뚫는다. 선반 · 상자 · 팔레트 · 트럭 · 책상 같은 필드 위 작업 물건, 캐릭터, 바닥(floor_ · crosswalk_)은 넣지 않는다
         [SerializeField, Tooltip("이름이 이것으로 시작하면 구조물로 본다 (대소문자 무시). 렌더러 자신 또는 바로 위 부모 이름")]
         string[] structurePrefixes =
@@ -208,7 +208,7 @@ namespace APC.Visuals
                || (t.parent != null && t.parent.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
-        /// APC/Flat 재질은 사본을 만들어 컷아웃 키워드를 켠다 (옛 URP Lit · fbx 내장 3ds Max 재질도 이제 APC/Flat — FlatMaterialImport).
+        /// cutoutMaterial과 같은 셰이더(APC/MatCap) 재질은 사본을 만들어 컷아웃 키워드를 켠다 — 반투명(APC/Flat)은 안 뚫음 (옛 URP Lit · fbx 내장 3ds Max 재질도 이제 APC/Flat — FlatMaterialImport).
         /// 이미 켜진 재질(M_Wall)과 다른 셰이더(TMP 등)는 그대로 둔다.
         /// </summary>
         Material CutoutCopy(Material original)

@@ -11,7 +11,7 @@ namespace APC.Logistics
     /// 선반 모델(`ShelfModel`, 바로 아래 자식)에 상자가 실제로 올라가고 수량(3/6)을 표시한다. 앞 작업 줄의 ShelfZone으로 넣고 꺼낸다.
     /// 모델이 여럿이면 칸 순서 = 모델을 돌아가며 하나씩.
     /// </summary>
-    public sealed class Shelf : MonoBehaviour
+    public sealed class Shelf : MonoBehaviour, IOverflowStorage
     {
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -41,6 +41,28 @@ namespace APC.Logistics
             models = GetComponentsInChildren<ShelfModel>(true);
             if (models.Length == 0) Debug.LogWarning($"[Shelf] {name} 아래에 선반 모델이 없습니다.", this);
             pile = new CargoPile(boxRoot, SlotPosition);
+            StorageOverflow.Attach(gameObject, this, boxRoot, isShelf: true); // 90% 떨림 · 가득 5초 뒤 연기 내며 터짐 (2026-12-09)
+        }
+
+        public int Stored => pile.Count;
+        public System.Collections.Generic.List<Cargo> Items => pile.Items; // 읽기만
+
+        /// <summary>제자리 칸 수 합 — 넘으면 안에 우겨넣는다.</summary>
+        int NaturalSlots
+        {
+            get
+            {
+                var n = 0;
+                foreach (var model in models) n += model.NaturalSlots;
+                return n;
+            }
+        }
+
+        /// <summary>넘침으로 올라간 상자를 모두 뺀다 (StorageOverflow가 흩뿌린 뒤 Release).</summary>
+        public void DumpAll(System.Collections.Generic.List<Cargo> into)
+        {
+            for (var i = pile.Count - 1; i >= 0; i--) into.Add(pile.RemoveAt(i));
+            count.Value = 0;
         }
 
         void OnDestroy()
@@ -82,12 +104,15 @@ namespace APC.Logistics
 
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
+            if (countLabel.TryGetComponent<UI.Billboard>(out var billboard)) billboard.PullToCamera = StorageOverflow.LabelPull; // 높이 쌓인 상자에 안 가리게
         }
 
         public void Store(Cargo cargo)
         {
             pile.Add(cargo);
             cargo.transform.DOScale(boxScale, Core.GameManager.Instance.Database.Carry.FlyDuration);
+            // 제자리가 다 차면 비뚤게 우겨넣은 모양 (2026-12-09) — 꺼내면 CargoPile.RemoveAt이 되돌림
+            if (pile.Count > NaturalSlots) cargo.Visual.localRotation = Quaternion.Euler(Random.Range(-18f, 18f), Random.Range(-35f, 35f), Random.Range(-18f, 18f));
             count.Value = pile.Count;
         }
 

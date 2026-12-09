@@ -40,14 +40,20 @@ namespace APC.EditorTools
 
         // ── 3D ──────────────────────────────────────────────────────────
 
+        /// <summary>불투명 월드 재질 = APC/MatCap + 옛 고정 빛을 구운 기본 MatCap (2026-12-09, 옛 APC/Flat + _LAMBERT).</summary>
+        public static Material NewMatCapMaterial()
+        {
+            var material = new Material(Shader.Find("APC/MatCap"));
+            material.SetTexture("_MatCap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/MatCap_Default.png"));
+            return material;
+        }
+
         public static Material Mat(string name, Color color)
         {
             var path = $"{MaterialRoot}/{name}.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null) return material;
-            material = new Material(Shader.Find("APC/Flat")); // 빛 없는 셰이더 + 고정 빛 (최적화 2차 4.1)
-            material.EnableKeyword("_LAMBERT");
-            material.SetFloat("_Lambert", 1f);
+            material = NewMatCapMaterial();
             material.SetColor("_BaseColor", color);
             AssetDatabase.CreateAsset(material, path);
             return material;
