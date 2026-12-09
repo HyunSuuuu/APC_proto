@@ -48,6 +48,7 @@ namespace APC.Cameras
         float topDownBlend; // 0 = config 각도, 1 = 위에서 보기 각도(topDownPitch · topDownYaw)
         float topDownPitch = 90f; // 벨트 = 수직 90, 오브젝트 배치 = PlacementCameraConfig (M31-5)
         float topDownYaw;
+        bool topDownTurns; // 위에서 보기도 시점 회전(yawOffset)을 따르나 — 오브젝트 배치 = 예 (M43-3), 벨트 = 아니오 (격자가 화면과 나란히)
         float topDownMaxDistance;
         float yawOffset; // 시점 회전 (M38-1): 0 → 90 → 180 → 270, 도는 동안은 사이 값
         Tween rotateTween;
@@ -264,7 +265,7 @@ namespace APC.Cameras
         /// 벨트 설치 상태 (GDD 7.10): 위에서 수직으로 내려다보며(Yaw 0 = 격자가 화면과 나란히) area 전체가 보이게 줌아웃한다. 시간이 멈춰도 움직인다.
         /// 이동 · 줌은 PanTopDown · ZoomTopDown, 끝나면 EndTopDown으로 플레이어에게 돌아온다.
         /// </summary>
-        public void BeginTopDown(Bounds area, float duration, float pitch = 90f, float yaw = 0f)
+        public void BeginTopDown(Bounds area, float duration, float pitch = 90f, float yaw = 0f, bool turns = false)
         {
             returnTween?.Kill();
             returnTween = null;
@@ -272,6 +273,7 @@ namespace APC.Cameras
             topDown = true;
             topDownPitch = pitch; // 오브젝트 배치 = 비스듬히 (M31-5)
             topDownYaw = yaw;
+            topDownTurns = turns;
             // 직교: 화면 반 높이 = OrthographicSize × 거리 / 기본 거리 → area가 들어가는 거리
             var halfHeight = Mathf.Max(area.extents.z, area.extents.x / Mathf.Max(0.1f, cam.aspect)) * 1.1f;
             var goal = config.Orthographic
@@ -389,7 +391,7 @@ namespace APC.Cameras
 
         void ApplyCamera()
         {
-            var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, topDownPitch, topDownBlend), Mathf.LerpAngle(config.Yaw + yawOffset, topDownYaw, topDownBlend), 0f);
+            var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, topDownPitch, topDownBlend), Mathf.LerpAngle(config.Yaw + yawOffset, topDownYaw + (topDownTurns ? yawOffset : 0f), topDownBlend), 0f);
             var position = focus + Vector3.up * config.FocusHeight + rotation * new Vector3(0f, 0f, -distance);
             var limit = config.LabelHideDistance;
             if (zoomedOut.Value ? distance < limit - LabelShowMargin : distance > limit) zoomedOut.Value = !zoomedOut.Value;
