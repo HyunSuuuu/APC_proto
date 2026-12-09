@@ -1,0 +1,10 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,Office,사무실
+1,Unload,하차
+2,Load,상차
+3,Scan,스캔
+4,Storage,보관
+5,Lounge,휴게실
+6,Forklift,지게차

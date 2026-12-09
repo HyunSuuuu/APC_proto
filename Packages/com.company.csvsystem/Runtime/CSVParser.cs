@@ -247,9 +247,9 @@ namespace MyCSVSystem
                     return true;
 
                 default:
+                    // 목록(`int[]`) · enum 이름 등: 글자 그대로 두고, 행 클래스 필드 타입으로 바꿀 때(CsvRowMapper) 검사한다
                     value = rawValue ?? string.Empty;
-                    error = $"지원하지 않는 타입 '{type}'입니다. 문자열로 처리합니다.";
-                    return false;
+                    return true;
             }
 
             error = $"'{rawValue}'을(를) {type}(으)로 읽을 수 없어 {value}(으)로 처리합니다.";

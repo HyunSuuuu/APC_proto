@@ -1,0 +1,7 @@
+﻿id,displayName,unlockLevel,weight,isLarge,items,inboundTruckCapacity,inboundTruckCapacityStage2,inboundTruckCapacityStage3,truckModels,contractUnitPrice,shelfAreaId
+string,string,int,int,bool,string[],int,int,int,string[],int,string
+#id,,입고 시작 레벨. 이 레벨이 되면 입고 · 주문 가중치에 자동으로 들어간다,입고 트럭 · 주문 회사를 고르는 가중치 (GDD 6.2). 입고 중인 회사끼리 비율로 나눈다,"대형 화물 회사 (지게차 전용, GDD 5.1 · M11-8). 지금은 표시만",이 회사 품목 (1종),"하차 트럭 1대 상자 수 (1단계, GDD 6.3)","하차 트럭 2단계 상자 수 (B책상에서 산 뒤, GDD 7.1). 보라 = 1단계와 같게",하차 트럭 3단계 상자 수 (GDD 7.1). 보라 = 1단계와 같게,"하차 트럭 모델 [0] Small · [1] Middle · [2] Big (트럭 단계, `Art/Model/Prop/*_Truck*`). 비우면 프리팹 기본 모델","단가: 출고 상자 1개당 현금 (GDD 6.2, 8.5). 출발 순간 실린 상자 수 × 이 값","이 회사 선반이 생기는 선반 구역 = SiteLayout 배치 id (예: StoreA1 = A보관, StoreB = B보관). 거기 자리가 없으면 아무 빈 자리. 비우면 아무 빈 자리 (M11-5 선반 모듈 전 임시)"
+A,갈색,1,40,false,Item_A,10,15,20,Brown_Small_Truck|Brown_Middle_Truck|Brown_Big_Truck,10,StoreA1
+B,초록,1,30,false,Item_B,10,15,20,Green_Small_Truck|Green_Middle_Truck|Green_Big_Truck,12,StoreB
+C,파랑,1,20,false,Item_C,10,15,20,Blue_Small_Truck|Blue_Middle_Truck|Blue_Big_Truck,14,StoreC
+D,보라,19,10,true,Item_D,4,4,4,Purple_Small_Truck|Purple_Middle_Truck|Purple_Big_Truck,40,StoreD

@@ -1,0 +1,4 @@
+﻿moveSpeed,turnSpeed,runThreshold,wallClearance,maxCarry,pickInterval,interactionDelay,transferSwitchCooldown
+float,float,float,float,int,float,float,float
+#조이스틱을 끝까지 당겼을 때 속도 (m/s). 속도는 입력 크기에 비례,이동 방향으로 도는 속도 (도/초),입력 크기가 이 값 이상이면 뛰기 애니메이션 (GDD 3.1),든 상자 · 도구 끝과 칸 경계 사이 최소 거리 (m). 벽 조각이 경계에서 안쪽으로 들어온 두께 (벽 0.18 · 창문 0.25),기본 적재 수 (손으로 들기),집기/내려놓기 간격 (초 / 1개),"존 안에서 이만큼 가만히 있어야 상호작용 시작 (초, GDD 5.2)","내려놓기 ↔ 집기를 바꿀 때 쉬는 시간 (초, GDD 5.3). 플레이어만"
+4,720,0.5,0.25,3,0.15,0.5,0.5

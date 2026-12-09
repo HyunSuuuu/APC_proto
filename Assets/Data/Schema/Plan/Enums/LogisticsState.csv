@@ -1,0 +1,11 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,TruckArrived,차량도착
+1,UnloadPallet,하차파렛트
+2,Scan,스캔
+3,Stored,보관
+4,Inspect,검수
+5,LoadPallet,상차파렛트
+6,Loaded,상차
+7,Done,완료

@@ -669,7 +669,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(D사, 지금은 표시만), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
 
 | [LevelTable](../Scripts/Data/LevelTable.cs) | `LevelTable` | 레벨별 필요 XP · 최대 알바 · 해금 메모 (GDD 10.3 Lv.1~7, 2026-11-18 타임라인 순서 — XP 3 · 6 · 9 · 6 · 9 · 9 · 9, 알바 2~8). 목록 이후 레벨은 공식으로 계산 (Lv.8~ = 9 XP · 알바 8). 기본값으로 되돌리기 = 에셋 우클릭 메뉴 `ResetLevels` |
-| [LevelTableRow](../Scripts/Data/Generated/LevelTableRow.cs) | (자동 생성) | `LevelTable` 행 타입 (xpToNext · maxStaff · unlockNote). `Assets/Data/Tables/LevelTable.csv` 1 · 2행에서 `CsvTables`가 만든다 — 직접 고치지 않음 (2026-12-09). CSV가 있으면 `LevelTable.levels`가 CSV 값으로 덮임 |
+| [LevelTableRow](../Scripts/Data/Generated/LevelTableRow.cs) | (자동 생성) | `LevelTable` 행 타입 (level · xpToNext · maxStaff · unlockNote). `Assets/Data/Tables/LevelTable.csv` 1 · 2행에서 `CsvRowCodeGen`이 만든다 — 직접 고치지 않음 (2026-12-09). `LevelTable`은 `CsvTableAsset<LevelTableRow>` — Source CSV에서 CSV 패키지가 채움(A열 `level`, 1부터 빠짐없이 — `Validate`) |
 
 | [EconomyConfig](../Scripts/Data/EconomyConfig.cs) | `EconomyConfig` | 시작 보유 재화, **시작 발판 비용** `startBuildCosts`(건물 20 · 하차 10 · A보관 10 · 상차 10 · 사무실 100), 구매 패드 시간, 업그레이드 비용, **선반 단계 비용** `shelfStageCosts`(150 · 300), **현금 더미**(다발 금액 · 최대 보이는 수 · 흡수 반경 · 날아가는 간격/시간), **파트 · 정산**(파트 길이 180 · 저금통 단계 3 · 가득 기준), **하루 · 고정지출 · 파산**(M26: 공과금 3일마다 · 토지 30/칸 · 전기 5/벨트 2m 칸 · 수도 20/명 · 탈주 벌금 100 · 이자 1.5% · 파산 3번 · 파산 조명 0.3, 옛 남은 시간 보너스 삭제), 경험치 |
 
@@ -3049,12 +3049,12 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### CsvTables (2026-12-09)
+#### CsvRowCodeGen (2026-12-09)
 
-- **역할**: 기획 CSV 표 → 행 클래스 자동 생성 + 같은 이름 SO 동기화 (`AssetPostprocessor`). 규칙은 TechStack 5.4.
-- **동작**: `Assets/Data/Tables/*.csv` 가져오기 → 1 · 2행(이름 · 타입) 검사 → `Assets/Scripts/Data/Generated/{이름}Row.cs`를 다시 씀(내용이 같으면 안 씀). 코드가 바뀌면 다음 틱 `Refresh` → 컴파일 → `[DidReloadScripts]`에서 모든 표 동기화, 안 바뀌면 바로 동기화. 동기화 = 이름이 같은 SO 에셋에서 `List<{이름}Row>` 필드를 찾아 리플렉션으로 채움 · `SaveAssetIfDirty`. 값 변환은 InvariantCulture, 빈 칸 = 기본값, bool = 1 · 0 · true · false. 한 칸이라도 틀리면 그 표는 동기화 안 함 + 콘솔에 행 · 열.
-- **연결**: `LevelTable.levels` (`LevelTableRow`). 메뉴 `APC/Data/CSV 표 다시 동기화` · `APC/Data/CSV 파서 자가 점검`.
-- **주의**: CSV는 UTF-8만(엑셀 기본 CSV = CP949면 에러). 배열 · enum · Vector 타입 없음. 한 표가 바꾸는 SO는 이름이 같은 에셋 하나(`LevelTable_Tycoon`은 안 건드림). 매 컴파일마다 SO를 CSV로 덮으므로 CSV가 있는 표는 인스펙터에서 고쳐도 되돌아감.
+- **역할**: 기획 CSV 1 · 2행(이름 · 타입) → 행 클래스 자동 생성 (`AssetPostprocessor`). 값 가져오기는 CSV 패키지 `com.company.csvsystem`의 `CsvTableAsset<T>`가 맡는다. 규칙은 TechStack 5.4.
+- **동작**: `Assets/Data/Tables/*.csv` 가져오기 → 패키지 `CSVParser`로 읽음 → `Assets/Scripts/Data/Generated/{이름}Row.cs`(struct, namespace `APC.Data`)를 다시 씀(내용이 같으면 안 씀). 바뀌면 다음 틱 `Refresh` → 컴파일. 타입 별칭(int32 · single · boolean 등) · `T[]` · enum 이름. 이름 · 타입이 C# 이름이 아니면 쓰지 않고 에러.
+- **연결**: `LevelTable`(`CsvTableAsset<LevelTableRow>`). 메뉴 `APC/Data/CSV 코드 생성 자가 점검`.
+- **주의**: CSV는 UTF-8(엑셀 기본 CSV = CP949면 한글 깨짐). SO 에셋 Source에 CSV를 연결해야 값이 들어감. 옛 이름 `CsvTables`(같은 날 자체 동기화까지 했으나 기존 패키지와 겹쳐 코드 생성만 남김).
 
 #### SettingsPopupBuilder (2026-12-07)
 

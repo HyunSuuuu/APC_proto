@@ -1,0 +1,43 @@
+﻿id,module,row,column,rotation,isStartArea,unlockLevel,cost,unlockWith,content,stage
+string,string,int,int,int,bool,int,int,string,string,int
+#id,붙일 모듈 프리팹 (SiteModule),모듈이 차지하는 칸 중 왼쪽 위 칸의 행,모듈이 차지하는 칸 중 왼쪽 위 칸의 열,"Y 회전 (0 / 90 / 180 / 270). 하차 · 상차장 모듈은 로컬 −x가 주차장(바깥) 쪽: 0 = 서, 90 = 북, 180 = 동, 270 = 남",처음부터 열려 있는 모듈,이 레벨이 되면 해금 발판이 나타난다,해금 발판 비용 (보유 재화),다른 배치의 id를 적으면 그 배치가 해금될 때 같이 해금된다 (ㄱ자 구역 등). 이때 이 배치의 시작 여부 · 레벨은 쓰지 않는다. 비워 두면 자기 레벨로 해금,,빈 공간 칸: 이 장이 되면 열린다 (M28-1). 0 · 1 = 처음부터 (isStartArea와 같이 씀)
+Office,Module_Office,2,1,270,true,1,0,,사무실 (구역 · 설비 · 트럭 · 벨트 구매),1
+BossRoom,Module_BossRoom,1,1,270,true,1,0,,사장실 (스탯 강화 · 확장 저금통),1
+HrRoom,Module_HrRoom,3,1,270,true,1,0,,인사 담당실 (알바 고용 · 명부),1
+In1,Module_LotInbound_M,1,2,90,true,1,0,,하차 1 (트럭은 위에서),1
+Scan,Module_Scan,2,2,0,true,1,0,,스캔 구역,1
+Store1,Module_Storage,2,3,0,true,1,0,,보관 구역 (빈 칸 — 시작 선반 4개는 보관함),1
+Out1,Module_LotOutbound_M,3,2,270,true,1,0,,상차 1 (트럭은 아래에서),1
+Empty_R1C3,Module_Empty,1,3,0,true,1,0,,빈 공간,1
+Empty_R3C3,Module_Empty,3,3,0,true,1,0,,빈 공간,1
+Empty_R1C4,Module_Empty,1,4,0,false,1,0,,빈 공간,2
+Empty_R2C4,Module_Empty,2,4,0,false,1,0,,빈 공간,2
+Empty_R3C4,Module_Empty,3,4,0,false,1,0,,빈 공간,2
+Empty_R4C1,Module_Empty,4,1,0,false,1,0,,빈 공간,3
+Empty_R4C2,Module_Empty,4,2,0,false,1,0,,빈 공간,3
+Empty_R4C3,Module_Empty,4,3,0,false,1,0,,빈 공간,3
+Empty_R4C4,Module_Empty,4,4,0,false,1,0,,빈 공간,3
+Empty_R1C5,Module_Empty,1,5,0,false,1,0,,빈 공간,4
+Empty_R2C5,Module_Empty,2,5,0,false,1,0,,빈 공간,4
+Empty_R3C5,Module_Empty,3,5,0,false,1,0,,빈 공간,4
+Empty_R4C5,Module_Empty,4,5,0,false,1,0,,빈 공간,4
+Empty_R5C1,Module_Empty,5,1,0,false,1,0,,빈 공간,5
+Empty_R5C2,Module_Empty,5,2,0,false,1,0,,빈 공간,5
+Empty_R5C3,Module_Empty,5,3,0,false,1,0,,빈 공간,5
+Empty_R5C4,Module_Empty,5,4,0,false,1,0,,빈 공간,5
+Empty_R5C5,Module_Empty,5,5,0,false,1,0,,빈 공간,5
+In2,Module_LotInbound,1,3,90,false,4,200,,하차 2 (트럭은 위에서),0
+Out2,Module_LotOutbound,3,3,270,false,5,250,,상차 2 (트럭은 아래에서),0
+Store2,Module_Storage,2,4,0,false,6,300,,보관 구역 (빈 칸 — 선반은 따로 삼),0
+In3,Module_LotInbound,1,4,90,false,9,400,,하차 3 (트럭은 위에서),0
+Rest,Module_Rest,4,1,0,false,12,500,,휴게실 (소파 · 자판기 · 쓰레기통),0
+Store3,Module_Storage,3,3,0,false,13,500,,보관 구역 (빈 칸 — 선반은 따로 삼),0
+Scan2,Module_Scan,3,2,0,false,14,500,,스캔 ②,0
+Out3,Module_LotOutbound,4,4,270,false,15,600,,상차 3 (트럭은 아래에서),0
+Store4,Module_Storage,2,5,0,false,19,800,,보관 구역 (빈 칸 — 선반은 따로 삼),0
+In4,Module_LotInbound,1,5,90,false,21,700,,하차 4 (트럭은 위에서),0
+Out4,Module_LotOutbound,4,5,270,false,22,800,,상차 4 (트럭은 아래에서),0
+Rest2,Module_Rest,5,1,0,false,24,800,,휴게실 ②,0
+Store5,Module_Storage,3,4,0,false,25,900,,보관 구역 (빈 칸 — 선반은 따로 삼),0
+Store6,Module_Storage,4,2,0,false,26,900,,보관 구역 (빈 칸 — 선반은 따로 삼),0
+ForkliftZone,Module_ForkliftZone,3,5,0,false,18,600,,지게차 구역 (주차 4),0

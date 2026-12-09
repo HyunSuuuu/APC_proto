@@ -1,0 +1,3 @@
+﻿id,costumeId,strength,moveSpeed,accuracy,upgradeCost
+int,int,int,float,int,int
+#ID,외형(코스튬),힘,이동속도,정확도,업그레이드 비용

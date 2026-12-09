@@ -1,0 +1,8 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,MachineInept,기계치
+1,Hasty,성급함
+2,Relaxed,느긋함
+3,Nocturnal,야행성
+4,Kleptomaniac,도벽

@@ -1,0 +1,3 @@
+﻿level,position,rotation,placed,staffSlots,kind,cost
+int,Vector2Int,int,bool,int,ModuleKind,int
+#레벨,모듈 위치,회전각,배치상태,알바 배치 수,종류,비용

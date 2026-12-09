@@ -1,0 +1,9 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,Unload,하차
+2,Pick,상차
+5,Scan,스캔
+6,Inspect,검수
+4,Forklift,지게차
+1,Sort,운반

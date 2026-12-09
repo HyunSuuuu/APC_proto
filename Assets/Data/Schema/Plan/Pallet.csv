@@ -1,0 +1,3 @@
+﻿level,cost,maxBoxes,maxWeight
+int,int,int,float
+#레벨,비용,상자최대적재량,최대적재무게

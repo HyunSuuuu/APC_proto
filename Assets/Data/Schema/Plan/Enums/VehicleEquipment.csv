@@ -1,0 +1,5 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,SnowChain,스노우체인
+1,RainTire,레인타이어
