@@ -18122,7 +18122,7 @@ MonoBehaviour:
   portraitAnchorMin: {x: 1, y: 1}
   portraitAnchorMax: {x: 1, y: 1}
   portraitPivot: {x: 1, y: 1}
-  portraitPosition: {x: -50, y: -100}
+  portraitPosition: {x: -50, y: -150}
   portraitSize: {x: 200, y: 286}
   portraitFontSizeMin: 0
 --- !u!1 &281229968
@@ -50787,7 +50787,7 @@ MonoBehaviour:
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1080, y: 2340}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 1
+  m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -138940,7 +138940,7 @@ MonoBehaviour:
   undoButton: {fileID: 750112026}
   applyButton: {fileID: 1225783908}
   closeButton: {fileID: 1187326783}
-  viewButton: {fileID: 1462323934}
+  viewButton: {fileID: 0}
   hintLabel: {fileID: 1293026482}
   toast: {fileID: 1025876254}
   toastBorder: {fileID: 818919607}
@@ -144755,7 +144755,7 @@ MonoBehaviour:
   portraitAnchorMin: {x: 1, y: 1}
   portraitAnchorMax: {x: 1, y: 1}
   portraitPivot: {x: 1, y: 1}
-  portraitPosition: {x: -78, y: -345}
+  portraitPosition: {x: -78, y: -395}
   portraitSize: {x: 104, y: 114}
   portraitFontSizeMin: 0
 --- !u!114 &2088223338
