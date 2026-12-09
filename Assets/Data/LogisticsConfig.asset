@@ -34,17 +34,17 @@ MonoBehaviour:
     model: {fileID: 919132149155446097, guid: cb485160e27fdbc4ab54eaeafa100326, type: 3}
     yaw: 0
   beltLineStart:
-    model: {fileID: 919132149155446097, guid: c8281095005dc344cbef0a66a8637ed0, type: 3}
-    yaw: 0
-  beltLineEnd:
     model: {fileID: 919132149155446097, guid: a97f614b0de5e2a4fb039afa7702f3c6, type: 3}
     yaw: 0
+  beltLineEnd:
+    model: {fileID: 919132149155446097, guid: c8281095005dc344cbef0a66a8637ed0, type: 3}
+    yaw: 180
   beltCurveRight:
     model: {fileID: 919132149155446097, guid: 225d6809d4826e74cab55ebcb2e21721, type: 3}
-    yaw: -90
+    yaw: 90
   beltCurveLeft:
     model: {fileID: 919132149155446097, guid: 563ce351dc365d540878afabbaa3ed09, type: 3}
-    yaw: 90
+    yaw: 180
   beltJunction:
     model: {fileID: 919132149155446097, guid: 0d4809e1208eb5d408653a60ea61b4fc, type: 3}
     yaw: 0

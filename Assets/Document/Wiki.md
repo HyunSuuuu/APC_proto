@@ -636,6 +636,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: `Xp`(이번 레벨 안에서 모은 양), 누적 표시용 `LevelStartXp` · `TotalXp` · `NextLevelXp` (레벨 표는 레벨마다 필요한 양 그대로, 누적은 계산).
 
+- **M43-4 (2026-12-08)**: `LevelAtTotal(누적)` = 그 누적 XP(₩)로 도달하는 레벨(표를 1부터 더해 감). 저금통 "다음 확장 Lv.N"이 장 조건 `earnedRequired`로 부른다.
+
 
 
 #### FacilityPop
@@ -814,6 +816,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다. **바뀜** (2026-12-01): 자유 카메라 화면 이동은 알바를 잡은 손가락(`StaffDragger.ClaimsPointer`)을 쓰지 않는다 — 카메라 모드에서 알바 끌기와 화면 이동이 같이 되던 것.
 
 - **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
+
+- **M43-3 (2026-12-08)**: `BeginTopDown(..., turns = true)`면 위에서 보기 yaw에 시점 회전 `yawOffset`을 더한다(오브젝트 배치 화면만 — 벨트는 그대로). 배치 화면 [시점 회전]이 `RotateClockwise`를 부르므로 나가도 돌린 시점 유지.
 
 - **동작**:
 
@@ -1030,6 +1034,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **검수** (M25, 2026-11-29): `TrueItem` = 오분류 상자의 진짜 색(`Reveal(…, trueItem)`), `Inspected` · `Inspect()` = 검수 끝(오분류면 `Item`을 진짜 색으로 · 펀치). 윗면 글자는 미분류 `?`와 같은 TMP — 검수 끝이면 초록 체크(글꼴에 ✓가 없으면 `V`). 풀 반환 때 둘 다 초기화.
 
+- **펀치** (2026-12-08): `Punch(amount, duration)` = `Visual`을 기본 크기(모델 · 금 1, 옛 상자 1 × HeightScale × 1)로 되돌린 뒤 통 튀기. 스캔(`Reveal`) · 검수 · `CargoPile` · `CarryStack` 쌓기가 모두 이걸 씀 — 펀치끼리 겹치면 부푼 크기에 멈추던 버그.
+
 - **주의**: **`Instantiate`/`Destroy` 하지 않는다.** `CargoPool.Instance.Spawn`으로 꺼내고 `Release()`로 돌려준다. 반환 시 트윈 · 상태 · Origin이 모두 초기화된다.
 
 
@@ -1193,7 +1199,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   - **주의**: 길이는 벨트 시작점(`TrimStart` 뒤, 존 변이 아니라 1m 칸 가운데 기준이라 존 안쪽 0.5m일 수 있음)에서 잼. 깔린 · 세이브된 벨트는 검사 안 함.
 
 - **M36-2 C (2026-12-07) 벨트 모델**: `ConveyorBelt.BuildPieces` — `LogisticsConfig.BeltPiece`(모델 + yaw 보정) 조각을 깐다. 꺾인 점 = 커브(`Cross(들어옴, 나감).y > 0` 우회전), 직선 = 1m 조각, 구간 남는 길이는 그 구간 조각들 z 배율로 고르게. 첫 칸 = 시작 끝(하차 팔레트 쪽, Start가 지점이면 아님) · 마지막 칸 = 도착 끝, 꺾인 점 · 지점 쪽은 반 칸 비움. `beltLine` 모델이 비면 옛 회색 판(`BeltPiece` 큐브). 겹친 점 · 안 꺾이는 점(꺾임 지정 뒤 일직선)은 모양에서만 빼고 직선 조각으로 깖 — `points`는 그대로. 그리기는 `BeltPlacer.OverlapsSelf`가 온 쪽으로 되돌아가기를 막아 꺾임 칸에서 세 방향만.
-  - **주의**: 모델 앞(들어오는 쪽)이 +Z가 아니면 `yaw`로 맞춤 — 지금 커브 우회전 `Curve_2` −90 · 좌회전 `Curve_1` +90(화살표 기준). 조각 하나 = 오브젝트 하나(긴 벨트면 수십 개).
+  - **주의**: 모델 앞(들어오는 쪽)이 +Z가 아니면 `yaw`로 맞춤 — 지금(2026-12-08 모델) 커브 우회전 `Curve_2` 90 · 좌회전 `Curve_1` 180(12-09 모양 180° 보정), 시작 끝 `Line_2` 0 · 도착 끝 `Line_3` 180. 조각 하나 = 오브젝트 하나(긴 벨트면 수십 개).
 
 
 
@@ -1784,6 +1790,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### PiggyBankView
 
 - **M28-1 (2026-11-29)**: 저금통 = **장 확장 발판에 넣은 돈**(`SiteExpansion.Pad.Paid`, 가득 = 확장 비용)을 매 프레임 확인해 지폐 층. 옛: 이번 파트 주운 돈.
+- **안내 말풍선 (M42-3, 2026-12-08)**: `Start`에서 월드 캔버스 `PiggyHint`(스캔 말풍선 스프라이트 · 글꼴 `LogisticsConfig`, 꼬리 포함)를 만들고, 매 프레임 플레이어(`PlayerMover`, 없으면 30프레임마다 찾음)가 `hintRadius`(3m `임시`) 안 · 확장 발판이 있을 때만 켠다(0.2초 팝, 배율 0.015), 저금통 위 `hintHeight`(**바뀜** 2026-12-08: 3 → 5.5m `임시` — 45° 시점에서 말풍선 아래 끝이 저금통(2.67m) · 금액 글자(3.1m) 위)에서 카메라를 봄. 글자 `hintText` 인스펙터.
+- **다음 확장 필요 레벨 (M43-4, 2026-12-08)**: 말풍선이 보일 때 `UpdateHintLevel`이 셋째 줄 "다음 확장 Lv.N"(`LevelProgress.LevelAtTotal(NextStage.earnedRequired)`)을 붙인다 — 레벨 · 달성이 바뀔 때만 글자를 다시 짬, `EarnedReady`면 그 줄만 `levelReadyColor`(초록 `임시`) 리치 텍스트. 말풍선 560×160(3줄). **바뀜**(사용자): 처음 만든 항상 뜨는 `PiggyLevel` 알약은 지움.
+  - 벽보다 앞: `DrawOnTop` = Image는 `defaultMaterial`, TMP는 `fontSharedMaterial` 복사본에 `unity_GUIZTestMode` = Always(복사본은 `OnDestroy`에서 지움). 말풍선도 같음.
 
 [Economy/PiggyBankView.cs](../Scripts/Economy/PiggyBankView.cs)
 
@@ -1918,6 +1927,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 색은 `.linear`로 바꿔 넘긴다 — `Shader.SetGlobalColor`는 `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해서, 그냥 넘기면 밝고 흐리게 나온다 (2026-11-24 측정으로 확인). 화면 색은 조명을 받아 바뀐다: 해가 비치는 북쪽 벽은 넣은 색과 거의 같고(파랑만 약 8 낮음), 동쪽 벽처럼 해 반대쪽은 어둡다.
 
 - **사무실 방 컷아웃** (M41-3, 2026-12-07 사용자): `MarkOfficeWalls`는 Build마다 열린 사무실 방과 그 `OfficeWall_` 조각(렌더러 · 변 비트 `PieceBits` · 모서리면 `CornerCollider_` 곡선 충돌체)을 모으고, `UpdateOfficeWalls`가 `LateUpdate` 맨 앞에서 **매 프레임** 카메라 → 플레이어 몸 점 `OfficeBodySamples` 4개(CharacterController 발 ~ 머리) 선분을 켜진 조각마다 시험 — 곧은 조각 = 렌더러 경계 상자 `IntersectRay`, 모서리 = 그 뒤 `OfficeCurveHit`(보이는 메시 로컬 좌표 그대로 충돌체 공간으로 옮겨 `Collider.Raycast` — 충돌체는 같은 곡선을 높이 3m로 줄인 것이라 보이는 벽 3.46m와 같은 판정). **반 이상(2점) 가려질 때만** 닿은 조각의 변 비트(cap = 그 변, 모서리 = 두 변, 문 = S)를 뚫음, 방 안 · 밖 구분 없음. 이어 `LinkTouchingSides` — 뚫는 변 너머 칸에 다른 사무실 방이 붙어 있으면 그 방의 마주 보는 변도 뚫음(맞닿은 두 겹 = 한 벽, 원래 컷만 보고 한 번 옮김). 비트가 바뀐 방만 `ShowOfficeWalls(…, cut)` → `WallCutout.Force`. **바뀜** (2026-12-07 사용자): 같은 날 오전의 낮은 벽(`OfficeLow_`)과 방별 비교(`OfficeMode`)는 삭제. 첫 컷아웃 판정(칸 테두리 직선 + 끝 1.5m 여유 + 몸 가운데 한 점)은 둥근 모서리 빈 자리 · 방 밖 연장선도 벽으로 쳐(사장실 동남 구석에서 안 가리는 사무실 벽 6조각이 뚫림) 실제 벽 모양 판정으로 바꿈.
+- **방 밖 바닥 띠** (M42-6, 2026-12-08 사용자): `ShowOfficeWalls`가 `floor_{변들}` 이름 조각(`OfficeFloor_floor_X`, OfficeWalls `StripFloor`)을 그 변 모두가 바깥 벽일 때만 켜고, `basic_{변들}`(floor_basic)은 그 반대로 켠다 — 방이 바깥 벽까지 이어진 쪽만 사무실 바닥, 나머지 띠는 공장 바닥(걸어 다님).
 
 - **창문** (2026-11-19): 사무실 모듈(`ContractPC`가 있는 모듈) 칸의 바깥 벽은 한 변마다 `windowStarts`(2, 6)번째 조각부터 2칸 자리에 `windowPrefab`(`window_outside`, 폭 2m)을 놓는다. 씬 SiteWalls에 MCP로 연결.
 - **기둥 컷아웃 제외** (2026-12-01): 북 · 서쪽을 보는 변(트럭 쪽 빈 변 포함, `backCorners`)의 끝에 있는 기둥은 모서리까지 `WallCutout.Adopt`를 안 부르고 이름을 `BackPillar`로 바꿔 스캔(`pillar_` 이름)에서도 빠진다 — 플레이어를 가리지 않는데 흐려지던 것. 컷아웃 대상은 남 · 동쪽 변에만 붙은 기둥(남동 모서리 포함).
@@ -1978,6 +1988,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
+- **넓어진 칸 보여 주기 (2026-12-08)**: 발판 `Purchased` → `ExpandAndReveal` = `Expand` 앞뒤 열린 칸(`SiteGrid.IsCellOpen`) 차이 → `Reveal` 코루틴: 새 칸마다 바닥 위 사각형(메시 하나, `M_BeltOverlay` 복사본 알파 깜빡임) + `GameManager.OpenPopup` · `CameraRig.Spotlight`(튜토리얼과 같은 방식) → `revealHold`초 또는 탭 → `EndSpotlight` · `ClosePopup` → 빛 0.6초 사라짐. 인스펙터 `새 칸 보여 주기`(색 · 줌 · 이동 · 보여 주는 시간). 불러오기(`Restore`) · 디버그는 `Expand`를 바로 불러 안 보여 줌.
 - **M31-5 (2026-11-30)**: `MovePadToPiggy()` — 오브젝트 배치 [적용] 뒤 장 확장 발판을 저금통 앞(`padOffset`을 저금통 회전만큼 돌려)으로 다시 놓는다. **바뀜** (2026-12-02): 발판이 있는 동안 `Update`가 매 프레임 부름(저금통은 캐시) — 사장실 모듈 이동 · 회전 때 저금통이 `OnMoved`보다 늦게 자리 잡아 어긋났음. 처음 놓을 때(`SpawnPad`)도 같은 식 (옛: 회전 안 한 `padOffset`이라 회전 270 방에서 옆으로 감).
 - **최적화 2차 4.6 (2026-12-05)**: `Update`는 누적 번 돈 · 장 · 준비 상태가 바뀔 때만 발판 이름 글자를 다시 만든다(전엔 매 프레임 문자열). `MovePadToPiggy`는 그대로 매 프레임.
 - **구역 구매 (M28-2)**: `Catalog`(시작 세트 · 빈 공간이 아닌 배치 = PPT 레벨표 항목) · `Owns` · `Inventory()`(샀지만 안 놓은 것) · `Buy(id)`(레벨 · 한 번 · `TrySpend`) · `NotifyPlaced` · `OnShopChanged`. 산 상태는 이 컴포넌트의 `owned`(저장 없음).
@@ -2429,7 +2440,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/ObjectPlacer.cs](../Scripts/UI/ObjectPlacer.cs)
 - **역할**: 오브젝트 배치 화면 (M31-5, 2026-11-30, GDD 19b). 사장실 컴퓨터 `배치` 탭(M33-1, 옛 HUD [배치] 팝업)의 [오브젝트 배치](`ContractPopupView.objectsButton`) → 팝업을 닫고 `Begin()`: 게임 멈춤(`OpenPopup`) · 레벨업 배너 치움 · `hideWhileActive`(카메라 · 배치 버튼) 숨김 · 화면 가운데에 가장 가까운 모듈 칸으로 `CameraRig.BeginTopDown(칸, PlacementCameraConfig 각도)`.
 - **동작**: 위 [구역](`End` → `ContractPopup.OpenPlacement`) · [되돌리기](`Revert`) · [적용](`Apply`) · [닫기](`End`) — 적용 안 한 변경이 있으면 [구역] · [닫기]는 `DiscardConfirm`(벨트 철거 확인창 복제, [버리기] · [계속 배치]) 뒤 되돌리고 나감. 아래 보관함 카드 줄 = `ObjectInventory.Entries()`마다 `cardTemplate` 복제(Frame 색 = `stageColors` 흰 · 동 · 은 · 금, Icon · Name(2단계↑ `N단계`) · Count `×n`), 보관함이 바뀌면 다시 만듦, 비면 `emptyLabel`. 빈 곳 한 손가락 끌기 = `PanTopDown`, 두 손가락 · 휠 = `ZoomTopDown`(UI 위에서 시작한 포인터는 무시). 적용 · 되돌리기는 3단계.
+- **구역 배치 뒤 팝 (M42-2, 2026-12-08)**: `Begin`이 모듈 중 DOTween이 돌고 있는 것(구역 배치 [적용]의 `FacilityPop`)을 `FacilityPop.Play(...).SetUpdate(true)`로 다시 재생 — 팝이 멈춘 시간(팝업 timeScale 0)으로 돌아 이 화면에서 크기 0(빈 구역)으로 보였다.
 - **벽 밀어내기 (2026-12-03, [UI/ObjectPlacer.Walls.cs](../Scripts/UI/ObjectPlacer.Walls.cs))**: 놓인 오브젝트 모델(렌더러)이 벽(`SiteWalls.Root` + 모듈 `Walls`의 켜진 메시)과 겹치면 벽 두께 축으로 모듈 가운데 쪽, 벽 안쪽 면을 넘는 첫 1m 격자선에 몸체 바깥 끝을 맞춘다(다른 축은 `Snap`). `SiteGrid.OnMoved` · `OnUnlocked`(세이브 불러오기 끝 `NotifyMoved` 포함) · 배치 화면 `End` 뒤 팝 연출 시간 + 0.1초(unscaled)에 한 번, 배치 화면 중엔 안 함. 옮기면 `StaffNav.NotifyObstacleChanged` · 알바 `Replan` · `Reshadow`, 로그 `벽에 박힌 …를 안쪽으로 옮김`. 모듈 밖으로 나가면 멈춤, 다른 오브젝트와 겹침은 안 봄.
+- **벽 겹침 (M43-1 · 2, 2026-12-08)**: `OverlapsWall(정의, 자리, yaw)` = 정의별 모델 로컬 범위(`LocalVisual` — MeshFilter 범위, 높이 0.05 미만 제외, 캐시)를 yaw로 돌려 `WallBounds`(프레임당 1번)와 겹치는지. `CanPlaceAt`이 겹치면 "벽과 겹쳐요" + 벽 범위 빨간 칸. `PushOut`이 끝나도 겹치면 둘레 1~6칸(`WallEscapeSearch`)에서 `CanPlaceAt` 통과하는 가장 가까운 칸으로, 없으면 경고 로그. **바뀜** (2026-12-08 사용자 "모서리가 빡빡"): 벽 목록 = `Wall`(범위 상자 + 곡선 충돌체). 사무실 모서리 `OfficeWall_corner_XY`는 짝 `CornerCollider_corner_XY`(MeshCollider)를 달아, 상자 겹침 뒤 `TouchesCurve`(`Physics.OverlapBoxNonAlloc`, 먼저 `SyncTransforms` — 배치 화면은 시간이 멈춤)로 곡선에 실제로 닿을 때만 겹침. 상자는 1.6m 정사각이라 안쪽 구석까지 막았다.
+- **시점 회전 (M43-3, 2026-12-08)**: `viewButton` = 씬 `UI/ViewRotate`([되돌리기] 복제, 위쪽, 글자 "시점 회전") → `CameraRig.RotateClockwise`(HUD ↻와 같음). `Begin`은 `BeginTopDown(..., turns: true)`.
+- **안 지키는 존** (2026-12-08, 사용자): `Unguarded(zone)` = `PurchasePad` · `ContractPC`(방 컴퓨터, 알바 안 감) — `CanPlaceAt`의 작업 자리 덮음/덮임 · `ZoneRects`(그리기 포함)가 쓴다. 동선 검사(`Counts`)는 컴퓨터를 **센다**(플레이어가 닿아야 함) — `ReachableZones`에서 컴퓨터 작업 자리만 1m 넓혀 본다(작업 자리가 제 책상 몸체 + 반경 안에 다 들어가 늘 못 간다고 나오던 것). [적용] 막힘 문구 "…작업 자리에 갈 수 없어요"(옛 "알바가").
   - 주의: `Module_Office` 안 6개(자판기 · 책장 2 · 쓰레기통 · 소파 · 소파 탁자)는 모델 위치가 단독 프리팹과 달라(모듈 안 = 원점에서 0.3~0.9m 안쪽) 세이브를 불러오면 벽 쪽으로 밀려 박혔다 — 이 처리가 불러온 뒤 안쪽으로 옮긴다
 - **편집** ([UI/ObjectPlacer.Edit.cs](../Scripts/UI/ObjectPlacer.Edit.cs), M31-5 2단계): 실제 오브젝트를 바로 움직이고(게임 멈춤), 처음 건드릴 때 원래 부모 · 자리 · 회전을 `edits`에 남긴다(새것 `isNew` · 뺀 것 `removed`, 3단계용). 카드 누르기(`PickCard`) = `ObjectInventory.Take` → 화면 가운데 칸에 프리팹 생성(그 모듈 `Content` 아래, 강화 선반은 다음 프레임 `Stage` · 용량 되살림). 누르기(`Press`) = 차지 칸 안이면 고르고 끌기(`DragTo` = 1m 칸 맞춤 `Snap`, 화면 가장자리 `edgePan`이면 카메라 밀기), 떼면(`EndDrag`) 그 모듈 `Content`로 옮겨 붙임, 빈 곳이면 고르기 풀고 카메라. `SelectPanel`(오브젝트 위 `selectPanelOffset`) [돌리기] = 90° + 다시 칸 맞춤 → 제자리에 못 놓으면 `FindRotateSpot`이 가까운 칸부터 `rotateSearch`(3칸 `임시`) 고리를 훑어 놓을 수 있는 곳으로 옮겨 돌리고(그 모듈 `Content`로 다시 붙임), 없을 때만 안 돌림(M39-1, 2026-12-04) · [빼기] = 보관함 +1(단계 유지), 새것은 지우고 원래 것은 끔(상자는 [적용] 때 삭제) — 필수는 [빼기] 숨김. **못 놓는 배치는 미리 막음** (M31-5 3단계): 끄는 동안만 빨강, 못 놓는 곳에서 떼면 `lastValid`(마지막으로 놓을 수 있던 자리)로, 카드에서 꺼낼 땐 `FindSpot`(화면 가운데부터 고리 모양으로 `spotSearch` 8칸)이 자리를 못 찾으면 안 꺼냄. **바뀜** (2026-12-01, 버그): 겹침 · 경계 · 고르기 = 몸체(`Body` — 원점 가운데 `size` 사각형, M32-3)만, 작업 자리는 칸 수에 안 듦. 대신 몸체가 다른(놓인 오브젝트 포함) 작업 존을 덮거나 내 존(`ZoneRects` — 놓인 것은 자기, 새것은 프리팹의 InteractionZone)을 다른 몸체가 덮으면 못 놓음, 존끼리 겹침은 됨. 격자 = 몸체 칸 + 실제 존 사각형(연하게). **그림자** (2026-12-01 바뀜, 놓을 때 다시 그려져 렉처럼 보임): 고른 오브젝트는 `BakedShadows.Excluded`로 그림자에서 빠짐 — 고르면 바닥 그림자가 바로 지워지고, 고르기를 풀거나 되돌림 · 적용 · 닫기 때 `Reshadow` → `BakeNextFrame`(한 번만 굽기)으로 다시 그림.
 - **적용 · 되돌리기** ([UI/ObjectPlacer.Apply.cs](../Scripts/UI/ObjectPlacer.Apply.cs), M31-5 3단계): `Apply` = 필수(`required`)가 모두 놓였는지 → 동선(`RouteBlocked`) → 뺀 것 `Shelf.ClearCargo` · `SharedStorage.ClearCargo` 후 지움 · `StaffNav.NotifyObstacleChanged`(전 · 후 자리 둘레 A* 다시 굽기) · 알바 `Replan` · `SiteExpansion.MovePadToPiggy` · 기록 비움. `Revert` = 새것 → 보관함 · 지움, 뺀 것 → 다시 켜고 보관함에서 뺌, 옮긴 것 → 원래 부모 · 자리 · 회전. 동선 = 0.5m 격자에서 열린 모듈 − 오브젝트 몸체(`BodyOf`) − 벨트(`ConveyorBelt.BlockRects`)를 사람 반지름(`beltWalkerRadius`)만큼 키워 막고, 가장 큰 덩어리에 닿는 작업 존 — 시작(`BeginEditing`) 때 닿던 존 · 오브젝트의 존이 하나라도 안 닿으면 막힘(발판 `PurchasePad` 제외). 막히면 그 존 쪽으로 카메라 + 막힌 존 전부 `blockedRects`에 담아 격자에 빨갛게 깜빡(`Blink` · `AddFrame`, 2026-12-02) — 오브젝트를 다시 잡을 때(`Press`가 오브젝트에 맞음) · 적용 · 되돌리기 · 닫기 때 지움(빈 곳 끌기 = 화면 이동은 안 지움). `CanPlaceAt`이 겹침 · 작업 자리 막힘으로 실패하면 걸린 상대 사각형(`conflictRect`)에 빨간 테두리. shortcut: 모듈 고정 소품 · 벽은 막는 것으로 안 셈(벨트 설치 `facilityRects`와 다름). 판정 `CanPlace` = 열린 모듈 안 · 경계 안 · `ObjectZone` 허용(모듈 id 앞글자 → 구역, shortcut) · 다른 `PlacedObject`와 안 겹침 · 벨트 경로 칸(0.25m씩 따라가며) · 오브젝트가 아닌 `InteractionZone`(발판 `PurchasePad` 제외) — 안 되면 이유 문자열. 격자 = 고른 오브젝트 밑 모듈 1m 선 + 몸체 칸(초록 `okColor` / 빨강 `badColor`) + 상호작용 존 사각형(`workAlpha` 연하게), 재질 = 벨트 오버레이 재질 복제. 동선 격자는 칸마다 열린 모듈만 보고, 장애물은 덮는 칸만 지운다(2026-12-03, 10ms → 3ms). **디버그 `DebugFill(ids, share = 1)`** (id마다 최대 개수 × share 올림까지) (static, 2026-12-03 DebugMenu [최종 형태]): 막 지은 구역의 팝을 끝내고(`DOKill(true)` — 크기 0 부모 아래 생성 방지) 열린 구역마다 1m 칸 × 4방향을 훑으며 구역이 맞는 id를 돌아가며 `CanPlaceAt` → 생성 → `ReachableZones`로 전에 닿던 존 · 새 존을 못 가게 되면 도로 지움. id마다 `maxCount`까지, 보관함에 있으면 `Take`.
@@ -2693,7 +2708,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/WallCutout.cs](../Scripts/Visuals/WallCutout.cs)
 
-- **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (**바뀜** 2026-12-05: 셰이더 `APC/Flat`의 `_WALL_CUTOUT` 키워드 + `Shaders/WallCutout.hlsl`, 재질 `M_WallCutout` — 옛 `APC/WallCutout`(URP Lit 복사본) 삭제). Game 씬 · ShaderTestScene의 Player에 붙음. `APC/Flat`의 `_WALL_GRADIENT` 키워드(`M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션. `M_Wall`은 컷아웃 키워드가 이미 켜져 있어 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상 뒤쪽(카메라가 보는 쪽, 기본 시점 북 · 서)에 있는 벽을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02). **바뀜** (2026-12-06, 사용자): 픽셀 위치(`x < 0 || z > 0`)로 재서 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분이 구멍 안인데도 안 뚫렸다 → 세운 면은 그 면이 마주 보는 축으로만(동 · 서 벽 = x, 남 · 북 벽 = z), 윗면은 대상 뒤 사분면일 때만 건너뜀. 방향은 카메라 축 부호(`sign(axis.xz)`)라 시점 회전을 따른다(전엔 월드 고정). 사무실 방 벽은 스캔으로 뚫지 않는다 — 2026-12-06 판 비트(4 · 5) · `AdoptOccluder`는 지웠다. **추가** (M41-3, 2026-12-07): `Force(renderer, hole)` — `SiteWalls`가 사무실 방의 걸린 변만 뚫을 때, 켜면 컷아웃 사본으로 바꾸고 렌더링 레이어 비트 5(`ForceLayerBit`)를 켜며 KEEP(6)을 끔 → 셰이더(`WALL_CUTOUT_FORCE_BIT`)가 뒤쪽 건너뛰기 · 기둥 깊이 판정 없이 구멍. 끄면 비트 5 끄고 KEEP 켬. `OnDisable`에서도 비트 5를 지움. **바뀜** (2026-12-07 사용자, M41-7 — 하차장 회전 뒤 안 뚫림): `Adopt`는 이미 스캔이 본 렌더러도 컷아웃 재질로 바꾼다 — 처음 시점에서 Keep이라 건너뛴 주차장을 `SiteWalls.Build`가 회전으로 제외를 풀 때 넘긴다(스캔은 해금 · 이동 · 레벨업 때만 돌아 회전 뒤엔 다시 안 봄).
+- **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (**바뀜** 2026-12-05: 셰이더 `APC/Flat`의 `_WALL_CUTOUT` 키워드 + `Shaders/WallCutout.hlsl`, 재질 `M_WallCutout` — 옛 `APC/WallCutout`(URP Lit 복사본) 삭제). Game 씬 · ShaderTestScene의 Player에 붙음. `APC/Flat`의 `_WALL_GRADIENT` 키워드(`M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션. `M_Wall`은 컷아웃 키워드가 이미 켜져 있어 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상 뒤쪽(카메라가 보는 쪽, 기본 시점 북 · 서)에 있는 벽을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02). **바뀜** (2026-12-06, 사용자): 픽셀 위치(`x < 0 || z > 0`)로 재서 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분이 구멍 안인데도 안 뚫렸다 → 세운 면은 그 면이 마주 보는 축으로만(동 · 서 벽 = x, 남 · 북 벽 = z), 윗면은 대상 뒤 사분면일 때만 건너뜀. 방향은 카메라 축 부호(`sign(axis.xz)`)라 시점 회전을 따른다(전엔 월드 고정). 사무실 방 벽은 스캔으로 뚫지 않는다 — 2026-12-06 판 비트(4 · 5) · `AdoptOccluder`는 지웠다. **추가** (M41-3, 2026-12-07): `Force(renderer, hole)` — `SiteWalls`가 사무실 방의 걸린 변만 뚫을 때, 켜면 컷아웃 사본으로 바꾸고 렌더링 레이어 비트 5(`ForceLayerBit`)를 켜며 KEEP(6)을 끔 → 셰이더(`WALL_CUTOUT_FORCE_BIT`)가 뒤쪽 건너뛰기 · 기둥 깊이 판정 없이 구멍. 끄면 비트 5 끄고 KEEP 켬. `OnDisable`에서도 비트 5를 지움.
+ **바뀜** (2026-12-07 사용자, M41-7 — 하차장 회전 뒤 안 뚫림): `Adopt`는 이미 스캔이 본 렌더러도 컷아웃 재질로 바꾼다 — 처음 시점에서 Keep이라 건너뛴 주차장을 `SiteWalls.Build`가 회전으로 제외를 풀 때 넘긴다(스캔은 해금 · 이동 · 레벨업 때만 돌아 회전 뒤엔 다시 안 봄).
 
 - **동작**: 매 프레임 구멍 대상 배열 `_WallCutoutCenters`(최대 8 = `MaxTargets` = hlsl `WALL_CUTOUT_MAX`, [0] = 플레이어 발 + `height` · `radius`만 씀 — 트럭 대상 `WallCutoutTarget`은 2026-11-23 삭제) · `_WallCutoutCount`(= 1) · 디더 폭 · `depthBias`를 전역 셰이더 값으로 (2026-11-20 배열로 바뀜). 픽셀마다 대상 수만큼 반복해 가장 많이 버리는 값을 씀. 부지가 바뀔 때만(켜질 때 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경 = 공사 울타리, 2026-11-20 — 전에는 0.5초마다) 그 프레임 LateUpdate에서 씬 렌더러를 한 번 훑어, 이름이 `structurePrefixes`(wall_ · pillar_ · window_ · parking · tree_ 등)로 시작하는 렌더러(또는 부모)와 `extraWalls` 아래 렌더러의 URP Lit 재질을 사본 + 컷아웃 셰이더로 바꿈. 지워진 옛 벽 조각은 그때 목록에서 뺌. 끄면 되돌림.
 
@@ -2768,6 +2784,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **바뀜** (2026-12-07, M41-4 — 회전 뒤 그림자가 툭 바뀜): 마스크 RT 2장(`masks[2]` · `matrices[2]`)을 번갈아 쓴다. `CameraRig.Turning`(회전 시작, 도착 빛 방향 · 0.3초)에 **바로** 다른 장에 굽고, 덮개 셰이더가 옛 장(`_BakedShadowMaskPrev` · `_BakedShadowVPPrev`)을 `_BakedShadowFade`(1 → 0, 카메라와 같은 InOutCubic) 몫만큼 섞는다. 다 돈 뒤(`Quarter`) 바깥 벽이 다시 지어지면 다음 프레임에 한 번 더 굽고 0.25초 `임시` 섞음 → 회전당 굽기 2번(각 약 8ms, 에디터). 섞는 동안 덮개 판 = 옛 · 새 그림자 범위 합. `_BakedShadowFade`가 0이면 셰이더는 옛 장을 읽지 않는다.
 - **바뀜** (2026-12-07, 사용자 — 빛은 건물 · 사무실 한가운데 천장 여러 곳, 벽 그림자는 안쪽으로 지지 않음): 사무실 방 벽(열린 모듈의 `Walls` 아래)도 벽 채널 R로 찍어 건물 안에는 안 깐다(바깥 벽과 같음). 방 안 가구 · 선반 그림자(A)는 그대로.
+- **바뀜** (2026-12-08, M42-5 사용자): 하차 · 상차장 주차장(`WallFadeTarget` 아래 = `truck_parking1` · 기둥)도 벽 채널 R — 주차장 그림자가 공장 안 바닥에 안 깔림.
 
 - **주의**: 그림자는 바닥(판 높이)에만 생기고 물체 옆면 · 윗면에는 없다. 캐릭터(스킨) · 캐릭터에 붙은 것(`CarryStack` 아래 = 도구 · 지게차 · 든 상자, 2026-11-27 — 구운 자리에 그림자가 남던 것, 블롭으로) · 상자 · 트럭(그림자 끔) · 바닥 타일 · 발판은 안 찍힌다. 즉 움직이지 않는 물체만 굽는다. 마스크 RenderTexture 최대 2048² ARGB32(약 16MB). 에디터 TycoonTest: 첫 굽기 489ms(셰이더 준비 포함, 씬 시작 때) · 다시 굽기 3.5ms, Game 씬 2.3~2.5ms. 물체마다 미리 구운 그림자를 프리팹에 넣는 방식은 안 씀 — 모듈이 회전 · 이동하면 그림자 방향이 빛과 어긋나고, 벽은 실행 중에 만들어지며, 옆 물체에 떨어지는 그림자를 담을 수 없다. 부지 신호 없이 물체를 새로 놓는 코드를 추가하면 `Schedule()`을 부른다.
 
@@ -3059,9 +3076,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Editor/OfficeWalls.cs](../Scripts/Editor/OfficeWalls.cs)
 
 - **바뀜** (2026-12-02): `FloorY` −0.4 → −0.04(바닥 윗면 −0.02 아래), 늘림 조각 `cap_*` 끝을 바깥 벽 속으로 `CapSink` 0.1m — 끝면이 바깥 벽 안쪽 면과 같은 평면이라 z-fighting.
+- **바뀜** (2026-12-08, M42-6 사용자): 방 크기 `RoomSize` 10m(칸 12m에서 사방 1m 안쪽, 처음 11m) — 벽 · 모서리는 반 변 5, `cap_`은 칸 기준 `cellHalf − 0.35 + CapSink`(바깥 벽 안쪽 면 속)까지. 막기 상자는 벽 두께만 — 방 밖 1m 띠 · 붙은 방 사이 2m 틈은 걸어 다님. **방 밖 바닥 띠** `StripFloor`: `FloorArt`에서 방(반 변) 밖 타일 렌더러를 꺼 `ModuleFloor` 합치기에서 빼고, 복사본을 변 · 모서리별 묶음 `floor_{N|S|E|W|NE…}`으로 `Merge`(M_Prop, 그림자 끔) → `OfficeFloor_floor_X`, 처음엔 꺼 둠. 같은 자리에 `Module_Empty`(`BasicFloorModule`) 같은 칸 이름(`_x_z`) 타일(floor_basic8, 회전 그대로) 복사본을 `basic_{변들}`로 합침 → `OfficeFloor_basic_X`(floor_와 반대로 켜짐, 처음엔 켬). 다시 실행해도 같음(꺼진 타일도 복사 원본).
 - **역할**: 메뉴 `APC/Setup/Office Walls (벽 비교)` — 사무실 방 3 프리팹(`Module_BossRoom` OPS · `Module_Office` DEV · `Module_HrRoom` HR)의 `Walls`를 비우고 다시 세운다 (M36-2 D2).
 
-- **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 이름에 side_S가 있어 그 변과 같이 켜고 꺼지고 뚫림) → 문 위 `RoomLabel`(BuildKit.BillboardLabel) · 바닥 `RoomFloorLabel`. 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07): 그날 만든 낮은 세트(`OfficeLow_`)는 M41-3에서 메시 · 코드 모두 삭제 — 방 벽은 `SiteWalls`가 걸린 변만 컷아웃. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
+- **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 이름에 side_S가 있어 그 변과 같이 켜고 꺼지고 뚫림) → 문 위 `RoomLabel`(BuildKit.BillboardLabel). ~~바닥 `RoomFloorLabel`~~ 뺌(2026-12-08 사용자, 세 방 프리팹에서도 지움). 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07): 그날 만든 낮은 세트(`OfficeLow_`)는 M41-3에서 메시 · 코드 모두 삭제 — 방 벽은 `SiteWalls`가 걸린 변만 컷아웃. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
 - **그라데이션** (2026-12-07 사용자, M41-8): 벽 재질 = `M_OfficeWall`(`WallMaterial()` — 없으면 M_Prop 복사 + `_WALL_GRADIENT`로 만듦). `Merge`가 합친 메시마다 `AddGradientHeights` — uv1 = ((정점 y − FloorY) × `OuterFaceTop` 7.39 / 벽 높이, 2 + 면 여부) → APC/Flat 합친 벽 형식이라 `SiteWalls` 전역 그라데이션(0 ~ 6.8m)을 바깥 벽과 같은 비율로 씀 `임시`. 면 여부 1 = 옆을 보는 면 중 팔레트 u < 0.1(벽 면 칸 u ≈ 0.05)만, 윗면 · 문틀(u 0.17)은 원래 색. 안 · 밖 양쪽 면. 기존 메시 51개 · 세 프리팹 벽 재질은 같은 함수로 한 번 적용(메뉴 다시 실행 안 함).
 - **연결**: `SiteWalls.ShowOfficeWalls`가 이름 꼬리(side_X · corner_XY · cap_X_Y)로 켜고 끄고, 머리 `OfficeWall_`인 조각만 뚫음 — 이름 규칙을 바꾸면 둘 다 고칠 것.
 - **주의**: 이름이 `wall_`로 시작하면 `WallCutout` 스캔이 컷아웃 재질로 바꾼다 — 방 벽에 `wall_`을 쓰지 말 것.

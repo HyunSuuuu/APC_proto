@@ -27,6 +27,7 @@ namespace APC.UI
         [SerializeField] Button undoButton;
         [SerializeField] Button applyButton;
         [SerializeField] Button closeButton;
+        [SerializeField, Tooltip("[시점] 카메라를 시계 방향 90° (CameraRig.RotateClockwise — HUD [↻]와 같은 회전, 나가도 유지) (M43-3)")] Button viewButton;
         [SerializeField] TMP_Text hintLabel;
         [Header("안내 토스트 (2026-12-02) — 캡슐 패널, 경고는 삼각 아이콘 · 연붉은 판 · 붉은 테두리 · 글로우")]
         [SerializeField, Tooltip("토스트 루트 (CanvasGroup · 가로 레이아웃 · 크기 맞춤)")] RectTransform toast;
@@ -107,6 +108,7 @@ namespace APC.UI
             });
             confirmPanel.SetActive(false);
             rotateButton.onClick.AddListener(RotateSelected);
+            if (viewButton != null) viewButton.onClick.AddListener(() => { if (rig != null) rig.RotateClockwise(); });
             removeButton.onClick.AddListener(RemoveSelected);
             selectPanel.SetActive(false);
             ui.SetActive(false);
@@ -126,6 +128,11 @@ namespace APC.UI
             if (rig == null) return;
             IsActive = true;
             GameManager.Instance.OpenPopup(); // 게임 멈춤 + 이동 · 상호작용 막음
+            // 구역 배치 [적용]의 팝 연출(크기 0 → 1)은 멈춘 시간으로 돌아 이 화면에선 크기 0 = 빈 칸으로 보였다 → 멈춘 시간과 상관없이 다시 재생 (M42-2)
+            foreach (var entry in SiteGrid.Instance.Entries)
+            {
+                if (entry.instance != null && DOTween.IsTweening(entry.instance.transform)) FacilityPop.Play(entry.instance.transform).SetUpdate(true);
+            }
             var banner = FindFirstObjectByType<LevelUpBanner>();
             if (banner != null) banner.Dismiss();
             hiddenWasActive.Clear();
@@ -137,7 +144,7 @@ namespace APC.UI
 
             var config = GameManager.Instance.Database.PlacementCamera;
             rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center);
-            rig.BeginTopDown(ZoneBounds(center), config.MoveDuration, config.Pitch, config.Yaw);
+            rig.BeginTopDown(ZoneBounds(center), config.MoveDuration, config.Pitch, config.Yaw, true);
 
             ui.SetActive(true);
             BeginEditing();

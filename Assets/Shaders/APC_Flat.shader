@@ -61,6 +61,7 @@ Shader "APC/Flat"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "APC_DayTint.hlsl"
 
+
             // 옛 Lit(거칠기 약 0.8)의 정반사 · 환경 반사가 평평한 윗면에 더하던 몫 (선형). 2026-12-05 캡처 — 어두운 길이 52 → 41로 어두워졌던 것
             #define LIT_SHEEN 0.012h
             float4 _APC_ShadeDir;   // 빛 쪽 방향 (월드, 정규화). CameraRig가 시점 회전과 같이 돌린다
