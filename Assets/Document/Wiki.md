@@ -669,6 +669,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(D사, 지금은 표시만), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
 
 | [LevelTable](../Scripts/Data/LevelTable.cs) | `LevelTable` | 레벨별 필요 XP · 최대 알바 · 해금 메모 (GDD 10.3 Lv.1~7, 2026-11-18 타임라인 순서 — XP 3 · 6 · 9 · 6 · 9 · 9 · 9, 알바 2~8). 목록 이후 레벨은 공식으로 계산 (Lv.8~ = 9 XP · 알바 8). 기본값으로 되돌리기 = 에셋 우클릭 메뉴 `ResetLevels` |
+| [LevelTableRow](../Scripts/Data/Generated/LevelTableRow.cs) | (자동 생성) | `LevelTable` 행 타입 (xpToNext · maxStaff · unlockNote). `Assets/Data/Tables/LevelTable.csv` 1 · 2행에서 `CsvTables`가 만든다 — 직접 고치지 않음 (2026-12-09). CSV가 있으면 `LevelTable.levels`가 CSV 값으로 덮임 |
 
 | [EconomyConfig](../Scripts/Data/EconomyConfig.cs) | `EconomyConfig` | 시작 보유 재화, **시작 발판 비용** `startBuildCosts`(건물 20 · 하차 10 · A보관 10 · 상차 10 · 사무실 100), 구매 패드 시간, 업그레이드 비용, **선반 단계 비용** `shelfStageCosts`(150 · 300), **현금 더미**(다발 금액 · 최대 보이는 수 · 흡수 반경 · 날아가는 간격/시간), **파트 · 정산**(파트 길이 180 · 저금통 단계 3 · 가득 기준), **하루 · 고정지출 · 파산**(M26: 공과금 3일마다 · 토지 30/칸 · 전기 5/벨트 2m 칸 · 수도 20/명 · 탈주 벌금 100 · 이자 1.5% · 파산 3번 · 파산 조명 0.3, 옛 남은 시간 보너스 삭제), 경험치 |
 
@@ -1850,7 +1851,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### ServerService · IGameServer · ServerConfig · Providers
 [Server/](../Scripts/Server/)
 - **동작**: `ServerService`는 씬에 두지 않는다 — `BeforeSceneLoad`에서 1개 만들고 `DontDestroyOnLoad`. `ServerConfig`(`Assets/Resources/ServerConfig.asset`, 없으면 뒤끝)에서 고른 구현(`BackendServer` · `FirebaseServer`)의 `InitializeAsync()` 결과를 `IsInitialized`에.
-- **뒤끝 DB (2026-12-08)**: `ServerProvider.BackendDatabase` → `BackendDatabaseServer`. 초기화 · 게스트 로그인 · 서버 시각은 `BackendServer`(Base SDK) 그대로, 세이브만 뒤끝 데이터베이스 유저 테이블 `save`의 내 행 하나(`SaveRow`: `id` · `version` + json 컬럼 `layout` · `objects` · `belts` · `staff` · `progress` · `economy`). 쓸 때 지난번과 달라진 컬럼만 `Update`(첫 저장은 `Insert`). `ServerConfig.databaseUuid` 필요. 2026-12-09 `saved_at`(문자열) 컬럼 추가 — **콘솔 테이블에도 있어야 함**(없으면 읽기 실패 → 오프라인).
+- **지금 쓰는 서버 = Base (2026-12-09)**: `ServerConfig.provider` 0(`BackendServer`) — 게임 정보 개인 테이블 `Save`. **컬럼 나눔 (2026-12-09)**: `version` · `saved_at` + int `level` · `xp` · `carry_step` · `speed_step` · `truck_step` · `cash` · `pad_paid` + JSON 글자 `layout` · `objects` · `belts` · `staff` · `part` · `inventory`. GameSave JSON ↔ 컬럼은 `BackendServer.Map` 한 곳(세이브 필드를 서버에 더하면 한 줄), 바뀐 컬럼만 `UpdateMyData`. 옛 행(`version` 없음)은 `data` 통째로 읽고 다음 저장이 컬럼으로 씀(`data`는 안 지움 — 남은 옛 값). 뒤끝 DB(프리뷰 1.0.1)를 그만 씀: 콘솔 테이블 에디터가 json 컬럼 있는 행을 고치거나 지우지 못함(where에 `"[object Object]"`) · string 컬럼 7개 테이블 생성이 이유 없는 500. `DeleteSaveAsync`는 `rowInDate`를 모르면 먼저 읽어서 찾음(접속 직후 예약 삭제가 Load보다 먼저라 옛 세이브가 되살아나던 것).
+- **뒤끝 DB (2026-12-08, 지금 안 씀)**: `ServerProvider.BackendDatabase` → `BackendDatabaseServer`. 초기화 · 게스트 로그인 · 서버 시각은 `BackendServer`(Base SDK) 그대로, 세이브만 뒤끝 데이터베이스 유저 테이블 `save`의 내 행 하나(`SaveRow`: `id` · `version` + json 컬럼 `layout` · `objects` · `belts` · `staff` · `progress` · `economy`). SDK 한도 값 하나 12KB. 쓸 때 지난번과 달라진 컬럼만 `Update`(첫 저장은 `Insert`). `ServerConfig.databaseUuid` 필요. 2026-12-09 `saved_at`(문자열) 컬럼 추가 — **콘솔 테이블에도 있어야 함**(없으면 읽기 실패 → 오프라인).
 - **로컬 우선 (2026-12-09, 2026-12-08 "로컬 먼저 쓰기"를 바꿈)**: 서버가 없어도 게임이 돈다. 원본 = `persistentDataPath/save_local.json` — `Awake`에서 동기로 읽어 `LocalSave`(GameSave.Start가 바로 씀), `WriteSave(json, reconnect)`는 늘 로컬에 동기로 쓰고(임시 파일 → 바꿔 넣기) `IsOnline`이면 서버에 올림. 옛 `save_pending.json`은 로컬 파일이 없을 때 옮김.
   - 연결(`Connect`, 뒤에서): 초기화 → 로그인 → (미뤄 둔 서버 지우기) → 서버 세이브 읽기 → `savedAt` 비교(글자 순서): 서버가 더 새것 → 로컬에 받고 `OnServerSaveNewer`(GameSave가 저장 막고 씬 다시 열기) / 로컬이 더 새것 · 서버 없음 → 올림 / 같음 → 그대로. 어느 단계든 실패 → `IsOffline`(오프라인 표시), 다음 파트 바뀜 저장(`reconnect: true`) 때 다시 시도. 백그라운드 · 종료 저장은 다시 연결 안 함(뒤끝 초기화가 동기라 멈출 수 있음).
   - 올리기 실패도 오프라인으로 돌려 다음 연결 때 `savedAt` 비교로 다시 올린다.
@@ -3046,6 +3048,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 `Assets/Scripts/Editor/`는 빌드에 포함되지 않는다. 씬 · 프리팹 · 데이터를 **코드로 만들어** 같은 결과를 언제든 다시 얻을 수 있게 한다.
 
 
+
+#### CsvTables (2026-12-09)
+
+- **역할**: 기획 CSV 표 → 행 클래스 자동 생성 + 같은 이름 SO 동기화 (`AssetPostprocessor`). 규칙은 TechStack 5.4.
+- **동작**: `Assets/Data/Tables/*.csv` 가져오기 → 1 · 2행(이름 · 타입) 검사 → `Assets/Scripts/Data/Generated/{이름}Row.cs`를 다시 씀(내용이 같으면 안 씀). 코드가 바뀌면 다음 틱 `Refresh` → 컴파일 → `[DidReloadScripts]`에서 모든 표 동기화, 안 바뀌면 바로 동기화. 동기화 = 이름이 같은 SO 에셋에서 `List<{이름}Row>` 필드를 찾아 리플렉션으로 채움 · `SaveAssetIfDirty`. 값 변환은 InvariantCulture, 빈 칸 = 기본값, bool = 1 · 0 · true · false. 한 칸이라도 틀리면 그 표는 동기화 안 함 + 콘솔에 행 · 열.
+- **연결**: `LevelTable.levels` (`LevelTableRow`). 메뉴 `APC/Data/CSV 표 다시 동기화` · `APC/Data/CSV 파서 자가 점검`.
+- **주의**: CSV는 UTF-8만(엑셀 기본 CSV = CP949면 에러). 배열 · enum · Vector 타입 없음. 한 표가 바꾸는 SO는 이름이 같은 에셋 하나(`LevelTable_Tycoon`은 안 건드림). 매 컴파일마다 SO를 CSV로 덮으므로 CSV가 있는 표는 인스펙터에서 고쳐도 되돌아감.
 
 #### SettingsPopupBuilder (2026-12-07)
 

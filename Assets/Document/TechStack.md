@@ -28,7 +28,7 @@
 | Visual Studio Editor | 2.0.26 | Unity 레지스트리 | VS Code 연동 |
 | 2D Sprite | 1.0.0 | Unity 레지스트리 | Sprite Editor — `Art/Temp` UI 그림 자르기(Multiple, 2026-11-18). 에디터 전용 |
 | 뒤끝 SDK (TheBackend) | - | `Assets/TheBackend` (`Plugins/Backend.dll`, 키는 `Resources/TheBackendSettings.asset`) | 서버 — 초기화 · 게스트 로그인 · 서버 시각 (`BackendServer`) |
-| 뒤끝 데이터베이스 (`com.backnd.database` · `com.backnd.tools`) | 1.0.1 | Package Manager, scoped registry `backnd` (Preview 패키지 켜야 보임) | 세이브 — 유저 테이블 `save` (`BackendDatabaseServer`, 2026-12-08). 2026-12-09 로컬 우선(`save_local.json` 원본, 연결되면 `savedAt` 비교 후 올림) — 콘솔 `save` 테이블에 `saved_at`(문자열) 컬럼 필요 |
+| 뒤끝 데이터베이스 (`com.backnd.database` · `com.backnd.tools`) | 1.0.1 | Package Manager, scoped registry `backnd` (Preview 패키지 켜야 보임) | 세이브 — 유저 테이블 `save` (`BackendDatabaseServer`, 2026-12-08). 2026-12-09 로컬 우선(`save_local.json` 원본, 연결되면 `savedAt` 비교 후 올림) — 콘솔 `save` 테이블에 `saved_at`(문자열) 컬럼 필요. **2026-12-09 지금 안 씀** — 프리뷰라 콘솔 버그(json 컬럼 행 편집 · 테이블 생성 500), `ServerConfig.provider` 0 = Base 게임 정보 `Save` 테이블로 돌아감. 패키지는 남겨 둠 |
 
 Git UPM 패키지는 모두 **태그로 버전을 고정**했다 (`Packages/manifest.json`). 업데이트할 때는 태그를 바꾼다.
 
@@ -138,6 +138,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 
 - 밸런스 수치는 모두 ScriptableObject로 뺀다 (GDD `임시` 값 = 조정 대상).
 - 테이블: 회사·품목, 레벨·해금, 비용, 주문 생성 규칙, 확장 칸, 알바 스탯 생성 규칙, 플레이어, 조작·카메라.
+- **기획 CSV 표** (2026-12-09, `CsvTables`): `Assets/Data/Tables/{에셋 이름}.csv`(UTF-8 — 엑셀 'CSV UTF-8') — 1행 필드 이름, 2행 타입(`int` · `long` · `float` · `double` · `bool` · `string`), 3행부터 데이터, `#`로 시작하는 열은 메모. 가져오면 `Assets/Scripts/Data/Generated/{이름}Row.cs`를 자동 생성(직접 고치지 않음, 커밋함)하고 컴파일 뒤 같은 이름 SO의 `List<{이름}Row>` 필드를 덮어쓴다. 2행 타입을 바꾸면 행 클래스가 바뀌어 맞지 않는 코드는 컴파일 에러로 드러남. 값이 하나라도 틀리면 동기화 안 함(콘솔에 행 · 열). CSV가 없으면 SO 값을 그대로 씀. 빌드엔 SO만 (런타임 CSV 읽기 없음). 메뉴 `APC/Data/CSV 표 다시 동기화` · `CSV 파서 자가 점검`. 지금 연결된 표: `LevelTable`
 - 진입점은 `Assets/Data/GameDatabase.asset` 하나. 새 테이블은 여기에 연결한다. (예외: 측정용 `NavGridConfig` · `NavBenchmarkConfig`는 메뉴가 에셋 경로로 읽음, 2026-11-24)
 - **어셈블리 정의는 `APC.Navigation` 하나** (`Assets/Scripts/Navigation/`, 2026-11-24): 길찾기 코어를 게임 코드와 떼어 알파로 옮기기 위함. 이 폴더 코드는 `APC.*` 게임 코드를 참조하지 않는다 (UnityEngine만). 나머지는 그대로 Assembly-CSharp. 테스트 프레임워크 대신 `NavSelfTest.Run()` 자기 검사.
 - Player Settings **Frame Timing Stats 켬** (2026-11-26): 성능 패널이 기기 GPU 시간을 `FrameTimingManager`로 읽는다. 기기 측정 APK는 Development 빌드(GC 할당 수치가 그때만 나옴).
