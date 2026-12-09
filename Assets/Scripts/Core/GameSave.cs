@@ -218,6 +218,16 @@ namespace APC.Core
 
         void OnApplicationQuit() => Save();
 
+        /// <summary>
+        /// 배치를 저장했을 때 부른다 (모듈 · 오브젝트 · 벨트 · 게이트 · 구역 확장). 구조 덩어리(layout · objects · belts)는 이때 서버에 올라간다.
+        /// 서버에는 바뀐 칼럼만 가므로 정기 저장(파트 변경 · 백그라운드 · 종료)엔 구조 칼럼이 보통 안 실린다.
+        /// 배치 비용으로 바뀐 cash도 같이 올라간다 — 따로 보내면 재설치 때 돈 안 낸 배치가 서버에 남을 수 있음.
+        /// </summary>
+        public static void PlacementSaved()
+        {
+            if (Instance != null) Instance.Save();
+        }
+
         /// <summary>지금 상태를 저장한다 (로컬은 바로, 서버는 연결돼 있으면 Task가 끝날 때). 게임 종료 버튼만 Task를 기다린다.</summary>
         /// reconnect = 오프라인이면 서버에 다시 연결을 시도 (파트가 바뀔 때만. 백그라운드 · 종료 직전엔 하지 않음)
         public System.Threading.Tasks.Task Save(bool reconnect = false)
