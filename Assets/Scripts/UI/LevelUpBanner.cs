@@ -52,7 +52,7 @@ namespace APC.UI
         [SerializeField, Tooltip("뱃지 설계 단위 1 = UI 몇 px (그래픽들과 같게)")] float unit = 1.5f;
 
         // 칩 레이아웃 (px)
-        const float TitleBottom = 168f, ChipGapTop = 14f, ChipHeight = 38f, ChipGapX = 9f, ChipGapY = 10f, ChipPadX = 18f, BottomPad = 30f, SidePad = 34f;
+        const float TitleBottom = 251f, ChipGapTop = 14f, ChipHeight = 38f, ChipGapX = 9f, ChipGapY = 10f, ChipPadX = 18f, BottomPad = 30f, SidePad = 34f;
         static readonly Color ChipFill = new Color32(0xFF, 0xF3, 0xCF, 0xFF);
         static readonly Color ChipLine = new Color32(0xBF, 0x7B, 0x33, 0xFF);
         static readonly Color ChipText = new Color32(0x5A, 0x2D, 0x00, 0xFF);
@@ -145,7 +145,7 @@ namespace APC.UI
         void PlayNext()
         {
             int level = pending.Dequeue();
-            titleLabel.text = $"LEVEL UP! <color=#CD6100>Lv.{level}</color>";
+            titleLabel.text = $"LEVEL UP!\n<color=#CD6100>Lv.{level}</color>"; // 레벨은 둘째 줄 (2026-12-10)
             int shown = FillChips(level);
 
             popup.gameObject.SetActive(true);
