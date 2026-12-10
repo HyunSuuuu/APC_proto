@@ -17,8 +17,16 @@ namespace APC.Interaction
 
         float lastNotice = -99f;
 
+        /// <summary>이 존이 넣고 꺼내는 보관함의 수리 (파레트 · 선반). 없으면 null.</summary>
+        public virtual StorageRepair Repair => null;
+
         public sealed override void Tick(Interactor who, float deltaTime)
         {
+            if (Repair is { IsBroken: true } repair) // 터져서 고장 — 옮기기 대신 수리 (2026-12-10)
+            {
+                repair.Tick(who);
+                return;
+            }
             who.TransferTimer += deltaTime;
             if (who.TransferTimer < who.TransferInterval) return;
 

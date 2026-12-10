@@ -10,6 +10,8 @@ namespace APC.Logistics
     /// 선반 오브젝트 하나의 보관함 (GDD 7.3 · 19b, M31-2 2026-11-30: 랙 1개 = 선반 오브젝트 1개 — 옛 M20-2는 구역 하나에 랙 4개 통합).
     /// 선반 모델(`ShelfModel`, 바로 아래 자식)에 상자가 실제로 올라가고 수량(3/6)을 표시한다. 앞 작업 줄의 ShelfZone으로 넣고 꺼낸다.
     /// 모델이 여럿이면 칸 순서 = 모델을 돌아가며 하나씩.
+    /// 화면에는 제자리 칸 수(선반 1개 12 · 보라 8)까지만 상자를 둔다 — 넘는 상자는 풀로 돌려보내고 색 · 검수만 기억했다가(`packed`)
+    /// 칸이 비거나 꺼낼 때 다시 만든다 (2026-12-10, 선반 상자가 배치를 늘림).
     /// </summary>
     public sealed class Shelf : MonoBehaviour, IOverflowStorage
     {
@@ -19,16 +21,28 @@ namespace APC.Logistics
         [SerializeField] TMP_Text countLabel;
         [SerializeField, Range(0.3f, 1f), Tooltip("선반에 올라간 상자 크기 배율 (선반 칸 밖으로 안 튀어나오게, 2026-12-02)")] float boxScale = 0.8f;
 
+        /// <summary>화면에서 뺀 상자 (넣은 순서).</summary>
+        struct Packed
+        {
+            public ItemDefinition item;
+            public ItemDefinition trueItem;
+            public bool inspected;
+        }
+
         readonly ReactiveProperty<int> count = new(0);
+        readonly System.Collections.Generic.List<Packed> packed = new();
         CargoPile pile;
         ShelfModel[] models;
         int capacity;
+        int savedCapacity; // 고장 난 동안 (용량 0) 원래 용량
+        bool broken;
+        int naturalSlots;
 
         public ItemDefinition Item { get; private set; }
         public int Capacity => capacity;
         public ReadOnlyReactiveProperty<int> Count => count;
-        public bool HasSpace => pile.Count < capacity;
-        public int FreeSpace => Mathf.Max(0, capacity - pile.Count);
+        public bool HasSpace => Stored < capacity;
+        public int FreeSpace => Mathf.Max(0, capacity - Stored);
 
         /// <summary>선반 모델 수 (A~C 4 · D 랙 4).</summary>
         public int ModelCount => models.Length;
@@ -40,29 +54,33 @@ namespace APC.Logistics
         {
             models = GetComponentsInChildren<ShelfModel>(true);
             if (models.Length == 0) Debug.LogWarning($"[Shelf] {name} 아래에 선반 모델이 없습니다.", this);
+            foreach (var model in models) naturalSlots += model.NaturalSlots;
             pile = new CargoPile(boxRoot, SlotPosition);
-            StorageOverflow.Attach(gameObject, this, boxRoot, isShelf: true); // 90% 떨림 · 가득 5초 뒤 연기 내며 터짐 (2026-12-09)
+            Repair = StorageOverflow.Attach(gameObject, this, boxRoot, isShelf: true).Repair; // 90% 떨림 · 가득 5초 뒤 연기 내며 터짐 → 고장 (2026-12-09 · 10)
         }
 
-        public int Stored => pile.Count;
-        public System.Collections.Generic.List<Cargo> Items => pile.Items; // 읽기만
+        /// <summary>넘쳐서 고장 났을 때 수리 (2026-12-10).</summary>
+        public StorageRepair Repair { get; private set; }
 
-        /// <summary>제자리 칸 수 합 — 넘으면 안에 우겨넣는다.</summary>
-        int NaturalSlots
-        {
-            get
-            {
-                var n = 0;
-                foreach (var model in models) n += model.NaturalSlots;
-                return n;
-            }
-        }
+        public int Stored => pile.Count + packed.Count;
+        public System.Collections.Generic.List<Cargo> Items => pile.Items; // 읽기만 (화면에 있는 상자)
 
-        /// <summary>넘침으로 올라간 상자를 모두 뺀다 (StorageOverflow가 흩뿌린 뒤 Release).</summary>
+        /// <summary>넘침으로 올라간 상자를 모두 뺀다 — 화면에 있는 것만 넘김(흩뿌린 뒤 Release), 기억만 하던 것은 지운다.</summary>
         public void DumpAll(System.Collections.Generic.List<Cargo> into)
         {
             for (var i = pile.Count - 1; i >= 0; i--) into.Add(pile.RemoveAt(i));
+            packed.Clear();
             count.Value = 0;
+        }
+
+        /// <summary>고장 (터진 뒤 수리 전, 2026-12-10): 용량 0 = 넣기 · 빈자리 계산이 모두 막힌다.</summary>
+        public void SetBroken(bool value)
+        {
+            if (broken == value) return;
+            broken = value;
+            if (value) savedCapacity = capacity;
+            capacity = value ? 0 : savedCapacity;
+            if (!value) countLabel.text = $"{count.Value}/{capacity}";
         }
 
         void OnDestroy()
@@ -83,6 +101,11 @@ namespace APC.Logistics
         /// <summary>선반 단계 (GDD 7.3): 용량만 바뀌고 모양 · 상자는 그대로.</summary>
         public void SetCapacity(int value)
         {
+            if (broken)
+            {
+                savedCapacity = value; // 고친 뒤 이 용량
+                return;
+            }
             capacity = value;
             countLabel.text = $"{count.Value}/{capacity}";
         }
@@ -109,65 +132,69 @@ namespace APC.Logistics
 
         public void Store(Cargo cargo)
         {
-            pile.Add(cargo);
-            cargo.transform.DOScale(boxScale, Core.GameManager.Instance.Database.Carry.FlyDuration);
-            // 제자리가 다 차면 비뚤게 우겨넣은 모양 (2026-12-09) — 꺼내면 CargoPile.RemoveAt이 되돌림
-            if (pile.Count > NaturalSlots) cargo.Visual.localRotation = Quaternion.Euler(Random.Range(-18f, 18f), Random.Range(-35f, 35f), Random.Range(-18f, 18f));
-            count.Value = pile.Count;
+            var fly = Core.GameManager.Instance.Database.Carry.FlyDuration;
+            if (pile.Count < naturalSlots)
+            {
+                pile.Add(cargo);
+                cargo.transform.DOScale(boxScale, fly);
+            }
+            else
+            {
+                // 칸이 다 참: 선반 안으로 날아 들어가 사라지고 숫자만 남는다
+                packed.Add(new Packed { item = cargo.Item, trueItem = cargo.TrueItem, inspected = cargo.Inspected });
+                var t = cargo.transform;
+                t.DOKill();
+                t.SetParent(null, true);
+                t.DOJump(boxRoot.TransformPoint(SlotPosition(naturalSlots - 1)), 1f, 1, fly);
+                t.DOScale(0f, fly).SetEase(Ease.InQuad).OnComplete(cargo.Release);
+            }
+            count.Value = Stored;
         }
 
-        // 꺼낸 상자는 원래 크기로, 남은 상자는 당겨지며 크기 트윈이 끊겼으니 선반 크기로 맞춘다
+        // 꺼낸 상자는 원래 크기로, 남은 상자는 당겨지며 크기 트윈이 끊겼으니 선반 크기로 맞춘다. 칸이 비면 기억만 하던 상자로 채운다
         Cargo Remove(int index)
         {
             var cargo = pile.RemoveAt(index);
             cargo.transform.localScale = Vector3.one;
             cargo.TakenFrom = this;
             foreach (var rest in pile.Items) rest.transform.localScale = Vector3.one * boxScale;
-            count.Value = pile.Count;
+            if (packed.Count > 0)
+            {
+                var refill = Unpack(0);
+                refill.transform.localScale = Vector3.one * boxScale;
+                pile.Add(refill);
+            }
+            count.Value = Stored;
+            return cargo;
+        }
+
+        /// <summary>기억만 하던 상자를 풀에서 다시 만든다 (맨 위 칸 자리, 선반 출처).</summary>
+        Cargo Unpack(int index)
+        {
+            var p = packed[index];
+            packed.RemoveAt(index);
+            var cargo = CargoPool.Instance.Spawn(p.item, CargoState.Normal, boxRoot, SlotPosition(naturalSlots - 1));
+            cargo.Restore(p.item, p.trueItem, p.inspected);
+            cargo.TakenFrom = this;
             return cargo;
         }
 
         /// <summary>올라간 상자를 모두 없앤다 (배치에서 빼고 [적용], M31-5 — 남은 상자는 삭제).</summary>
         public void ClearCargo()
         {
+            packed.Clear();
             Cargo cargo;
             while ((cargo = TakeOne()) != null) cargo.Release();
         }
 
         /// <summary>맨 마지막에 넣은 상자를 꺼낸다 (M4 수거 존).</summary>
-        public Cargo TakeOne()
-        {
-            if (pile.Count == 0) return null;
-            return Remove(pile.Count - 1);
-        }
+        public Cargo TakeOne() => TakeLast((_, _) => true);
 
         /// <summary>검수 안 된 상자 수 (M25-2).</summary>
-        public int CountUninspected
-        {
-            get
-            {
-                var n = 0;
-                foreach (var cargo in pile.Items)
-                {
-                    if (!cargo.Inspected) n++;
-                }
-                return n;
-            }
-        }
+        public int CountUninspected => CountWhere(Tally.Uninspected);
 
         /// <summary>검수가 끝난 이 색 상자 수 = 상차로 내보낼 수 있는 수 (M25-2).</summary>
-        public int CountReady
-        {
-            get
-            {
-                var n = 0;
-                foreach (var cargo in pile.Items)
-                {
-                    if (cargo.Inspected && cargo.Item == Item) n++;
-                }
-                return n;
-            }
-        }
+        public int CountReady => CountWhere(Tally.Ready);
 
         /// <summary>먼저 넣은 상자부터 하나 검수한다 (M25-2). 검수할 것이 없으면 false.</summary>
         public bool InspectNext()
@@ -178,11 +205,18 @@ namespace APC.Logistics
                 cargo.Inspect();
                 return true;
             }
+            for (var i = 0; i < packed.Count; i++)
+            {
+                var p = packed[i];
+                if (p.inspected) continue;
+                packed[i] = new Packed { item = p.trueItem ?? p.item, inspected = true }; // Cargo.Inspect와 같음: 진짜 색으로
+                return true;
+            }
             return false;
         }
 
         /// <summary>검수 끝난 이 색 상자를 뒤에서부터 꺼낸다 (상차용, M25-2).</summary>
-        public Cargo TakeReady() => TakeLast(c => c.Inspected && c.Item == Item);
+        public Cargo TakeReady() => TakeLast((item, inspected) => inspected && item == Item);
 
         /// <summary>검수에서 색이 틀렸다고 나온 상자 하나의 진짜 색 (M25-3). 없으면 null.</summary>
         public ItemDefinition MisplacedItem
@@ -193,32 +227,58 @@ namespace APC.Logistics
                 {
                     if (cargo.Inspected && cargo.Item != Item) return cargo.Item;
                 }
+                foreach (var p in packed)
+                {
+                    if (p.inspected && p.item != Item) return p.item;
+                }
                 return null;
             }
         }
 
         /// <summary>검수에서 색이 틀렸다고 나온 상자 수 (M25-3).</summary>
-        public int CountMisplaced
-        {
-            get
-            {
-                var n = 0;
-                foreach (var cargo in pile.Items)
-                {
-                    if (cargo.Inspected && cargo.Item != Item) n++;
-                }
-                return n;
-            }
-        }
+        public int CountMisplaced => CountWhere(Tally.Misplaced);
 
         /// <summary>색이 틀린 상자 중 그 색을 꺼낸다 (운반이 맞는 선반으로, M25-3).</summary>
-        public Cargo TakeMisplaced(ItemDefinition item) => TakeLast(c => c.Inspected && c.Item != Item && c.Item == item);
+        public Cargo TakeMisplaced(ItemDefinition item) => TakeLast((i, inspected) => inspected && i != Item && i == item);
 
-        Cargo TakeLast(System.Predicate<Cargo> match)
+        enum Tally { Uninspected, Ready, Misplaced }
+
+        // 알바 판단마다 불린다 — 대리자 없이 (클로저 할당 방지)
+        int CountWhere(Tally tally)
         {
+            var n = 0;
+            foreach (var cargo in pile.Items)
+            {
+                if (Matches(tally, cargo.Item, cargo.Inspected)) n++;
+            }
+            foreach (var p in packed)
+            {
+                if (Matches(tally, p.item, p.inspected)) n++;
+            }
+            return n;
+        }
+
+        bool Matches(Tally tally, ItemDefinition item, bool inspected) => tally switch
+        {
+            Tally.Uninspected => !inspected,
+            Tally.Ready => inspected && item == Item,
+            _ => inspected && item != Item,
+        };
+
+        // 최근에 넣은 것부터 = 기억만 하던 상자 뒤에서부터, 그다음 화면 상자 뒤에서부터
+        Cargo TakeLast(System.Func<ItemDefinition, bool, bool> match)
+        {
+            for (var i = packed.Count - 1; i >= 0; i--)
+            {
+                if (!match(packed[i].item, packed[i].inspected)) continue;
+                var cargo = Unpack(i);
+                cargo.transform.SetParent(null, true);
+                count.Value = Stored;
+                return cargo;
+            }
             for (var i = pile.Count - 1; i >= 0; i--)
             {
-                if (!match(pile.Items[i])) continue;
+                if (!match(pile.Items[i].Item, pile.Items[i].Inspected)) continue;
                 return Remove(i);
             }
             return null;

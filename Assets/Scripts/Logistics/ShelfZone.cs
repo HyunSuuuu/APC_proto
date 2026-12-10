@@ -21,6 +21,8 @@ namespace APC.Logistics
 
         public Shelf Shelf => shelf;
 
+        public override StorageRepair Repair => shelf.Repair;
+
         bool Large => Warehouse.IsLarge(shelf.Item);
 
         /// <summary>검수 알바가 와서 검수할 만한가 (IScanStation — 스캔 알바와 같은 흐름, M25-2).</summary>

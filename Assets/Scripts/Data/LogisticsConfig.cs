@@ -17,6 +17,10 @@ namespace APC.Data
         [SerializeField, Min(0.5f), Tooltip("가득 찬 채 이만큼(초) 지나면 파레트 상자는 넘어지고 선반은 터져 상자가 모두 사라짐")] float overflowBurstDelay = 5f;
         [SerializeField, Tooltip("선반이 터질 때 연기 (VFX_WorkDust × 3)")] GameObject overflowSmoke;
 
+        [Header("수리 (2026-12-10 임시)")]
+        [SerializeField, Min(0), Tooltip("터진 파레트 · 선반을 돈으로 바로 고치는 값")] int repairCost = 300;
+        [SerializeField, Min(0.5f), Tooltip("직접 고치는 시간 (초) — 그동안 고치는 사람은 못 움직임")] float repairSeconds = 5f;
+
         [Header("입고 트럭")]
         [SerializeField, Min(0.1f), Tooltip("나타난 자리에서 주차 칸까지 후진으로 들어오는 시간 (초)")] float truckReverseDuration = 2f;
         [SerializeField, Min(0.1f), Tooltip("주차 칸에서 앞으로 나가 사라지는 시간 (초)")] float truckLeaveDuration = 1.5f;
@@ -132,6 +136,8 @@ namespace APC.Data
         public float OverflowWarnRatio => overflowWarnRatio;
         public float OverflowBurstDelay => overflowBurstDelay;
         public GameObject OverflowSmoke => overflowSmoke;
+        public int RepairCost => repairCost;
+        public float RepairSeconds => repairSeconds;
         public float TruckReverseDuration => truckReverseDuration;
         public float TruckLeaveDuration => truckLeaveDuration;
         public float InboundArrivalInterval => inboundArrivalInterval;
