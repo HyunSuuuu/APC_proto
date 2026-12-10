@@ -6,36 +6,28 @@ using UnityEngine;
 namespace APC.Staff
 {
     /// <summary>
-    /// 휴게실 쓰레기통 (M27-3): 쉬고 나온 알바가 쓰레기 1개씩 넣는다. 가득(`capacity`) 차면 휴게실을 못 쓴다.
-    /// 플레이어가 둘레 존에 멈춰 서면 한 번에 비운다 (알바는 비우지 않음). 수량 `3/6`은 `countLabel`.
+    /// 휴게실 쓰레기통 (M27-3 → 2026-12-10 사용자 개편): 용량 무제한, 플레이어만 쓴다.
+    /// 휴게실 바닥에서 주운 쓰레기(`RestTrash.Carried`)를 든 채 둘레 존에 멈춰 서면 머리 위 게이지(HeadGaugeBar)가
+    /// 1개당 `secondsPerTrash`(0.3초 `임시`)씩 차고, 다 차면 든 쓰레기를 모두 버린다.
+    /// 수량 글자 = 같은 모듈 휴게실의 바닥 쓰레기 `12/30` (가득이면 빨강 = 휴게실 못 씀).
     /// </summary>
-    public sealed class TrashBinZone : InteractionZone
+    public sealed class TrashBinZone : GaugeZone
     {
-        [SerializeField, Min(1), Tooltip("쓰레기 최대 개수 `임시`")] int capacity = 6;
+        [SerializeField, Min(0.05f), Tooltip("쓰레기 1개 버리는 시간 (초) `임시`")] float secondsPerTrash = 0.3f;
         [SerializeField] TMP_Text countLabel;
-        [SerializeField, Tooltip("비울 때 튀는 모델")] Transform model;
+        [SerializeField, Tooltip("버릴 때 튀는 모델")] Transform model;
 
-        int count;
+        RestArea area;
+        int shownCount = -1;
 
-        public bool Full => count >= capacity;
-        public int Count => count;
+        protected override bool CanProgress(Interactor who) => !who.RestrictToTarget && RestTrash.Carried > 0; // 플레이어만
 
-        void Start() => Refresh();
+        protected override float Advance(Interactor who, float current, float deltaTime) => current + deltaTime / (secondsPerTrash * RestTrash.Carried);
 
-        /// <summary>쓰레기 1개를 넣는다 (쉬고 나온 알바). 가득이면 false.</summary>
-        public bool TryAdd()
+        protected override void OnCompleted(Interactor who)
         {
-            if (Full) return false;
-            count++;
-            Refresh();
-            return true;
-        }
-
-        public override void Tick(Interactor who, float deltaTime)
-        {
-            if (who.RestrictToTarget || count == 0) return; // 플레이어만
-            count = 0;
-            Refresh();
+            RestTrash.ClearCarried();
+            ResetGauge();
             if (model != null)
             {
                 model.DOKill(true);
@@ -43,11 +35,20 @@ namespace APC.Staff
             }
         }
 
-        void Refresh()
+        protected override void Update()
         {
+            base.Update();
             if (countLabel == null) return;
-            countLabel.text = $"{count}/{capacity}";
-            countLabel.color = Full ? new Color(0.9f, 0.15f, 0.15f) : Color.white;
+            if (area == null)
+            {
+                var module = GetComponentInParent<Site.SiteModule>();
+                area = module != null ? module.GetComponentInChildren<RestArea>() : null;
+                if (area == null) return;
+            }
+            if (area.TrashCount == shownCount) return;
+            shownCount = area.TrashCount;
+            countLabel.text = $"{shownCount}/{area.TrashCapacity}";
+            countLabel.color = area.Usable ? Color.white : new Color(0.9f, 0.15f, 0.15f);
         }
     }
 }

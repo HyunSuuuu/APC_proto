@@ -11,8 +11,8 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). 물류센터 전체에 `inboundArrivalInterval`마다 트럭 1대가 도착한다 (시작 때 1대 바로).
-    /// 대기 줄은 **하차 칸마다 그 칸 앞**(도로 너머)에 하나씩 (2026-11-25 — 멀리 있는 한 줄은 안 보였다). 도착 트럭은 가장 한가한 칸으로:
+    /// 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). **하차 칸마다 따로** 약 `inboundArrivalInterval`(× 0.7 ~ 1.3)마다 트럭 1대가 그 칸으로 온다 (2026-12-10, 첫 트럭은 바로).
+    /// 대기 줄은 **하차 칸마다 그 칸 앞**(도로 너머)에 하나씩 (2026-11-25 — 멀리 있는 한 줄은 안 보였다).
     /// 비어 기다리는 칸이면 바로 넘기고, 아니면 그 칸 줄 뒤에 선다. 줄 합계가 `inboundQueueSize`이거나 칸마다 몫(합계 ÷ 칸 수)이 차면 도착을 멈춘다.
     /// 하차장에 넘기는 것은 하차 파트(1)와 사무실 전에만 (PartService.InboundOpen, 2026-11-19). 상차 파트 동안 도착한 트럭은 줄에서 기다린다.
     /// 트럭 색은 도착할 때 정한다. SiteGrid 오브젝트에 붙는다 (줄 자리는 월드 좌표, InboundBay.LineSlot).
@@ -30,6 +30,7 @@ namespace APC.Logistics
         readonly Dictionary<InboundBay, List<InboundTruck>> lines = new(); // 하차 칸 → 그 칸 앞 대기 줄 (0 = 맨 앞)
         readonly Dictionary<InboundBay, int> markers = new(); // 하차 칸 → 만든 대기 자리 표시 수
         readonly List<InboundBay> waiting = new();
+        readonly Dictionary<InboundBay, float> nextArrival = new(); // 하차 칸 → 다음 트럭 도착 시각 (칸마다 따로)
         int arrived; // 만든 하차 트럭 수 (첫 대 = 튜토리얼 트럭)
         int docked;  // 하차장에 넘긴 트럭 수
 
@@ -72,26 +73,6 @@ namespace APC.Logistics
             line.Clear();
         }
 
-        /// <summary>도착 트럭을 받을 칸: 줄이 몫보다 짧은 칸 중 (줄 + 주차 중 1) 가장 적은 칸 — 비어 기다리는 칸이 먼저. 없으면 null.</summary>
-        InboundBay PickBay(int total)
-        {
-            var bays = InboundBay.All;
-            if (bays.Count == 0) return null;
-            var perBay = Mathf.Max(1, Mathf.CeilToInt(total / (float)bays.Count));
-            InboundBay best = null;
-            var bestLoad = int.MaxValue;
-            foreach (var bay in bays)
-            {
-                var count = LineOf(bay).Count;
-                if (count >= perBay) continue;
-                var load = count + (waiting.Contains(bay) ? 0 : 1);
-                if (load >= bestLoad) continue;
-                best = bay;
-                bestLoad = load;
-            }
-            return best;
-        }
-
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
@@ -105,23 +86,45 @@ namespace APC.Logistics
             // shortcut: 시작 때 있는 칸만 센다 — 확장으로 칸이 늘면 그만큼은 도중에 만든다
             if (truckPrefab != null) TruckPool.Prewarm(truckPrefab, config.InboundQueueSize + InboundBay.All.Count);
 
-            InboundBay target = null;
             while (true)
             {
+                yield return null;
                 // 트럭 = 일반(선반이 하나라도 있을 때) · 황금 (GDD 6.3, 2026-11-24 — 색 뽑기 · 3대 연속 삭제).
                 // D(가구)는 일반 트럭에 미분류로 섞여 오고 스캔에서 정해진다 (M31-8, Warehouse.LargeOpen) — 옛 D 전용 트럭(largeTruckChance) 삭제
-                yield return new WaitUntil(() =>
+                if (truckPrefab == null || !Site.StartSequence.TrucksOpen || !AnyShelf()) continue; // 상차 1을 지어야 시작 (GDD 9.6)
+                var bays = InboundBay.All;
+                var perBay = Mathf.Max(1, Mathf.CeilToInt(config.InboundQueueSize / (float)Mathf.Max(1, bays.Count)));
+                var interval = config.InboundArrivalInterval;
+                for (var i = 0; i < bays.Count && Waiting < config.InboundQueueSize; i++)
                 {
-                    if (truckPrefab == null || Waiting >= config.InboundQueueSize || !Site.StartSequence.TrucksOpen) return false; // 상차 1을 지어야 시작 (GDD 9.6)
-                    target = PickBay(config.InboundQueueSize);
-                    if (target == null) return false;
-                    foreach (var c in GameManager.Instance.Database.Companies)
+                    // 하차 칸마다 따로 (2026-12-10 사용자 — 한 시계로 가장 한가한 칸에 주면 늘 같은 칸으로 갔다): 처음은 무작위로 어긋나게(첫 트럭은 바로),
+                    // 도착할 때마다 다음은 간격 × 0.7 ~ 1.3 `임시`. 줄이 차 있으면 시계를 미뤄 자리가 나자마자 오지 않게
+                    var bay = bays[i];
+                    if (!nextArrival.TryGetValue(bay, out var at)) nextArrival[bay] = at = arrived == 0 ? 0f : Time.time + Random.value * interval;
+                    if (!FillAtOnce && Time.time < at) continue;
+                    if (LineOf(bay).Count >= perBay)
                     {
-                        if (!c.IsLarge && Warehouse.Instance.HasShelf(c.Items[0])) return true;
+                        nextArrival[bay] = Time.time + interval * Random.Range(0.7f, 1.3f);
+                        continue;
                     }
-                    return false;
-                });
+                    Arrive(bay, config);
+                    nextArrival[bay] = Time.time + interval * Random.Range(0.7f, 1.3f);
+                    if (FillAtOnce) break; // 한 프레임에 한 대 (풀에서 꺼내므로 끊김 없음)
+                }
+            }
+        }
 
+        static bool AnyShelf()
+        {
+            foreach (var c in GameManager.Instance.Database.Companies)
+            {
+                if (!c.IsLarge && Warehouse.Instance.HasShelf(c.Items[0])) return true;
+            }
+            return false;
+        }
+
+        void Arrive(InboundBay target, LogisticsConfig config)
+        {
                 var truck = TruckPool.Get(truckPrefab, transform);
                 var tutorialTruck = arrived++ == 0 && !Site.StartSequence.OfficeBuilt; // 튜토리얼 트럭: 상자 TutorialBoxes개, 황금 없음
                 var step = GameManager.Instance.Upgrades.TruckStep.CurrentValue;
@@ -145,9 +148,6 @@ namespace APC.Logistics
                     line.Add(truck);
                     EnsureMarkers(target, line.Count);
                 }
-                if (FillAtOnce) yield return null; // 한 프레임에 한 대 (풀에서 꺼내므로 끊김 없음)
-                else yield return new WaitForSeconds(config.InboundArrivalInterval);
-            }
         }
 
         /// <summary>빈 하차 칸이 트럭을 달라고 한다. 그 칸 줄에 있으면 맨 앞을 넘기고(줄은 한 칸씩 당김), 없으면 다음 도착 때 넘긴다.</summary>
@@ -194,6 +194,7 @@ namespace APC.Logistics
         public void Cancel(InboundBay bay)
         {
             waiting.Remove(bay);
+            nextArrival.Remove(bay);
             if (lines.Remove(bay, out var line)) SendAway(line);
         }
 

@@ -36,6 +36,9 @@ namespace APC.Characters
         /// <summary>뛰기 애니메이션 여부 (입력 크기 ≥ runThreshold).</summary>
         public bool IsRunning => config != null && MoveAmount >= config.RunThreshold;
 
+        /// <summary>못 움직임 (직접 수리 5초, StorageRepair 2026-12-10).</summary>
+        public bool Frozen { get; set; }
+
         void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -54,7 +57,7 @@ namespace APC.Characters
             var deltaTime = Time.deltaTime;
             if (config == null || deltaTime <= 0f) return;
 
-            var input = joystick != null ? joystick.Value : Vector2.zero;
+            var input = joystick != null && !Frozen ? joystick.Value : Vector2.zero;
             MoveAmount = input.magnitude;
 
             var yaw = cameraRig != null ? cameraRig.Yaw : 0f;
