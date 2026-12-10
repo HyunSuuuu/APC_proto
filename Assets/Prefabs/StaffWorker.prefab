@@ -676,6 +676,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: worker_macaron
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 71623141bb2d9314a90a6ac9ad531998, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2425725778176284691, guid: 71623141bb2d9314a90a6ac9ad531998, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 0
@@ -827,6 +831,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: worker_takoyaki
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 8807253128fb1ad4490b524c3f45ef16, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1790424977916772818, guid: 8807253128fb1ad4490b524c3f45ef16, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
@@ -951,6 +959,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: worker_minticecream
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5deb662a0fc274549a2f93f50a79b6e1, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 1265038751141355816, guid: 5deb662a0fc274549a2f93f50a79b6e1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -1033,6 +1045,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: ea30b53fe327763419670d60a5fb8514, type: 3}
       propertyPath: m_Name
       value: worker_uniformT2
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: ea30b53fe327763419670d60a5fb8514, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1790424977916772818, guid: ea30b53fe327763419670d60a5fb8514, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -1328,6 +1344,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: worker_mushroom
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5bb28e084c5c6044796b6114eb91ef7a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2456845025427972734, guid: 5bb28e084c5c6044796b6114eb91ef7a, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -1422,6 +1442,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 8af40fc3492405946b28227bb75731c9, type: 3}
       propertyPath: m_Name
       value: worker_oceansunfish
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 8af40fc3492405946b28227bb75731c9, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1790424977916772818, guid: 8af40fc3492405946b28227bb75731c9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
@@ -1579,6 +1603,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: worker_rabbit
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: e0f33a6057dd9e3458d47720f3d1b506, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2236237030686087061, guid: e0f33a6057dd9e3458d47720f3d1b506, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 0
@@ -1697,6 +1725,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: cbc5530b34df900478b69384a6f3ab7a, type: 3}
       propertyPath: m_Name
       value: worker_macaron2
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: cbc5530b34df900478b69384a6f3ab7a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2456845025427972734, guid: cbc5530b34df900478b69384a6f3ab7a, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
