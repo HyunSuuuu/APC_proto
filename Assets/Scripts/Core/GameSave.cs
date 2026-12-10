@@ -350,19 +350,26 @@ namespace APC.Core
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)
-                    list.Add(new Staff.StaffCandidate((APC.Data.StaffRole)c.role, c.stats, c.costume, c.free) { Hired = c.hired });
+                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats, c.costume, c.free) { Hired = c.hired });
                 service.RestoreCandidates(list);
             }
             if (data.staff == null) return;
             var part = PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
             foreach (var s in data.staff)
             {
-                var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
+                if (s.partRoles != null)
+                {
+                    for (var i = 0; i < s.partRoles.Length; i++) s.partRoles[i] = s.partRoles[i] == 6 ? (int)APC.Data.StaffRole.Sort : s.partRoles[i];
+                }
+                var worker = service.Spawn(RoleOf(s.role), s.stats, s.costume);
                 if (worker == null) continue;
                 worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }
         }
+
+        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제).</summary>
+        static APC.Data.StaffRole RoleOf(int role) => role == 6 ? APC.Data.StaffRole.Sort : (APC.Data.StaffRole)role;
 
         /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
         static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)

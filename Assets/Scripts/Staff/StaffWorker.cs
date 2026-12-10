@@ -766,7 +766,7 @@ namespace APC.Staff
             }
 
             if (TryRepair()) return; // 고장 난 보관함은 아무 직무나 한 명이 고친다 (2026-12-10)
-            if ((Role == StaffRole.Scan || Role == StaffRole.Inspect) && TryScan()) return; // 스캔은 스캔 알바 (M24-4, 엑셀 — 옛: 하차 알바), 선반 검수는 검수 알바 (M25-2)
+            if (Role == StaffRole.Scan && TryScan()) return; // 분류는 분류 알바 (M24-4, 엑셀 — 옛: 하차 알바)
 
             if (Find(drop: false, out var pickZone))
             {
@@ -894,7 +894,7 @@ namespace APC.Staff
             // 하차 알바 = 트럭 → 하차 칸 공간 + 공간의 미분류 → 스캔 팔레트 (+ 스캔), 보관 알바 = 스캔 팔레트 → 선반 (2026-11-24)
             StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
             StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
-                              || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && (SharedStorage.LoadingRoom() > 0 || shelf.Shelf.CountMisplaced > 0)), // 선반 → 중간 공간 (M24-3) · 틀린 색 → 맞는 선반 (M25-3)
+                              || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && SharedStorage.LoadingRoom() > 0), // 선반 → 중간 공간 (M24-3)
             StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
             StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반, 모든 색 (2026-12-09, 옛 보라만)
                                   || candidate is ShelfZone, // 선반 → 상차 트럭 바로 (모든 색)
@@ -967,10 +967,8 @@ namespace APC.Staff
             foreach (var candidate in InteractionZone.Active)
             {
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
-                var inspect = candidate is ShelfZone; // 선반 = 검수 알바만, 여럿이 같이 (M25-2)
-                if (inspect != (Role == StaffRole.Inspect)) continue;
-                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || (!inspect && ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners)) continue;
-                var distance = NearestSlotDistance(candidate, from) + (inspect ? CountSameRoleAt(candidate) * rules.CrowdPenalty : 0f);
+                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners) continue;
+                var distance = NearestSlotDistance(candidate, from);
                 if (distance >= bestDistance) continue;
                 best = candidate;
                 bestDistance = distance;
@@ -1001,7 +999,7 @@ namespace APC.Staff
             if (!drop && Role == StaffRole.Sort && target is StorageZone sortZone && sortZone.Storage.Kind == StorageKind.Sorted)
                 pickBudget = PickBudget(sortZone.Storage); // 출발할 때 스캔된 상자만 (GDD 7.2a)
             else if (!drop && Role == StaffRole.Sort && target is ShelfZone shelfTarget)
-                pickBudget = stack.Count.CurrentValue + Mathf.Min(stack.Capacity.CurrentValue - stack.Count.CurrentValue, SharedStorage.LoadingRoom() + shelfTarget.Shelf.CountMisplaced); // 중간 공간 빈자리 + 틀린 색 상자까지만 (M24-3, M25-3)
+                pickBudget = stack.Count.CurrentValue + Mathf.Min(stack.Capacity.CurrentValue - stack.Count.CurrentValue, SharedStorage.LoadingRoom()); // 중간 공간 빈자리까지만 (M24-3)
             if (!drop) Reserve();
 
             SetPath(OccupiedPosition);

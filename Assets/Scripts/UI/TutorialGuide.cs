@@ -280,13 +280,6 @@ namespace APC.UI
                 },
                 new()
                 {
-                    // 검수된 상자만 상차로 나간다 (M25-2)
-                    Message = "선반 앞에 서서 상자를 검수하세요",
-                    Target = () => Find<Shelf>(s => s.CountUninspected > 0) ?? Find<Shelf>(s => s.Item != null),
-                    Done = () => InspectedCount() > 0,
-                },
-                new()
-                {
                     Message = "상차 트럭에 주문한 상자를 실으세요",
                     Target = () => Find<TruckLoadZone>(_ => true),
                     Done = () => Find<CashZone>(c => c.StoredCash > 0) != null,
@@ -366,12 +359,6 @@ namespace APC.UI
 
         static bool Owns(string id) => Built(id) || (SiteExpansion.Instance != null && SiteExpansion.Instance.Owns(id));
 
-        static int InspectedCount()
-        {
-            var n = 0;
-            foreach (var shelf in FindObjectsByType<Shelf>(FindObjectsSortMode.None)) n += shelf.Count.CurrentValue - shelf.CountUninspected;
-            return n;
-        }
 
         static int ShelvedCount()
         {

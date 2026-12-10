@@ -333,8 +333,40 @@ namespace APC.Logistics
             }
         }
 
-        /// <summary>스캔해서 색을 정할 수 있는가: 미분류가 있고, 남은 빈자리가 있는 보관 색이 하나라도 있다.</summary>
-        public bool CanScan => UnsortedCount > 0 && AnyScanRoom(this);
+        /// <summary>분류할 수 있는가: 제 색에 남은 빈자리가 있는 분류 전 상자가 하나라도 있다 (M45-2).</summary>
+        public bool CanScan => NextSortable() >= 0;
+
+        static readonly Dictionary<ItemDefinition, int> SortRoom = new();
+
+        /// <summary>다음에 분류할 상자 = 먼저 온 것부터, 제 색 `ScanRoom` ≥ 1인 분류 전 상자 (M45-2). 없으면 −1.</summary>
+        int NextSortable()
+        {
+            SortRoom.Clear();
+            for (var i = 0; i < pile.Count; i++)
+            {
+                var cargo = pile.Items[i];
+                if (!cargo.Unsorted || cargo.Item == null) continue;
+                if (!SortRoom.TryGetValue(cargo.Item, out var room)) SortRoom[cargo.Item] = room = ScanRoom(cargo.Item, this);
+                if (room > 0) return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// 하차 때 상자 색 (M45-2 — 옛: 스캔할 때). 선반이 놓인 색 중 색 가중치(6.2)로 무작위. 선반이 하나도 없으면 D 말고 모든 색.
+        /// </summary>
+        public static ItemDefinition PickInboundItem()
+        {
+            CollectScanColors(ScanColors);
+            if (ScanColors.Count == 0)
+            {
+                foreach (var company in GameManager.Instance.Database.Companies)
+                {
+                    if (company != null && !company.IsLarge && company.Items.Count > 0) ScanColors.Add(company);
+                }
+            }
+            return ScanColors.Count == 0 ? null : PickColor(ScanColors, null).Items[0];
+        }
 
         /// <summary>스캔 결과로 나올 수 있는 색 = 선반이 놓인 색. D 가구는 `Warehouse.LargeOpen`일 때만 (M31-8 — 옛: D 제외, D 전용 트럭).</summary>
         static void CollectScanColors(List<CompanyDefinition> into)
@@ -351,17 +383,6 @@ namespace APC.Logistics
         }
 
         static readonly List<CompanyDefinition> ScanColors = new();
-
-        /// <summary>남은 빈자리가 있는 보관 색이 하나라도 있나 (스캔 게이지가 찰 수 있나). station = 그 작업대 (분류대는 같은 모듈 것만 셈).</summary>
-        public static bool AnyScanRoom(SharedStorage station = null)
-        {
-            CollectScanColors(ScanColors);
-            foreach (var company in ScanColors)
-            {
-                if (ScanRoom(company.Items[0], station) > 0) return true;
-            }
-            return false;
-        }
 
         /// <summary>
         /// 그 색으로 더 스캔해 줄 수 있는 수 = 선반 빈자리 − 하차 칸 공간에 그 색으로 스캔돼 있는 상자 − 들고 가는 상자 (선반행 · 회차 되돌릴 상차용).
@@ -384,82 +405,18 @@ namespace APC.Logistics
         }
 
         /// <summary>
-        /// 벨트 스캔 구역 (GDD 7.2a M20-5): 상자 1개의 색을 정한다 — `RevealUnsorted`와 같은 규칙(남은 빈자리 ≥ 1인 색 가중치).
-        /// 정할 색이 없으면 false (상자는 미분류로 남아 기다린다).
+        /// 분류 1회 (GDD 7.2a, M45-2): 분류 전 상자 1개를 (색은 하차 때 정해짐) 그 색 칸으로 옮긴다. 옮긴 수(0 · 1)를 돌려준다.
+        /// 옛: 10개까지 한 번에 · 색은 이때 무작위 · 정확도로 오분류 (M25-1) — 없앴다.
         /// </summary>
-        public static bool RevealOne(Cargo cargo, int accuracy = 100)
+        public int SortOne()
         {
-            if (!cargo.Unsorted) return false;
-            CollectScanColors(ScanColors);
-            var room = new Dictionary<CompanyDefinition, int>();
-            var total = 0f;
-            foreach (var company in ScanColors)
-            {
-                room[company] = ScanRoom(company.Items[0]);
-                if (room[company] > 0) total += company.Weight;
-            }
-            if (total <= 0f) return false;
-            var truth = PickColor(ScanColors, room);
-            RevealAs(cargo, truth, MisscanColor(truth, accuracy, room), 0f);
-            return true;
-        }
-
-        /// <summary>
-        /// 스캔 완료 (GDD 7.2a): 지금 공간에 있는 미분류 상자 전부의 색을 정한다.
-        /// 남은 빈자리 ≥ 1인 지어진 보관 색 중에서 색 가중치(6.2)로. 남은 빈자리가 모두 0이면 나머지는 미분류로 남는다.
-        /// 겉모습은 상자마다 `scanRevealInterval` 간격으로 바뀐다. 정한 수를 돌려준다.
-        /// </summary>
-        /// <param name="accuracy">스캔한 사람 정확도 % (M25-1). 100 − 정확도 확률로 다른 색으로 잘못 정한다.</param>
-        /// <param name="max">이번에 정할 최대 수 (한 번 스캔 상한 `ScanMaxBoxes`, 2026-12-09).</param>
-        public int RevealUnsorted(int accuracy = 100, int max = int.MaxValue)
-        {
-            var config = GameManager.Instance.Database.Logistics;
-            CollectScanColors(ScanColors);
-            var room = new Dictionary<CompanyDefinition, int>();
-            foreach (var company in ScanColors) room[company] = ScanRoom(company.Items[0], this);
-            var revealed = 0;
-            foreach (var cargo in pile.Items)
-            {
-                if (revealed >= max) break;
-                if (!cargo.Unsorted) continue;
-                var total = 0f;
-                foreach (var company in ScanColors)
-                {
-                    if (room[company] > 0) total += company.Weight;
-                }
-                if (total <= 0f) break; // 넣을 선반이 없음 → 남은 상자는 미분류
-                var delay = revealed * config.ScanRevealInterval;
-                var picked = PickColor(ScanColors, room);
-                var shown = MisscanColor(picked, accuracy, room);
-                room[shown]--;
-                RevealAs(cargo, picked, shown, delay);
-                revealed++;
-            }
+            var i = NextSortable();
+            if (i < 0) return 0;
+            var cargo = pile.Items[i];
+            cargo.Reveal(cargo.Item, CargoState.Normal, 0f);
             MoveRevealedToSorted();
-            return revealed;
+            return 1;
         }
-
-        /// <summary>
-        /// 오분류 (M25-1): (100 − 정확도)% 확률로 진짜 색 대신 보여 줄 다른 색 (남은 빈자리 ≥ 1인 다른 보관 색 중 가중치). 맞으면 진짜 색 그대로.
-        /// 다른 색이 없으면 틀릴 수 없다.
-        /// </summary>
-        static CompanyDefinition MisscanColor(CompanyDefinition truth, int accuracy, Dictionary<CompanyDefinition, int> room)
-        {
-            if (accuracy >= 100 || truth.IsLarge || Random.Range(0, 100) < accuracy) return truth; // D는 크기가 달라 틀리지 않음 (M31-8)
-            var others = new Dictionary<CompanyDefinition, int>(room) { [truth] = 0 };
-            foreach (var company in ScanColors)
-            {
-                if (company.IsLarge) others[company] = 0; // 일반 상자를 D로 잘못 보지도 않음
-            }
-            foreach (var company in ScanColors)
-            {
-                if (others[company] > 0) return PickColor(ScanColors, others);
-            }
-            return truth;
-        }
-
-        static void RevealAs(Cargo cargo, CompanyDefinition truth, CompanyDefinition shown, float delay)
-            => cargo.Reveal(shown.Items[0], CargoState.Normal, delay, shown == truth ? null : truth.Items[0]);
 
         /// <summary>작업대에서 색이 정해진 상자를 그 색 분류대로 옮긴다 (M24-2). 분류대가 없는 색은 남긴다.</summary>
         void MoveRevealedToSorted()
@@ -563,7 +520,10 @@ namespace APC.Logistics
         bool CanGive(Cargo candidate, APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => kind switch
         {
             // 플레이어가 이미 든 수는 한도에서 뺀다 — 놓을 곳 없는 상자를 들지 않게 (CarriedIndex.HeldByPlayer, 2026-12-02)
-            StorageKind.Pallet => candidate.Unsorted && ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0,
+            // 플레이어는 분류를 건너뛰고 선반으로 가져갈 수도 있다 — 그 색 선반에 자리가 있으면 (M45-2)
+            StorageKind.Pallet => candidate.Unsorted
+                                  && (ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0
+                                      || (who != null && !who.RestrictToTarget && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
             StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Loading) > 0, // 정차 트럭이 남은 만큼 (M24-3)
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
                  && (who != null ? Warehouse.CanHandle(who, candidate.Item) : !Warehouse.IsLarge(candidate.Item)) // 스캔된 D는 지게차만(벨트도 안 됨), 지게차는 모든 색 (2026-12-09)

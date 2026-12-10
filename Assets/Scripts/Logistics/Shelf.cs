@@ -25,8 +25,6 @@ namespace APC.Logistics
         struct Packed
         {
             public ItemDefinition item;
-            public ItemDefinition trueItem;
-            public bool inspected;
         }
 
         readonly ReactiveProperty<int> count = new(0);
@@ -141,7 +139,7 @@ namespace APC.Logistics
             else
             {
                 // 칸이 다 참: 선반 안으로 날아 들어가 사라지고 숫자만 남는다
-                packed.Add(new Packed { item = cargo.Item, trueItem = cargo.TrueItem, inspected = cargo.Inspected });
+                packed.Add(new Packed { item = cargo.Item });
                 var t = cargo.transform;
                 t.DOKill();
                 t.SetParent(null, true);
@@ -174,7 +172,7 @@ namespace APC.Logistics
             var p = packed[index];
             packed.RemoveAt(index);
             var cargo = CargoPool.Instance.Spawn(p.item, CargoState.Normal, boxRoot, SlotPosition(naturalSlots - 1));
-            cargo.Restore(p.item, p.trueItem, p.inspected);
+            cargo.Restore(p.item);
             cargo.TakenFrom = this;
             return cargo;
         }
@@ -188,89 +186,36 @@ namespace APC.Logistics
         }
 
         /// <summary>맨 마지막에 넣은 상자를 꺼낸다 (M4 수거 존).</summary>
-        public Cargo TakeOne() => TakeLast((_, _) => true);
+        public Cargo TakeOne() => TakeLast(null);
 
-        /// <summary>검수 안 된 상자 수 (M25-2).</summary>
-        public int CountUninspected => CountWhere(Tally.Uninspected);
-
-        /// <summary>검수가 끝난 이 색 상자 수 = 상차로 내보낼 수 있는 수 (M25-2).</summary>
-        public int CountReady => CountWhere(Tally.Ready);
-
-        /// <summary>먼저 넣은 상자부터 하나 검수한다 (M25-2). 검수할 것이 없으면 false.</summary>
-        public bool InspectNext()
-        {
-            foreach (var cargo in pile.Items)
-            {
-                if (cargo.Inspected) continue;
-                cargo.Inspect();
-                return true;
-            }
-            for (var i = 0; i < packed.Count; i++)
-            {
-                var p = packed[i];
-                if (p.inspected) continue;
-                packed[i] = new Packed { item = p.trueItem ?? p.item, inspected = true }; // Cargo.Inspect와 같음: 진짜 색으로
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>검수 끝난 이 색 상자를 뒤에서부터 꺼낸다 (상차용, M25-2).</summary>
-        public Cargo TakeReady() => TakeLast((item, inspected) => inspected && item == Item);
-
-        /// <summary>검수에서 색이 틀렸다고 나온 상자 하나의 진짜 색 (M25-3). 없으면 null.</summary>
-        public ItemDefinition MisplacedItem
+        /// <summary>이 색 상자 수 = 상차로 내보낼 수 있는 수 (검수 없앰, M45-2 — 옛 M25-2). 알바 판단마다 불린다.</summary>
+        public int CountReady
         {
             get
             {
+                var n = 0;
                 foreach (var cargo in pile.Items)
                 {
-                    if (cargo.Inspected && cargo.Item != Item) return cargo.Item;
+                    if (cargo.Item == Item) n++;
                 }
                 foreach (var p in packed)
                 {
-                    if (p.inspected && p.item != Item) return p.item;
+                    if (p.item == Item) n++;
                 }
-                return null;
+                return n;
             }
         }
 
-        /// <summary>검수에서 색이 틀렸다고 나온 상자 수 (M25-3).</summary>
-        public int CountMisplaced => CountWhere(Tally.Misplaced);
-
-        /// <summary>색이 틀린 상자 중 그 색을 꺼낸다 (운반이 맞는 선반으로, M25-3).</summary>
-        public Cargo TakeMisplaced(ItemDefinition item) => TakeLast((i, inspected) => inspected && i != Item && i == item);
-
-        enum Tally { Uninspected, Ready, Misplaced }
-
-        // 알바 판단마다 불린다 — 대리자 없이 (클로저 할당 방지)
-        int CountWhere(Tally tally)
-        {
-            var n = 0;
-            foreach (var cargo in pile.Items)
-            {
-                if (Matches(tally, cargo.Item, cargo.Inspected)) n++;
-            }
-            foreach (var p in packed)
-            {
-                if (Matches(tally, p.item, p.inspected)) n++;
-            }
-            return n;
-        }
-
-        bool Matches(Tally tally, ItemDefinition item, bool inspected) => tally switch
-        {
-            Tally.Uninspected => !inspected,
-            Tally.Ready => inspected && item == Item,
-            _ => inspected && item != Item,
-        };
+        /// <summary>이 색 상자를 뒤에서부터 꺼낸다 (상차용).</summary>
+        public Cargo TakeReady() => TakeLast(Item);
 
         // 최근에 넣은 것부터 = 기억만 하던 상자 뒤에서부터, 그다음 화면 상자 뒤에서부터
-        Cargo TakeLast(System.Func<ItemDefinition, bool, bool> match)
+        /// <param name="only">그 색만 (null = 아무거나).</param>
+        Cargo TakeLast(ItemDefinition only)
         {
             for (var i = packed.Count - 1; i >= 0; i--)
             {
-                if (!match(packed[i].item, packed[i].inspected)) continue;
+                if (only != null && packed[i].item != only) continue;
                 var cargo = Unpack(i);
                 cargo.transform.SetParent(null, true);
                 count.Value = Stored;
@@ -278,7 +223,7 @@ namespace APC.Logistics
             }
             for (var i = pile.Count - 1; i >= 0; i--)
             {
-                if (!match(pile.Items[i].Item, pile.Items[i].Inspected)) continue;
+                if (only != null && pile.Items[i].Item != only) continue;
                 return Remove(i);
             }
             return null;

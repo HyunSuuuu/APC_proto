@@ -69,11 +69,8 @@ namespace APC.Data
         [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
-        [SerializeField, Min(0.05f), Tooltip("미분류 상자 1개당 스캔 시간 (초). 게이지 = 미분류 수 × 이 값, 스캔 중 들어오면 1개당 더함. 플레이어 · 알바 같음 (GDD 7.2a, M20-1 임시)")] float scanSecondsPerBox = 1f;
-        [SerializeField, Min(1), Tooltip("한 번 스캔에 색을 정하는 최대 상자 수. 남은 상자는 다음 스캔 (2026-12-09 임시)")] int scanMaxBoxes = 10;
-        [SerializeField, Min(0.05f), Tooltip("한 번 스캔 시간 상한 (초, 1명 기준 — 2026-12-09 임시)")] float scanMaxSeconds = 10f;
+        [SerializeField, Min(0.05f), Tooltip("분류 1개 시간 (초). 1개씩 분류 (M45-2). 플레이어 · 알바 같음, 같이 하면 사람 수만큼 빨라짐 (GDD 7.2a 임시)")] float scanSecondsPerBox = 1f;
         [SerializeField, Min(1), Tooltip("스캔 작업대 한 칸에 같이 스캔하는 최대 인원. 사람 수만큼 빨라짐 (2명 = 2배, 2026-12-02 임시)")] int maxScanners = 3;
-        [SerializeField, Min(0.05f), Tooltip("선반 상자 1개 검수 시간 (초). 검수하는 사람마다 따로 (M25-2 임시)")] float inspectSecondsPerBox = 1f;
         [SerializeField, Min(0f), Tooltip("스캔 완료 때 상자마다 색 테이프가 붙는 연출 간격 (초, GDD 7.2a 임시)")] float scanRevealInterval = 0.05f;
         [SerializeField, Tooltip("미분류 상자 모델 (무지 골판지, Prop/Box 임시)")] GameObject unsortedBoxModel;
         [SerializeField, Min(0.1f), Tooltip("미분류 상자 모델 크기 배율")] float unsortedBoxScale = 1.667f;
@@ -88,10 +85,7 @@ namespace APC.Data
         public float LargeTruckChance => largeTruckChance;
         public float ScanStartDelay => scanStartDelay;
         public float ScanSecondsPerBox => scanSecondsPerBox;
-        public int ScanMaxBoxes => scanMaxBoxes;
-        public float ScanMaxSeconds => scanMaxSeconds;
         public int MaxScanners => maxScanners;
-        public float InspectSecondsPerBox => inspectSecondsPerBox;
         public float ScanRevealInterval => scanRevealInterval;
         public GameObject UnsortedBoxModel => unsortedBoxModel;
 

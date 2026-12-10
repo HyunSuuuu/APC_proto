@@ -99,7 +99,6 @@ namespace APC.UI
             StaffRole.Sort => "운반",
             StaffRole.Pick => "상차",
             StaffRole.Scan => "분류", // M45-1 (옛 스캔)
-            StaffRole.Inspect => "검수",
             StaffRole.Idle => "대기",
             _ => "지게차",
         };
