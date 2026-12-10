@@ -351,18 +351,21 @@ namespace APC.Logistics
 
         static readonly Dictionary<ItemDefinition, int> SortRoom = new();
 
-        /// <summary>다음에 분류할 상자 = 먼저 온 것부터, 제 색 `ScanRoom` ≥ 1인 분류 전 상자 (M45-2). 없으면 −1.</summary>
+        /// <summary>다음에 분류할 상자 = 나중에 온 것부터(후입선출 — 하차 칸과 같음, 2026-12-10 사용자), 제 색 `ScanRoom` ≥ 1인 분류 전 상자 (M45-2). 없으면 −1.</summary>
         int NextSortable()
         {
             SortRoom.Clear();
-            for (var i = 0; i < pile.Count; i++)
+            var flying = -1; // 날아오는 중인 상자는 쌓인 상자가 없을 때만 (FindForShelves와 같음)
+            for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var cargo = pile.Items[i];
                 if (!cargo.Unsorted || cargo.Item == null) continue;
                 if (!SortRoom.TryGetValue(cargo.Item, out var room)) SortRoom[cargo.Item] = room = ScanRoom(cargo.Item, this);
-                if (room > 0) return i;
+                if (room <= 0) continue;
+                if (Time.time >= cargo.LandedAt) return i;
+                if (flying < 0) flying = i;
             }
-            return -1;
+            return flying;
         }
 
         /// <summary>
