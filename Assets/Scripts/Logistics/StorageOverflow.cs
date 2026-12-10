@@ -193,16 +193,20 @@ namespace APC.Logistics
             else Sway(strength);
         }
 
-        // 선반: 부드러운 흔들림 + 부풀었다 줄었다 (꽉 차서 터지려는 모양). 초당 약 1번 · 곧 터질 땐 약 2번
+        // 경고 세기 0 ~ 2 → 흔들림 크기 배율: 처음엔 아주 작게, 곧 터질 때 크게 (제곱으로 커짐, 2026-12-10 사용자). 속도는 늘 같음
+        static float Ramp(float strength) => Mathf.Clamp01(strength * 0.5f) * Mathf.Clamp01(strength * 0.5f);
+
+        // 선반: 부드러운 흔들림 + 부풀었다 줄었다 (꽉 차서 터지려는 모양). 속도 일정, 크기만 점점
         void Bulge(float strength)
         {
             if (Time.timeScale <= 0f) return; // 멈춘 동안(배치 화면)은 그대로
             var t = Time.time + phase;
-            var amp = 0.01f + 0.012f * strength;
-            var wobble = 5f + 3f * strength;
+            var ramp = Ramp(strength);
+            var amp = 0.003f + 0.045f * ramp; // `임시`
+            const float wobble = 6f;
             var offset = new Vector3(Mathf.Sin(t * wobble) * amp, 0f, Mathf.Sin(t * wobble * 1.3f + 1f) * amp);
-            var pulse = 0.5f + 0.5f * Mathf.Sin(t * (3f + 3f * strength));
-            var swell = (0.015f + 0.03f * strength) * pulse;
+            var pulse = 0.5f + 0.5f * Mathf.Sin(t * 4f);
+            var swell = (0.004f + 0.06f * ramp) * pulse; // `임시`
             var scale = new Vector3(1f + swell, 1f + swell * 0.5f, 1f + swell);
             for (var i = 0; i < shakers.Length; i++)
             {
@@ -217,8 +221,8 @@ namespace APC.Logistics
             var items = storage.Items;
             if (swayCount != items.Count) MeasureSway(items);
             if (swayTop < 0.01f) return;
-            var reach = 0.15f + 0.3f * strength; // 맨 위 상자가 움직이는 폭 (m)
-            var t = (Time.time + phase) * (1.5f + 0.5f * strength);
+            var reach = 0.04f + 0.9f * Ramp(strength); // 맨 위 상자가 움직이는 폭 (m) — 속도 일정, 폭만 점점 `임시`
+            var t = (Time.time + phase) * 1.8f;
             for (var i = swayFirst; i < items.Count; i++)
             {
                 var cargo = items[i];
