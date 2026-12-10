@@ -228,6 +228,17 @@ namespace APC.UI
             foreach (var placed in PlacedObject.All)
             {
                 var body = BodyOf(placed);
+                // ㄷ자 선반 (M45-6): 몸체 8 × 8 안쪽(작업 자리)은 걸을 수 있다 — 모델 조각 충돌체만 막음
+                if (placed.TryGetComponent<Shelf>(out _))
+                {
+                    foreach (var col in placed.GetComponentsInChildren<BoxCollider>())
+                    {
+                        if (col.isTrigger) continue;
+                        var b = col.bounds;
+                        blockers.Add(Rect.MinMaxRect(b.min.x - radius, b.min.z - radius, b.max.x + radius, b.max.z + radius));
+                    }
+                    continue;
+                }
                 if (body.width > 0f && body.height > 0f) blockers.Add(Rect.MinMaxRect(body.xMin - radius, body.yMin - radius, body.xMax + radius, body.yMax + radius));
             }
             foreach (var belt in ConveyorBelt.All) ConveyorBelt.BlockRects(belt.Points, radius, blockers);

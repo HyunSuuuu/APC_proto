@@ -132,6 +132,7 @@ namespace APC.Interaction
         /// <summary>작업 고정: 이 출처의 화물을 더 집어도 되는가.</summary>
         internal bool CanPickOrigin(CargoOrigin origin)
         {
+            if (!RestrictToTarget && Staff.RestTrash.Carried > 0) return false; // 플레이어가 휴게실 쓰레기를 들고 있으면 상자 못 듦 (M44-5)
             if (!TaskLock || stack == null) return true;
             foreach (var cargo in stack.Items)
             {

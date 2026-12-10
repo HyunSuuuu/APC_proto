@@ -144,7 +144,7 @@ namespace APC.Logistics
             {
                 var before = storage.Stored;
                 var cargo = CargoPool.Instance.Spawn(item, CargoState.Normal, null, transform.position + Vector3.up * 2f);
-                if (unsorted) cargo.MarkUnsorted();
+                if (unsorted) cargo.MarkUnsorted(SharedStorage.PickInboundItem());
                 if (storage is Shelf s)
                 {
                     cargo.Origin = CargoOrigin.Storage;

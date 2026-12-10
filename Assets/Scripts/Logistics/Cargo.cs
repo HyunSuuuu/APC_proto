@@ -56,7 +56,6 @@ namespace APC.Logistics
         readonly Dictionary<GameObject, (GameObject instance, float height)> models = new(); // 모델 프리팹 → 이 화물에 만든 것 (풀에서 다시 씀)
         GameObject activeModel;
         Tween revealTween;
-        TMPro.TextMeshPro unsortedMark; // 미분류 상자 윗면 '?' (GDD 7.2a 임시)
         float activeHeight;
 
         public ItemDefinition Item { get; private set; }
@@ -64,24 +63,8 @@ namespace APC.Logistics
 
         public CargoOrigin Origin { get; set; }
 
-        /// <summary>미분류 상자 (일반 트럭, GDD 7.2a). 색(Item) 없음 — 하차 칸 공간에서 스캔하면 Reveal로 색이 정해진다.</summary>
+        /// <summary>분류 전 상자 (일반 트럭, GDD 7.2a). 색(Item)은 하차 때 이미 정해져 있다 (M45-2) — 분류 테이블에서 분류하면 Reveal로 풀린다.</summary>
         public bool Unsorted { get; private set; }
-
-        /// <summary>선반에서 검수를 마쳤다 (M25-2). 검수 안 된 상자는 상차로 못 나간다. 윗면에 체크.</summary>
-        public bool Inspected { get; private set; }
-
-        /// <summary>오분류 상자의 진짜 색 (M25-1). 맞게 분류됐으면 null. 검수하면 이 색으로 돌아간다.</summary>
-        public ItemDefinition TrueItem { get; private set; }
-
-        /// <summary>검수 (M25-2): 오분류였으면 진짜 색으로 돌리고, 체크를 띄운다.</summary>
-        public void Inspect()
-        {
-            Inspected = true;
-            if (TrueItem != null) Item = TrueItem;
-            TrueItem = null;
-            ApplyLook();
-            Punch(0.25f, 0.2f);
-        }
 
         /// <summary>트럭에서 꺼낸 화물이 가야 할 하차 칸 공간 (하차 칸마다 따로, GDD 7.2). 그 밖에는 null.</summary>
         public SharedStorage Home { get; set; }
@@ -133,19 +116,18 @@ namespace APC.Logistics
             ApplyLook();
         }
 
-        /// <summary>미분류 상자로 만든다 (일반 트럭에서 꺼낼 때, GDD 7.2a).</summary>
-        public void MarkUnsorted()
+        /// <summary>분류 전 상자로 만든다 (일반 트럭에서 꺼낼 때, GDD 7.2a). 색은 하차 때 정한다 (M45-2).</summary>
+        public void MarkUnsorted(ItemDefinition item)
         {
+            if (item != null) Item = item;
             Unsorted = true;
             ApplyLook();
         }
 
-        /// <summary>스캔 결과 (GDD 7.2a): 색 · 상태는 바로 정하고, 겉모습은 delay초 뒤 팝 연출과 함께 바꾼다.</summary>
-        /// <param name="trueItem">오분류면 진짜 색 (M25-1), 아니면 null.</param>
-        public void Reveal(ItemDefinition item, CargoState state, float delay, ItemDefinition trueItem = null)
+        /// <summary>분류 결과 (GDD 7.2a): 색 · 상태는 바로 정하고, 겉모습은 delay초 뒤 팝 연출과 함께 바꾼다.</summary>
+        public void Reveal(ItemDefinition item, CargoState state, float delay)
         {
             Item = item;
-            TrueItem = trueItem;
             State = state;
             Unsorted = false;
             revealTween?.Kill();
@@ -158,11 +140,9 @@ namespace APC.Logistics
         }
 
         /// <summary>선반이 숫자로만 기억하던 상자를 되살린다 (Shelf — 칸 밖 상자는 풀에 돌려 둠, 2026-12-10).</summary>
-        internal void Restore(ItemDefinition item, ItemDefinition trueItem, bool inspected)
+        internal void Restore(ItemDefinition item)
         {
             Item = item;
-            TrueItem = trueItem;
-            Inspected = inspected;
             State = CargoState.Normal;
             Origin = CargoOrigin.Shelf;
             ApplyLook();
@@ -190,15 +170,13 @@ namespace APC.Logistics
             LandedAt = 0f;
             TakenFrom = null;
             Unsorted = false;
-            Inspected = false;
-            TrueItem = null;
             revealTween?.Kill();
             revealTween = null;
             ApplyLook();
         }
 
         /// <summary>
-        /// 모델(M15-2): 일반 = 품목 `BoxModel`, 미분류 = `UnsortedBoxModel`, 금 = `goldModel`. 모델 기본 크기 그대로.
+        /// 모델(M15-2): 일반 · 분류 전 = 품목 `BoxModel` (M45-2 — 옛: 미분류 `UnsortedBoxModel` + '?'), 금 = `goldModel`. 모델 기본 크기 그대로.
         /// 모델이 없으면 옛 모양: 테이프 = 품목 색, 상자 = 기본 재질.
         /// </summary>
         void ApplyLook()
@@ -207,15 +185,8 @@ namespace APC.Logistics
             var isGold = State == CargoState.Gold;
             if (goldModel != null) goldModel.SetActive(isGold);
 
-            var logistics = Core.GameManager.Instance.Database.Logistics;
-            var unsorted = Unsorted && !isGold;
-            var prefab = isGold ? null
-                : unsorted ? logistics.UnsortedBoxModel
-                : Item == null ? null
-                : Item.BoxModel;
-            var scale = unsorted ? logistics.UnsortedBoxScale : Item != null ? Item.ModelScale : 1f;
-            ShowModel(prefab, scale);
-            ShowUnsortedMark(unsorted || (Inspected && !isGold), unsorted, logistics);
+            var prefab = isGold || Item == null ? null : Item.BoxModel;
+            ShowModel(prefab, Item != null ? Item.ModelScale : 1f);
             if (activeModel != null || isGold)
             {
                 if (boxRenderer != null) boxRenderer.enabled = false;
@@ -228,40 +199,9 @@ namespace APC.Logistics
             tapeRenderer.enabled = true;
             tapeRenderer.GetPropertyBlock(block);
             block.SetColor(BaseColorId, Item != null ? Item.TapeColor : Color.white);
-            if (unsorted) tapeRenderer.enabled = false; // 모델이 없을 때: 테이프 없는 상자
             tapeRenderer.SetPropertyBlock(block);
             visual.localScale = new Vector3(1f, HeightScale, 1f);
             if (boxRenderer != null) boxRenderer.SetPropertyBlock(null);
-        }
-
-        /// <summary>윗면 글자: 미분류 '?' · 검수 끝 초록 체크 (M25-2). 처음 쓸 때 만든다. 모델 높이 위에 눕혀 둔다.</summary>
-        void ShowUnsortedMark(bool show, bool unsorted, LogisticsConfig logistics)
-        {
-            if (!show)
-            {
-                if (unsortedMark != null) unsortedMark.gameObject.SetActive(false);
-                return;
-            }
-            if (unsortedMark == null)
-            {
-                unsortedMark = new GameObject("UnsortedMark").AddComponent<TMPro.TextMeshPro>();
-                unsortedMark.transform.SetParent(visual, false);
-                if (logistics.ScanFont != null) unsortedMark.font = logistics.ScanFont;
-                unsortedMark.text = "?";
-                unsortedMark.fontSize = 4f;
-                unsortedMark.fontStyle = TMPro.FontStyles.Bold;
-                unsortedMark.alignment = TMPro.TextAlignmentOptions.Center;
-                unsortedMark.color = new Color(0.25f, 0.17f, 0.1f);
-                unsortedMark.rectTransform.sizeDelta = new Vector2(0.5f, 0.5f);
-                unsortedMark.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            }
-            var check = unsortedMark.font != null && unsortedMark.font.HasCharacter('✓', true) ? "✓" : "V";
-            unsortedMark.text = unsorted ? "?" : check;
-            unsortedMark.color = unsorted ? new Color(0.25f, 0.17f, 0.1f) : new Color(0.1f, 0.65f, 0.2f);
-            var height = activeModel != null ? activeHeight : 0.5f * HeightScale;
-            unsortedMark.transform.localPosition = new Vector3(0f, height + 0.005f, 0f);
-            unsortedMark.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            unsortedMark.gameObject.SetActive(true);
         }
 
         /// <summary>그 모델만 켠다 (처음이면 Visual 아래에 만들고 크기 × scale, 바닥 중앙을 원점에 맞춤). null이면 모두 끔.</summary>

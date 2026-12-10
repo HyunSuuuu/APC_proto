@@ -115,6 +115,11 @@ namespace APC.UI
             var definition = Catalog.Get(selected.Id);
             var size = RotatedSize(definition, selected.transform.eulerAngles.y);
             var target = Snap(ground + dragOffset, size);
+            if (CenterOnly(definition) && ModuleAt(ground) is { } over) // 선반은 끄는 동안 구역 정가운데로 붙음 (M45-6)
+            {
+                var c = ModuleRect(over).center;
+                target = new Vector3(c.x, 0f, c.y);
+            }
             target.y = selected.transform.position.y;
             selected.transform.position = target;
             if (CanPlace(selected, target, selected.transform.eulerAngles.y, out _)) lastValid = target;
@@ -226,9 +231,31 @@ namespace APC.UI
             Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
         }
 
-        /// <summary>center에서 가까운 칸부터 (1m씩 바깥으로, 반경 spotSearch) 놓을 수 있는 자리를 찾는다.</summary>
+        /// <summary>ㄷ자 선반 (M45-6): 구역 정가운데에만 — 구역 하나에 1개, 회전만.</summary>
+        static bool CenterOnly(ObjectDefinition definition) => definition != null && definition.prefab != null && definition.prefab.TryGetComponent<Shelf>(out _);
+
+        /// <summary>center에서 가까운 칸부터 (1m씩 바깥으로, 반경 spotSearch) 놓을 수 있는 자리를 찾는다. 선반은 화면 가운데에서 가까운 구역 정가운데부터.</summary>
         bool FindSpot(ObjectDefinition definition, Vector3 center, out Vector3 spot)
         {
+            if (CenterOnly(definition))
+            {
+                var found = false;
+                var best = float.MaxValue;
+                spot = center;
+                foreach (var entry in SiteGrid.Instance.Entries)
+                {
+                    if (entry.instance == null || !entry.instance.gameObject.activeInHierarchy) continue;
+                    var c = ModuleRect(entry.instance).center;
+                    var p = new Vector3(c.x, 0f, c.y);
+                    var d = (p - center).sqrMagnitude;
+                    if (d >= best || !CanPlaceAt(definition, null, p, 0f, out _)) continue;
+                    best = d;
+                    spot = p;
+                    found = true;
+                }
+                return found;
+            }
+
             var size = RotatedSize(definition, 0f);
             var origin = Snap(center, size);
             for (var r = 0; r <= spotSearch; r++)
@@ -462,6 +489,7 @@ namespace APC.UI
                 return false;
             }
             if (definition != null && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
+            if (CenterOnly(definition) && (rect.center - moduleRect.center).sqrMagnitude > 0.01f) { why = "선반은 구역 정가운데에만 놓아요 (돌리기만 돼요)"; return false; }
             var inner = Shrink(rect);
             foreach (var other in PlacedObject.All)
             {

@@ -55,7 +55,7 @@ MonoBehaviour:
     yaw: 0
   beltCostPerMeter: 20
   beltSnap: 1
-  beltUnlockLevel: 7
+  beltUnlockLevel: 2
   beltBlockHeight: 1
   beltWalkerRadius: 0.4
   beltGateCost: 30
@@ -63,8 +63,8 @@ MonoBehaviour:
   beltRefundRate: 0.5
   beltPickupDelay: 0.3
   beltOverlayMaterial: {fileID: 2100000, guid: dd04889c7e3026e4d93ffa9210d9c68c, type: 2}
-  scanPalletCapacity: 100
-  sortPalletCapacity: 100
+  scanPalletCapacity: 50
+  sortPalletCapacity: 25
   loadingSpaceCapacity: 100
   normalTruckCapacity: 0a0000000f00000014000000
   normalTruckModels:

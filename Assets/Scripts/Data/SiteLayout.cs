@@ -184,7 +184,7 @@ namespace APC.Data
                 // Lv.1 시작 모듈
                 new() { id = "Office", row = 2, column = 1, isStartArea = true, unlockLevel = 1, content = "사무실 (계약 PC · 저금통)" },
                 new() { id = "In1", row = 4, column = 2, isStartArea = true, unlockLevel = 1, content = "하차장 1 (팔레트, 트럭은 왼쪽에서)" },
-                new() { id = "Scan", row = 3, column = 2, isStartArea = true, unlockLevel = 1, content = "스캔 구역 (스캔 팔레트)" },
+                new() { id = "Scan", row = 3, column = 2, isStartArea = true, unlockLevel = 1, content = "분류 구역 (분류 대기 칸)" },
                 new() { id = "StoreA1", row = 3, column = 3, isStartArea = true, unlockLevel = 1, content = "A보관 (A사 선반)" },
                 new() { id = "Out1", row = 2, column = 4, isStartArea = true, unlockLevel = 1, content = "상차장 1 (트럭은 오른쪽에서)" },
                 // 해금 모듈 (레벨 · 비용 임시, GDD 4.2 표)

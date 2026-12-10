@@ -39,7 +39,7 @@ namespace APC.Data
         [SerializeField, Min(0), Tooltip("전기세 = 벨트 칸 1개당 `임시`")] int electricityPerBeltTile = 5;
         [SerializeField, Min(0.1f), Tooltip("벨트 칸 1개 길이 (m) — 벨트 길이 ÷ 이 값(올림)이 칸 수")] float beltTileLength = 2f;
         [SerializeField, Min(0), Tooltip("수도세 = 알바 1명당 `임시`")] int waterPerStaff = 20;
-        [SerializeField, Min(0), Tooltip("알바비를 못 받아 탈주한 알바 1명당 벌금 `임시`")] int runawayFine = 100;
+        [SerializeField, Min(0), Tooltip("알바비를 못 받은 알바 1명당 벌금 (M44-2: 탈주 없음) `임시`")] int runawayFine = 100;
         [SerializeField, Range(0f, 0.5f), Tooltip("밀린 공과금 하루 이자 (0.015 = 1.5%)")] float arrearsInterest = 0.015f;
         [SerializeField, Min(1), Tooltip("공과금을 이만큼 못 내면 파산 (3번 = 9일)")] int bankruptMisses = 3;
         [SerializeField, Range(0f, 1f), Tooltip("파산 때 조명 세기 배율 (불 꺼짐 연출) `임시`")] float bankruptLight = 0.3f;

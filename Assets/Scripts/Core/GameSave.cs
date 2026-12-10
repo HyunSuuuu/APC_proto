@@ -69,6 +69,8 @@ namespace APC.Core
             public int shifts;
             public float dayShare;
             public float stress;
+            public int quitStreak;    // M44-6 스트레스 퇴사 연속 일
+            public int quitDay = -1;
             public int[] partRoles; // 오전 · 오후 · 새벽 직무 (−1 = 없음, M37). 옛 세이브는 비어 있음 → role + shifts로 채움
         }
 
@@ -334,7 +336,7 @@ namespace APC.Core
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles() });
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), quitStreak = w.QuitStreak, quitDay = w.QuitDay });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -352,19 +354,26 @@ namespace APC.Core
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)
-                    list.Add(new Staff.StaffCandidate((APC.Data.StaffRole)c.role, c.stats, c.costume, c.free) { Hired = c.hired });
+                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats, c.costume, c.free) { Hired = c.hired });
                 service.RestoreCandidates(list);
             }
             if (data.staff == null) return;
             var part = PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
             foreach (var s in data.staff)
             {
-                var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
+                if (s.partRoles != null)
+                {
+                    for (var i = 0; i < s.partRoles.Length; i++) s.partRoles[i] = s.partRoles[i] == 6 ? (int)APC.Data.StaffRole.Sort : s.partRoles[i];
+                }
+                var worker = service.Spawn(RoleOf(s.role), s.stats, s.costume);
                 if (worker == null) continue;
-                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles);
+                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }
         }
+
+        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제).</summary>
+        static APC.Data.StaffRole RoleOf(int role) => role == 6 ? APC.Data.StaffRole.Sort : (APC.Data.StaffRole)role;
 
         /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
         static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)
@@ -510,6 +519,7 @@ namespace APC.Core
                     placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                     Destroy(placed.gameObject);
                 }
+                MigrateShelves(objects, catalog);
                 foreach (var o in objects)
                 {
                     var definition = catalog != null ? catalog.Get(o.id) : null;
@@ -525,6 +535,40 @@ namespace APC.Core
             LoadBelts(belts.belts, belts.junctions);
             if (expansion != null) expansion.MovePadToPiggy();
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
+        }
+
+        /// <summary>
+        /// 옛 세이브 (M45-6 ㄷ자 선반): 보관 구역마다 선반 1개만 — 가장 많이 놓인 색 하나를 정가운데로, 나머지는 보관함으로 (선반 상자는 원래 저장 안 됨).
+        /// </summary>
+        static void MigrateShelves(List<ObjectSave> objects, APC.Data.ObjectCatalog catalog)
+        {
+            if (catalog == null) return;
+            var byModule = new Dictionary<string, List<ObjectSave>>();
+            foreach (var o in objects)
+            {
+                var definition = catalog.Get(o.id);
+                if (definition == null || definition.prefab == null || !definition.prefab.TryGetComponent<Logistics.Shelf>(out _)) continue;
+                if (!byModule.TryGetValue(o.module ?? "", out var list)) byModule[o.module ?? ""] = list = new List<ObjectSave>();
+                list.Add(o);
+            }
+            foreach (var list in byModule.Values)
+            {
+                ObjectSave keep = null;
+                var best = 0;
+                foreach (var a in list)
+                {
+                    var n = 0;
+                    foreach (var b in list) if (b.id == a.id) n++;
+                    if (n > best) { best = n; keep = a; }
+                }
+                keep.position = Vector3.zero;
+                foreach (var o in list)
+                {
+                    if (o == keep) continue;
+                    objects.Remove(o);
+                    GameManager.Instance.Objects?.Add(o.id, o.stage);
+                }
+            }
         }
 
         static SiteModule FindModule(SiteGrid grid, string id)

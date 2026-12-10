@@ -61,7 +61,7 @@ namespace APC.UI
         [SerializeField] Color utilityD1BorderColor = new(0.88f, 0.16f, 0.28f, 1f);
 
         [SerializeField, Tooltip("순수익")] TMP_Text totalValue;
-        [SerializeField, Tooltip("안내: 탈주 · 스트레스 도망 · 벌금 · 딱지 · 파산 팁 (M26)")] TMP_Text staffLabel;
+        [SerializeField, Tooltip("안내: 미납 · 벌금 · 딱지 · 파산 팁 (M26)")] TMP_Text staffLabel;
         [SerializeField, Tooltip("`정산 완료` 도장 (CanvasGroup)")] RectTransform stamp;
         [SerializeField] Button confirmButton;
         [SerializeField] Button adReliefButton;
@@ -696,22 +696,28 @@ namespace APC.UI
             if (on) shakeLoop = printer.DOShakeAnchorPos(1f, 1.6f, 25, 90f, false, false).SetLoops(-1).SetUpdate(true).SetLink(gameObject);
         }
 
-        /// <summary>안내 줄 (M26): 탈주 · 스트레스 도망 · 벌금 · 딱지 · 파산 팁.</summary>
+        /// <summary>안내 줄 (M26): 미납(M44-2) · 벌금 · 딱지 · 파산 팁.</summary>
         static string StaffText(SettlementResult result)
         {
             var lines = new List<string>();
-            if (result.Runaways.Count > 0)
+            if (result.Unpaid.Count > 0)
             {
-                var names = new List<string>(result.Runaways.Count);
-                for (var i = 0; i < result.Runaways.Count; i++)
+                var names = new List<string>(result.Unpaid.Count);
+                for (var i = 0; i < result.Unpaid.Count; i++)
                 {
-                    if (result.Runaways[i] != null) names.Add(result.Runaways[i].DisplayName);
+                    if (result.Unpaid[i] != null) names.Add(result.Unpaid[i].DisplayName);
                 }
                 if (names.Count > 0)
-                    lines.Add($"<color=#D9262B>탈주: {string.Join(", ", names)}</color> — 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
+                    lines.Add($"<color=#D9262B>알바비 미납: {string.Join(", ", names)}</color> — 스트레스 급등 · 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
             }
-            if (result.StressRunaways > 0)
-                lines.Add($"<color=#D9262B>스트레스로 도망: {result.StressRunaways}명</color> — 휴게실 자리 · 쓰레기통을 확인하세요");
+            if (result.StressQuits.Count > 0)
+                lines.Add($"<color=#D9262B>스트레스 퇴사: {string.Join(", ", result.StressQuits)}</color> — 휴게실을 늘려 주세요");
+            if (result.Discontented.Count > 0)
+            {
+                var unhappy = new List<string>(result.Discontented.Count);
+                foreach (var worker in result.Discontented) unhappy.Add($"{worker.DisplayName} {worker.Discontent}단계");
+                lines.Add($"<color=#E0662B>불만: {string.Join(", ", unhappy)}</color>");
+            }
             if (result.GoBankrupt)
                 lines.Add($"<color=#D9262B>파산! 재화 ₩{result.CashAfter:N0} · 알바가 모두 떠났어요</color>\n빚을 다 갚으면 불이 다시 켜져요");
             else if (result.Bankrupt)

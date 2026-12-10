@@ -38,7 +38,7 @@ namespace APC.Logistics
             if (cargo == null && storage.Count.CurrentValue > 0)
             {
                 if (storage.Kind == StorageKind.Sorted) Notice(who, storage.CountLabel, LabelPosition, "선반 가득"); // 분류대 (M24-2)
-                else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "스캔 팔레트 가득");
+                else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "분류 대기 칸 가득");
             }
             return cargo != null;
         }
@@ -55,7 +55,6 @@ namespace APC.Logistics
         readonly System.Collections.Generic.List<Interactor> helpers = new(); // 같이 스캔하는 사람 (scanner 말고, 최대 MaxScanners − 1)
         float scanProgress;
         float scanElapsed;
-        int scanBoxes; // 이번 스캔 시간에 들어간 미분류 수 (늘기만 함)
         ScanIndicator indicator;
 
         /// <summary>이 칸 스캔을 이끄는 사람 (게이지 · 스트레스). 없으면 null. 같이 서 있는 사람은 helpers.</summary>
@@ -132,7 +131,6 @@ namespace APC.Logistics
                     scanner = who;
                     scanProgress = 0f;
                     scanElapsed = 0f;
-                    scanBoxes = Mathf.Min(storage.UnsortedCount, config.ScanMaxBoxes);
                     break;
                 }
             }
@@ -149,17 +147,15 @@ namespace APC.Logistics
                 }
             }
 
-            // 게이지는 남은 빈자리가 있는 색이 하나라도 있을 때만 찬다. 시간 = 미분류 수 × 1개당 초, 중간에 들어오면 그만큼 늘어 게이지가 살짝 줄었다 다시 참 (M20-1)
+            // 게이지는 제 색 자리가 남은 상자가 있을 때만 찬다. 1개씩 분류 — 1개당 초 (M45-2 — 옛: 미분류 수 × 1개당 초, 10개까지)
             // 사람 수만큼 빨리 찬다 (2명 = 2배, 2026-12-02)
             if (scanner != null && storage.CanScan)
             {
-                // 한 번에 최대 ScanMaxBoxes개 · ScanMaxSeconds초 (2026-12-09) — 넘는 상자는 다음 스캔
-                scanBoxes = Mathf.Min(Mathf.Max(scanBoxes, storage.UnsortedCount), config.ScanMaxBoxes);
                 scanElapsed += Time.deltaTime * ScannerCount;
-                scanProgress = Mathf.Min(1f, scanElapsed / Mathf.Clamp(scanBoxes * config.ScanSecondsPerBox, 0.05f, config.ScanMaxSeconds));
+                scanProgress = Mathf.Min(1f, scanElapsed / config.ScanSecondsPerBox);
                 if (scanProgress >= 1f)
                 {
-                    scanner.NotifyWork(storage.RevealUnsorted(scanner.Accuracy, scanBoxes)); // 스트레스 (M27-2)
+                    scanner.NotifyWork(storage.SortOne()); // 스트레스 (M27-2)
                     ScanCount++;
                     scanner = null;
                     scanProgress = 0f;

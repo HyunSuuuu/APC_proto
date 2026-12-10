@@ -61,16 +61,16 @@ namespace APC.Orders
             var contracts = ContractService.Instance;
             if (contracts == null || !contracts.HasAnyContract || Warehouse.Instance == null) return false;
             if (pendingQuantity <= 0) pendingQuantity = GameManager.Instance.Database.Orders.RollQuantity();
-            var sum = 0;
+            var best = 0; // 1색만 (M45-5) — 한 색 여유가 수량만큼
             var contracted = contracts.Contracted;
-            for (var i = 0; i < contracted.Count; i++) sum += Mathf.Max(0, Free(contracted[i].Items[0], pendingQuantity));
-            return firstOrderMade ? sum >= pendingQuantity : sum > 0;
+            for (var i = 0; i < contracted.Count; i++) best = Mathf.Max(best, Free(contracted[i].Items[0], pendingQuantity));
+            return firstOrderMade ? best >= pendingQuantity : best > 0;
         }
 
         /// <summary>
         /// 빈 상차 칸이 들어올 트럭의 주문 1건을 만든다 (GDD 8.1 · 8.2). **선반에 주문 수량만큼 있을 때만** 만든다 (2026-11-19) —
         /// 없으면 null(트럭이 아직 안 옴, OutboundBay가 매 프레임 다시 부름). 수량은 한 번 뽑아 두고 주문이 생길 때까지 그대로 (작은 수가 유리해지지 않게).
-        /// 색 = 선반 여유(선반 수 − 다른 주문에 잡힌 수)가 있는 색 중 가중치로, 최대 2색.
+        /// 색 = 선반 여유(선반 수 − 다른 주문에 잡힌 수)가 주문 수량만큼 있는 색 중 가중치로, **1색만** (M45-5 — 트럭은 그 색 상자만 받음, 옛 최대 2색).
         /// </summary>
         public Order CreateForTruck()
         {
@@ -83,7 +83,6 @@ namespace APC.Orders
 
             candidates.Clear();
             free.Clear();
-            var sum = 0;
             var contracted = contracts.Contracted;
             for (var i = 0; i < contracted.Count; i++) // foreach는 IReadOnlyList 열거자 박싱 (매 프레임 호출)
             {
@@ -92,46 +91,19 @@ namespace APC.Orders
                 if (n <= 0) continue;
                 candidates.Add(company);
                 free[company] = n;
-                sum += n;
             }
-            // 첫 상차 트럭(튜토리얼 7단계)은 선반에 있는 만큼만 — 6단계가 1개만 올려도 끝나서 트럭이 안 오던 문제 (2026-11-19)
-            if (!firstOrderMade && sum > 0) total = Economy.PartService.TutorialPhase ? sum : Mathf.Min(total, sum); // 튜토리얼은 선반에 올린 상자 전부 (2026-11-20)
-            if (sum < total) return null; // 선반에 아직 모자람
-            if (candidates.Count == 1 && free[candidates[0]] < total) return null; // 아래 '한 색으로 모자람'과 같음 — 매 프레임 List · 뽑기 할당 전에 (2026-11-25)
-
-            var lines = new List<OrderLine>();
+            // 1색만 (M45-5): 그 색만으로 수량을 채울 수 있는 색 중 가중치로. 첫 상차 트럭(튜토리얼)은 고른 색 선반에 있는 만큼 (2026-11-19 · 11-20)
+            if (firstOrderMade)
+            {
+                for (var i = candidates.Count - 1; i >= 0; i--)
+                {
+                    if (free[candidates[i]] < total) candidates.RemoveAt(i);
+                }
+            }
+            if (candidates.Count == 0) return null; // 선반에 아직 모자람
             var first = StockBalancer.PickByWeight(candidates);
-            candidates.Remove(first);
-            var twoColors = candidates.Count > 0 && total >= 2 && (free[first] < total || Random.value < rules.TwoColorChance);
-            if (!twoColors)
-            {
-                if (free[first] < total) return null; // 한 색으로 모자라고 두 번째 색도 없음
-                lines.Add(new OrderLine(first, total));
-            }
-            else
-            {
-                // 두 색 다 1개 이상, 각 색 선반 여유 안에서
-                OrderLine split = null;
-                for (var tries = 0; tries < 4 && split == null && candidates.Count > 0; tries++)
-                {
-                    var second = StockBalancer.PickByWeight(candidates);
-                    var min = Mathf.Max(1, total - free[second]);
-                    var max = Mathf.Min(free[first], total - 1);
-                    if (min <= max)
-                    {
-                        var firstCount = Random.Range(min, max + 1);
-                        lines.Add(new OrderLine(first, firstCount));
-                        split = new OrderLine(second, total - firstCount);
-                    }
-                    else candidates.Remove(second);
-                }
-                if (split == null)
-                {
-                    if (free[first] < total) return null;
-                    lines.Add(new OrderLine(first, total));
-                }
-                else lines.Add(split);
-            }
+            if (!firstOrderMade) total = Economy.PartService.TutorialPhase ? free[first] : Mathf.Min(total, free[first]);
+            var lines = new List<OrderLine> { new(first, total) };
             pendingQuantity = 0;
             firstOrderMade = true;
 
