@@ -507,12 +507,18 @@ namespace APC.Staff
 
         void OnDisable()
         {
-            if (parkedForklift != null) SetRole(Role); // 세워 둔 지게차를 남기고 사라지지 않게 (퇴근 · 해고 · 삭제) — 탄 모습 · 상자 자리 · 그림자까지 되돌림
+            // 세워 둔 지게차: 꺼지는 중엔 붙일 수 없어(SetParent 금지) 숨기기만 하고 다시 켜진 뒤 첫 Update에서 붙인다 (퇴근 · 해고)
+            if (parkedForklift != null) parkedForklift.gameObject.SetActive(false);
             if (OnNav && StaffNav.Shared != null) StaffNav.Shared.Release(crowdId);
             crowdId = -1;
             ReleaseAll();
             AllWorkers.Remove(this);
             if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
+        }
+
+        void OnDestroy()
+        {
+            if (parkedForklift != null) Destroy(parkedForklift.gameObject); // 세워 둔 지게차는 월드에 떼어 둬서 같이 지워지지 않는다
         }
 
         /// <summary>
@@ -588,6 +594,7 @@ namespace APC.Staff
 
         void Update()
         {
+            if (parkedForklift != null && !parkedForklift.gameObject.activeSelf) SetRole(Role); // 꺼졌다 켜짐(OnDisable이 숨김) → 지게차 다시 탐
             var deltaTime = Time.deltaTime;
             if (rules == null || deltaTime <= 0f || Dragged) return;
 
