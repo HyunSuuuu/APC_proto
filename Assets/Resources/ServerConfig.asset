@@ -13,4 +13,3 @@ MonoBehaviour:
   m_Name: ServerConfig
   m_EditorClassIdentifier: Assembly-CSharp::APC.Server.ServerConfig
   provider: 0
-  databaseUuid: 01a23eb1-0f85-71cd-b527-3bc38c9fe278

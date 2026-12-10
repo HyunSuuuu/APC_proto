@@ -14,21 +14,12 @@ namespace APC.Server
         [SerializeField, Tooltip("쓸 서버. 뒤끝 = 메인, Firebase = 서브, 자체 서버 = 아직 없음")]
         ServerProvider provider = ServerProvider.Backend;
 
-        [SerializeField, Tooltip("뒤끝 데이터베이스 UUID (콘솔 데이터베이스 설정에서 복사). provider = BackendDatabase일 때만 쓴다")]
-        string databaseUuid = "";
-
         public ServerProvider Provider => provider;
 
         public static ServerProvider LoadProvider()
         {
             var config = Resources.Load<ServerConfig>(ResourcePath);
             return config != null ? config.provider : ServerProvider.Backend;
-        }
-
-        public static string LoadDatabaseUuid()
-        {
-            var config = Resources.Load<ServerConfig>(ResourcePath);
-            return config != null ? config.databaseUuid : "";
         }
     }
 }

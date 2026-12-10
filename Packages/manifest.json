@@ -7,17 +7,9 @@
         "com.google.ads.mobile",
         "com.google.external-dependency-manager"
       ]
-    },
-    {
-      "name": "backnd",
-      "url": "https://registry.npmjs.org",
-      "scopes": [
-        "com.backnd"
-      ]
     }
   ],
   "dependencies": {
-    "com.backnd.database": "1.0.1",
     "com.company.csvsystem": "file:com.company.csvsystem",
     "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#v10.3.0",
     "com.cysharp.r3": "https://github.com/Cysharp/R3.git?path=src/R3.Unity/Assets/R3.Unity#1.3.1",

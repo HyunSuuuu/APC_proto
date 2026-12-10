@@ -70,7 +70,6 @@ namespace APC.Server
         {
             ServerProvider.Backend => new BackendServer(),
             ServerProvider.Firebase => new FirebaseServer(),
-            ServerProvider.BackendDatabase => new BackendDatabaseServer(ServerConfig.LoadDatabaseUuid()),
             _ => null, // SelfHosted — 아직 없음
         };
 
@@ -125,7 +124,7 @@ namespace APC.Server
                 // 지난번에 못 지운 서버 세이브 (오프라인에서 [세이브 지우고 다시 시작])
                 if (PlayerPrefs.GetInt(DeletePendingKey, 0) == 1)
                 {
-                    if (!await Server.DeleteSaveAsync())
+                    if (!await Server.Save.DeleteSaveAsync())
                     {
                         Offline("서버 세이브 지우기 실패");
                         return;
@@ -134,7 +133,7 @@ namespace APC.Server
                     Debug.Log("[Server] 미뤄 둔 서버 세이브 지우기 완료");
                 }
 
-                var result = await Server.LoadSaveAsync();
+                var result = await Server.Save.LoadSaveAsync();
                 if (instance == null) return;
                 if (!result.Ok)
                 {
@@ -247,7 +246,7 @@ namespace APC.Server
 
         static async Task Upload(string json)
         {
-            if (await Server.WriteSaveAsync(json)) return;
+            if (await Server.Save.WriteSaveAsync(json)) return;
             Offline("세이브 올리기 실패");
         }
 
@@ -283,7 +282,7 @@ namespace APC.Server
                 Debug.Log("[Server] 로컬 세이브를 지웠습니다 — 서버 세이브는 다음 연결 때 지웁니다");
                 return;
             }
-            if (await Server.DeleteSaveAsync())
+            if (await Server.Save.DeleteSaveAsync())
             {
                 PlayerPrefs.DeleteKey(DeletePendingKey);
                 Debug.Log("[Server] 로컬 · 서버 세이브를 지웠습니다");
