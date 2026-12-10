@@ -232,6 +232,7 @@ namespace APC.Staff
         public bool IsRoleOpen(StaffRole role)
         {
             if (role != StaffRole.Forklift) return true;
+            if (!ForkliftYard.Open) return false; // 지게차 구역이 없거나 보관함으로 치우는 중 (2026-12-10 사용자)
             if (SiteExpansion.Instance != null) return SiteExpansion.Instance.Forklifts > 0; // 지게차를 한 대라도 사면 (M28-5)
             return SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD");
         }
@@ -309,6 +310,20 @@ namespace APC.Staff
             ApplyPart(worker, CurrentPart);
             workersChanged.OnNext(Unit.Default);
             return true;
+        }
+
+        /// <summary>지게차 구역을 보관함으로 치울 때 (2026-12-10 사용자): 모든 열쇠 반납 — 어느 파트든 지게차 직무인 알바를 보관함(대기실)으로. 탄 알바는 배달 → 구역에 세운다.</summary>
+        public void ReturnAllKeys()
+        {
+            foreach (var worker in workers.ToArray())
+            {
+                for (var p = 1; p <= PartService.PartsPerDay; p++)
+                {
+                    if (worker.GetRoleForPart(p) != StaffRole.Forklift) continue;
+                    MoveToReserve(worker);
+                    break;
+                }
+            }
         }
 
         /// <summary>보관함(대기실)으로 돌린다 = 모든 파트에서 뺌 → 인사실 근처에서 대기.</summary>

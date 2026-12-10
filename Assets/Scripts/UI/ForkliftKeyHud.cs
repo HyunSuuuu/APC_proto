@@ -88,7 +88,7 @@ namespace APC.UI
             var staff = StaffService.Instance;
             var shop = SiteExpansion.Instance;
             var placer = ObjectPlacer.Instance;
-            var show = staff != null && shop != null && shop.Forklifts > 0 && Camera.main != null && GameManager.Instance != null
+            var show = staff != null && shop != null && shop.Forklifts > 0 && ForkliftYard.Open && Camera.main != null && GameManager.Instance != null
                        && GameManager.Instance.State.CurrentValue == GameState.Playing && (placer == null || !placer.IsActive);
             group.alpha = show ? 1f : 0f;
             group.interactable = group.blocksRaycasts = show;
