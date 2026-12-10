@@ -2,6 +2,8 @@
 // 색: 텍스처 × _BaseColor. 가상 빛(_APC_ShadeDir, 게임 Light 아님 — 최적화 2차 4.1) N·L을 0.5 ± _ShadowSoftness smoothstep으로 가르고, 그늘 쪽은 채도(_ShadowSaturation) ·
 //     명도(_ShadowBrightness) · 텍스처 알파로 섞은 웜/쿨 색을 곱한다. 라이트 색 · 그림자 받기 · 안개는 쓰지 않는다 (그래프와 같음). SSAO는 곱한다. 끝에 시간대 색(APC_DayTint.hlsl).
 // 외곽선: APC/OutlineStencil과 같은 3패스(함수는 Outline/APC_Outline.hlsl). Visuals/OutlinePasses.cs가 LightMode로 그린다.
+//   안쪽 선 LOD (2026-12-10): 카메라가 _InnerLineDistance(m)보다 가까우면 OutlineMask를 그리지 않아 같은 그룹 위에도 헐이 그려진다(팔 · 머리 경계 등 안쪽 선),
+//   멀면 마스크가 같은 그룹 사이 선을 지워 바깥 실루엣만 남는다. 거리는 렌더러 원점 기준이라 한 캐릭터 안에서는 함께 바뀐다. 관찰(255)은 늘 마스크를 그린다.
 //   OutlineOuter 패스는 관찰 재질(_StencilGroup 255)에서만 켠다 (Material.SetShaderPassEnabled, CharacterToon · ObserveOutline).
 // 재질은 런타임에 CharacterToon이 URP Lit 사본으로 만든다 (_BaseMap · _BaseColor 이름 유지). 스킨 메시 전용이라 인스턴싱 변형은 넣지 않는다.
 Shader "APC/Toon"
@@ -22,6 +24,7 @@ Shader "APC/Toon"
         [IntRange] _StencilGroup("Stencil Group", Range(1, 255)) = 1
         _OuterColor("Outer Color (관찰 전용)", Color) = (0, 0, 0, 1)
         _OuterWidth("Outer Width (관찰 전용, 픽셀)", Float) = 1
+        _InnerLineDistance("Inner Line Distance (카메라가 이보다 가까우면 안쪽 선, m)", Float) = 25
         _ClipY("Clip Y (월드 높이, 이 위 꼭짓점은 눌러 숨김 — 지게차 지붕)", Float) = 100000
     }
 
@@ -45,6 +48,8 @@ Shader "APC/Toon"
             half4 _OuterColor;
             float _OuterWidth;
             float _ClipY;
+            float _InnerLineDistance;
+            float _StencilGroup;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -185,7 +190,7 @@ Shader "APC/Toon"
             ENDHLSL
         }
 
-        // 아래 3개는 APC/OutlineStencil과 같다 — 스텐실 규칙을 바꾸면 둘 다 고친다.
+        // 아래 3개는 APC/OutlineStencil과 같다(Mask 정점만 안쪽 선 LOD) — 스텐실 규칙을 바꾸면 둘 다 고친다.
         Pass
         {
             Name "OutlineMask"
@@ -197,8 +202,18 @@ Shader "APC/Toon"
             Stencil { Ref [_StencilGroup] Comp Always Pass Replace }
 
             HLSLPROGRAM
-            #pragma vertex OutlineMaskVert
+            #pragma vertex InnerLineMaskVert
             #pragma fragment OutlineFrag
+
+            // 가까우면 마스크 삼각형을 클립 밖(x = 2w)으로 보내 스텐실을 안 남긴다 → 헐이 자기 몸 위 안쪽 실루엣에도 그려진다
+            OutlineVaryings InnerLineMaskVert(OutlineAttributes input)
+            {
+                OutlineVaryings output = OutlineMaskVert(input);
+                float3 originWS = GetObjectToWorldMatrix()._m03_m13_m23;
+                if (_StencilGroup < 128 && distance(originWS, _WorldSpaceCameraPos) < _InnerLineDistance)
+                    output.positionCS = float4(2, 2, 2, 1);
+                return output;
+            }
             ENDHLSL
         }
 

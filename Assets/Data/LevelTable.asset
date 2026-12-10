@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: LevelTable
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LevelTable
   importErrors: []
-  importedAt: 2026-12-09 14:52:10
-  sourceHash: 6958f48d39ce52616e9561f02cd2db2e
+  importedAt: 2026-12-10 13:55:14
+  sourceHash: fbfef756db6fed0383cade6ca2451b51
   source: {fileID: 4900000, guid: 4039741f67e8efc46b9018542cb8e447, type: 3}
   rows:
   - level: 1
