@@ -404,7 +404,11 @@ namespace APC.Economy
             arrears = result.Arrears;
             misses = result.Misses;
             GameManager.Instance.Wallet.SettleDay(result.CashAfter);
-            if (result.GoBankrupt) SetBankrupt(true);
+            if (result.GoBankrupt)
+            {
+                SetBankrupt(true);
+                Server.Metrics.Log(Server.MetricEvents.Bankrupt, ("day", Day), ("cash", result.CashAfter));
+            }
             else if (Bankrupt && result.CashAfter >= 0) SetBankrupt(false);
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;

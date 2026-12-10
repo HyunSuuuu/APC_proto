@@ -28,6 +28,7 @@
 | Visual Studio Editor | 2.0.26 | Unity 레지스트리 | VS Code 연동 |
 | 2D Sprite | 1.0.0 | Unity 레지스트리 | Sprite Editor — `Art/Temp` UI 그림 자르기(Multiple, 2026-11-18). 에디터 전용 |
 | 뒤끝 SDK (TheBackend) | - | `Assets/TheBackend` (`Plugins/Backend.dll`, 키는 `Resources/TheBackendSettings.asset`) | 서버 — 초기화 · 게스트 로그인 · 서버 시각 (`BackendServer`) |
+| Firebase Unity SDK (`app` · `auth` · `firestore` · **`analytics`** 2026-12-10) | 13.16.0 | `Packages/Firebase/*.tgz` (Git LFS, `file:` UPM) · 컴파일 심볼 `APC_FIREBASE` | 서브 서버 — 익명 로그인 · 세이브(`FirebaseSaveDao`) · 유저 지표(`FirebaseMetrics`, Android · iOS만 전송) |
 | ~~뒤끝 데이터베이스 (`com.backnd.database` · `com.backnd.tools`)~~ | — | — | **2026-12-10 삭제** (패키지 · scoped registry `backnd` · `BackendDatabaseServer`). 2026-12-08 ~ 09 세이브용으로 시도했지만 프리뷰라 콘솔 버그(json 컬럼 행 편집 · 테이블 생성 500) — 세이브는 Base 게임 정보 `Save` 테이블 |
 
 Git UPM 패키지는 모두 **태그로 버전을 고정**했다 (`Packages/manifest.json`). 업데이트할 때는 태그를 바꾼다.

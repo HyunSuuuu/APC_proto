@@ -159,6 +159,7 @@ namespace APC.UI
                     }
                     yield return new WaitForSecondsRealtime(0.2f);
                 }
+                Server.Metrics.Log(Server.MetricEvents.TutorialStep, ("step", stepIndex + 1), ("total", steps.Count)); // 끝낸 단계 — step == total이면 튜토리얼 완료
             }
             Finish(true);
         }

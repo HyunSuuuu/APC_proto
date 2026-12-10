@@ -15,6 +15,8 @@ namespace APC.Server
     {
         public ISaveDao Save { get; } = new BackendSaveDao();
 
+        public IMetricsSender Metrics { get; } = new BackendMetrics();
+
         public ServerProvider Provider => ServerProvider.Backend;
 
         public Task<bool> InitializeAsync()

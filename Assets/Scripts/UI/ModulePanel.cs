@@ -227,7 +227,7 @@ namespace APC.UI
             Apply();
             Begin();
             ShowReason($"모듈 배치 {changes}건을 적용했어요", 1.5f);
-            GameSave.PlacementSaved();
+            GameSave.PlacementSaved("module");
         }
 
         /// <summary>미니맵 배치를 실제 부지에 적용한다 (바뀐 모듈만 옮겨지거나 돌아감).</summary>

@@ -21,6 +21,8 @@ namespace APC.Server
     {
         public ServerProvider Provider => ServerProvider.Firebase;
 
+        public IMetricsSender Metrics { get; } = new FirebaseMetrics(); // SDK 없으면 아무것도 안 함
+
 #if APC_FIREBASE
         const string Collection = "users";
         const int TimeoutMs = 10000;

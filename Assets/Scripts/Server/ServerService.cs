@@ -181,6 +181,7 @@ namespace APC.Server
         static void SetOnline(bool online)
         {
             IsOnline = online;
+            if (online) Metrics.Flush(); // 연결 전에 모아 둔 지표
             if (IsOffline == !online) return;
             IsOffline = !online;
             OnOfflineChanged?.Invoke(IsOffline);

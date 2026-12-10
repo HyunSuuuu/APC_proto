@@ -219,8 +219,10 @@ namespace APC.Staff
             var worker = Spawn(StaffRole.Idle, candidate.Stats, candidate.Costume); // 새 알바는 대기실로 → 명부에서 배치 (M35-1)
             if (worker == null) return false;
 
-            gm.Wallet.TrySpend(GetHireCost(candidate));
+            var cost = GetHireCost(candidate);
+            gm.Wallet.TrySpend(cost);
             candidate.Hired = true;
+            Server.Metrics.Log(Server.MetricEvents.Hire, ("role", candidate.Role.ToString()), ("cost", cost));
             candidatesChanged.OnNext(Unit.Default);
             return true;
         }

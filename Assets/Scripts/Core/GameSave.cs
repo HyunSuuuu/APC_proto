@@ -207,6 +207,7 @@ namespace APC.Core
                 LoadStaff(data.staff, data.progress); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
             }
             ready = true;
+            Metrics.Log(MetricEvents.SessionStart, ("level", GameManager.Instance.Level.Level.CurrentValue), ("day", PartService.Instance != null ? PartService.Instance.Day : 0));
             if (PartService.Instance != null)
                 PartService.Instance.Part.Skip(1).Subscribe(_ => Save(reconnect: true)).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날). 오프라인이면 다시 연결도 시도
         }
@@ -223,8 +224,10 @@ namespace APC.Core
         /// 서버에는 바뀐 칼럼만 가므로 정기 저장(파트 변경 · 백그라운드 · 종료)엔 구조 칼럼이 보통 안 실린다.
         /// 배치 비용으로 바뀐 cash도 같이 올라간다 — 따로 보내면 재설치 때 돈 안 낸 배치가 서버에 남을 수 있음.
         /// </summary>
-        public static void PlacementSaved()
+        /// kind = 지표 이벤트 `place`의 종류 (object · module · belt · belt_remove · gate · gate_remove · expand).
+        public static void PlacementSaved(string kind)
         {
+            Metrics.Log(MetricEvents.Place, ("kind", kind));
             if (Instance != null) Instance.Save();
         }
 
