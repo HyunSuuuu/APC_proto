@@ -40316,7 +40316,7 @@ GameObject:
   m_Component:
   - component: {fileID: 612186965}
   m_Layer: 0
-  m_Name: '----- [ UI ] '
+  m_Name: --- [ UI ] ---
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -75469,7 +75469,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1104064020}
   m_Layer: 0
-  m_Name: '----- [ Other ]'
+  m_Name: --- Other ---
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

@@ -1,0 +1,8 @@
+{
+  "name": "com.company.editorcolors",
+  "version": "1.0.0",
+  "displayName": "Editor Colors",
+  "description": "Project folder colors, folder area gradient, folder memo and favorites; Hierarchy object icons, separators, active toggle, component icons; scene switch, recent scenes and Play start scene.",
+  "unity": "6000.0",
+  "keywords": ["editor", "hierarchy", "project", "folder", "color", "scene"]
+}
