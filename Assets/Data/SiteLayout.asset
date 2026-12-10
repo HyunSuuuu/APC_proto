@@ -115,6 +115,17 @@ MonoBehaviour:
     unlockWith: 
     content: "\uBE48 \uACF5\uAC04"
     stage: 1
+  - id: Empty_R2C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 2
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "빈 공간"
+    stage: 1
   - id: Empty_R1C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 1
