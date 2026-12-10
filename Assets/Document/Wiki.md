@@ -1140,6 +1140,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **스캔 구역 여러 개** (2026-12-02): 스캔한 상자를 보낼 분류대 = `SortedNear`(인스턴스) — 작업대와 같은 `SiteModule`의 그 색 분류대(자리 있는 것 먼저), 같은 모듈에 그 색이 없을 때만 모든 모듈(`Serves` · `HasOwnSorted`). `ScanRoom(item, station)` · `SortedFree(item, station)`도 같은 기준(`CanScan` · `SortOne`이 this를 넘김). 옛 정적 `SortedFor`는 등록 순서로 첫 분류대를 골라 두 번째 스캔 구역 상자가 첫 번째 구역 분류대로 갔다. 선반 빈자리 한도는 그대로 창고 전체.
 
+- **M45-3 (2026-12-10)**: `HasSortTable` = 분류 테이블(`Scan`)이 하나라도 놓임. 없으면(Lv.1 · 분류 모듈 전) 하차 칸 `CanGive` · `PlanForShelves` · `FindForShelves`가 분류 전 상자를 알바에게도 내줌 → 운반 알바가 하차 칸 → 선반 바로.
 - **M45-2 (2026-12-10)**: 색은 하차 때 정함 — `PickInboundItem()`(선반이 놓인 색 중 색 가중치, 선반이 없으면 D 말고 모든 색, `InboundTruck` · `StorageOverflow`가 씀). 분류 = `SortOne()` — `NextSortable()`(먼저 온 것부터, 제 색 `ScanRoom` ≥ 1인 분류 전 상자) 1개를 그 색 칸으로. `CanScan` = 그런 상자가 있음. 하차 칸(`Pallet`) `CanGive` = 분류 대기 칸 여유 **또는** 플레이어면 그 색 `ShelfAllowance` > 0(분류 건너뛰기, D는 `CanHandle`). 옛 `RevealUnsorted` · `RevealOne` · `MisscanColor` · `RevealAs` · `AnyScanRoom`(M25-1 오분류 · 10개 묶음) 삭제.
 
 - **M24-3 (2026-11-28)**: `Loading`(8) = 상차 구역 중간 공간. 받기 = Origin Shelf, 주기 = `LoadingAllowance`(정차 트럭 남은 수 − 들고 가는 `CargoOrigin.Loading`), 꺼낸 상자 출처 `Loading`. `CountInLoading` · `LoadingRoom`은 주문 수요 · 보관 알바 판단용.
@@ -1221,6 +1222,16 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/BeltGate.cs](../Scripts/Logistics/BeltGate.cs)
 - **역할**: 컨베이어 게이트 (M28-4) — 벨트 한 칸을 플레이어만 지나가게. 플레이어가 게이트 칸(벨트 방향 ±0.5 · 옆 여유 0.6)에 들어오면 그 벨트 `BeltBlock` 충돌체와 `Physics.IgnoreCollision` → 나가면 되돌림. `Occupied`면 벨트 `Halted`(멈춤). 알바 A* 격자는 그대로 막힘.
 - **연결**: 벨트 설치 화면 [게이트] 모드(`BeltPlacer.GateClick`, ₩30 `beltGateCost` 바로 냄, 다시 누르면 철거 · 환불), `ConveyorBelt.Gates`. 모양 = 노란 판 + 기둥 2 + 가로대 `임시`.
+
+#### SortColorCells
+
+[Logistics/SortColorCells.cs](../Scripts/Logistics/SortColorCells.cs)
+
+- **역할**: 분류 모듈(`Module_Scan` 뿌리)의 색 칸 켜기 (M45-3, 2026-12-10). 레벨이 바뀔 때마다 꺼진 `Sorted` 칸 중 그 색 회사 `UnlockLevel` ≤ 지금 레벨인 칸을 켠다. 끄지는 않는다(레벨은 오르기만 함).
+
+- **연결**: `Module_Scan/Content` = `ScanTable`(분류 테이블 = 대기 칸) + `SortPallet_Brown`(−4, 4) · `_Green`(4, −4) · `_Blue`(−4, −4) · `_Purple`(4, 4, 마지막 모서리) — 모두 모듈 고정 부품(`PlacedObject` 뗌, 색 칸은 꺼진 채 저장). 오브젝트 목록(`ObjectCatalog`)에서 `ScanTable` · `SortPallet*` 삭제.
+
+- **주의**: 옛 세이브에 놓였던 분류 테이블 · 색 칸 오브젝트는 카탈로그에 없어 불러올 때 빠진다(모듈 고정 부품이 대신). 옛 `Scan2` 구역은 배치에서 빠져 불러오지 않음(환불 없음).
 
 #### IScanStation
 
@@ -1315,7 +1326,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **주의**: 정차한 트럭이 없으면 수요가 0이라 집지 않는다. 꺼낸 화물의 Origin은 `Shelf` 그대로 — 상차 시간엔 상차 존만 받는다.
 
-- **분류 건너뛰기** (M45-2, 2026-12-10): 플레이어는 하차 칸에서 집은 분류 전 상자(Origin = `Unscanned`)도 넣는다 — 넣을 때 `Reveal`로 분류됨. 알바는 안 됨. 검수(`IScanStation` · `Update` 게이지 · 오분류 옮기기)는 삭제.
+- **분류 건너뛰기** (M45-2, 2026-12-10): 플레이어는 하차 칸에서 집은 분류 전 상자(Origin = `Unscanned`)도 넣는다 — 넣을 때 `Reveal`로 분류됨. 알바는 분류 테이블이 없을 때만(M45-3, 운반 알바). 검수(`IScanStation` · `Update` 게이지 · 오분류 옮기기)는 삭제.
 
 
 
@@ -1613,7 +1624,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M27 (2026-11-29) 스트레스 · 휴게**: `Stress` · `StressMax`(스탯, 0이면 100) · `NeedsRest`. ~~`interactor.Worked` → `AddStress`~~ → **바뀜 (M44-1, 2026-12-10)**: `TickStress` — `StaffRules.stressTickSeconds`(5초)마다 `stressPerTick`(2) `임시`, 해고 · 퇴근 · 대기실(`InReserve`) · 쉬는 중 · 휴게실 없음이면 멈춤. `Think`: 배달을 끝낸 뒤 가득이면 `GoRest` — 자리 잡으면 `goingToRest` → 도착 `Phase.Resting`(`TickRest`, 자리 회복 속도로 줄고 0이면 쓰레기통 +1 → `Abort`), 자리 없으면 `queueing`(줄 자리 → `Waiting`, 판단마다 다시 자리 잡기), 쓸 휴게실 없으면 그 자리에서 기다림. ~~`TickRunaway`(60초 도망)~~ 삭제 (M44-3). `ReleaseAll`이 자리를 푼다. ~~퇴근하면 0~~ → 퇴근해도 그대로 (M44-1).
 - **2026-12-10 휴게 · 수리**: `GoRest`는 자판기 자리(`TakeSeat(this, vending: true)`)만 잡음. `TickRest`: 뽑기 `VendSeconds` → 자판기 회복 속도(`recoverRate`) 기억 · 자판기 자리 풀고 빈 소파로(도착하면 `seated`, 자리 방향) 또는 `Wander`(휴게실 안 무작위 점, 도착하면 1~2.5초 뒤 다음 점) → 0이면 `RestArea.DropTrash(휴게실 안 무작위 점, TrySnapWalkable)` → `Abort`. **지게차 세워 두기**: `GoRest`에서 지게차 직무면 `ParkForklift`(지게차 모델만 월드로 떼어 그 자리에 둠 · 상자 자리 머리 위 · riding 끔 · 그림자 1.1) → 맨몸으로 휴게 → 다 쉬면 `Think` 맨 앞에서 `GoBackToForklift`(`returningToForklift`로 걸어감) → 도착 · 길 실패면 `Reboard`(세운 자리로 Warp · 방향 · `SetRole`). `SetRole`이 먼저 다시 붙임. 꺼질 때(퇴근)는 붙일 수 없어(활성 바뀌는 중 `SetParent` 금지) `OnDisable`이 세운 지게차를 숨기기만 하고, 다시 켜진 뒤 `Update` 맨 앞에서 `SetRole`로 붙임. 삭제(해고)면 `OnDestroy`가 세운 지게차도 지움. 끌 때 지게차 알바는 `UseHandling` 안 켬. **바뀜 (M44-3 · 4 · 5, 규칙 1210)**: `GoRest` = `RestArea.Nearest` → `TakeSeat`(의자 자리) → 있으면 `TakeSnack`(간식 자리 · `snackRate`) → 간식 자리(없으면 바로 의자)로 `goingToRest`. 자리 없으면 `queueing` + `queueUntil`(`StaffRules.restWaitSeconds` 10 `임시`) → 지나면 `restGaveUp` · `ReleaseAll` · `Hold` → 가득 찬 채 일함, `Think`는 `restGaveUp`이면 `RestArea.AnyFreeSeat`일 때만 다시 `GoRest`. 지게차는 자리를 잡은 뒤에만 세워 둠. `TickRest`: 간식 `VendSeconds` → 의자로 → 도착해 앉으면 회복(간식 속도, 간식 없으면 의자 `RecoverRate`) → 0이면 간식 먹었을 때만 `DropTrash(restSeat)` → `Abort`. `Wander` · `TickRunaway` · `fullTime` · `RunawayProgress` 삭제. 수리: `Think`가 `TryScan` 앞에 `TryRepair`(고장 · 고치는 사람 없음 · `RepairTaken` 아님 · 가장 가까운 `DropZones`) → `repairing` 작업(집기 · 내려놓기 끔), 고쳐지거나 남이 고치면 `FinishWork`.
 
-- **M25 (2026-11-29)**: 검수(`Inspect` 6) = `TryScan` 흐름으로 검수할 상자가 있는 `ShelfZone`(=`IScanStation`)에 가서 멈춰 섬 — 스캔 알바는 선반을 안 고르고 검수 알바는 선반만, 한 선반에 여럿 가능(`CountSameRoleAt` × 몰림 벌점). 운반은 오분류 상자가 있는 선반도 일감(`CountMisplaced`, 집는 수 ≤ 중간 공간 빈자리 + 오분류 수). `RoleZones` 7칸. **삭제** (M45-2, 2026-12-10): 검수 직무 · 오분류 옮기기 — `StaffRole` 6은 비워 두고 옛 세이브의 6은 운반으로 읽음(`GameSave.RoleOf`).
+- **M25 (2026-11-29)**: 검수(`Inspect` 6) = `TryScan` 흐름으로 검수할 상자가 있는 `ShelfZone`(=`IScanStation`)에 가서 멈춰 섬 — 스캔 알바는 선반을 안 고르고 검수 알바는 선반만, 한 선반에 여럿 가능(`CountSameRoleAt` × 몰림 벌점). 운반은 오분류 상자가 있는 선반도 일감(`CountMisplaced`, 집는 수 ≤ 중간 공간 빈자리 + 오분류 수). `RoleZones` 7칸. **M45-3 (2026-12-10)**: 분류 테이블이 없으면(`SharedStorage.HasSortTable` false) 운반 알바 일감에 하차 칸 → 선반이 들어가고, 하차 알바는 하차 칸에서 집지 않음(트럭 → 하차 칸만). **삭제** (M45-2, 2026-12-10): 검수 직무 · 오분류 옮기기 — `StaffRole` 6은 비워 두고 옛 세이브의 6은 운반으로 읽음(`GameSave.RoleOf`).
 
 - **M24 (2026-11-28)**: 직무 = 하차(팔레트 → 작업대) · 스캔(`Scan` 5, `TryScan`) · 운반(`Sort`: 분류대 → 선반, 선반 → 중간 공간 — 트럭엔 안 실음, 집는 수 ≤ `LoadingRoom`) · 상차(`Pick`: 중간 공간 → 트럭, 예약 없음) · 지게차(D 그대로).
 
@@ -2098,6 +2109,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StartSequence
 
 - **M28-1 (2026-11-29)**: Game 씬에서 **뺌** — 시작 세트(사무실 · 하차 1 · 스캔 · 보관 · 상차 1)가 깔린 채 시작. 컴포넌트가 없으면 `OfficeBuilt` · `TrucksOpen`이 처음부터 true. 스크립트는 남김(시험 씬). 아래는 옛 설명.
+- **M45-3 (2026-12-10)**: 단계에서 분류 구역 뺌 — 건물 → 하차 1 → 보관 → 상차 1 → 사무실 (`TruckStep` 3).
 - **M29-1 (2026-12-01)**: 정적 `HoldForTutorial`(`OfficeBuilt` · `TrucksOpen` false — 튜토리얼 구간 규칙을 빌려 씀: 첫 트럭만 · 튜토리얼 트럭 상자 5 · 파트 0) · `OpenTrucks` · `ReleaseTutorial`(true + `PartService.BeginFirstPart`). `TutorialGuide`가 부른다. 이제 Game 씬은 사무실 3방만 깔림 — 하차 1 · 스캔 · 보관 1 · 상차 1은 구역 상점 항목(Lv.1 ₩10 `임시`), 그 칸은 `Empty_R1C2 · R2C2 · R2C3 · R3C2`. **바뀜 (2026-12-02)**: 튜토리얼 끔(`TutorialGuide.runOnStart` false) → Game 씬은 다시 4구역을 지은 채(SiteLayout 시작 구역) + `Module_Store1/Content`에 갈 · 초 · 파 선반. `HoldForTutorial`은 안 불림.
 
 [Site/StartSequence.cs](../Scripts/Site/StartSequence.cs)

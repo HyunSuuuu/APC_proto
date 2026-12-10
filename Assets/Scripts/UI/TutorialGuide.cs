@@ -225,7 +225,6 @@ namespace APC.UI
                     Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => Built("In1"),
                 },
-                ZoneStep("분류 구역", "Scan"),
                 ZoneStep("보관 구역", "Store1"),
                 ZoneStep("상차 구역", "Out1"),
                 new()
@@ -257,19 +256,7 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Message = "팔레트의 상자를 분류 테이블로 옮기세요",
-                    Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Pallet),
-                    Done = () => ScanPalletHasBoxes() || StorageZone.ScanCount > 0,
-                },
-                new()
-                {
-                    Message = "분류 테이블 앞에 서서 분류하세요",
-                    Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Scan),
-                    Done = () => StorageZone.ScanCount > 0,
-                },
-                new()
-                {
-                    Message = $"색 칸의 상자 {PartService.TutorialBoxes}개를 모두 같은 색 선반에 올리세요", // 작업대 · 스캔 → 분류대 → 선반 (M24)
+                    Message = $"상자 {PartService.TutorialBoxes}개를 모두 같은 색 선반에 올리세요", // Lv.1은 분류 모듈 없이 하차 칸 → 선반 (M45-3)
                     Target = () => Find<Shelf>(s => s.Item != null),
                     Done = () =>
                     {
@@ -368,15 +355,6 @@ namespace APC.UI
         }
 
         static bool Built(string id) => SiteGrid.Instance == null || SiteGrid.Instance.IsUnlocked(id);
-
-        static bool ScanPalletHasBoxes()
-        {
-            foreach (var storage in SharedStorage.All)
-            {
-                if (storage.Kind == StorageKind.Scan && storage.UnsortedCount > 0) return true;
-            }
-            return false;
-        }
 
         static Transform Find<T>(Predicate<T> match) where T : Component
         {

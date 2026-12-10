@@ -258,7 +258,7 @@ namespace APC.Logistics
             for (var i = pile.Count - 1; i >= 0 && total < max; i--)
             {
                 var item = pile.Items[i].Item;
-                if (pile.Items[i].State != CargoState.Normal || pile.Items[i].Unsorted) continue; // 미분류는 스캔해야 집는다 (GDD 7.2a)
+                if (pile.Items[i].State != CargoState.Normal || (pile.Items[i].Unsorted && (kind != StorageKind.Pallet || HasSortTable))) continue; // 분류 전 상자는 분류해야 집는다 — 분류 테이블이 없으면 하차 칸에서 바로 (M45-3)
                 if (!forklift && Warehouse.IsLarge(item)) continue;
                 if (SkipPlanned(item)) continue; // 다른 분류 알바가 이미 계획한 상자
                 plan.TryGetValue(item, out var taken);
@@ -276,7 +276,7 @@ namespace APC.Logistics
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var candidate = pile.Items[i];
-                if (candidate.State == CargoState.Normal && !candidate.Unsorted && SkipPlanned(candidate.Item)) continue;
+                if (candidate.State == CargoState.Normal && (!candidate.Unsorted || !HasSortTable) && SkipPlanned(candidate.Item)) continue;
                 if (!CanGive(candidate, who, at)) continue;
                 if (Time.time >= candidate.LandedAt) return i;
                 if (flying < 0) flying = i;
@@ -330,6 +330,19 @@ namespace APC.Logistics
                     if (cargo.Unsorted) n++;
                 }
                 return n;
+            }
+        }
+
+        /// <summary>분류 테이블이 놓였나 (M45-3). 없으면(Lv.1 · 분류 모듈 전) 운반 알바가 하차 칸 → 선반 바로.</summary>
+        public static bool HasSortTable
+        {
+            get
+            {
+                foreach (var storage in Registered)
+                {
+                    if (storage.kind == StorageKind.Scan) return true;
+                }
+                return false;
             }
         }
 
@@ -520,10 +533,10 @@ namespace APC.Logistics
         bool CanGive(Cargo candidate, APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => kind switch
         {
             // 플레이어가 이미 든 수는 한도에서 뺀다 — 놓을 곳 없는 상자를 들지 않게 (CarriedIndex.HeldByPlayer, 2026-12-02)
-            // 플레이어는 분류를 건너뛰고 선반으로 가져갈 수도 있다 — 그 색 선반에 자리가 있으면 (M45-2)
+            // 플레이어는 분류를 건너뛰고 선반으로 가져갈 수도 있다 — 그 색 선반에 자리가 있으면 (M45-2). 분류 테이블이 없으면 알바도 (M45-3, 운반 알바)
             StorageKind.Pallet => candidate.Unsorted
                                   && (ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0
-                                      || (who != null && !who.RestrictToTarget && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
+                                      || (who != null && (!who.RestrictToTarget || !HasSortTable) && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
             StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Loading) > 0, // 정차 트럭이 남은 만큼 (M24-3)
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
                  && (who != null ? Warehouse.CanHandle(who, candidate.Item) : !Warehouse.IsLarge(candidate.Item)) // 스캔된 D는 지게차만(벨트도 안 됨), 지게차는 모든 색 (2026-12-09)

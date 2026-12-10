@@ -64,12 +64,12 @@ MonoBehaviour:
     row: 2
     column: 2
     rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
+    isStartArea: 0
+    unlockLevel: 2
+    cost: 600
     unlockWith: 
-    content: "\uC2A4\uCE94 \uAD6C\uC5ED"
-    stage: 1
+    content: "분류 구역"
+    stage: 0
   - id: Store1
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
@@ -358,17 +358,6 @@ MonoBehaviour:
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
-    stage: 0
-  - id: Scan2
-    module: {fileID: 603422459926453757, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
-    row: 3
-    column: 2
-    rotation: 0
-    isStartArea: 0
-    unlockLevel: 14
-    cost: 500
-    unlockWith: 
-    content: "\uC2A4\uCE94 \u2461"
     stage: 0
   - id: Out3
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
