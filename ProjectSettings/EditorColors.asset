@@ -35,4 +35,7 @@ MonoBehaviour:
   - objectId: GlobalObjectId_V1-2-4c1b1af0eb2cf8b49aa218d0bc400245-763603610-0
     icon: type:UnityEngine.Canvas, UnityEngine.UIModule
     tint: {r: 1, g: 1, b: 1, a: 1}
+  - objectId: GlobalObjectId_V1-2-4c1b1af0eb2cf8b49aa218d0bc400245-488970365-0
+    icon: type:UnityEngine.GameObject, UnityEngine.CoreModule
+    tint: {r: 1, g: 1, b: 1, a: 1}
   separators: []
