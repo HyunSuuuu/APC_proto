@@ -4,6 +4,11 @@
 #ifndef APC_OUTLINE_INCLUDED
 #define APC_OUTLINE_INCLUDED
 
+// 월드 위치 손질 (APC/Toon = 지게차 지붕 높이로 누름). 넣는 셰이더가 include 전에 정의하지 않으면 그대로.
+#ifndef APC_OUTLINE_WS
+#define APC_OUTLINE_WS(p) (p)
+#endif
+
 struct OutlineAttributes
 {
     float3 positionOS : POSITION;
@@ -22,7 +27,7 @@ OutlineVaryings OutlineMaskVert(OutlineAttributes input)
     OutlineVaryings output;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-    output.positionCS = TransformObjectToHClip(input.positionOS);
+    output.positionCS = TransformWorldToHClip(APC_OUTLINE_WS(TransformObjectToWorld(input.positionOS)));
     return output;
 }
 
@@ -32,7 +37,7 @@ OutlineVaryings OutlineHullVertWidth(OutlineAttributes input, float width)
     OutlineVaryings output;
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-    float3 positionVS = TransformWorldToView(TransformObjectToWorld(input.positionOS));
+    float3 positionVS = TransformWorldToView(APC_OUTLINE_WS(TransformObjectToWorld(input.positionOS)));
     float3 normalVS = TransformWorldToViewDir(TransformObjectToWorldNormal(input.normalOS));
     normalVS.z = 0;
     float clipW = mul(UNITY_MATRIX_P, float4(positionVS, 1)).w;
