@@ -6,8 +6,8 @@
       "source": "embedded",
       "dependencies": {}
     },
-    "com.company.editorcolors": {
-      "version": "file:com.company.editorcolors",
+    "com.banyuhan.editorcolors": {
+      "version": "file:com.banyuhan.editorcolors",
       "depth": 0,
       "source": "embedded",
       "dependencies": {}

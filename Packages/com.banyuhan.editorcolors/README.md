@@ -21,3 +21,15 @@ Project · Hierarchy 창을 꾸미고 씬 이동을 빠르게 하는 에디터 �
 - 팀 공유 설정: `ProjectSettings/EditorColors.asset` (git에 올린다)
 - 개인 설정: EditorPrefs (프로젝트 경로별)
 - 아이콘은 GlobalObjectId로 기억한다. 저장 안 한 새 씬에서는 지정할 수 없다.
+
+## 설치
+
+Unity 6000.3 이상. Package Manager → `+` → *Add package from git URL*:
+
+```
+https://github.com/Ban-yuhan/EditorColors.git#1.0.0
+```
+
+## 라이선스
+
+MIT — [LICENSE.md](LICENSE.md)

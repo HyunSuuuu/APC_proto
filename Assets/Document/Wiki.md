@@ -3155,7 +3155,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **저장 형식**: 줄마다 파일에 있던 칸 수(`fileCells`)를 기억해, 그 뒤 빈칸은 쓰지 않는다 — 짧은 `#` 메모 줄에 쉼표가 붙지 않게(처음 버전은 붙였음, `Personality.csv` 4행 고침). 열 추가 때 꽉 찬 줄은 칸 수도 하나 늘림.
 - **주의**: 열 지우기 · 이름 · 타입 바꾸기 · 되돌리기(Undo) · 정렬 없음. 목록(`T[]`) · enum 칸은 타입 검사 안 함(그대로 저장 → 임포트 때 오류). 엑셀로 같은 파일을 동시에 열고 고치면 나중에 저장한 쪽이 이김.
 
-#### Editor Colors (2026-12-10, 패키지 `com.company.editorcolors/Editor`)
+#### Editor Colors (2026-12-10, 패키지 `com.banyuhan.editorcolors/Editor`)
 
 - **역할**: Project · Hierarchy 창 꾸미기 + 씬 이동. 기능 ①~⑪은 패키지 `README.md` 표. 게임 코드와 연결 없음(에디터 전용 asmdef `EditorColors.Editor`).
 - **동작**: `ProjectDrawer`(`projectWindowItemOnGUI`) = 폴더 아이콘 색 · 가장 가까운 색 폴더의 영역 그라데이션(부모 줄 + 그 아래 모든 줄) · 메모, Alt+클릭 → `FolderPopup`. `HierarchyDrawer`(`hierarchyWindowItemOnGUI`) = 씬 줄 클릭 → `ScenePopup`(최근 3 · Play 시작 체크 · 씬 열기 전 저장 묻기), `---`로 시작하는 이름 = 구분선 띠(Alt+클릭 색) · 그 자식(손자 포함) 줄 = 같은 색 연한 그라데이션 영역(가장 가까운 구분선 우선, `AreaGradient` 공용), 아이콘 클릭 → `IconPopup`, 오른쪽 컴포넌트 미니 아이콘 · 활성 토글(Undo). `PlayStartScene` = `EditorSceneManager.playModeStartScene` 설정 · 씬 열 때 최근 기록. `FavoritesBar` = 0.5초마다 Project 창(`ProjectBrowser`)을 찾아 `rootVisualElement`에 즐겨찾기 버튼 `Toolbar`를 맨 위(툴바 바로 아래, y 21)에 겹쳐 붙임. 버튼 = 한 칸 보기는 선택 · Ping, 두 칸 보기는 internal `ShowFolderContents`(리플렉션)로 폴더 내용 열기, 우클릭 = 해제. 팝업은 모두 `DropWindow` 상속 → 공용 머리줄(제목 + ✕ 닫기). `ScenePopup`은 닫힌 지 0.2초 안이면 다시 열지 않음(열린 채 씬 줄 재클릭 = 닫기). `Features` = 기능 ①~⑪ 켜고 끄기(개인, 기본 켬), `FeaturesPopup`에서 체크. 끈 기능은 그리기 · 클릭 모두 건너뜀, ⑥을 끄면 `playModeStartScene` 해제.
