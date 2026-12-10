@@ -404,7 +404,7 @@ OrderService.Update: 이후 레벨 구간 간격(Lv.1~3 15초)마다 주문 1건
 
 
 
-1. `InboundQueue`: 시작 때 1대, 그 뒤 `inboundArrivalInterval`(20초)마다 트럭 1대 도착 (색 = 선반 있는 입고 색 중 `StockBalancer`). 기다리는 하차 칸이 있으면 바로 넘기고, 없으면 도로 대기 자리에 줄 (최대 `inboundQueueSize` 3대, 차면 도착 멈춤)
+1. `InboundQueue`: 시작 때 1대, 그 뒤 **하차 칸마다 따로** 약 `inboundArrivalInterval`(20초, × 0.7 ~ 1.3)마다 그 칸으로 트럭 1대 도착(2026-12-10) (색 = 선반 있는 입고 색 중 `StockBalancer`). 기다리는 하차 칸이 있으면 바로 넘기고, 없으면 도로 대기 자리에 줄 (최대 `inboundQueueSize` 3대, 차면 도착 멈춤)
 
 2. `InboundBay`: 빈 칸이 되면 `Request` → 줄 맨 앞이 작아지며 사라지고 줄이 한 칸씩 당겨짐 (줄이 비면 다음 도착을 기다림)
 
@@ -1270,7 +1270,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 상자 보관 오브젝트의 넘침 (GDD 7.2). `IOverflowStorage`(`Stored` · `Capacity` · `DumpAll`) — `SharedStorage`(모든 팔레트) · `Shelf`가 구현하고 Awake에서 `StorageOverflow.Attach`로 붙인다 (프리팹 수정 없음).
 - **동작**: 매 프레임 채움 비율 확인. `OverflowWarnRatio`(0.9) 이상 = 경고(세기는 비율 · 가득 찬 시간에 따라 커짐) — 팔레트 `Sway`: 상자마다 `Cargo.Visual`을 옆으로, 폭 = 높이 비율² × (0.3 + 0.7 × 세기)m, 위일수록 위상이 늦음(CarryStack 휘어짐과 같은 방식). 선반 `Bulge`: 상자 뿌리 + `ShelfModel`들을 떨게 하고 크기를 부풀었다 줄였다(최대 12%, 빨라짐). 가득 찬 채 `OverflowBurstDelay`(5초) = `DumpAll` → 팔레트는 한 방향으로 넘어지듯(높이 있던 상자일수록 멀리), 선반은 사방으로 튕기고 `OverflowSmoke`(VFX_WorkDust × 3, 처음 25개 뿜기) · 펀치 스케일. 흩어진 상자는 1.6초 뒤 줄어들며 `Release`. 덜 차면 시간 0.
 - **주의**: 선반 뿌리(`Shelf` = 프리팹 뿌리)는 배치가 옮기므로 흔들지 않고 자식만. 꺼낸 상자의 Visual 위치 · 회전은 `CargoPile.RemoveAt`이 되돌림. `LabelPull`(4m) = 보관 수량 글자 `Billboard.PullToCamera`. 멈춘 동안(timeScale 0)은 선반 떨림 없음, 타이머도 안 감. 경고가 꺼지면(`OnDisable` 포함) 위치 · 회전 되돌림.
-- **바뀜 (2026-12-10)**: 떨림 → 부드러운 사인(`Bulge` · `Sway` 둘 다 느리게), `Sway`는 상자 수가 바뀔 때만 높이를 다시 재고 아래 25% 상자는 건너뜀. 터진 상자는 상자마다 트윈 3개 대신 `Fling`의 `DOVirtual.Float` 하나로 포물선 · 회전 · 줄어듦(오브젝트가 지워져도 상자는 풀로 돌아가게 `SetLink` 안 함). 터진 뒤 `Repair.Break()`(고장). 용량 0(고장)이면 검사 안 함. `IOverflowStorage`에 `SetBroken` · `CountLabel` 추가.
+- **바뀜 (2026-12-10)**: 떨림 → 부드러운 사인(`Bulge` · `Sway` 둘 다 느리게, **속도 고정 · 크기만 `Ramp(세기)` = (세기/2)²로 커짐** — 속도가 세기에 따라 바뀌면 위상이 튀어 덜컥거렸음), `Sway`는 상자 수가 바뀔 때만 높이를 다시 재고 아래 25% 상자는 건너뜀. 터진 상자는 상자마다 트윈 3개 대신 `Fling`의 `DOVirtual.Float` 하나로 포물선 · 회전 · 줄어듦(오브젝트가 지워져도 상자는 풀로 돌아가게 `SetLink` 안 함). 터진 뒤 `Repair.Break()`(고장). 용량 0(고장)이면 검사 안 함. `IOverflowStorage`에 `SetBroken` · `CountLabel` 추가.
 
 #### StorageRepair
 
@@ -1408,7 +1408,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M31-8 (2026-11-30)**: 트럭 = 일반(D 아닌 선반이 하나라도 있을 때) · 황금만. **D 전용 트럭 삭제**(`largeTruckChance` · `ComposeInboundLoad(large)` 안 씀) — D는 일반 트럭 미분류 상자가 스캔에서 D로 정해짐(`Warehouse.LargeOpen`).
 - **역할**: 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). 하차장에 넘기는 것은 `PartService.InboundOpen`일 때만 — 아니면 `Request`가 기다리는 목록에 넣고 `Update`가 열릴 때 줄 맨 앞부터 `Dispatch` (2026-11-19). SiteGrid 오브젝트에 붙는다 (`SiteBuilder.BakeGrid`).
 
-- **동작** (2026-11-25 **바뀜**: 한 줄 → 하차 칸마다 칸 앞 줄): 도착 루프 = 줄 합계가 `InboundQueueSize` 미만이고 선반 있는 입고 색이 있고 받을 칸이 있을 때 트럭 생성 → `InboundArrivalInterval` 대기. 받을 칸(`PickBay`) = 줄이 몫(합계 ÷ 칸 수, 올림)보다 짧은 칸 중 (줄 + 주차 중 1)이 가장 적은 칸 — 비어 기다리는 칸이면 칸 앞에서 바로 넘기고, 아니면 그 칸 줄 끝(`InboundBay.LineSlot`)에 팝. `Request(bay)` = 그 칸 줄 맨 앞을 넘기고 나머지를 당김 (0.6초). 대기 자리 표시(반투명 판 `TruckWaitSlot_칸_n`)는 칸마다 줄이 처음 그 길이가 될 때 만든다 — 재질은 에셋 `markerMaterial`(`Art/Materials/M_TruckWaitSlot`, URP Unlit 반투명).
+- **동작** (2026-11-25 **바뀜**: 한 줄 → 하차 칸마다 칸 앞 줄): 도착 루프 = 줄 합계가 `InboundQueueSize` 미만이고 선반 있는 입고 색이 있고 받을 칸이 있을 때 트럭 생성 → `InboundArrivalInterval` 대기. 받을 칸(`PickBay`) = 줄이 몫(합계 ÷ 칸 수, 올림)보다 짧은 칸 중 (줄 + 주차 중 1)이 가장 적은 칸 — 비어 기다리는 칸이면 칸 앞에서 바로 넘기고, 아니면 그 칸 줄 끝(`InboundBay.LineSlot`)에 팝. `Request(bay)` = 그 칸 줄 맨 앞을 넘기고 나머지를 당김 (0.6초). **바뀜 (2026-12-10)**: 한 시계 + `PickBay`(동점이면 늘 첫 칸 → 한 하차장에만 옴) 삭제 → 칸마다 `nextArrival` 시각. 매 프레임 칸을 돌며 시각이 지났고 줄이 몫보다 짧으면 `Arrive(칸)`, 다음 = 지금 + 간격 × 0.7 ~ 1.3 `임시`(줄이 차 있으면 시각만 미룸). 처음 시각 = 무작위 0 ~ 간격(첫 트럭은 0), `Cancel`이 지움. 대기 자리 표시(반투명 판 `TruckWaitSlot_칸_n`)는 칸마다 줄이 처음 그 길이가 될 때 만든다 — 재질은 에셋 `markerMaterial`(`Art/Materials/M_TruckWaitSlot`, URP Unlit 반투명).
 
 - **바로 채우기** (2026-11-25, TycoonTest): `FillAtOnce`(TycoonTest가 켬, 이 오브젝트가 사라지면 꺼짐)면 도착 간격 대신 한 프레임에 한 대 — 줄을 바로 채우고 빠지면 바로 보충, `OnShift` 때 줄을 돌려보내지 않는다. TycoonTest 줄 40 = 8칸 × 5대.
 
