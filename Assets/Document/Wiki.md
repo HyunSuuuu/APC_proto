@@ -1316,7 +1316,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ShelfZone
 
-- **M45-6 ㄷ자 선반 (2026-12-10)**: 존 = 선반 원점(ㄷ자 안쪽 정중앙) **2 × 2**, `WorkSlot` 4개(±0.5, ±0.5, +z 뒤 팔을 봄). 임시 모델 = `Shelf_*` 프리팹의 진짜 `ShelfModel`은 뒤 팔(0, 0, 3), 양옆 팔은 모델 복사(`ArmPiece_0~5`, x ±3 · z −2.5 / 0 / 2.5, 90° — `ShelfModel` · 아이콘 뗌)라 보관함 · 용량 · 상자 칸은 1개 그대로. `ShelfSlot.footprintHalf` (4, 4), 카탈로그 크기 8 × 8.
+- **M45-6 ㄷ자 선반 (2026-12-10)**: 존 = 선반 원점(ㄷ자 안쪽 정중앙) **2 × 2**, `WorkSlot` 4개(±0.5, ±0.5, +z 뒤 팔을 봄). 임시 모델 = `Shelf_*` 프리팹의 뒤 1자 = 선반 2개(진짜 `ShelfModel` (−1.08, 0, 3) + 복사 `ArmPiece_6` (1.08, 0, 3)), 양옆 팔은 모델 복사(`ArmPiece_0~5`, x ±3 · z −2.1 / 0 / 2.1, 90° — `ShelfModel` · 아이콘 뗌). 조각 충돌체가 붙어 있어 안쪽은 앞 뚫린 곳으로만 드나듦라 보관함 · 용량 · 상자 칸은 1개 그대로. `ShelfSlot.footprintHalf` (4, 4), 카탈로그 크기 8 × 8.
 
 [Logistics/ShelfZone.cs](../Scripts/Logistics/ShelfZone.cs)
 
