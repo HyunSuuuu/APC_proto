@@ -366,19 +366,19 @@ namespace APC.Logistics
         }
 
         /// <summary>
-        /// 하차 때 상자 색 (M45-2 — 옛: 스캔할 때). 선반이 놓인 색 중 색 가중치(6.2)로 무작위. 선반이 하나도 없으면 D 말고 모든 색.
+        /// 하차 때 상자 색 (M45-2 — 옛: 스캔할 때). 들어올 수 있는 색 중 색 가중치(6.2)로 무작위.
+        /// 새 지역 조건 (M45-5): 지역이 열렸고(회사 해금 레벨 — 그 색 상차 트럭이 옴) · 그 색 선반이 있고 · 분류 모듈이 있어야. 첫 지역(갈색, 해금 Lv.1)만 분류 모듈 없이.
+        /// 들어올 색이 하나도 없으면 첫 회사 색.
         /// </summary>
         public static ItemDefinition PickInboundItem()
         {
             CollectScanColors(ScanColors);
-            if (ScanColors.Count == 0)
-            {
-                foreach (var company in GameManager.Instance.Database.Companies)
-                {
-                    if (company != null && !company.IsLarge && company.Items.Count > 0) ScanColors.Add(company);
-                }
-            }
-            return ScanColors.Count == 0 ? null : PickColor(ScanColors, null).Items[0];
+            var level = GameManager.Instance.Level.Level.CurrentValue;
+            var sorting = HasSortTable;
+            ScanColors.RemoveAll(c => c.UnlockLevel > level || (!sorting && c.UnlockLevel > 1));
+            if (ScanColors.Count > 0) return PickColor(ScanColors, null).Items[0];
+            var companies = GameManager.Instance.Database.Companies;
+            return companies.Count > 0 && companies[0].Items.Count > 0 ? companies[0].Items[0] : null;
         }
 
         /// <summary>스캔 결과로 나올 수 있는 색 = 선반이 놓인 색. D 가구는 `Warehouse.LargeOpen`일 때만 (M31-8 — 옛: D 제외, D 전용 트럭).</summary>

@@ -229,13 +229,13 @@ namespace APC.UI
                 ZoneStep("상차 구역", "Out1"),
                 new()
                 {
-                    Message = "사무실 컴퓨터 [오브젝트] 탭에서 갈색 · 초록 · 파랑 선반을 하나씩 사세요",
+                    Message = "사무실 컴퓨터 [오브젝트] 탭에서 갈색 선반을 사세요",
                     Target = () => DeskPc(ContractPopup.Desk.Office),
                     Done = () => ShelfIds.TrueForAll(id => GameManager.Instance.Objects.Owned(id) > 0),
                 },
                 new()
                 {
-                    Message = "사장실 컴퓨터 [배치] → [오브젝트 배치]에서 선반 3개를 보관 구역에 놓고 [적용]하세요",
+                    Message = "사장실 컴퓨터 [배치] → [오브젝트 배치]에서 선반을 보관 구역에 놓고 [적용]하세요",
                     Target = () => ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive ? null : DeskPc(ContractPopup.Desk.Boss),
                     Done = () =>
                     {
@@ -332,7 +332,7 @@ namespace APC.UI
             };
         }
 
-        static readonly List<string> ShelfIds = new() { "ShelfBrown", "ShelfGreen", "ShelfBlue" };
+        static readonly List<string> ShelfIds = new() { "ShelfBrown" }; // Lv.1은 갈색 지역만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
         /// <summary>구역 하나 사서 놓기 (사무실 `구역` 탭 → 사장실 `배치`): 사기 전엔 사무실 PC, 산 뒤엔 사장실 PC를 가리킨다.</summary>
         static Step ZoneStep(string name, string placementId) => new()
