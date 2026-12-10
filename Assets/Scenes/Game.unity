@@ -139176,7 +139176,7 @@ MonoBehaviour:
   undoButton: {fileID: 750112026}
   applyButton: {fileID: 1225783908}
   closeButton: {fileID: 1187326783}
-  viewButton: {fileID: 0}
+  viewButton: {fileID: 1462323934}
   hintLabel: {fileID: 1293026482}
   toast: {fileID: 1025876254}
   toastBorder: {fileID: 818919607}
