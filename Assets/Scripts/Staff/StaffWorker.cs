@@ -372,7 +372,7 @@ namespace APC.Staff
             Role = role;
             stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`)
             var isForklift = role == StaffRole.Forklift;
-            interactor.Forklift = isForklift; // D 가구만 다룸 (Warehouse.CanHandle)
+            interactor.Forklift = isForklift; // 모든 색 · D는 지게차만 (Warehouse.CanHandle)
             if (forklift != null) forklift.SetActive(isForklift);
             if (isForklift && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
             else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
@@ -775,8 +775,8 @@ namespace APC.Staff
             StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
                               || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && (SharedStorage.LoadingRoom() > 0 || shelf.Shelf.CountMisplaced > 0)), // 선반 → 중간 공간 (M24-3) · 틀린 색 → 맞는 선반 (M25-3)
             StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
-            StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted && Warehouse.IsLarge(sorted.Storage.Item)) // 보라 분류대 → D 선반 (M31-8)
-                                  || (candidate is ShelfZone rack && Warehouse.IsLarge(rack.Shelf.Item)), // D 선반 → 상차 트럭 (옛 M11-8: D 트럭 → 랙)
+            StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반, 모든 색 (2026-12-09, 옛 보라만)
+                                  || candidate is ShelfZone, // 선반 → 상차 트럭 바로 (모든 색)
             _ => false,
         };
 
@@ -1306,7 +1306,7 @@ namespace APC.Staff
                 case StorageZone storageZone when Warehouse.Instance != null:
                 {
                     var warehouse = Warehouse.Instance;
-                    storageZone.Storage.PlanForShelves(room, reservedPlan, Role == StaffRole.Forklift); // 지게차 = D만 (M31-8)
+                    storageZone.Storage.PlanForShelves(room, reservedPlan, Role == StaffRole.Forklift); // 지게차 = 모든 색, 나머지 = D 빼고
                     reservedStorage = storageZone.Storage;
                     foreach (var pair in reservedPlan)
                     {

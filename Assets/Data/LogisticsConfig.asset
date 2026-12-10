@@ -12,10 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 95d3e49740cb8794883e4cc77c1a99d3, type: 3}
   m_Name: LogisticsConfig
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LogisticsConfig
-  sharedStorageCapacity: 10
+  sharedStorageCapacity: 500
   truckDumpInterval: 0.15
-  shelfCapacity: 24
+  shelfCapacity: 100
   shelfStageStepPerModel: 2
+  overflowWarnRatio: 0.9
+  overflowBurstDelay: 5
+  overflowSmoke: {fileID: 7068648811416796621, guid: 8020156b7ffbf2f449a3633eb7d14575, type: 3}
   truckReverseDuration: 2
   truckLeaveDuration: 3
   inboundArrivalInterval: 20
@@ -58,9 +61,9 @@ MonoBehaviour:
   beltRefundRate: 0.5
   beltPickupDelay: 0.3
   beltOverlayMaterial: {fileID: 2100000, guid: dd04889c7e3026e4d93ffa9210d9c68c, type: 2}
-  scanPalletCapacity: 10
-  sortPalletCapacity: 8
-  loadingSpaceCapacity: 10
+  scanPalletCapacity: 100
+  sortPalletCapacity: 100
+  loadingSpaceCapacity: 100
   normalTruckCapacity: 0a0000000f00000014000000
   normalTruckModels:
   - {fileID: 919132149155446097, guid: 650b7fbab2a787346b0cef23fceed8d0, type: 3}

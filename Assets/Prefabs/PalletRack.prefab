@@ -631,6 +631,7 @@ MonoBehaviour:
   boxSpacing: 0.75
   firstLevelHeight: 0.224
   levelHeight: 1.45
+  levels: 4
 --- !u!1001 &5423209706323387664
 PrefabInstance:
   m_ObjectHideFlags: 0

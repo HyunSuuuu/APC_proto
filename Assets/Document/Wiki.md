@@ -1131,6 +1131,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
+- **2026-12-09 용량 · 넘침**: 하차 팔레트 **500** · layout **3 × 3**(`Module_LotInbound` · `_M`), 스캔 작업대 · 분류대 · 상차 중간 공간 **100** (`LogisticsConfig`). `Stored` · `DumpAll` = `IOverflowStorage`, 넘침은 `StorageOverflow`.
+
 - **2026-12-02 (플레이 버그 2차)**: `FindForShelves` — 최근 것부터 찾되 **착지한 상자**(`Time.time >= LandedAt`)를 먼저, 날아오는 상자는 쌓인 상자가 없을 때만. `TakeForShelves`가 `Cargo.TakenFrom = this`, `CanTakeBack(상자)` = 자리 있음 + 여기서 집었음 + 출처가 집을 때 그대로 (플레이어 되돌려놓기, `StorageZone.CanReceive`).
 
 - **2026-12-04 (M40-4)**: `BeltRoom` = 용량 − 위 − 이 더미로 바로 들어오는 벨트 위 상자. 벨트 End `Wants` = `CanAccept && BeltRoom > 0`, 분리 지점(`BeltJunction.RoomVia`)이 줄 고를 때도 같은 값.
@@ -1241,7 +1243,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **쓰레기 출력** (`Trash`, M13-11): `GiveOrigin` = Trash, 적재 수 무시 · 쓰레기 `trashCarryMax`(12)개까지 (`CanCarryMoreTrash`). 반품 팔레트(`Returns`)는 `GiveOrigin` = ReturnPallet.
 
-- **스캔** (스캔 팔레트만, GDD 7.2a): 멈추고 `scanStartDelay` 뒤 한 사람이 스캔(`Scanner` · `ScanProgress`). 시간 = 시작 때 미분류 수 × `scanSecondsPerBox`(1초), 스캔 중 미분류가 늘면 그만큼 늘어 게이지가 줄었다 다시 참 (M20-1). `StaffScanWanted` = `CanScan`(미분류 1개 이상 · 남은 빈자리) — 최소 개수 규칙 없음. 다 차면 `RevealUnsorted`.
+- **스캔** (스캔 팔레트만, GDD 7.2a): 멈추고 `scanStartDelay` 뒤 한 사람이 스캔(`Scanner` · `ScanProgress`). 시간 = 시작 때 미분류 수 × `scanSecondsPerBox`(1초), 스캔 중 미분류가 늘면 그만큼 늘어 게이지가 줄었다 다시 참 (M20-1). `StaffScanWanted` = `CanScan`(미분류 1개 이상 · 남은 빈자리) — 최소 개수 규칙 없음. 다 차면 `RevealUnsorted`. **바뀜** (2026-12-09): `scanBoxes` ≤ `scanMaxBoxes`(10), 시간 ≤ `scanMaxSeconds`(10초), `RevealUnsorted(accuracy, max)`가 그 수만 정함 → 남은 미분류는 다음 스캔.
 
 - **알림** (M13-3, 플레이어만): 팔레트에 상자는 있는데 하나도 못 집으면(그 색 선반이 다 참) '선반 가득'. 반품 팔레트 · 재포장 입력에서 하나도 못 넣으면 찌그러진 상자면 '가득', 아니면 '넣을 수 없음' (선반에서 꺼낸 상자는 안 셈).
 
@@ -1255,11 +1257,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `boxScale`(0.8 `임시`, 2026-12-02) — `Store`할 때 상자를 이 배율로 줄이고 꺼낼 때(`Remove`) 1로 되돌린다(남은 상자는 당겨지며 크기 트윈이 끊겨 다시 맞춤). `Setup(item, capacity)`(`BaseCapacity` 기억, 모델마다 아이콘 색), `Stage`(선반마다 강화 단계, 1부터), `CapacityAt(stage)` = 기본 + `shelfStageStepPerModel`(2) × 모델 수 × (단계 − 1) → 선반 6 · 8 · 10 / 보라 랙 4 · 6 · 8, `SetCapacity(value)`, 사라지면(`OnDestroy`) `Warehouse.Unregister`, `ClearCargo()`(올라간 상자 모두 `Release`, 오브젝트 배치에서 빼고 [적용] M31-5), `Store`, `TakeOne`(마지막에 넣은 상자), `HasSpace` · `FreeSpace` · `ModelCount`. 검수 (M25): `CountUninspected` · `CountReady`(검수 끝 · 이 색) · `CountMisplaced` · `MisplacedItem`, `InspectNext`(먼저 넣은 것부터), `TakeReady`(상차용) · `TakeMisplaced(진짜 색)`. 칸 순서 = **모델을 돌아가며 하나씩**(빈 선반에 하나씩 채워짐).
 
+- **2026-12-09 용량 · 넘침**: 선반 오브젝트 `ShelfSlot.capacity` 0 → `LogisticsConfig.shelfCapacity` **100** (보라 포함). `Stored` · `Items` · `DumpAll` = `IOverflowStorage`, 넘침은 `StorageOverflow`. 우겨넣기: 제자리 칸(`ShelfModel.NaturalSlots` = 한 단 × `levels`, 기본 2 · `PalletRack` 4)을 넘는 상자는 `ShelfModel.SlotLocal`이 같은 칸에 정해진 만큼 어긋나게(해시) 겹쳐 두고 `Store`가 `Visual`을 비뚤게 돌림.
+
 - **연결**: 선반 오브젝트 프리팹 `Assets/Prefabs/Objects/Shelf_Brown · Green · Blue · Purple`(뿌리 = ShelfSlot + Shelf, 자식 = 모델 `Shelf_A`(보라는 `PalletRack`) z +0.5 · `Boxes` · `CountLabel` · `Zone` 2.6 × 1.0m z −1.0) — 3 × 3칸, 앞(−z) 1줄이 작업 자리 (`ObjectCatalog` Shelf*의 `prefab`). 보관 모듈 = `Module_Storage`(빈 칸) 하나 — 시작 보관 구역 `Store1`도 같음, 갈색 선반 4개는 새 게임 보관함(`ObjectDefinition.startCount`)에서 직접 놓음 (M33-3, `Module_Storage_Start` 삭제). `Warehouse.SetupShelf`가 품목 · 용량을 넣는다. 옛 `Module_ShelfArea_A~E`는 레이아웃에서 빠짐(파일만 남음).
 
 - **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게). `boxRoot`(`Boxes`)는 Shelf 로컬 **원점**이어야 한다 — 네 프리팹 모두 z −0.5여서 앞줄 상자가 선반 앞면 밖으로 0.27m 튀어나왔음 (2026-12-02 고침).
 
 
+
+#### StorageOverflow
+
+[Logistics/StorageOverflow.cs](../Scripts/Logistics/StorageOverflow.cs) (2026-12-09)
+
+- **역할**: 상자 보관 오브젝트의 넘침 (GDD 7.2). `IOverflowStorage`(`Stored` · `Capacity` · `DumpAll`) — `SharedStorage`(모든 팔레트) · `Shelf`가 구현하고 Awake에서 `StorageOverflow.Attach`로 붙인다 (프리팹 수정 없음).
+- **동작**: 매 프레임 채움 비율 확인. `OverflowWarnRatio`(0.9) 이상 = 경고(세기는 비율 · 가득 찬 시간에 따라 커짐) — 팔레트 `Sway`: 상자마다 `Cargo.Visual`을 옆으로, 폭 = 높이 비율² × (0.3 + 0.7 × 세기)m, 위일수록 위상이 늦음(CarryStack 휘어짐과 같은 방식). 선반 `Bulge`: 상자 뿌리 + `ShelfModel`들을 떨게 하고 크기를 부풀었다 줄였다(최대 12%, 빨라짐). 가득 찬 채 `OverflowBurstDelay`(5초) = `DumpAll` → 팔레트는 한 방향으로 넘어지듯(높이 있던 상자일수록 멀리), 선반은 사방으로 튕기고 `OverflowSmoke`(VFX_WorkDust × 3, 처음 25개 뿜기) · 펀치 스케일. 흩어진 상자는 1.6초 뒤 줄어들며 `Release`. 덜 차면 시간 0.
+- **주의**: 선반 뿌리(`Shelf` = 프리팹 뿌리)는 배치가 옮기므로 흔들지 않고 자식만. 꺼낸 상자의 Visual 위치 · 회전은 `CargoPile.RemoveAt`이 되돌림. `LabelPull`(4m) = 보관 수량 글자 `Billboard.PullToCamera`. 멈춘 동안(timeScale 0)은 선반 떨림 없음, 타이머도 안 감. 경고가 꺼지면(`OnDisable` 포함) 위치 · 회전 되돌림.
 
 #### ShelfModel
 
@@ -1283,7 +1295,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 보관 구역 가운데 존 하나 (2.4 × 2.4m, M20-2 — 옛 선반마다 둘레 존 대체). **내려놓기 먼저** — 같은 품목, Origin = Storage, Normal 상태 화물을 받고 Origin을 Shelf로 바꾼다 (재포장 상자면 `Warehouse.NotifyRepackedShelved`). 내려놓을 것이 없으면 `OrderService.GetDemand(품목) > 0`일 때만 1개씩 꺼낸다 (GDD 8.4). `Shelf` 프로퍼티로 붙은 선반을 읽고, `HasCargoFor`(알바 판단용)를 구현한다. **바뀜** (2026-12-01, 사용자): 선반 오브젝트(`Shelf_*`) 존 = 몸체 둘레 5 × 4(존 위치 선반 로컬 z 0.5, 사방에서 넣고 꺼냄) — 옛 앞 2.6 × 1.
 
 - **M31-8 (2026-11-30)**: 받는 것 = 분류대에서 온 상자(Origin = Storage) — D도 보라 분류대 → 지게차(옛: 지게차는 트럭에서 바로 Origin = Truck).
-- **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다.
+- **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다. **바뀜** (2026-12-09): 지게차는 모든 선반 · 분류 팔레트를 씀 (D는 여전히 지게차만).
 
 - **알림** (M13-3, 플레이어만): 하나도 못 넣으면 이 색 상자(Origin = Storage)를 들었으면 '가득'(선반 꽉 참), 그 밖의 상자(다른 색 · 트럭 화물 · 반품)면 '넣을 수 없음'. 선반에서 꺼낸 상자(상차로 가는 중)는 안 센다. 글자 원본 = `Shelf.CountLabel`.
 
@@ -1321,7 +1333,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **선반 단계** (GDD 7.3 · 19b, **M31-2 2026-11-30: 선반마다 따로** — 옛 보관 모듈 단위 · `ShelfModules` · `FirstShelfOf` 삭제): `GetShelfStage(shelf)` = `Shelf.Stage`, `RaiseShelfStage(shelf)` = 단계 +1 → `SetCapacity(CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 6 · 8 · 10. `Unregister(shelf)` = 선반이 사라질 때 목록에서 뺌. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
 
-- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 D만 · 나머지(플레이어 포함)는 D 말고만. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음.
+- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 모든 색(2026-12-09, 옛 D만) · 나머지(플레이어 포함)는 D 말고만. `SharedStorage.CanGive` · `PlanForShelves(forklift)` · `StaffWorker.IsRoleZone`(지게차 = 모든 분류 팔레트 · 선반)도 같은 규칙. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음.
 - **D 물류 열림** (M31-8, 2026-11-30): static `LargeOpen` = 지게차 구역 열림 + `SiteExpansion.Forklifts` ≥ 1 + 보라 분류대(`SharedStorage.HasSorted`) + 보라 선반(`HasShelf`). 열리면 스캔 색 후보에 D가 들어간다(`SharedStorage.CollectScanColors`).
 
 - **동작**:
@@ -1930,6 +1942,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **사무실 방 컷아웃** (M41-3, 2026-12-07 사용자): `MarkOfficeWalls`는 Build마다 열린 사무실 방과 그 `OfficeWall_` 조각(렌더러 · 변 비트 `PieceBits` · 모서리면 `CornerCollider_` 곡선 충돌체)을 모으고, `UpdateOfficeWalls`가 `LateUpdate` 맨 앞에서 **매 프레임** 카메라 → 플레이어 몸 점 `OfficeBodySamples` 4개(CharacterController 발 ~ 머리) 선분을 켜진 조각마다 시험 — 곧은 조각 = 렌더러 경계 상자 `IntersectRay`, 모서리 = 그 뒤 `OfficeCurveHit`(보이는 메시 로컬 좌표 그대로 충돌체 공간으로 옮겨 `Collider.Raycast` — 충돌체는 같은 곡선을 높이 3m로 줄인 것이라 보이는 벽 3.46m와 같은 판정). **반 이상(2점) 가려질 때만** 닿은 조각의 변 비트(cap = 그 변, 모서리 = 두 변, 문 = S)를 뚫음, 방 안 · 밖 구분 없음. 이어 `LinkTouchingSides` — 뚫는 변 너머 칸에 다른 사무실 방이 붙어 있으면 그 방의 마주 보는 변도 뚫음(맞닿은 두 겹 = 한 벽, 원래 컷만 보고 한 번 옮김). 비트가 바뀐 방만 `ShowOfficeWalls(…, cut)` → `WallCutout.Force`. **바뀜** (2026-12-07 사용자): 같은 날 오전의 낮은 벽(`OfficeLow_`)과 방별 비교(`OfficeMode`)는 삭제. 첫 컷아웃 판정(칸 테두리 직선 + 끝 1.5m 여유 + 몸 가운데 한 점)은 둥근 모서리 빈 자리 · 방 밖 연장선도 벽으로 쳐(사장실 동남 구석에서 안 가리는 사무실 벽 6조각이 뚫림) 실제 벽 모양 판정으로 바꿈.
 - **방 밖 바닥 띠** (M42-6, 2026-12-08 사용자): `ShowOfficeWalls`가 `floor_{변들}` 이름 조각(`OfficeFloor_floor_X`, OfficeWalls `StripFloor`)을 그 변 모두가 바깥 벽일 때만 켜고, `basic_{변들}`(floor_basic)은 그 반대로 켠다 — 방이 바깥 벽까지 이어진 쪽만 사무실 바닥, 나머지 띠는 공장 바닥(걸어 다님).
+- **방 안 늘 8 × 8** (2026-12-09 사용자): 변 하나가 바깥 벽이면(마주 보는 변은 아님) `ShowOfficeWalls`가 벽 조각 · `Blocker_` · `CornerCollider_` · `RoomLabel` 전부를 바깥 벽 쪽으로 `OfficeShift`(1m = 바닥 한 줄) 옮긴다 — 방이 바깥 벽(안쪽 면 5.65m)까지 늘어난 만큼 반대 변이 1줄 들어와 타일 8줄 유지(벽 안쪽 면 4.3m · 두께 0.7m). 바깥 벽 쪽으로 켜진 `cap_X_Y`는 끝을 그대로 두고 옮긴 만큼 줄임(`PlaceShifted`). 처음 자리는 `officeBase`에 기억해 컷이 바뀌어 다시 불려도 누적 안 됨. 바닥은 축마다 5구간(띠 W · E / S · N · 가장자리 줄 L · R / D · U · 안쪽 0) `floor_{x}{z}` / `basic_{x}{z}`를 `InRoom`으로 켬 — 안쪽 줄이 비면 공장 바닥. 마주 보는 두 변이 다 바깥 벽이면 그 축은 안 옮김(1칸 폭 부지 없음). 놓기 판정 · 밀어내기 · 알바 길찾기는 켜진 벽을 읽어 그대로 따라옴. 모듈의 `Content`(방 안 오브젝트 부모)도 같은 만큼 옮겨 8 × 8 배치가 그대로 따라감 — 세이브 `ObjectSave.position`은 Content 기준이라 늘 옮기기 전 8 × 8 자리(2026-12-09 사용자).
 
 - **창문** (2026-11-19): 사무실 모듈(`ContractPC`가 있는 모듈) 칸의 바깥 벽은 한 변마다 `windowStarts`(2, 6)번째 조각부터 2칸 자리에 `windowPrefab`(`window_outside`, 폭 2m)을 놓는다. 씬 SiteWalls에 MCP로 연결.
 - **기둥 컷아웃 제외** (2026-12-01): 북 · 서쪽을 보는 변(트럭 쪽 빈 변 포함, `backCorners`)의 끝에 있는 기둥은 모서리까지 `WallCutout.Adopt`를 안 부르고 이름을 `BackPillar`로 바꿔 스캔(`pillar_` 이름)에서도 빠진다 — 플레이어를 가리지 않는데 흐려지던 것. 컷아웃 대상은 남 · 동쪽 변에만 붙은 기둥(남동 모서리 포함).
@@ -2676,6 +2689,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/Billboard.cs](../Scripts/UI/Billboard.cs)
 
 - **역할**: 월드 글자(수량 등)가 항상 카메라를 보게 한다 (매 프레임 카메라 회전을 복사).
+- **동작**: `PullToCamera`(m, 기본 0) > 0이면 놓인 자리(부모 로컬 기억)에서 카메라 쪽으로 그만큼 당겨 그린다 — 정사영이라 크기 · 화면 위치는 그대로, 앞에 그려질 뿐 (2026-12-09, 보관 수량 글자 = `StorageOverflow.LabelPull`).
 
 
 
@@ -2701,10 +2715,23 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 `Shaders/APC_Flat.shader` · `Shaders/APC_ParticleFlat.shader` · `Shaders/APC_DayTint.hlsl` (최적화 2차 4.1)
 
+- **바뀜** (2026-12-09): 불투명 월드 재질은 `APC/MatCap`으로 옮김 — `APC/Flat`은 캐릭터 · 반투명 재질만 남음.
 - **역할**: 게임 Light를 읽지 않는 월드 · 파티클 셰이더. 옛 URP Lit · Unlit · Particles/Unlit · `APC/WallCutout` · fbx 내장 3ds Max 재질을 바꿨다(속성 이름 `_BaseMap` · `_BaseColor` · `_SrcBlend` · `_DstBlend` · `_ZWrite` · `_Cull`이 URP와 같아 셰이더만 바꾸면 값이 옮겨짐). 색 = 텍스처 × 색 → (고정 빛) → 시간대 색(`ApplyDayTint`).
 - **키워드** (`APC/Flat`): `_LAMBERT` = 옛 Lit 모습(주변광 SH + `CameraRig`의 가상 빛 N·L, 정반사는 상수 `LIT_SHEEN`), `_WALL_GRADIENT` = 벽 안쪽 면(합친 벽은 uv1), `_VERTEX_COLOR` = 정점 색(`DecalBatch` 원판), `_WALL_CUTOUT` = 컷아웃(`multi_compile`). `DepthOnly` 패스는 PC 렌더러용(SSAO는 툰에만 걸림).
 - **연결**: 재질 매핑은 `Editor/FlatMaterialImport`(fbx 내장) · 에디터 빌더들, 전역 값은 `DayLighting` · `CameraRig` · `WallCutout`. `APC/Toon`도 끝에 `ApplyDayTint`, 빛은 `_APC_ShadeDir`.
 - **주의**: 반투명은 블렌드 값으로만(변형 없음), 인스턴싱 없음(SRP Batcher). Lab 라이트 베이킹 스냅샷 재질은 옛 셰이더를 가리켜 분홍.
+
+#### 셰이더 APC/MatCap (2026-12-09)
+
+`Shaders/APC_MatCap.shader`
+
+- **역할**: 빛 없이 MatCap 텍스처 한 장으로 음영 · 반사. 색 = `_BaseMap` × `_BaseColor` × lerp(1, MatCap × 2, `_MatCapStrength` × 마스크 R) + 림 × 마스크 G → `ApplyDayTint`. MatCap UV = 뷰 공간 노멀 xy × 0.5 + 0.5 (픽셀에서 정규화). 회색(0.5) MatCap이면 원래 색.
+- **마스크** = **정점 색 RGB** (오브젝트용, 캐릭터 제외, 2026-12-09 사용자 — 처음엔 텍스처 `_MaskMap`으로 만들었다가 바뀜): **R = 메탈 세기**(MatCap 적용량, 0이면 평면 색), **G = 털**(림 라이트 `(1 − 뷰 노멀 z)^_RimPower × _RimColor`, 더하기), **B = 예약**(셰이더가 안 읽음). 정점 색 없는 메시는 Unity가 흰색을 넣어 메탈 전부(림은 `_RimColor` 기본 검정이라 안 보임) — 에디터 캡처로 확인. `_VERTEX_COLOR`(`M_RoleRing`)는 정점 색이 알베도라 마스크 = 흰색. 옛 fbx 37개(트럭 · 팔레트 · 선반 · 저금통 등)에 3ds Max가 딸려 보낸 (0,0,0,0) · 흰색 정점 색은 가져올 때 지운다(`FlatMaterialImport`, 2026-12-09 사용자) — PaletteShade 사본 4개(`PiggyBankObject_3_Flat` · `Decor_OfficeShelfBox/Docs_0_Flat` · `Decor_WaterPurifier_0_Flat`)도 정점 색을 지웠다.
+- **키워드**: `APC/Flat`과 같은 `_WALL_CUTOUT`(`multi_compile`) · `_WALL_GRADIENT`(벽 안쪽 면, 합친 벽 uv1) · `_VERTEX_COLOR`(`M_RoleRing`). `DepthOnly` 패스 · 인스턴싱도 같음. `_LAMBERT`는 없음 — 빛은 MatCap 텍스처가 대신.
+- **쓰는 곳** (**바뀜** 2026-12-09, 사용자: 캐릭터 제외 모든 오브젝트): 불투명 월드 재질 36개(`M_Prop` · 바닥 · 도로 · 벽 `M_Wall` · `M_OfficeWall` · `M_WallCutout` · 소품 · 트럭 · `Resources/M_RoleRing` 등)를 `APC/Flat` + `_LAMBERT`에서 옮김. 남은 `APC/Flat`: 캐릭터 `M_Player` · `M_Staff` · `M_StaffFace`, 반투명 `M_PropFade` · `M_PiggyGlass` · `M_FacingIndicator` · `M_TruckWaitSlot`.
+- **기본 MatCap** `Art/Textures/MatCap_Default.png` (128², sRGB, 밉 없음, 압축 없음): 옛 `_LAMBERT` 빛(주변광 SH + `_APC_ShadeDir` · `_APC_LightColor` N·L) × 0.48을 Game 씬 정사영 카메라(45°, 315°) 뷰 공간으로 구운 것. 가상 빛이 카메라와 같이 돌아 시점 회전해도 맞음. 전환 전후 Game 뷰 차이 평균 3.4/255(옛 `LIT_SHEEN` 상수만 빠짐). 아트 MatCap이 오면 이 텍스처만 바꾼다.
+- **연결**: 에디터 `BuildKit.NewMatCapMaterial()`(새 불투명 재질 = MatCap + 기본 텍스처, `BuildKit.Mat` · `ArtModuleBuilder.PropMaterial`이 씀), `OfficeWalls`는 `M_Prop` 복사. `WallCutout.cutoutMaterial`(`M_WallCutout`)이 MatCap이라 컷아웃 사본은 MatCap 재질만 만든다 — 반투명 `APC/Flat` 재질은 안 뚫림.
+- **주의**: 불투명 전용(블렌드 속성 없음). 재질에 `_LAMBERT` 키워드 이름이 남아 있지만 셰이더가 안 읽음. Play 확인(2026-12-09, 저장 막고): 트럭 음영 · 남쪽 부지 벽 컷아웃 구멍 · 밤(`DayLighting.ForcePart = 3`) 실외 어두워짐 · 실내 그대로, 에러 0.
 
 #### WallCutout
 
@@ -3068,6 +3095,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Editor/FlatMaterialImport.cs](../Scripts/Editor/FlatMaterialImport.cs)
 
 - **역할**: `Art/Model/Prop` fbx를 가져올 때 재질을 만들지 않고 `M_Prop` 하나를 입힌다 (AssetPostprocessor). 옛 (최적화 2차 4.1 ~ 2026-12-07): 내장 재질(3ds Max 물리 재질)을 `APC/Flat` + `_LAMBERT`로 바꿈.
+- **정점 색 지우기** (2026-12-09, 버전 5): Prop · Prop_old 메시의 정점 색이 (0,0,0,0) · 흰색(255) 두 값뿐이면 지운다(`IsLeftoverColor`) — 3ds Max가 딸려 보낸 값이라 `APC/MatCap` 마스크로 읽히면 메탈 0(평면 색)이 됨. 다른 값이 섞인 진짜 마스크는 남긴다.
 - **바뀜 (2026-12-07, M41-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
 - **바뀜 (2026-12-07, M41-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
@@ -3091,6 +3119,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 이름에 side_S가 있어 그 변과 같이 켜고 꺼지고 뚫림) → 문 위 `RoomLabel`(BuildKit.BillboardLabel). ~~바닥 `RoomFloorLabel`~~ 뺌(2026-12-08 사용자, 세 방 프리팹에서도 지움). 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07): 그날 만든 낮은 세트(`OfficeLow_`)는 M41-3에서 메시 · 코드 모두 삭제 — 방 벽은 `SiteWalls`가 걸린 변만 컷아웃. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
 - **그라데이션** (2026-12-07 사용자, M41-8): 벽 재질 = `M_OfficeWall`(`WallMaterial()` — 없으면 M_Prop 복사 + `_WALL_GRADIENT`로 만듦). `Merge`가 합친 메시마다 `AddGradientHeights` — uv1 = ((정점 y − FloorY) × `OuterFaceTop` 7.39 / 벽 높이, 2 + 면 여부) → APC/Flat 합친 벽 형식이라 `SiteWalls` 전역 그라데이션(0 ~ 6.8m)을 바깥 벽과 같은 비율로 씀 `임시`. 면 여부 1 = 옆을 보는 면 중 팔레트 u < 0.1(벽 면 칸 u ≈ 0.05)만, 윗면 · 문틀(u 0.17)은 원래 색. 안 · 밖 양쪽 면. 기존 메시 51개 · 세 프리팹 벽 재질은 같은 함수로 한 번 적용(메뉴 다시 실행 안 함).
 - **연결**: `SiteWalls.ShowOfficeWalls`가 이름 꼬리(side_X · corner_XY · cap_X_Y)로 켜고 끄고, 머리 `OfficeWall_`인 조각만 뚫음 — 이름 규칙을 바꾸면 둘 다 고칠 것.
+- **바닥 구역** (**바뀜** 2026-12-09): `StripFloor`가 방 바닥을 타일 **가운데**(`bounds.center` — 피벗은 모서리라 반 칸 밀렸음) 기준 축마다 5구간(`Zone`: 띠 W · E / S · N, 가장자리 줄 L · R / D · U, 안쪽 0)으로 나눠 안쪽 8 × 8만 `FloorArt`에 두고 나머지 24구역을 `OfficeFloor_floor_{x}{z}` · `OfficeFloor_basic_{x}{z}`로 굽는다(옛 `floor_N` 등 8묶음 대체). 처음엔 띠만 basic. 글자는 대소문자만 다르면 안 됨 — 메시 파일 이름이 Windows에서 겹쳐 서로 덮어써 구역 절반이 빈 메시였다(2026-12-09 처음 구움 → 같은 날 고침, 방 안 빠진 줄 · 바닥 틈). 옛 `Module_*_floor_N` · `basic_N` 등 메시 48개는 아무 데서도 안 쓰지만 아직 지우지 않음.
 - **주의**: 이름이 `wall_`로 시작하면 `WallCutout` 스캔이 컷아웃 재질로 바꾼다 — 방 벽에 `wall_`을 쓰지 말 것.
 
 - **주의**: 방별 벽 세트는 `Rooms` 표. 모서리 조각은 축 기준 대칭이라고 가정(안쪽 끝 = 직선 시작).

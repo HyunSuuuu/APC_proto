@@ -12,6 +12,11 @@ namespace APC.Data
         [SerializeField, Min(1), Tooltip("보관 구역 하나 용량 (선반 4개 통합, GDD 7.3 M20-2, 1단계 24). 팔레트 랙은 ShelfSlot.capacity")] int shelfCapacity = 24;
         [SerializeField, Min(0), Tooltip("선반 단계마다 모델 1개당 늘어나는 칸 (GDD 7.3) → 구역 24 · 32 · 40, 랙 16 · 24 · 32")] int shelfStageStepPerModel = 2;
 
+        [Header("넘침 (2026-12-09 임시)")]
+        [SerializeField, Range(0.5f, 1f), Tooltip("이만큼 차면 경고 — 파레트 상자 휘청 · 선반 떨림")] float overflowWarnRatio = 0.9f;
+        [SerializeField, Min(0.5f), Tooltip("가득 찬 채 이만큼(초) 지나면 파레트 상자는 넘어지고 선반은 터져 상자가 모두 사라짐")] float overflowBurstDelay = 5f;
+        [SerializeField, Tooltip("선반이 터질 때 연기 (VFX_WorkDust × 3)")] GameObject overflowSmoke;
+
         [Header("입고 트럭")]
         [SerializeField, Min(0.1f), Tooltip("나타난 자리에서 주차 칸까지 후진으로 들어오는 시간 (초)")] float truckReverseDuration = 2f;
         [SerializeField, Min(0.1f), Tooltip("주차 칸에서 앞으로 나가 사라지는 시간 (초)")] float truckLeaveDuration = 1.5f;
@@ -61,6 +66,8 @@ namespace APC.Data
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
         [SerializeField, Min(0.05f), Tooltip("미분류 상자 1개당 스캔 시간 (초). 게이지 = 미분류 수 × 이 값, 스캔 중 들어오면 1개당 더함. 플레이어 · 알바 같음 (GDD 7.2a, M20-1 임시)")] float scanSecondsPerBox = 1f;
+        [SerializeField, Min(1), Tooltip("한 번 스캔에 색을 정하는 최대 상자 수. 남은 상자는 다음 스캔 (2026-12-09 임시)")] int scanMaxBoxes = 10;
+        [SerializeField, Min(0.05f), Tooltip("한 번 스캔 시간 상한 (초, 1명 기준 — 2026-12-09 임시)")] float scanMaxSeconds = 10f;
         [SerializeField, Min(1), Tooltip("스캔 작업대 한 칸에 같이 스캔하는 최대 인원. 사람 수만큼 빨라짐 (2명 = 2배, 2026-12-02 임시)")] int maxScanners = 3;
         [SerializeField, Min(0.05f), Tooltip("선반 상자 1개 검수 시간 (초). 검수하는 사람마다 따로 (M25-2 임시)")] float inspectSecondsPerBox = 1f;
         [SerializeField, Min(0f), Tooltip("스캔 완료 때 상자마다 색 테이프가 붙는 연출 간격 (초, GDD 7.2a 임시)")] float scanRevealInterval = 0.05f;
@@ -77,6 +84,8 @@ namespace APC.Data
         public float LargeTruckChance => largeTruckChance;
         public float ScanStartDelay => scanStartDelay;
         public float ScanSecondsPerBox => scanSecondsPerBox;
+        public int ScanMaxBoxes => scanMaxBoxes;
+        public float ScanMaxSeconds => scanMaxSeconds;
         public int MaxScanners => maxScanners;
         public float InspectSecondsPerBox => inspectSecondsPerBox;
         public float ScanRevealInterval => scanRevealInterval;
@@ -120,6 +129,9 @@ namespace APC.Data
         public float TruckDumpInterval => truckDumpInterval;
         public int ShelfCapacity => shelfCapacity;
         public int ShelfStageStepPerModel => shelfStageStepPerModel;
+        public float OverflowWarnRatio => overflowWarnRatio;
+        public float OverflowBurstDelay => overflowBurstDelay;
+        public GameObject OverflowSmoke => overflowSmoke;
         public float TruckReverseDuration => truckReverseDuration;
         public float TruckLeaveDuration => truckLeaveDuration;
         public float InboundArrivalInterval => inboundArrivalInterval;

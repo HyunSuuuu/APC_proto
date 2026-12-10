@@ -17,6 +17,10 @@ namespace APC.Logistics
         [SerializeField, Min(0.1f)] float boxSpacing = 0.52f;
         [SerializeField] float firstLevelHeight = 0.13f;
         [SerializeField, Min(0.1f)] float levelHeight = 0.8f;
+        [SerializeField, Min(1), Tooltip("상자가 제자리에 놓이는 단 수. 넘치면 안쪽 칸에 우겨넣는다 (2026-12-09)")] int levels = 2;
+
+        /// <summary>제자리 칸 수 (한 단 × 단 수). 넘는 상자는 이 칸들에 비뚤게 겹쳐 들어간다.</summary>
+        public int NaturalSlots => boxesPerSide * (boxRows > 0 ? boxRows : boxesPerSide) * levels;
 
         public Renderer IconRenderer => iconRenderer;
 
@@ -32,6 +36,16 @@ namespace APC.Logistics
 
         Vector3 SlotLocal(int index)
         {
+            var natural = NaturalSlots;
+            if (index >= natural)
+            {
+                // 우겨넣기: 제자리 칸 하나에 겹치되, 칸마다 정해진 만큼 어긋나게 (빠지고 당겨져도 같은 자리)
+                var round = index / natural;
+                return SlotLocal(index % natural) + new Vector3(
+                    (Hash(index, 1) - 0.5f) * 0.7f * boxSpacing,
+                    Hash(index, 2) * 0.3f * levelHeight * Mathf.Min(1f, round * 0.25f),
+                    (Hash(index, 3) - 0.5f) * 0.7f * boxSpacing);
+            }
             var rows = boxRows > 0 ? boxRows : boxesPerSide;
             var perLevel = boxesPerSide * rows;
             var level = index / perLevel;
@@ -40,6 +54,8 @@ namespace APC.Logistics
             var halfZ = (rows - 1) * 0.5f;
             return new Vector3((inLevel % boxesPerSide - halfX) * boxSpacing, firstLevelHeight + level * levelHeight, (inLevel / boxesPerSide - halfZ) * boxSpacing);
         }
+
+        static float Hash(int index, int salt) => Mathf.Repeat(Mathf.Sin(index * 12.9898f + salt * 78.233f) * 43758.547f, 1f);
 
         // 상자 칸 (2단)
         void OnDrawGizmosSelected()
