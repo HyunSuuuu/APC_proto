@@ -448,16 +448,16 @@ namespace APC.Staff
         void GoYard()
         {
             ReleaseAll();
-            if (!ForkliftYard.TryGetSpot(!riding, out var spot) || !SetPath(spot.position))
+            if (!ForkliftYard.TryGetSpot(!riding, transform.position, out var spot) || !SetPath(spot.position))
             {
-                ArriveYard(null);
+                ArriveYard();
                 return;
             }
             toYard = true;
             State = Phase.Moving;
         }
 
-        void ArriveYard(Transform spot)
+        void ArriveYard()
         {
             toYard = false;
             StopPath();
@@ -471,10 +471,12 @@ namespace APC.Staff
             }
             if (ForkliftYard.FreeCount <= 0) // 옛 운전자가 아직 세우러 오는 중 — 구역 앞에서 기다린다 (Q12)
             {
+                waitingAtYard = true; // 말풍선은 구역 앞에 선 뒤부터 (2026-12-10 사용자)
                 Hold();
                 IdleBackoff();
                 return;
             }
+            var spot = ForkliftYard.ClaimForBoard(transform.position); // 가장 가까이 서 있는 지게차 (2026-12-10 사용자 — 옛: 늘 마지막 자리)
             if (spot != null)
             {
                 Warp(spot.position);
@@ -482,6 +484,20 @@ namespace APC.Staff
             }
             riding = true;
             ApplyRide();
+        }
+
+        ForkliftWaitBubble waitBubble;
+        bool waitingAtYard; // 구역에 와서 빈 지게차를 기다리는 중 (ArriveYard가 켬, 기다릴 일이 없어지면 끔)
+
+        /// <summary>지게차 대기 말풍선 (Q12): 열쇠가 있고 안 탔는데 구역에 서 있는 지게차가 없어 구역 앞에서 기다릴 때 (쉬러 · 퇴근 · 끌기 중은 빼고).</summary>
+        void UpdateWaitBubble()
+        {
+            var wait = !riding && !Dragged && Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest && State != Phase.Resting
+                       && ForkliftYard.Open && ForkliftYard.FreeCount <= 0;
+            if (!wait) waitingAtYard = false;
+            wait &= waitingAtYard;
+            if (wait && waitBubble == null && GameManager.Instance != null) waitBubble = ForkliftWaitBubble.Create(transform);
+            if (waitBubble != null) waitBubble.Show(wait);
         }
 
         /// <summary>지게차에 대해 할 일: 열쇠가 있는데 안 탔으면 타러, 탔는데 열쇠가 없거나 쉬러 · 퇴근 · 해고면 세우러 (빈손일 때만).</summary>
@@ -649,6 +665,7 @@ namespace APC.Staff
         void Update()
         {
             if (!riding && forklift != null && forklift.activeSelf && rules != null) ApplyRide(); // 탄 채 꺼졌다 켜짐 → 내린 모습으로
+            UpdateWaitBubble();
             var deltaTime = Time.deltaTime;
             if (rules == null || deltaTime <= 0f || Dragged) return;
 
@@ -673,7 +690,7 @@ namespace APC.Staff
                     break;
                 case Phase.Moving when toYard:
                     if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance)
-                        ArriveYard(ForkliftYard.TryGetSpot(!riding, out var spot) ? spot : null);
+                        ArriveYard();
                     break;
                 case Phase.Moving when queueing:
                     if (think) Think(); // 자리가 났나

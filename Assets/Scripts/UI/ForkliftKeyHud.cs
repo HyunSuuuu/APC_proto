@@ -99,7 +99,7 @@ namespace APC.UI
             var view = Current;
             if (show)
             {
-                if (view.label != null) view.label.text = $"열쇠({FreeKeys(staff)}/{staff.KeyCount})";
+                if (view.label != null) view.label.text = $"지게차({FreeKeys(staff)}/{staff.KeyCount})";
                 if (view.background != null) view.background.color = keyMode ? onColor : offColor;
             }
             UpdateHeads(keyMode ? staff : null);

@@ -61,18 +61,51 @@ namespace APC.Staff
         public static int FreeCount => Site.SiteExpansion.Instance != null ? Mathf.Max(0, Site.SiteExpansion.Instance.Forklifts - StaffWorker.CountRiding()) : 0;
 
         /// <summary>
-        /// 알바가 갈 주차 자리: board = 탈 지게차(다음에 숨는 것, 켜진 것 중 마지막 — 없으면 첫 자리에서 기다림), 아니면 세울 빈 자리(다음에 켜지는 것).
+        /// 알바가 갈 주차 자리: board = from에서 가장 가까이 서 있는 지게차(없으면 첫 자리에서 기다림), 아니면 세울 빈 자리(다음에 켜지는 것).
         /// 지게차 구역이 없으면 false.
         /// </summary>
         // shortcut: 첫 구역만 본다 — 지게차 구역이 여러 개가 되면 가까운 구역 · 구역별 대수로
-        public static bool TryGetSpot(bool board, out Transform spot)
+        public static bool TryGetSpot(bool board, Vector3 from, out Transform spot)
         {
             spot = null;
             var yard = all.Count > 0 ? all[0] : null;
             if (yard == null || yard.spots == null || yard.spots.Length == 0) return false;
             var shownNow = Mathf.Clamp(FreeCount, 0, yard.spots.Length);
-            spot = yard.spots[board ? Mathf.Max(0, shownNow - 1) : Mathf.Min(shownNow, yard.spots.Length - 1)];
+            spot = yard.spots[board ? Mathf.Max(0, NearestShown(yard, from, shownNow)) : Mathf.Min(shownNow, yard.spots.Length - 1)];
             return true;
+        }
+
+        /// <summary>
+        /// 탈 때 (2026-12-10 사용자): ground에서 가장 가까이 서 있는 지게차 자리를 켜진 것 중 마지막과 맞바꿔 돌려준다 — 탄 뒤 Update가 그것을 끈다 (TryBoard와 같은 방식).
+        /// 서 있는 지게차가 없거나 구역이 없으면 null.
+        /// </summary>
+        public static Transform ClaimForBoard(Vector3 ground)
+        {
+            var yard = all.Count > 0 ? all[0] : null; // shortcut: 첫 구역만 (TryGetSpot과 같음)
+            if (yard == null || yard.spots == null || yard.spots.Length == 0) return null;
+            var count = Mathf.Clamp(FreeCount, 0, yard.spots.Length);
+            var index = NearestShown(yard, ground, count);
+            if (index < 0) return null;
+            var last = count - 1;
+            (yard.spots[index], yard.spots[last]) = (yard.spots[last], yard.spots[index]);
+            if (yard.parked != null) (yard.parked[index], yard.parked[last]) = (yard.parked[last], yard.parked[index]);
+            return yard.spots[last];
+        }
+
+        /// <summary>켜진 자리(0 ~ count−1) 중 ground에서 가장 가까운 것. 없으면 −1.</summary>
+        static int NearestShown(ForkliftYard yard, Vector3 ground, int count)
+        {
+            var index = -1;
+            var best = float.MaxValue;
+            for (var i = 0; i < count; i++)
+            {
+                var d = yard.spots[i].position - ground;
+                d.y = 0f;
+                if (d.sqrMagnitude >= best) continue;
+                best = d.sqrMagnitude;
+                index = i;
+            }
+            return index;
         }
 
         /// <summary>ground 가까이 주차 지게차가 있는가 (StaffDragger 표시용 — TryBoard와 달리 아무것도 안 바꾼다).</summary>
