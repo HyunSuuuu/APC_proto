@@ -619,7 +619,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **M40-7**: 합류 · 분리 지점은 `junctions`(위치 · 값)에 따로, 벨트 끝이 지점이면 `startNode` · `endNode` = 지점 번호 + 1(0 = 보관소 찾기, 옛 세이브도 0). 불러올 때 지점부터 `BeltJunction.Create` → 벨트 → `ConveyorBelt.CollectRemoval(빈 목록)` + `Remove(1f)`로 끊긴 구간 · 줄 모자란 지점 정리(전액, 경고 로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
 
-- **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 다르면 불러오지 않음.
+- **덩어리 6개 (2026-12-08, `version` 3)**: `Data` = `version` · `savedAt` + `layout`(`LayoutData` 장 · 산 구역 · 지게차 · 구역) · `objects`(`ObjectsData`) · `belts`(`BeltsData` 벨트 · 지점) · `staff`(`StaffData` 알바 · 지원자) · `progress`(`ProgressData` 레벨 · XP · 강화 3종) · `economy`(`EconomyData` 돈 · 파트 · 보관함 · 발판 돈). `Capture*`가 덩어리마다 만들고 JSON 하나로 `ServerService.WriteSave`에 넘긴다 — 뒤끝 DB는 맨 위 키를 컬럼 하나씩으로 나눠 쓴다. v2(덩어리 4개, 에디터에서만 몇 시간)는 읽지 않는다. v1(한 층) 세이브는 `Read`가 덩어리마다 같은 JSON을 `FromJson`해 옮긴다 — 필드 이름이 v1과 같아야 하므로 바꾸지 말 것.
+- **로컬 우선 (2026-12-09)**: `Start`는 `ServerService.LocalSave`(로컬 파일)로 바로 시작 — 서버를 기다리지 않음. 파트가 바뀔 때 `Save(reconnect: true)`(오프라인이면 다시 연결), 백그라운드 · 종료는 `Save()`. 배치 저장(오브젝트 [적용] · 모듈 [적용] · 벨트 [저장] · 철거 · 게이트 · 구역 확장)은 `GameSave.PlacementSaved()` → `Save()` — 서버는 바뀐 칼럼만 받으므로 구조 칼럼(layout · objects · belts)은 이때 올라간다 (2026-12-09). 서버 세이브가 더 새것이면 `OnServerSaveNewer` → `ReloadWithServerSave`(저장 막고 씬 다시 열기). 자세한 건 [4.7d](#47d-server--서버-연결-2026-12-04).
+- **주의**: 에디터 Play도 세이브를 이어 한다 — 처음부터 보려면 디버그 버튼이나 메뉴로 지우기. `version`이 1 · 2가 아니면 불러오지 않음.
 - **측정용 저장 막기** (2026-12-05): static `DebugBlockSave`를 켜면 이번 실행은 저장하지 않는다(사용자 세이브로 잴 때 — `OptimizationProbe.PrepareStandard`가 켬). 도메인 리로드 때 false.
 
 #### LevelProgress
@@ -667,6 +669,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(D사, 지금은 표시만), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
 
 | [LevelTable](../Scripts/Data/LevelTable.cs) | `LevelTable` | 레벨별 필요 XP · 최대 알바 · 해금 메모 (GDD 10.3 Lv.1~7, 2026-11-18 타임라인 순서 — XP 3 · 6 · 9 · 6 · 9 · 9 · 9, 알바 2~8). 목록 이후 레벨은 공식으로 계산 (Lv.8~ = 9 XP · 알바 8). 기본값으로 되돌리기 = 에셋 우클릭 메뉴 `ResetLevels` |
+| [LevelTableRow](../Scripts/Data/Generated/LevelTableRow.cs) | (자동 생성) | `LevelTable` 행 타입 (level · xpToNext · maxStaff · unlockNote). `Assets/Data/Tables/LevelTable.csv` 1 · 2행에서 `CsvRowCodeGen`이 만든다 — 직접 고치지 않음 (2026-12-09). `LevelTable`은 `CsvTableAsset<LevelTableRow>` — Source CSV에서 CSV 패키지가 채움(A열 `level`, 1부터 빠짐없이 — `Validate`) |
 
 | [EconomyConfig](../Scripts/Data/EconomyConfig.cs) | `EconomyConfig` | 시작 보유 재화, **시작 발판 비용** `startBuildCosts`(건물 20 · 하차 10 · A보관 10 · 상차 10 · 사무실 100), 구매 패드 시간, 업그레이드 비용, **선반 단계 비용** `shelfStageCosts`(150 · 300), **현금 더미**(다발 금액 · 최대 보이는 수 · 흡수 반경 · 날아가는 간격/시간), **파트 · 정산**(파트 길이 180 · 저금통 단계 3 · 가득 기준), **하루 · 고정지출 · 파산**(M26: 공과금 3일마다 · 토지 30/칸 · 전기 5/벨트 2m 칸 · 수도 20/명 · 탈주 벌금 100 · 이자 1.5% · 파산 3번 · 파산 조명 0.3, 옛 남은 시간 보너스 삭제), 경험치 |
 
@@ -1857,9 +1860,23 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 게임 코드는 SDK를 직접 부르지 않고 `ServerService.Server`(`IGameServer`)로만 접근한다. 뒤끝(메인) · Firebase(서브) · 자체 서버(나중).
 
-#### ServerService · IGameServer · ServerConfig · Providers
+#### ServerService · IGameServer · ISaveDao · ServerConfig · Providers
 [Server/](../Scripts/Server/)
+- **역할 나눔 (2026-12-10)**: `IGameServer` = 초기화 · 로그인 · 서버 시각 + `Save`(`ISaveDao`). `ISaveDao` = 세이브 읽기 · 쓰기 · 지우기(GameSave JSON 한 덩어리를 주고받음, `SaveLoadResult`도 여기). 뒤끝 Base는 `BackendSaveDao`(칼럼 나눔 · 바뀐 칼럼만)로 분리, 안 쓰는 `FirebaseServer`는 자기 자신이 `ISaveDao`(`Save => this`). `ServerService`는 `Server.Save.*`로 부름.
+- **보낸 바이트 로그 (2026-12-10)**: `BackendSaveDao`가 쓸 때마다 `[Server] 세이브 Update — 컬럼 N개 · 합계B (세이브 전체 B) : 컬럼별 B`. 바이트 = 값을 JSON으로 쓴 UTF-8 크기(HTTP 헤더 빼고).
 - **동작**: `ServerService`는 씬에 두지 않는다 — `BeforeSceneLoad`에서 1개 만들고 `DontDestroyOnLoad`. `ServerConfig`(`Assets/Resources/ServerConfig.asset`, 없으면 뒤끝)에서 고른 구현(`BackendServer` · `FirebaseServer`)의 `InitializeAsync()` 결과를 `IsInitialized`에.
+- **지금 쓰는 서버 = Base (2026-12-09)**: `ServerConfig.provider` 0(`BackendServer`) — 게임 정보 개인 테이블 `Save`. **컬럼 나눔 (2026-12-09)**: `version` · `saved_at` + int `level` · `xp` · `carry_step` · `speed_step` · `truck_step` · `cash` · `pad_paid` + JSON 글자 `layout` · `objects` · `belts` · `staff` · `part` · `inventory`. GameSave JSON ↔ 컬럼은 `BackendSaveDao.Map` 한 곳(세이브 필드를 서버에 더하면 한 줄), 바뀐 컬럼만 `UpdateMyData`. 옛 행(`version` 없음)은 `data` 통째로 읽고 다음 저장이 컬럼으로 씀(`data`는 안 지움 — 남은 옛 값). 뒤끝 DB(프리뷰 1.0.1)를 그만 씀: 콘솔 테이블 에디터가 json 컬럼 있는 행을 고치거나 지우지 못함(where에 `"[object Object]"`) · string 컬럼 7개 테이블 생성이 이유 없는 500. `DeleteSaveAsync`는 `rowInDate`를 모르면 먼저 읽어서 찾음(접속 직후 예약 삭제가 Load보다 먼저라 옛 세이브가 되살아나던 것).
+- **뒤끝 DB (2026-12-08 ~ 09) 삭제 (2026-12-10)**: `BackendDatabaseServer` · `SaveRow` · `ServerProvider.BackendDatabase`(번호 3, 다시 쓰지 않음) · `ServerConfig.databaseUuid` · 패키지 `com.backnd.database` · `com.backnd.tools` · `backnd` 레지스트리 지움. 옛 코드는 git(`d2a9d02` 이전)에.
+- **로컬 우선 (2026-12-09, 2026-12-08 "로컬 먼저 쓰기"를 바꿈)**: 서버가 없어도 게임이 돈다. 원본 = `persistentDataPath/save_local.json` — `Awake`에서 동기로 읽어 `LocalSave`(GameSave.Start가 바로 씀), `WriteSave(json, reconnect)`는 늘 로컬에 동기로 쓰고(임시 파일 → 바꿔 넣기) `IsOnline`이면 서버에 올림. 옛 `save_pending.json`은 로컬 파일이 없을 때 옮김.
+  - 연결(`Connect`, 뒤에서): 초기화 → 로그인 → (미뤄 둔 서버 지우기) → 서버 세이브 읽기 → `savedAt` 비교(글자 순서): 서버가 더 새것 → 로컬에 받고 `OnServerSaveNewer`(GameSave가 저장 막고 씬 다시 열기) / 로컬이 더 새것 · 서버 없음 → 올림 / 같음 → 그대로. 어느 단계든 실패 → `IsOffline`(오프라인 표시), 다음 파트 바뀜 저장(`reconnect: true`) 때 다시 시도. 백그라운드 · 종료 저장은 다시 연결 안 함(뒤끝 초기화가 동기라 멈출 수 있음).
+  - 올리기 실패도 오프라인으로 돌려 다음 연결 때 `savedAt` 비교로 다시 올린다.
+  - `DeleteSave`: `LocalSave = null` · 로컬 파일 지움(바로 다시 여는 씬이 옛 세이브를 안 읽게 먼저) + PlayerPrefs `save_delete_pending` → 연결돼 있으면 서버도 지금, 아니면 다음 연결 때 지움. Play 밖(에디터 메뉴)에서도 됨.
+
+#### OfflineIndicator
+[Server/OfflineIndicator.cs](../Scripts/Server/OfflineIndicator.cs)
+- **역할**: 오프라인 표시 (2026-12-09, `ServerErrorPopup` 지움 — 게임 멈춤 · 종료 버튼 없음).
+- **동작**: `ServerService.IsOffline` · `OnOfflineChanged`를 보고 `badge`를 켜고 끈다. 첫 연결 중에는 안 켬(시도가 실패한 뒤에만).
+- **연결**: Game 씬 `OfflineCanvas`(옛 `ServerErrorCanvas`, 정렬 2000, 레이캐스터 끔) → `Badge`(왼쪽 아래 24px, 170×48, 반투명 어두운 판 + "오프라인" 26pt, 꺼 둠).
 - **주의**: 뒤끝 키 파일 `TheBackendSettings.asset`은 git에 안 올린다(.gitignore) — 키는 따로 받아 넣는다. `FirebaseServer`는 `#if APC_FIREBASE` 안(SDK 넣고 정의 추가해야 동작). 자세한 정리는 나중에.
 
 ### 4.8 Site — 부지 모듈
@@ -2282,7 +2299,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 설정 창 (시안 `설정샘플UI.html`). 열기 · 닫기 · 시간 정지 · 가로/세로 전환 · 두 화면 값 맞추기까지. 실제 기능(FPS 적용 · 그림자 · 계정 연동 · 게임 종료)은 `SettingsPopup` 이벤트로 넘김 — 기능 담당 팀원 몫. **추가** (2026-12-07, 사용자): 프레임 · 그림자는 디버그 메뉴와 같은 기능에 연결 — `Awake`에서 `onFpsChanged` → `FrameLimit.Set`(PlayerPrefs 저장), `onShadowChanged` → `BlobShadow.SetHidden(!on)`, `Open`마다 `SetFps(Application.targetFrameRate)` · `SetShadow(!BlobShadow.Hidden)`(디버그에서 바꾼 값도 보이게).
 - **하이어라키**: ContractPopup과 같은 구조. `HUD Canvas/SettingsPopup`(루트, 씬엔 꺼진 채 저장 → `UiBootstrap`이 켬, 실행 중 항상 켜 둠) → `Body`(가로) · `BodyPortrait`(세로) — 둘 다 꺼진 채 시작, 각자 `Dim`(뒤 터치 막음) · `Popup` → `DropShadow` · `Frame` · `HazardMask/Hazard`(`HUD_HazardStripe` Tiled, 둥근 `Mask`) · `Body` → `Header`(닫기 `CloseButton`) · `Fps` · `Shadow` · `Account` · `Actions`(`ResumeButton` · `QuitButton`). 가로 = 2열(프레임 | 그림자) + 계정 한 줄, 세로 = 1열. 설정 버튼 `HUD Canvas/SettingsButton`(톱니, 프레스) — 가로 = 시계 패널 왼쪽, 세로 = 시계 패널 아래(`OrientationRect`, 돈 패널과 겹쳐서).
-- **동작**: `SettingsPopup` — 설정 버튼 · 뒤로가기(Input System `Keyboard.escapeKey` = Android Back · PC Esc)로 열고, X · 게임 재개 · 뒤로가기로 닫는다. 열 때 `GameManager.OpenPopup`(timeScale 0) · 닫을 때 `ClosePopup`. `ScreenLayout.IsPortrait`에 맞는 한 벌만 켜고, 열린 채 회전하면 바꿔 켬. 다른 팝업이 열려 있으면(State = Popup) 뒤로가기로 열지 않음. 한 화면에서 바꾼 프레임 · 그림자는 다른 화면에 이벤트 없이 맞춤. [게임 종료] → 화면마다 있는 `QuitConfirm`(설정 창과 같은 사선 틀 · 헤더 "게임 종료" · 안내 글 · [취소] 서브 · [종료] 빨강 프레스, 한 번 더 Dim, 꺼 둠)을 두 화면 같이 켜고 `Dialog`가 0.85 → 1 OutBack으로 튐. [취소] · 뒤로가기 = 확인창만 닫음, 설정 창을 닫으면 확인창도 닫힘. [종료] = `onQuitConfirmed` → `Application.Quit()`(에디터는 Play 멈춤, 저장은 `GameSave.OnApplicationQuit`). `PressButton` — 누르면 `Face`가 그림자 쪽으로 내려가고(OutQuad) 떼면 OutBack으로 튀며 올라옴, 터치 영역은 루트 `UIRaycastArea`라 고정. `FpsNotchSelector` — 30 · 60 · 120 칸, 노치가 OutBack(1.6)으로 미끄러지고 고른 글자 밝게 · 위로. `MorphToggle` — 썸 이동 + 아이콘 회전(오른쪽 = 시계 −360°, 왼쪽 = 반시계) + `MorphIcon` X ↔ 체크 모프, OutBack(1.2) 약 5% 지나쳤다 돌아옴(위치 · 회전만, 모양 · 색은 0~1로 자름). `SettingsAccountView.SetLinked` — 상태 글 · 배지 · 버튼 색만 바꿈(Google만).
+- **동작**: `SettingsPopup` — 설정 버튼 · 뒤로가기(Input System `Keyboard.escapeKey` = Android Back · PC Esc)로 열고, X · 게임 재개 · 뒤로가기로 닫는다. 열 때 `GameManager.OpenPopup`(timeScale 0) · 닫을 때 `ClosePopup`. `ScreenLayout.IsPortrait`에 맞는 한 벌만 켜고, 열린 채 회전하면 바꿔 켬. 다른 팝업이 열려 있으면(State = Popup) 뒤로가기로 열지 않음. 한 화면에서 바꾼 프레임 · 그림자는 다른 화면에 이벤트 없이 맞춤. [게임 종료] → 화면마다 있는 `QuitConfirm`(설정 창과 같은 사선 틀 · 헤더 "게임 종료" · 안내 글 · [취소] 서브 · [종료] 빨강 프레스, 한 번 더 Dim, 꺼 둠)을 두 화면 같이 켜고 `Dialog`가 0.85 → 1 OutBack으로 튐. [취소] · 뒤로가기 = 확인창만 닫음, 설정 창을 닫으면 확인창도 닫힘. [종료] = `onQuitConfirmed` → `GameSave.Save()`의 Task(서버 쓰기까지)를 최대 3초 기다림(2026-12-08, 뒤끝 DB가 비동기라) → `Application.Quit()`(에디터는 Play 멈춤). 3초 넘으면 그냥 끄고 로컬 `save_pending.json`이 다음 실행 때 올라감. `PressButton` — 누르면 `Face`가 그림자 쪽으로 내려가고(OutQuad) 떼면 OutBack으로 튀며 올라옴, 터치 영역은 루트 `UIRaycastArea`라 고정. `FpsNotchSelector` — 30 · 60 · 120 칸, 노치가 OutBack(1.6)으로 미끄러지고 고른 글자 밝게 · 위로. `MorphToggle` — 썸 이동 + 아이콘 회전(오른쪽 = 시계 −360°, 왼쪽 = 반시계) + `MorphIcon` X ↔ 체크 모프, OutBack(1.2) 약 5% 지나쳤다 돌아옴(위치 · 회전만, 모양 · 색은 0~1로 자름). `SettingsAccountView.SetLinked` — 상태 글 · 배지 · 버튼 색만 바꿈(Google만).
 - **연결**: 기능 쪽은 `SettingsPopup.Instance`의 두 화면 공통 이벤트 `onFpsChanged`(int FPS) · `onShadowChanged`(bool) · `onGoogleClicked` · `onQuitConfirmed`(종료 직전) · `onOpenChanged`(bool)를 구독. 저장값 표시는 `SetFps` · `SetShadow` · `SetLinked`(두 화면 다, 이벤트 없음). `Open()` · `Close()` · `IsOpen`. 만드는 메뉴 = `SettingsPopupBuilder`(4.11).
 - **주의**: 트윈은 전부 `SetUpdate(true)`(시간 정지 중에도 움직임). `TutorialCanvas`(정렬 49)가 HUD Canvas보다 위라 튜토리얼 배너가 설정 창 위에 그려질 수 있다. 에디터에선 Game 뷰에 포커스가 없으면 Esc가 안 들어온다(Input System 설정).
 
@@ -3060,6 +3077,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 `Assets/Scripts/Editor/`는 빌드에 포함되지 않는다. 씬 · 프리팹 · 데이터를 **코드로 만들어** 같은 결과를 언제든 다시 얻을 수 있게 한다.
 
 
+
+#### CsvRowCodeGen (2026-12-09)
+
+- **역할**: 기획 CSV 1 · 2행(이름 · 타입) → 행 클래스 자동 생성 (`AssetPostprocessor`). 값 가져오기는 CSV 패키지 `com.company.csvsystem`의 `CsvTableAsset<T>`가 맡는다. 규칙은 TechStack 5.4.
+- **동작**: `Assets/Data/Tables/*.csv` 가져오기 → 패키지 `CSVParser`로 읽음 → `Assets/Scripts/Data/Generated/{이름}Row.cs`(struct, namespace `APC.Data`)를 다시 씀(내용이 같으면 안 씀). 바뀌면 다음 틱 `Refresh` → 컴파일. 타입 별칭(int32 · single · boolean 등) · `T[]` · enum 이름. 이름 · 타입이 C# 이름이 아니면 쓰지 않고 에러.
+- **연결**: `LevelTable`(`CsvTableAsset<LevelTableRow>`). 메뉴 `APC/Data/CSV 코드 생성 자가 점검`.
+- **주의**: CSV는 UTF-8(엑셀 기본 CSV = CP949면 한글 깨짐). SO 에셋 Source에 CSV를 연결해야 값이 들어감. 옛 이름 `CsvTables`(같은 날 자체 동기화까지 했으나 기존 패키지와 겹쳐 코드 생성만 남김).
 
 #### SettingsPopupBuilder (2026-12-07)
 

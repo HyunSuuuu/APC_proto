@@ -1,0 +1,3 @@
+﻿labor,electricity,landTax,water,fuel,fine,repayment,unpaidStaffFine,insurance,snack,upkeep
+int,int,int,int,int,int,int,int,int,int,int
+#인건비,전기세,토지세,수도세,유류비,과태료,상환금,미납알바벌금,보험료,간식비,유지비

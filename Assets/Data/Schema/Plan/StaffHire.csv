@@ -1,0 +1,3 @@
+﻿name,hireCost,hourlyWage,strength,workSpeed,moveSpeed,stress,costumeId,personality
+string,int,int,int,float,float,float,int,Personality[]
+#이름,고용금,시급,힘,작업속도,이동속도,스트레스,외형,성격

@@ -1,0 +1,5 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,Unpaid,미납
+1,Paid,납부

@@ -1,0 +1,3 @@
+﻿length,costPerLength,upkeep,machineState
+float,int,int,MachineState
+#길이,길이당 비용,유지비,기기 상태

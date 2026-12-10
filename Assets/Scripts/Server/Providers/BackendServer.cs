@@ -7,16 +7,13 @@ using UnityEngine;
 namespace APC.Server
 {
     /// <summary>
-    /// 뒤끝 구현 (메인). 키는 SDK의 TheBackendSettings(Resources)에서 읽는다.
-    /// 세이브는 게임 정보 테이블 `Save`(개인 테이블)의 행 하나, 컬럼 `data`(JSON 문자열)에 통째로 둔다 — 테이블은 뒤끝 콘솔에서 만들어야 한다.
+    /// 뒤끝 Base 구현 (메인). 키는 SDK의 TheBackendSettings(Resources)에서 읽는다.
+    /// 초기화 · 게스트 로그인 · 서버 시각만 맡고, 세이브는 <see cref="BackendSaveDao"/>(2026-12-10 분리).
     /// 지금은 전부 동기 호출이라 부르는 동안 잠깐 멈춘다 (프로토타입. 나중에 비동기 · SendQueue로).
     /// </summary>
     public sealed class BackendServer : IGameServer
     {
-        const string Table = "Save"; // 콘솔 테이블 이름 그대로 (대소문자 구분)
-        const string Column = "data";
-
-        string rowInDate; // 내 세이브 행 (Load · Insert에서 알게 됨). null = 아직 없음
+        public ISaveDao Save { get; } = new BackendSaveDao();
 
         public ServerProvider Provider => ServerProvider.Backend;
 
@@ -42,61 +39,6 @@ namespace APC.Server
             }
             if (bro.IsSuccess()) Debug.Log($"[Server] 뒤끝 게스트 로그인 성공 ({bro.GetStatusCode()}) : {Backend.UserInDate}"); // 200 기존 · 201 새 계정
             else Debug.LogError("[Server] 뒤끝 게스트 로그인 실패 : " + bro);
-            return Task.FromResult(bro.IsSuccess());
-        }
-
-        public Task<SaveLoadResult> LoadSaveAsync()
-        {
-            var bro = Backend.PlayerData.GetMyData(Table);
-            if (!bro.IsSuccess())
-            {
-                Debug.LogError($"[Server] 뒤끝 세이브 읽기 실패 — 콘솔에 개인 테이블 '{Table}'이 있는지 확인 : {bro}");
-                return Task.FromResult(SaveLoadResult.Failed);
-            }
-            try
-            {
-                var rows = bro.FlattenRows();
-                if (rows == null || rows.Count == 0)
-                {
-                    rowInDate = null;
-                    return Task.FromResult(new SaveLoadResult(true, null)); // 세이브 없음
-                }
-                var row = rows[0];
-                rowInDate = row["inDate"].ToString();
-                var json = row.ContainsKey(Column) ? row[Column].ToString() : null;
-                return Task.FromResult(new SaveLoadResult(true, json));
-            }
-            catch (Exception e)
-            {
-                Debug.LogError("[Server] 뒤끝 세이브 응답을 읽지 못함 : " + e.Message);
-                return Task.FromResult(SaveLoadResult.Failed);
-            }
-        }
-
-        public Task<bool> WriteSaveAsync(string json)
-        {
-            var param = new Param();
-            param.Add(Column, json);
-            BackendReturnObject bro;
-            if (rowInDate == null)
-            {
-                bro = Backend.PlayerData.InsertData(Table, param);
-                if (bro.IsSuccess()) rowInDate = bro.GetInDate();
-            }
-            else
-            {
-                bro = Backend.PlayerData.UpdateMyData(Table, rowInDate, param);
-            }
-            if (!bro.IsSuccess()) Debug.LogWarning("[Server] 뒤끝 세이브 쓰기 실패 : " + bro);
-            return Task.FromResult(bro.IsSuccess());
-        }
-
-        public Task<bool> DeleteSaveAsync()
-        {
-            if (rowInDate == null) return Task.FromResult(true);
-            var bro = Backend.PlayerData.DeleteMyData(Table, rowInDate);
-            if (bro.IsSuccess()) rowInDate = null;
-            else Debug.LogWarning("[Server] 뒤끝 세이브 지우기 실패 : " + bro);
             return Task.FromResult(bro.IsSuccess());
         }
 

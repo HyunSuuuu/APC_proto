@@ -1,0 +1,4 @@
+﻿id,name,label
+int,string,string
+#ID,이름,표시 이름
+1,Blackout,정전

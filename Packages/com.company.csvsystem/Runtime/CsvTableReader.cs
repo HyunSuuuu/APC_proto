@@ -4,7 +4,7 @@ namespace MyCSVSystem
 {
     /// <summary>
     /// CSV 텍스트를 TableData로 바꿉니다. MonoBehaviour가 필요 없어 에디터 임포터와 DatabaseManager가 함께 씁니다.
-    /// 1행 = 컬럼 이름, 2행 = 타입, 3행부터 데이터. A열이 행 ID입니다.
+    /// 1행 = 컬럼 이름, 2행 = 타입, 3행부터 데이터. A열이 행 ID입니다. A열이 `#`로 시작하는 줄은 설명 줄로 건너뜁니다.
     /// </summary>
     public static class CsvTableReader
     {
@@ -34,6 +34,7 @@ namespace MyCSVSystem
             {
                 List<string> values = rows[i];
                 if (IsAllEmpty(values)) continue;
+                if (values.Count > 0 && values[0].TrimStart().StartsWith("#")) continue; // 설명 줄 (예: 3행 한글 이름)
 
                 var row = new RowEntity();
                 for (int j = 0; j < headers.Count; j++)
