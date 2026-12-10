@@ -3085,6 +3085,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `LevelTable`(`CsvTableAsset<LevelTableRow>`). 메뉴 `APC/Data/CSV 코드 생성 자가 점검`.
 - **주의**: CSV는 UTF-8(엑셀 기본 CSV = CP949면 한글 깨짐). SO 에셋 Source에 CSV를 연결해야 값이 들어감. 옛 이름 `CsvTables`(같은 날 자체 동기화까지 했으나 기존 패키지와 겹쳐 코드 생성만 남김).
 
+#### CsvTableEditorWindow (2026-12-10, 패키지 `com.company.csvsystem/Editor`)
+
+- **역할**: CSV를 엑셀처럼 칸으로 보여주고 고친 값을 같은 CSV 파일에 저장하는 에디터 창. CSV가 원본, SO는 보기 전용.
+- **동작**: 패키지 `CSVParser.ParseCSV`로 읽음 → 1행 이름 · 2행 타입은 보기만, 데이터 칸은 `DelayedTextField`(타입에 안 맞으면 빨간 칸 · 저장 막음, `CSVParser.TryParseValue`) · `#` 줄은 회색 → 저장 = RFC 4180로 씀(원래 BOM · LF/CRLF · 따옴표 쓰던 파일이면 문자열 칸 감쌈) → `ImportAsset` → `CsvPostprocessor`가 SO 갱신. 행 번호 버튼 = 행 삭제(확인 창), `+ 행 추가`, `다시 읽기`. 안 저장하고 닫으면 저장 묻기(`hasUnsavedChanges`).
+- **연결**: 메뉴 `Assets/CSV 표로 편집` · `Tools/CSV/Table Editor` · `Tools/CSV/Table Editor 자가 점검`(쓰기 → 읽기 왕복).
+- **주의**: 열 추가 · 이름 · 타입 바꾸기 · 되돌리기(Undo) · 정렬 없음. 목록(`T[]`) · enum 칸은 타입 검사 안 함(그대로 저장 → 임포트 때 오류). 엑셀로 같은 파일을 동시에 열고 고치면 나중에 저장한 쪽이 이김.
+
 #### SettingsPopupBuilder (2026-12-07)
 
 [Editor/SettingsPopupBuilder.cs](../Scripts/Editor/SettingsPopupBuilder.cs)
