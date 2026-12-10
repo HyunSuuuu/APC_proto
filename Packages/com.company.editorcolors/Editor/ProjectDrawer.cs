@@ -31,7 +31,7 @@ namespace EditorColors
 
             if (e.type != EventType.Repaint) return;
 
-            if (listRow)
+            if (listRow && Features.On(Feature.FolderColor) && Features.On(Feature.FolderArea))
             {
                 var owner = AreaOwner(path, s);
                 if (owner != null) DrawArea(rect, owner.color);
@@ -40,14 +40,14 @@ namespace EditorColors
             var own = isFolder ? s.FindFolder(guid) : null;
             if (own == null) return;
 
-            if (own.hasColor)
+            if (own.hasColor && Features.On(Feature.FolderColor))
             {
                 var iconRect = listRow ? new Rect(rect.x, rect.y, rect.height, rect.height) : new Rect(rect.x, rect.y, rect.width, rect.width);
                 var tex = EditorGUIUtility.FindTexture(EditorGUIUtility.isProSkin ? "d_Folder Icon" : "Folder Icon");
                 if (tex != null) GUI.DrawTexture(iconRect, tex, ScaleMode.ScaleToFit, true, 0, Tint(own.color), 0, 0);
             }
 
-            if (listRow && !string.IsNullOrEmpty(own.memo) && rect.width > 220)
+            if (listRow && Features.On(Feature.FolderMemo) && !string.IsNullOrEmpty(own.memo) && rect.width > 220)
             {
                 var style = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight, normal = { textColor = Palette.Hex("D4A72C") } };
                 var w = Mathf.Min(style.CalcSize(new GUIContent(own.memo)).x, rect.width * 0.45f);
@@ -86,15 +86,5 @@ namespace EditorColors
 
         [MenuItem("Assets/Editor Colors/폴더 색 · 메모...", true)]
         static bool CanOpenFolderPopup() => Selection.assetGUIDs.Length == 1 && AssetDatabase.IsValidFolder(AssetDatabase.GUIDToAssetPath(Selection.assetGUIDs[0]));
-
-        [MenuItem("Assets/Editor Colors/즐겨찾기 추가 · 해제", false, 2001)]
-        static void ToggleFavorite()
-        {
-            var g = Selection.assetGUIDs[0];
-            PersonalPrefs.SetFavorite(g, !PersonalPrefs.IsFavorite(g));
-        }
-
-        [MenuItem("Assets/Editor Colors/즐겨찾기 추가 · 해제", true)]
-        static bool CanToggleFavorite() => CanOpenFolderPopup();
     }
 }

@@ -35,20 +35,26 @@ namespace EditorColors
                 return;
             }
 
-            if (IsSeparator(go)) { SeparatorRow(go, rect); return; }
-
-            SeparatorArea(go, rect);
-            IconOverride(go, id, rect);
+            if (Features.On(Feature.Separator))
+            {
+                if (IsSeparator(go)) { SeparatorRow(go, rect); return; }
+                SeparatorArea(go, rect);
+            }
+            if (Features.On(Feature.ObjectIcon)) IconOverride(go, id, rect);
             RightSide(go, rect);
         }
 
         // ---------- ④ 씬 이름 클릭 → 씬 목록 · ⑥ Play 시작 씬 표시 ----------
         static void SceneRow(Scene scene, Rect rect)
         {
+            bool switchOn = Features.On(Feature.SceneSwitch), playOn = Features.On(Feature.PlayStart);
+            if (!switchOn && !playOn) return;
             chipStyle ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter };
             var start = PersonalPrefs.PlayStartScene;
-            bool on = !string.IsNullOrEmpty(start) && EditorSceneManager.playModeStartScene != null;
-            var text = new GUIContent("▶ Play: " + (on ? Path.GetFileNameWithoutExtension(start) : "현재 씬"), "Play 시작 씬 — 클릭해서 씬 목록 열기");
+            bool on = playOn && !string.IsNullOrEmpty(start) && EditorSceneManager.playModeStartScene != null;
+            var text = playOn
+                ? new GUIContent("▶ Play: " + (on ? Path.GetFileNameWithoutExtension(start) : "현재 씬"), "Play 시작 씬 — 클릭해서 씬 목록 열기")
+                : new GUIContent("씬 ▾", "클릭해서 씬 목록 열기");
             float w = chipStyle.CalcSize(text).x + 12;
             var chip = new Rect(rect.xMax - w - 2, rect.y + 1, w, rect.height - 2);
 
@@ -60,7 +66,7 @@ namespace EditorColors
                 chipStyle.normal.textColor = c;
                 chipStyle.Draw(chip, text, false, false, false, false);
             }
-            else if (e.type == EventType.MouseDown && e.button == 0 && !e.alt && !e.shift && !EditorGUI.actionKey && e.clickCount == 1 && rect.Contains(e.mousePosition))
+            else if (switchOn && e.type == EventType.MouseDown && e.button == 0 && !e.alt && !e.shift && !EditorGUI.actionKey && e.clickCount == 1 && rect.Contains(e.mousePosition))
             {
                 ScenePopup.Show(new Rect(rect.x, rect.y, rect.width, rect.height));
                 e.Use();
@@ -167,16 +173,20 @@ namespace EditorColors
         static void RightSide(GameObject go, Rect rect)
         {
             var toggle = new Rect(rect.xMax - 16, rect.y, 16, rect.height);
-            EditorGUI.BeginChangeCheck();
-            bool active = GUI.Toggle(toggle, go.activeSelf, GUIContent.none);
-            if (EditorGUI.EndChangeCheck())
+            if (Features.On(Feature.ActiveToggle))
             {
-                var targets = Selection.Contains(go) ? Selection.gameObjects : new[] { go };
-                Undo.RecordObjects(targets, active ? "켜기" : "끄기");
-                foreach (var t in targets) t.SetActive(active);
+                EditorGUI.BeginChangeCheck();
+                bool active = GUI.Toggle(toggle, go.activeSelf, GUIContent.none);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    var targets = Selection.Contains(go) ? Selection.gameObjects : new[] { go };
+                    Undo.RecordObjects(targets, active ? "켜기" : "끄기");
+                    foreach (var t in targets) t.SetActive(active);
+                }
             }
+            else toggle.x = rect.xMax; // 토글 자리 없이 컴포넌트 아이콘을 오른쪽 끝부터
 
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || !Features.On(Feature.ComponentIcons)) return;
 
             go.GetComponents(comps);
             float x = toggle.x - 2;

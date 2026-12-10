@@ -124,19 +124,17 @@ namespace EditorColors
 
         static void SetList(string name, List<string> list) => EditorPrefs.SetString(Key(name), string.Join("|", list));
 
+        public static bool GetBool(string name, bool fallback) => EditorPrefs.GetBool(Key(name), fallback);
+
+        public static void SetBool(string name, bool value) => EditorPrefs.SetBool(Key(name), value);
+
         public static List<string> Favorites => GetList("favorites");
 
-        /// <summary>Project 창 내장 Favorites에 있으면 즐겨찾기 (거기서 직접 지운 것도 반영)</summary>
-        public static bool IsFavorite(string guid)
-        {
-            var path = AssetDatabase.GUIDToAssetPath(guid);
-            return BuiltinFavorites.Available ? BuiltinFavorites.Has(path) : Favorites.Contains(guid);
-        }
+        public static bool IsFavorite(string guid) => Favorites.Contains(guid);
 
         public static void SetFavorite(string guid, bool on)
         {
-            BuiltinFavorites.Set(AssetDatabase.GUIDToAssetPath(guid), on);
-            var list = Favorites; // 즐겨찾기 창용 목록도 같이 유지
+            var list = Favorites;
             list.Remove(guid);
             if (on) list.Add(guid);
             SetList("favorites", list);

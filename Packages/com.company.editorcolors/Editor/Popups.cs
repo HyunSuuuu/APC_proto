@@ -7,9 +7,27 @@ using UnityEngine;
 
 namespace EditorColors
 {
-    /// <summary>클릭한 자리 아래에 뜨는 작은 창. 바깥을 누르면 닫힌다.</summary>
+    /// <summary>클릭한 자리 아래에 뜨는 작은 창. 바깥을 누르거나 오른쪽 위 ✕를 누르면 닫힌다.</summary>
     public abstract class DropWindow : EditorWindow
     {
+        protected abstract string Title { get; }
+        protected abstract void Draw();
+
+        void OnGUI()
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label(Title, EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button(new GUIContent("✕", "닫기"), EditorStyles.miniButton, GUILayout.Width(22)))
+                {
+                    Close();
+                    GUIUtility.ExitGUI();
+                }
+            }
+            Draw();
+        }
+
         protected static T Open<T>(Rect guiRect, Vector2 size) where T : DropWindow
         {
             var w = CreateInstance<T>();
@@ -46,14 +64,40 @@ namespace EditorColors
 
         public static void ShowFromMenu(string guid) => OpenNearFocused<FolderPopup>(new Vector2(300, 250)).guid = guid;
 
-        void OnGUI()
+        protected override string Title => AssetDatabase.GUIDToAssetPath(guid);
+
+        protected override void Draw()
         {
             var s = EditorColorsSettings.instance;
-            var path = AssetDatabase.GUIDToAssetPath(guid);
             var e = s.FindFolder(guid);
             bool has = e != null && e.hasColor;
 
-            EditorGUILayout.LabelField(path, EditorStyles.boldLabel);
+            if (Features.On(Feature.FolderColor)) DrawColor(s, e, has);
+
+            if (Features.On(Feature.FolderMemo))
+            {
+                EditorGUILayout.Space(4);
+                EditorGUI.BeginChangeCheck();
+                var memo = EditorGUILayout.TextField("메모", e != null ? e.memo : "");
+                if (EditorGUI.EndChangeCheck())
+                {
+                    s.GetOrAddFolder(guid).memo = memo;
+                    s.Commit();
+                }
+            }
+
+            if (Features.On(Feature.Favorites))
+            {
+                EditorGUI.BeginChangeCheck();
+                bool fav = EditorGUILayout.ToggleLeft("즐겨찾기 (개인 설정)", PersonalPrefs.IsFavorite(guid));
+                if (EditorGUI.EndChangeCheck()) PersonalPrefs.SetFavorite(guid, fav);
+            }
+
+            EditorGUILayout.LabelField("색 · 메모는 ProjectSettings/EditorColors.asset 에 저장 (팀 공유)", EditorStyles.miniLabel);
+        }
+
+        void DrawColor(EditorColorsSettings s, EditorColorsSettings.FolderEntry e, bool has)
+        {
             EditorGUILayout.LabelField("폴더 색", EditorStyles.miniLabel);
 
             var row = GUILayoutUtility.GetRect(280, 64);
@@ -86,27 +130,13 @@ namespace EditorColors
                 s.Commit();
             }
 
+            if (!Features.On(Feature.FolderArea)) return;
             using (new EditorGUI.DisabledScope(!has))
             {
                 EditorGUI.BeginChangeCheck();
                 bool area = EditorGUILayout.ToggleLeft("하위 폴더 영역에 같은 계열 그라데이션 표시", has && e.area);
                 if (EditorGUI.EndChangeCheck()) { e.area = area; s.Commit(); }
             }
-
-            EditorGUILayout.Space(4);
-            EditorGUI.BeginChangeCheck();
-            var memo = EditorGUILayout.TextField("메모", e != null ? e.memo : "");
-            if (EditorGUI.EndChangeCheck())
-            {
-                s.GetOrAddFolder(guid).memo = memo;
-                s.Commit();
-            }
-
-            EditorGUI.BeginChangeCheck();
-            bool fav = EditorGUILayout.ToggleLeft("즐겨찾기 (개인 설정)", PersonalPrefs.IsFavorite(guid));
-            if (EditorGUI.EndChangeCheck()) PersonalPrefs.SetFavorite(guid, fav);
-
-            EditorGUILayout.LabelField("색 · 메모는 ProjectSettings/EditorColors.asset 에 저장 (팀 공유)", EditorStyles.miniLabel);
         }
     }
 
@@ -117,10 +147,11 @@ namespace EditorColors
 
         public static void Show(Rect guiRect, string name) => Open<SeparatorPopup>(guiRect, new Vector2(260, 70)).sepName = name;
 
-        void OnGUI()
+        protected override string Title => sepName;
+
+        protected override void Draw()
         {
             var s = EditorColorsSettings.instance;
-            EditorGUILayout.LabelField(sepName, EditorStyles.boldLabel);
             var row = GUILayoutUtility.GetRect(240, 28);
             var cur = s.SeparatorColor(sepName);
             float size = (row.width - 6 * 4) / 7f;
@@ -186,10 +217,11 @@ namespace EditorColors
 
         static List<string> Available => available ??= IconKeys.Where(k => LoadIcon(k) != null).ToList();
 
-        void OnGUI()
+        protected override string Title => "아이콘 — " + objectName;
+
+        protected override void Draw()
         {
             var s = EditorColorsSettings.instance;
-            EditorGUILayout.LabelField("아이콘 — " + objectName, EditorStyles.boldLabel);
             if (objectId == null)
             {
                 EditorGUILayout.HelpBox("씬을 먼저 저장해야 아이콘을 지정할 수 있습니다.", MessageType.Info);
@@ -258,20 +290,28 @@ namespace EditorColors
     {
         Vector2 scroll;
         List<string> all;
+        static double closedAt;
+
+        // 열린 채 씬 줄을 다시 누르면: 포커스를 잃어 먼저 닫히고 그 클릭이 다시 열려던 것 → 방금 닫혔으면 열지 않는다
+        void OnDisable() => closedAt = EditorApplication.timeSinceStartup;
 
         public static void Show(Rect guiRect)
         {
+            if (EditorApplication.timeSinceStartup - closedAt < 0.2) return;
             var w = Open<ScenePopup>(guiRect, new Vector2(Mathf.Max(guiRect.width, 320), 360));
             var build = EditorBuildSettings.scenes.Select(s => s.path);
             var assets = AssetDatabase.FindAssets("t:Scene", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p);
             w.all = build.Concat(assets).Where(File.Exists).Distinct().ToList();
         }
 
-        void OnGUI()
+        protected override string Title => "씬";
+
+        protected override void Draw()
         {
             var active = EditorSceneManager.GetActiveScene().path;
+            bool playOn = Features.On(Feature.PlayStart);
             var recent = PersonalPrefs.RecentScenes.Where(p => p != active && File.Exists(p)).Take(3).ToList();
-            if (recent.Count > 0)
+            if (recent.Count > 0 && Features.On(Feature.RecentScenes))
             {
                 EditorGUILayout.LabelField("최근 씬", EditorStyles.miniLabel);
                 using (new EditorGUILayout.HorizontalScope())
@@ -282,7 +322,7 @@ namespace EditorColors
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUILayout.Label("▶ Play 시작", EditorStyles.miniLabel, GUILayout.Width(70));
+                if (playOn) GUILayout.Label("▶ Play 시작", EditorStyles.miniLabel, GUILayout.Width(70));
                 GUILayout.FlexibleSpace();
                 GUILayout.Label("Build Settings 씬 + Assets", EditorStyles.miniLabel);
             }
@@ -293,9 +333,12 @@ namespace EditorColors
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUI.BeginChangeCheck();
-                    bool on = GUILayout.Toggle(p == start, new GUIContent("", "이 씬에서 Play 시작"), GUILayout.Width(18));
-                    if (EditorGUI.EndChangeCheck()) PlayStartScene.Set(on ? p : "");
+                    if (playOn)
+                    {
+                        EditorGUI.BeginChangeCheck();
+                        bool on = GUILayout.Toggle(p == start, new GUIContent("", "이 씬에서 Play 시작"), GUILayout.Width(18));
+                        if (EditorGUI.EndChangeCheck()) PlayStartScene.Set(on ? p : "");
+                    }
 
                     var style = new GUIStyle(EditorStyles.label) { fontStyle = p == active ? FontStyle.Bold : FontStyle.Normal };
                     if (GUILayout.Button(new GUIContent(Path.GetFileNameWithoutExtension(p), p), style)) Pick(p);
@@ -305,7 +348,7 @@ namespace EditorColors
             }
             EditorGUILayout.EndScrollView();
 
-            EditorGUILayout.LabelField("체크한 씬에서 Play 시작, 끝나면 보던 씬으로 돌아옴 · 다시 누르면 해제", EditorStyles.wordWrappedMiniLabel);
+            if (playOn) EditorGUILayout.LabelField("체크한 씬에서 Play 시작, 끝나면 보던 씬으로 돌아옴 · 다시 누르면 해제", EditorStyles.wordWrappedMiniLabel);
         }
 
         void Pick(string path)
