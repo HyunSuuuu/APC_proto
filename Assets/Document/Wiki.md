@@ -1323,7 +1323,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 보관 구역 가운데 존 하나 (2.4 × 2.4m, M20-2 — 옛 선반마다 둘레 존 대체). **내려놓기 먼저** — 같은 품목, Origin = Storage, Normal 상태 화물을 받고 Origin을 Shelf로 바꾼다 (재포장 상자면 `Warehouse.NotifyRepackedShelved`). 내려놓을 것이 없으면 `OrderService.GetDemand(품목) > 0`일 때만 1개씩 꺼낸다 (GDD 8.4). `Shelf` 프로퍼티로 붙은 선반을 읽고, `HasCargoFor`(알바 판단용)를 구현한다. **바뀜** (2026-12-01, 사용자): 선반 오브젝트(`Shelf_*`) 존 = 몸체 둘레 5 × 4(존 위치 선반 로컬 z 0.5, 사방에서 넣고 꺼냄) — 옛 앞 2.6 × 1.
 
 - **M31-8 (2026-11-30)**: 받는 것 = 분류대에서 온 상자(Origin = Storage) — D도 보라 분류대 → 지게차(옛: 지게차는 트럭에서 바로 Origin = Truck).
-- **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다. **바뀜** (2026-12-09): 지게차는 모든 선반 · 분류 팔레트를 씀 (D는 여전히 지게차만).
+- **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다. **바뀜** (2026-12-09): 지게차는 모든 선반 · 분류 팔레트를 씀 (D는 여전히 지게차만 → 2026-12-10 누구나).
 
 - **알림** (M13-3, 플레이어만): 하나도 못 넣으면 이 색 상자(Origin = Storage)를 들었으면 '가득'(선반 꽉 참), 그 밖의 상자(다른 색 · 트럭 화물 · 반품)면 '넣을 수 없음'. 선반에서 꺼낸 상자(상차로 가는 중)는 안 센다. 글자 원본 = `Shelf.CountLabel`.
 
@@ -1361,8 +1361,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **선반 단계** (GDD 7.3 · 19b, **M31-2 2026-11-30: 선반마다 따로** — 옛 보관 모듈 단위 · `ShelfModules` · `FirstShelfOf` 삭제): `GetShelfStage(shelf)` = `Shelf.Stage`, `RaiseShelfStage(shelf)` = 단계 +1 → `SetCapacity(CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 6 · 8 · 10. `Unregister(shelf)` = 선반이 사라질 때 목록에서 뺌. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
 
-- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 모든 색(2026-12-09, 옛 D만) · 나머지(플레이어 포함)는 D 말고만. `SharedStorage.CanGive` · `PlanForShelves(forklift)` · `StaffWorker.IsRoleZone`(지게차 = 모든 분류 팔레트 · 선반)도 같은 규칙. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음.
-- **D 물류 열림** (M31-8, 2026-11-30): static `LargeOpen` = 지게차 구역 열림 + `SiteExpansion.Forklifts` ≥ 1 + 보라 분류대(`SharedStorage.HasSorted`) + 보라 선반(`HasShelf`). 열리면 스캔 색 후보에 D가 들어간다(`SharedStorage.CollectScanColors`).
+- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 모든 색(2026-12-09, 옛 D만) · 나머지(플레이어 포함)는 D 말고만. `SharedStorage.CanGive` · `PlanForShelves(forklift)` · `StaffWorker.IsRoleZone`(지게차 = 모든 분류 팔레트 · 선반)도 같은 규칙. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음. **바뀜** (2026-12-10, 사용자): `CanHandle` = 누구나(D도 일반 상자), `PlanForShelves` forklift 인자 · `SharedStorage` 중간 공간 · 분류 칸 · `StaffWorker` 운반의 D 제외 삭제. 지게차 차이는 적재량(`StaffRules.forkliftCarryMultiplier`)뿐.
+- **D 물류 열림** (M31-8, 2026-11-30): static `LargeOpen` = 지게차 구역 열림 + `SiteExpansion.Forklifts` ≥ 1 + 보라 분류대(`SharedStorage.HasSorted`) + 보라 선반(`HasShelf`). 열리면 스캔 색 후보에 D가 들어간다(`SharedStorage.CollectScanColors`). **바뀜** (2026-12-10, 사용자): 지게차 구역 · 대수 조건 삭제 — 보라 분류 칸 + 보라 선반만.
 
 - **동작**:
 
@@ -1558,7 +1558,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
-- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용).
+- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용). **바뀜 — 열쇠** (2026-12-10, 사용자): 켜는 수 = `FreeCount`(`Forklifts` − `StaffWorker.CountRiding()` = 아무도 안 탄 지게차). `TryGetSpot(board)` = 탈 자리(켜진 것 중 마지막, 없으면 첫 자리에서 기다림) · 세울 자리(다음에 켜지는 자리). 첫 구역만 봄(`shortcut`).
 
 #### ForkliftLift
 
@@ -1618,6 +1618,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 
+- **지게차 열쇠 (2026-12-10, 사용자 — GDD 18장 98)**: 지게차 직무 = 그 파트 열쇠, 타고 있는지는 `riding`으로 따로(`Riding` · `CountRiding`). `ApplyRide`가 모습 · 적재량(탔을 때만 × 4) · 상자 자리 · 그림자를 맞춤. `Think` 맨 앞 `NeedsYard`(빈손일 때): 열쇠 있는데 안 탐 → `GoYard`로 구역까지 걸어가 탐(서 있는 지게차가 없으면 `Hold`로 기다림), 탔는데 열쇠 없음 · 쉬러(`WantsRest`) · 퇴근 · 해고 → 배달을 먼저 끝낸 뒤 구역에 세우고 내림. `KeyReturnRole` = 열쇠를 받기 전 직무(HUD에서 거두면 여기로, 저장 안 함 — 모르면 대기실). 옛 '그 자리에 세워 두고 쉬기'(`ParkForklift` · `GoBackToForklift`) 삭제, 꺼지면(`OnDisable`) `riding = false`.
 - **파트별 직무 (M37, 2026-12-03)**: `partRoles[3]`(오전 · 오후 · 새벽, null = 그 파트 퇴근). `GetRoleForPart(part)`(파트 0 = 첫 직무) · `SetRoleForPart`(StaffService만) · `InReserve`(셋 다 null) · `Shifts`(칸에서 계산한 비트, 읽기만) · `WorksPart`. `Setup(role)`은 세 칸 모두 그 직무(Idle이면 비움). 지금 직무 `Role`은 `StaffService.ApplyPart`가 파트마다 `Assign`으로 바꾼다. 세이브 `SavePartRoles`(−1 = 없음) · `RestoreState(shifts, dayShare, stress, partRoles)`(옛 세이브는 직무 + 비트로 채움).
 - **2026-12-02 퇴근 멈춤**: 퇴근 · 해고(`OffDuty` · `Fired`)인데 든 화물을 받을 곳이 `StrandedGiveUp`(5초 `임시`) 넘게 없으면(`Stranded`) 화물을 `Release`하고 `Leave` — 옛: `Hold`로 그 자리에서 영영 대기. 출근 · 퇴근이 바뀌면 타이머 초기화.
 - **2026-12-02 갇힌 알바**: 퇴근 이동(`Moving` + `leaving`) 중 `pathFailed` · 내비 밖(`!OnNav`) · `LeaveGiveUp`(30초 `임시`, `Leave`에서 `leaveStartedAt`) 넘으면 도착한 것으로 치고 그 자리에서 사라짐 — 옛: 길 없음 → `Hold` → 다시 `Leave` 무한 반복.
@@ -2728,11 +2729,20 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### ForkliftKeyHud
+
+[UI/ForkliftKeyHud.cs](../Scripts/UI/ForkliftKeyHud.cs)
+
+- **역할**: 지게차 열쇠 HUD 패널 (2026-12-10, 사용자 — GDD 18장 98). 씬 `HUD Canvas/ForkliftKeyButton`(카메라 버튼 위, 150 × 150, 위치 · 크기는 씬에서 손으로) — 위 열쇠 그림 `KeyIcon`(샘플 = 레벨업 배너의 정점 열쇠 `LevelUpKeyGraphic`, −30° 기울임), 아래 `열쇠(n/m)`(`StaffService.FreeKeys` − 날아가는 수 / `KeyCount`). 누르면 **열쇠 모드** — 일하는 알바(출근 · 대기실 빼고) 머리 위에 정사각형 박스(흰 빈 박스 = 줄 수 있음 · 노랑 + 열쇠 = 열쇠 있음 · 회색 = 남은 열쇠 없음). 빈 박스를 누르면 패널 열쇠가 위로 볼록하게 날아가(`flySeconds` 0.45초, 알바를 따라감) 박스에 안착 → `StaffService.ToggleKey` = 지게차 직무 + 박스 펀치. 열쇠 든 박스를 누르면 바로 거두고 열쇠가 패널로 돌아감. 명부 지게차 칸과 같은 데이터(파트별 직무, `OnWorkersChanged`)라 양쪽 어디서 바꿔도 같이 바뀜.
+- **동작**: 씬 `HUD Canvas/ForkliftKeyPanel`(전체 펼침 · `CanvasGroup` · 이 컴포넌트) 아래 **가로 `Landscape` · 세로 `Portrait` 패널**(각각 `Image` · `Button` · 자식 `KeyIcon` · `Label`)을 따로 둠 (2026-12-10 사용자 — 각각 손으로 고치게). `ScreenLayout.Portrait`에 맞는 쪽만 켜고, 글자 · 바탕색 · 날아가는 열쇠 출발점 · 머리 박스 스프라이트는 켜진 쪽(`Current`)을 씀. 숨길 때는 부모 `CanvasGroup`(알파 0 · 입력 막음) — 지게차 0대 · 배치 화면 · GameState가 Playing이 아닐 때, 열쇠 모드도 끝남. 머리 박스 · 날아가는 열쇠는 실행 중 만드는 `ForkliftKeyHeads` 캔버스(순서 1 = HUD 위, 1080 × 1920 · match 0.5), 박스는 풀로 재사용. 날아가는 중인 알바는 `flying`에 넣어 두 번 누르기 · 남은 열쇠 넘기기를 막음.
+- **주의**: 가로 · 세로 패널은 `OrientationRect`를 쓰지 않음(오브젝트를 나눔). 박스 크기 · 높이(`boxSize` 72 · `headHeight` 3.2m — 스트레스 막대 위) `임시`. 열쇠 그림은 샘플(정식 아이콘이 오면 `KeyIcon`을 Image로 바꾸고 날아가는 열쇠도 같은 스프라이트로).
+
 #### CameraModeButton
 
 [UI/CameraModeButton.cs](../Scripts/UI/CameraModeButton.cs)
 
 - **역할**: HUD 오른쪽 아래 카메라 버튼. 추적 ↔ 자유 전환, 자유 모드에서는 조이스틱을 끄고 버튼이 **'내 캐릭터로'** 가 된다. 글자는 TMP(`label`).
+- **주의**: 씬 `HUD Canvas/CameraButton`에서 `OrientationRect`를 뗐다 (2026-12-10, 사용자 — 세로에서 세로 값 x −40이 씬 배치를 덮어써서). 가로 · 세로 모두 씬 RectTransform 값 그대로.
 
 
 
@@ -3148,9 +3158,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### Editor Colors (2026-12-10, 패키지 `com.company.editorcolors/Editor`)
 
 - **역할**: Project · Hierarchy 창 꾸미기 + 씬 이동. 기능 ①~⑪은 패키지 `README.md` 표. 게임 코드와 연결 없음(에디터 전용 asmdef `EditorColors.Editor`).
-- **동작**: `ProjectDrawer`(`projectWindowItemOnGUI`) = 폴더 아이콘 색 · 가장 가까운 색 폴더의 영역 그라데이션(부모 줄 + 그 아래 모든 줄) · 메모, Alt+클릭 → `FolderPopup`. `HierarchyDrawer`(`hierarchyWindowItemOnGUI`) = 씬 줄 클릭 → `ScenePopup`(최근 3 · Play 시작 체크 · 씬 열기 전 저장 묻기), `---`로 시작하는 이름 = 구분선 띠(Alt+클릭 색) · 그 자식(손자 포함) 줄 = 같은 색 연한 그라데이션 영역(가장 가까운 구분선 우선, `AreaGradient` 공용), 아이콘 클릭 → `IconPopup`, 오른쪽 컴포넌트 미니 아이콘 · 활성 토글(Undo). `PlayStartScene` = `EditorSceneManager.playModeStartScene` 설정 · 씬 열 때 최근 기록. 즐겨찾기 = `BuiltinFavorites`가 Project 창 Assets 위 Unity 내장 Favorites에 폴더를 넣고 뺌(internal `SavedSearchFilters`를 리플렉션으로 부름, 실패하면 경고 1번 + `FavoritesWindow`만). `FavoritesWindow` = 즐겨찾기 폴더 버튼 창.
-- **연결**: 팀 공유 설정 `EditorColorsSettings`(`ScriptableSingleton`) → `ProjectSettings/EditorColors.asset`. 개인 설정(즐겨찾기 · 최근 씬 · Play 시작 씬)은 `PersonalPrefs` = EditorPrefs(프로젝트 경로별). 메뉴 `Assets/Editor Colors/…` · `GameObject/Editor Colors/구분선` · `Window/Editor Colors/즐겨찾기`.
-- **주의**: 아이콘은 `GlobalObjectId`로 기억 → 저장 안 한 씬에서는 지정 못 함. 영역 그라데이션은 줄마다 자기 들여쓰기 위치부터 칠함(계단 모양). 아이콘 덮개는 줄 배경색을 흉내 내서 마우스 올림 때 네모가 보일 수 있음. 활성 토글은 시안과 달리 줄 오른쪽 끝(왼쪽은 접기 화살표와 겹침). 내장 Favorites는 Unity 내부 API라 버전이 바뀌면 깨질 수 있고, Unity가 프로젝트 구분 없이 사용자별로 저장한다. 기존 에셋 `Assets/FolderColor`도 같은 창에 그리므로 같은 폴더에 둘 다 색을 주면 겹친다.
+- **동작**: `ProjectDrawer`(`projectWindowItemOnGUI`) = 폴더 아이콘 색 · 가장 가까운 색 폴더의 영역 그라데이션(부모 줄 + 그 아래 모든 줄) · 메모, Alt+클릭 → `FolderPopup`. `HierarchyDrawer`(`hierarchyWindowItemOnGUI`) = 씬 줄 클릭 → `ScenePopup`(최근 3 · Play 시작 체크 · 씬 열기 전 저장 묻기), `---`로 시작하는 이름 = 구분선 띠(Alt+클릭 색) · 그 자식(손자 포함) 줄 = 같은 색 연한 그라데이션 영역(가장 가까운 구분선 우선, `AreaGradient` 공용), 아이콘 클릭 → `IconPopup`, 오른쪽 컴포넌트 미니 아이콘 · 활성 토글(Undo). `PlayStartScene` = `EditorSceneManager.playModeStartScene` 설정 · 씬 열 때 최근 기록. `FavoritesBar` = 0.5초마다 Project 창(`ProjectBrowser`)을 찾아 `rootVisualElement`에 즐겨찾기 버튼 `Toolbar`를 맨 위(툴바 바로 아래, y 21)에 겹쳐 붙임. 버튼 = 한 칸 보기는 선택 · Ping, 두 칸 보기는 internal `ShowFolderContents`(리플렉션)로 폴더 내용 열기, 우클릭 = 해제. 팝업은 모두 `DropWindow` 상속 → 공용 머리줄(제목 + ✕ 닫기). `ScenePopup`은 닫힌 지 0.2초 안이면 다시 열지 않음(열린 채 씬 줄 재클릭 = 닫기). `Features` = 기능 ①~⑪ 켜고 끄기(개인, 기본 켬), `FeaturesPopup`에서 체크. 끈 기능은 그리기 · 클릭 모두 건너뜀, ⑥을 끄면 `playModeStartScene` 해제.
+- **연결**: 팀 공유 설정 `EditorColorsSettings`(`ScriptableSingleton`) → `ProjectSettings/EditorColors.asset`. 개인 설정(즐겨찾기 · 최근 씬 · Play 시작 씬 · 기능 선택)은 `PersonalPrefs` = EditorPrefs(프로젝트 경로별). 메뉴 `Assets/Editor Colors/…` · `GameObject/Editor Colors/구분선` · `Tools/Editor Colors/기능 선택…`.
+- **주의**: 아이콘은 `GlobalObjectId`로 기억 → 저장 안 한 씬에서는 지정 못 함. 영역 그라데이션은 줄마다 자기 들여쓰기 위치부터 칠함(계단 모양). 아이콘 덮개는 줄 배경색을 흉내 내서 마우스 올림 때 네모가 보일 수 있음. 활성 토글은 시안과 달리 줄 오른쪽 끝(왼쪽은 접기 화살표와 겹침). 즐겨찾기 바는 Project 창 목록 첫 줄을 가린다(IMGUI 창이라 영역을 밀어낼 수 없음, 즐겨찾기가 없으면 숨김). 두 칸 보기 폴더 열기는 Unity 내부 API라 버전이 바뀌면 깨질 수 있다(그때는 한 칸 보기처럼 선택 · Ping). 기존 에셋 `Assets/FolderColor`도 같은 창에 그리므로 같은 폴더에 둘 다 색을 주면 겹친다.
 
 #### SettingsPopupBuilder (2026-12-07)
 

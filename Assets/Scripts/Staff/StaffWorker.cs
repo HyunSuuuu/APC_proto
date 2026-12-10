@@ -407,77 +407,90 @@ namespace APC.Staff
         /// <summary>직무를 정한다 (고용 때 · 끌어다 놓기로 다시 배치 — M24-5, 엑셀 '배치').</summary>
         void SetRole(StaffRole role)
         {
-            AttachForklift();
             Role = role;
-            stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`)
-            var isForklift = role == StaffRole.Forklift;
-            interactor.Forklift = isForklift; // 모든 색 · D는 지게차만 (Warehouse.CanHandle)
-            if (forklift != null) forklift.SetActive(isForklift);
-            if (isForklift && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
-            else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
-            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = isForklift; // riding 애니
             SetColor(rules.GetRoleColor(role));
-            Visuals.BlobShadow.Attach(gameObject, isForklift ? 2.4f : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
+            ApplyRide();
         }
 
-        // 휴게실 갈 때 세워 둔 지게차 (2026-12-10 사용자): 맨몸으로 쉬고, 다 쉬면 걸어 돌아와 다시 탄다
-        Transform parkedForklift;
-        Vector3 forkliftLocalPosition;
-        Quaternion forkliftLocalRotation;
-        Vector3 parkedPosition;
-        Quaternion parkedRotation;
-        bool returningToForklift;
+        // ── 지게차 열쇠 (2026-12-10 사용자, 기획 `알바 규칙 1210` · GDD 18장 98) ──
+        // 지게차 직무(Role Forklift) = 그 파트 열쇠. 타고 있는지(riding)는 따로: 열쇠를 받으면 지게차 구역까지 걸어가 타고,
+        // 열쇠를 잃거나(다른 직무 · 빼기) 쉬러 · 퇴근 · 해고면 든 상자를 배달한 뒤 구역에 세우고 내린다.
+        bool riding;
+        bool toYard; // 지게차 구역으로 가는 중 (타러 · 세우러)
 
-        /// <summary>지게차를 지금 자리에 세워 두고 내린다 (모델만 월드로 떼어 둠, 직무는 그대로).</summary>
-        void ParkForklift()
+        /// <summary>열쇠를 받기 전 직무 — HUD 열쇠 모드에서 열쇠를 거두면 여기로 (StaffService.ToggleKey). 저장 안 함.</summary>
+        public StaffRole? KeyReturnRole { get; internal set; }
+
+        /// <summary>지게차를 타고 있다 (ForkliftYard가 서 있는 지게차 수를 셀 때).</summary>
+        public bool Riding => riding;
+
+        /// <summary>지금 지게차를 탄 알바 수.</summary>
+        public static int CountRiding()
         {
-            if (parkedForklift != null || forklift == null || !forklift.activeSelf) return;
-            parkedForklift = forklift.transform;
-            forkliftLocalPosition = parkedForklift.localPosition;
-            forkliftLocalRotation = parkedForklift.localRotation;
-            parkedPosition = transform.position;
-            parkedRotation = transform.rotation;
-            parkedForklift.SetParent(null, true);
-            stack.UseAnchor(null);
-            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = false;
-            Visuals.BlobShadow.Attach(gameObject, 1.1f);
+            var n = 0;
+            foreach (var worker in AllWorkers) if (worker.riding) n++;
+            return n;
         }
 
-        /// <summary>다 쉬었으면 세워 둔 지게차로 걸어간다 (길이 없으면 바로 탄다).</summary>
-        void GoBackToForklift()
+        /// <summary>탄 모습 · 적재량 · 상자 자리 · 그림자를 riding에 맞춘다.</summary>
+        void ApplyRide()
+        {
+            stack.SetCapacity(rules.GetCarry(riding ? StaffRole.Forklift : StaffRole.Idle, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`) — 열쇠만 있고 안 탔으면 맨손
+            interactor.Forklift = riding;
+            if (forklift != null) forklift.SetActive(riding);
+            if (riding && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
+            else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
+            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = riding; // riding 애니
+            Visuals.BlobShadow.Attach(gameObject, riding ? 2.4f : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
+        }
+
+        /// <summary>지게차 구역으로 간다: 타고 있으면 빈 주차 자리에 세우러, 아니면 서 있는 지게차를 타러. 구역이 없으면 그 자리에서 바로.</summary>
+        void GoYard()
         {
             ReleaseAll();
-            returningToForklift = true;
-            if (!SetPath(parkedPosition))
+            if (!ForkliftYard.TryGetSpot(!riding, out var spot) || !SetPath(spot.position))
             {
-                Reboard();
+                ArriveYard(null);
                 return;
             }
+            toYard = true;
             State = Phase.Moving;
         }
 
-        /// <summary>세워 둔 지게차 자리에 서서 다시 탄다.</summary>
-        void Reboard()
+        void ArriveYard(Transform spot)
         {
-            returningToForklift = false;
-            if (parkedForklift == null) return;
+            toYard = false;
             StopPath();
             State = Phase.Idle;
-            Warp(parkedPosition);
-            transform.rotation = parkedRotation;
-            SetRole(Role); // AttachForklift + riding · 상자 자리 · 그림자
+            ScatterNextThink();
+            if (riding)
+            {
+                riding = false; // 세움 — 구역에 지게차가 하나 더 선다
+                ApplyRide();
+                return;
+            }
+            if (ForkliftYard.FreeCount <= 0) // 옛 운전자가 아직 세우러 오는 중 — 구역 앞에서 기다린다 (Q12)
+            {
+                Hold();
+                IdleBackoff();
+                return;
+            }
+            if (spot != null)
+            {
+                Warp(spot.position);
+                transform.rotation = spot.rotation;
+            }
+            riding = true;
+            ApplyRide();
         }
 
-        /// <summary>세워 둔 지게차를 몸에 다시 붙인다 (그 자리에서 — 직무 바뀜 · 꺼짐은 순간 이동).</summary>
-        void AttachForklift()
-        {
-            if (parkedForklift == null) return;
-            parkedForklift.SetParent(transform, false);
-            parkedForklift.localPosition = forkliftLocalPosition;
-            parkedForklift.localRotation = forkliftLocalRotation;
-            parkedForklift = null;
-            returningToForklift = false;
-        }
+        /// <summary>지게차에 대해 할 일: 열쇠가 있는데 안 탔으면 타러, 탔는데 열쇠가 없거나 쉬러 · 퇴근 · 해고면 세우러 (빈손일 때만).</summary>
+        bool NeedsYard() => stack.Count.CurrentValue == 0
+            && (riding ? Role != StaffRole.Forklift || Fired || OffDuty || WantsRest
+                       : Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest);
+
+        /// <summary>쉬러 갈 차례 (가득 참 — 기다리다 돌아왔으면 빈 자리가 날 때만, M44-3).</summary>
+        bool WantsRest => NeedsRest && (!restGaveUp || RestArea.AnyFreeSeat);
 
         /// <summary>
         /// 해고 (GDD 11.3). 바로 명단에서 빠진다 (빈자리는 다시 고용 가능).
@@ -521,6 +534,11 @@ namespace APC.Staff
             if (reference != null && reference.isActiveAndEnabled && !IsSettled(reference)) return; // 팝 연출이 끝난 뒤에
             repathPending = false;
             if (leaving || !OnNav) return;
+            if (toYard)
+            {
+                GoYard(); // 지게차 구역이 옮겨졌을 수 있다
+                return;
+            }
             if (State == Phase.Parked || (State == Phase.Moving && parking))
             {
                 Park();
@@ -544,18 +562,12 @@ namespace APC.Staff
 
         void OnDisable()
         {
-            // 세워 둔 지게차: 꺼지는 중엔 붙일 수 없어(SetParent 금지) 숨기기만 하고 다시 켜진 뒤 첫 Update에서 붙인다 (퇴근 · 해고)
-            if (parkedForklift != null) parkedForklift.gameObject.SetActive(false);
+            riding = false; // 꺼지면 지게차는 구역으로 (모습은 다시 켜진 뒤 Update에서 맞춘다 — 꺼지는 중엔 자식을 못 건드림)
             if (OnNav && StaffNav.Shared != null) StaffNav.Shared.Release(crowdId);
             crowdId = -1;
             ReleaseAll();
             AllWorkers.Remove(this);
             if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
-        }
-
-        void OnDestroy()
-        {
-            if (parkedForklift != null) Destroy(parkedForklift.gameObject); // 세워 둔 지게차는 월드에 떼어 둬서 같이 지워지지 않는다
         }
 
         /// <summary>
@@ -636,7 +648,7 @@ namespace APC.Staff
 
         void Update()
         {
-            if (parkedForklift != null && !parkedForklift.gameObject.activeSelf) SetRole(Role); // 꺼졌다 켜짐(OnDisable이 숨김) → 지게차 다시 탐
+            if (!riding && forklift != null && forklift.activeSelf && rules != null) ApplyRide(); // 탄 채 꺼졌다 켜짐 → 내린 모습으로
             var deltaTime = Time.deltaTime;
             if (rules == null || deltaTime <= 0f || Dragged) return;
 
@@ -659,8 +671,9 @@ namespace APC.Staff
                 case Phase.Moving when goingToRest:
                     if (Arrived()) StartResting();
                     break;
-                case Phase.Moving when returningToForklift:
-                    if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance) Reboard();
+                case Phase.Moving when toYard:
+                    if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance)
+                        ArriveYard(ForkliftYard.TryGetSpot(!riding, out var spot) ? spot : null);
                     break;
                 case Phase.Moving when queueing:
                     if (think) Think(); // 자리가 났나
@@ -727,9 +740,9 @@ namespace APC.Staff
             }
             maxThinksPerFrame = Mathf.Max(maxThinksPerFrame, ++thinksThisFrame);
 
-            if (parkedForklift != null && !NeedsRest) // 다 쉬었으면 세워 둔 지게차부터 (퇴근도 타고 나간다)
+            if (NeedsYard()) // 지게차 타러 · 세우러 (열쇠, 2026-12-10)
             {
-                GoBackToForklift();
+                GoYard();
                 return;
             }
             if ((Fired || OffDuty) && stack.Count.CurrentValue == 0)
@@ -895,7 +908,7 @@ namespace APC.Staff
             StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet && SharedStorage.HasSortTable), // 분류 테이블이 없으면 하차 칸 → 선반은 운반 몫 (M45-3)
             StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
                               || (candidate is StorageZone pallet && pallet.Storage.Kind == StorageKind.Pallet && !SharedStorage.HasSortTable) // 분류 테이블이 없으면 하차 칸 → 선반 (M45-3)
-                              || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && SharedStorage.LoadingRoom() > 0), // 선반 → 중간 공간 (M24-3)
+                              || (candidate is ShelfZone && SharedStorage.LoadingRoom() > 0), // 선반 → 중간 공간 (M24-3)
             StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
             StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반, 모든 색 (2026-12-09, 옛 보라만)
                                   || candidate is ShelfZone, // 선반 → 상차 트럭 바로 (모든 색)
@@ -1393,7 +1406,6 @@ namespace APC.Staff
             }
             queueing = false;
             restGaveUp = false;
-            if (Role == StaffRole.Forklift) ParkForklift(); // 지게차는 세워 두고 맨몸으로 (2026-12-10 사용자)
             restSeat = seat;
             snackPoint = area.TakeSnack(out snackRate);
             goingToRest = true;
@@ -1467,7 +1479,7 @@ namespace APC.Staff
             parking = false;
             scanning = false;
             repairing = false;
-            returningToForklift = false;
+            toYard = false;
             pickBudget = -1;
             if (interactor != null)
             {
@@ -1504,7 +1516,7 @@ namespace APC.Staff
                 case StorageZone storageZone when Warehouse.Instance != null:
                 {
                     var warehouse = Warehouse.Instance;
-                    storageZone.Storage.PlanForShelves(room, reservedPlan, Role == StaffRole.Forklift); // 지게차 = 모든 색, 나머지 = D 빼고
+                    storageZone.Storage.PlanForShelves(room, reservedPlan);
                     reservedStorage = storageZone.Storage;
                     foreach (var pair in reservedPlan)
                     {

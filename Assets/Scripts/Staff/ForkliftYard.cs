@@ -3,7 +3,7 @@ using UnityEngine;
 namespace APC.Staff
 {
     /// <summary>
-    /// 지게차 구역 (M28-5, 기획 발표 PPT): 주차 자리(`spots`)에 **알바가 안 탄 지게차**가 서 있다 = 가진 대수(SiteExpansion.Forklifts) − 지게차 알바 수.
+    /// 지게차 구역 (M28-5, 기획 발표 PPT): 주차 자리(`spots`)에 **알바가 안 탄 지게차**가 서 있다 = 가진 대수(SiteExpansion.Forklifts) − 탄 알바 수. 열쇠 받은 알바가 와서 타고, 내릴 때 여기 세운다 (2026-12-10).
     /// 지게차 구역을 놓아야 컴퓨터 `구역` 탭에서 지게차를 살 수 있다. 지게차 운반 규칙(D 가구)은 그대로 — 기획 뒤.
     /// 지게차 모델(`forkliftModel`)은 자리마다 처음 한 번 만들어 켜고 끈다.
     /// </summary>
@@ -40,6 +40,24 @@ namespace APC.Staff
             return true;
         }
 
+        /// <summary>지금 서 있는(아무도 안 탄) 지게차 수 = 가진 대수 − 탄 알바 수 (열쇠, 2026-12-10).</summary>
+        public static int FreeCount => Site.SiteExpansion.Instance != null ? Mathf.Max(0, Site.SiteExpansion.Instance.Forklifts - StaffWorker.CountRiding()) : 0;
+
+        /// <summary>
+        /// 알바가 갈 주차 자리: board = 탈 지게차(다음에 숨는 것, 켜진 것 중 마지막 — 없으면 첫 자리에서 기다림), 아니면 세울 빈 자리(다음에 켜지는 것).
+        /// 지게차 구역이 없으면 false.
+        /// </summary>
+        // shortcut: 첫 구역만 본다 — 지게차 구역이 여러 개가 되면 가까운 구역 · 구역별 대수로
+        public static bool TryGetSpot(bool board, out Transform spot)
+        {
+            spot = null;
+            var yard = all.Count > 0 ? all[0] : null;
+            if (yard == null || yard.spots == null || yard.spots.Length == 0) return false;
+            var shownNow = Mathf.Clamp(FreeCount, 0, yard.spots.Length);
+            spot = yard.spots[board ? Mathf.Max(0, shownNow - 1) : Mathf.Min(shownNow, yard.spots.Length - 1)];
+            return true;
+        }
+
         /// <summary>ground 가까이 주차 지게차가 있는가 (StaffDragger 표시용 — TryBoard와 달리 아무것도 안 바꾼다).</summary>
         public static bool CanBoard(Vector3 ground) => Nearest(ground, out _) != null;
 
@@ -68,10 +86,8 @@ namespace APC.Staff
         void Update()
         {
             var shop = Site.SiteExpansion.Instance;
-            var staff = StaffService.Instance;
             if (shop == null || spots == null || forkliftModel == null) return;
-            var part = Economy.PartService.Instance != null ? Economy.PartService.Instance.Part.CurrentValue : 0;
-            var idle = Mathf.Clamp(shop.Forklifts - (staff != null ? staff.CountRoleForPart(Data.StaffRole.Forklift, part) : 0), 0, spots.Length); // 지금 파트 지게차 알바만 (M37)
+            var idle = Mathf.Clamp(FreeCount, 0, spots.Length); // 탄 알바 수만큼 빠짐 (열쇠 — 옛: 지금 파트 지게차 알바 수)
             if (idle == shown) return;
             shown = idle;
             parked ??= new GameObject[spots.Length];

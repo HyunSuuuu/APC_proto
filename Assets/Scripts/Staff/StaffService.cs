@@ -258,6 +258,23 @@ namespace APC.Staff
             return ok;
         }
 
+        /// <summary>열쇠 수 = 가진 지게차 대수 (열쇠, 2026-12-10).</summary>
+        public int KeyCount => SiteExpansion.Instance != null ? SiteExpansion.Instance.Forklifts : 0;
+
+        /// <summary>지금 파트에 더 줄 수 있는 열쇠 수 (HUD `n/전체`).</summary>
+        public int FreeKeys => Mathf.Max(0, KeyCount - CountRoleForPart(StaffRole.Forklift, CurrentPart));
+
+        /// <summary>
+        /// HUD 열쇠 모드 (GDD 18장 98): 열쇠가 있으면 거둬 받기 전 직무로(대기실이었으면 대기실, 모르면 운반), 없으면 준다(빈 열쇠가 있을 때).
+        /// 지금 파트만 — Assign과 같은 길. 타고 · 내리기는 알바가 지게차 구역에서 한다 (StaffWorker.GoYard).
+        /// </summary>
+        public bool ToggleKey(StaffWorker worker)
+        {
+            if (worker == null) return false;
+            if (worker.Role == StaffRole.Forklift) return Assign(worker, worker.KeyReturnRole ?? StaffRole.Sort); // 모르면(불러온 뒤) 운반 — 대기실(Idle)은 모든 파트 직무를 지워서
+            return IsRoleOpen(StaffRole.Forklift) && Assign(worker, StaffRole.Forklift);
+        }
+
         /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지금 파트 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>
         public bool HasFreeForklift => HasFreeForkliftForPart(CurrentPart);
 
@@ -285,6 +302,7 @@ namespace APC.Staff
             {
                 if (!IsRoleOpen(role.Value)) return false;
                 if (role == StaffRole.Forklift && worker.GetRoleForPart(part) != StaffRole.Forklift && !HasFreeForkliftForPart(part)) return false;
+                if (role == StaffRole.Forklift && worker.GetRoleForPart(part) != StaffRole.Forklift) worker.KeyReturnRole = worker.GetRoleForPart(part) ?? StaffRole.Idle; // 열쇠를 거두면 돌아갈 직무
                 Assigned++;
             }
             worker.SetRoleForPart(part, role);
