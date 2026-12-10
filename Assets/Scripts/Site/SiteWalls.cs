@@ -142,7 +142,7 @@ namespace APC.Site
                     var view = ViewDir(grid, d); // 시점 회전 기준 방향 (M38-1)
                     if (view != Vector2Int.up && view != Vector2Int.right) // 카메라 반대쪽(북 · 서)을 보는 변
                         foreach (var end in ends) backCorners.Add(PillarKey(end));
-                    // 트럭 쪽 변: 주차장 모델(가운데 10m)이 못 덮는 양 끝 조각만 높은 벽으로 메운다 (2026-12-01 사용자 — 틈이 보였음)
+                    // 트럭 쪽 변: 가운데 P4 Exit(폭 ExitWidth) 자리만 비우고 높은 벽 (2026-12-11 사용자 — 옛 주차장 모델 10m · 기둥 대신)
                     var truck = IsTruckSide(grid.ModuleAt(cell), outward);
 
                     var high = truck || !IsFrontSide(view); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01, 모든 단계)
@@ -153,7 +153,7 @@ namespace APC.Site
                     var cutout = view != Vector2Int.down; // 북쪽(화면 위) 벽 · 창문은 컷아웃 안 함 (2026-12-02 사용자)
                     for (var i = 0; i < pieces; i++)
                     {
-                        if (truck && i != 0 && i != pieces - 1) continue;
+                        if (truck && Mathf.Abs((i + 0.5f) * pieceLength - cellSize * 0.5f) < ExitWidth * 0.5f) continue;
                         // 사무실 바깥 벽: 조각 2개 자리마다 창문 하나 (windowStarts, 2026-11-19)
                         if (office && i + 1 < pieces && System.Array.IndexOf(windowStarts, i) >= 0)
                         {
@@ -162,7 +162,7 @@ namespace APC.Site
                             continue;
                         }
                         var position = middle + along * ((i + 0.5f) * pieceLength - cellSize * 0.5f);
-                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material, cutout);
+                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material, cutout, !high);
                     }
 
                     foreach (var end in ends)
@@ -177,7 +177,7 @@ namespace APC.Site
             {
                 var prefab = pillar.high ? highPillar : lowPillar;
                 // 북 · 서쪽 변에 붙은 기둥(남서 · 북동 모서리 포함)은 플레이어를 안 가림 → 컷아웃 제외 (2026-12-01 사용자)
-                if (prefab != null) Place(prefab, pillar.position, Quaternion.identity, material, !backCorners.Contains(key));
+                if (prefab != null) Place(prefab, pillar.position, Quaternion.identity, material, !backCorners.Contains(key), !pillar.high);
             }
 
             // 북쪽을 보는 하차 · 상차장 주차장(WallFadeTarget — truck_parking · 기둥)도 컷아웃 제외. 모듈 이동 · 회전 때 다시 정한다 (2026-12-02 사용자)
@@ -541,10 +541,11 @@ namespace APC.Site
 
         void Place(GameObject prefab, Vector3 position, Quaternion yaw) => Place(prefab, position, yaw, material);
 
-        void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true)
+        void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true, bool low = false)
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
-            if (prefab == lowWall || prefab == lowPillar) ScaleAlong(piece.transform, Vector3.up, lowHeightScale);
+            if (prefab == lowWall || prefab == highWall) CenterOn(piece.transform, position); // Wall_L 피벗이 조각 가운데가 아님 (길이 −0.384 ~ 0.616, 2026-12-11)
+            if (low) ScaleAlong(piece.transform, Vector3.up, lowHeightScale); // low = 변 기준 — 낮은 · 높은 벽(기둥)이 같은 Wall_L(Pillar)이라 프리팹으로 못 가름 (2026-12-11)
             // 기둥 옆면(반 폭 0.6)이 바깥 벽까지 이은 사무실 벽(Wall 두께 0.6) 옆면과 같은 평면 → z-fighting. 가로 · 세로만 조금 키워 뗀다 (2026-12-02 사용자)
             if (prefab == lowPillar || prefab == highPillar)
             {
@@ -570,6 +571,15 @@ namespace APC.Site
                 if (!cutout) r.renderingLayerMask |= Visuals.WallCutout.KeepLayerBit; // 스캔도 건너뛰고, 처음부터 컷아웃 셰이더인 M_Wall도 안 뚫림
                 if (cutout) Visuals.WallCutout.Adopt(r); // 바로 컷아웃 재질로 — 해금 프레임 스캔이 벽을 다시 찾지 않게 (2026-11-30)
             }
+        }
+
+        const float ExitWidth = 6f; // 하차 · 상차장 P4 Exit 폭 (MCP 측정 2026-12-11)
+
+        /// <summary>조각 경계 상자 가운데(xz)를 position에.</summary>
+        static void CenterOn(Transform t, Vector3 position)
+        {
+            var b = t.GetComponentInChildren<Renderer>().bounds;
+            t.position += new Vector3(position.x - b.center.x, 0f, position.z - b.center.z);
         }
 
         const float WallDepth = 0.7f, WindowDepth = 0.6f; // wall_l · window_outside 메시 두께 (MCP 측정 2026-12-02)

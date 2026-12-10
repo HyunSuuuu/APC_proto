@@ -117,10 +117,11 @@ namespace APC.EditorTools
         {
             const string prop = "Assets/Art/Model/Prop/";
             var walls = gridGo.AddComponent<SiteWalls>();
-            SetRef(walls, "lowWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "wall_s.fbx"));
-            SetRef(walls, "highWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "wall_l.fbx"));
-            SetRef(walls, "lowPillar", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "pillar_s.fbx"));
-            SetRef(walls, "highPillar", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "pillar_L.fbx"));
+            // 외벽 모두 Wall_L, 칸 변 끝마다 기둥 Pillar — 낮은 · 높은 벽 이음새에도 (2026-12-11 사용자)
+            SetRef(walls, "lowWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Wall_L.fbx"));
+            SetRef(walls, "highWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Wall_L.fbx"));
+            SetRef(walls, "lowPillar", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Pillar.fbx"));
+            SetRef(walls, "highPillar", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Pillar.fbx"));
             SetRef(walls, "material", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat"));
             SetRef(walls, "wallMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Wall.mat"));
         }

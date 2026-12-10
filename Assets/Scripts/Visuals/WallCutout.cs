@@ -21,7 +21,7 @@ namespace APC.Visuals
         const int MaxTargets = 8; // WallCutout.hlsl WALL_CUTOUT_MAX와 같아야 한다
         // 기둥 표시 (WallCutout.hlsl WALL_CUTOUT_WHOLE_BIT). 재질을 나누지 않아 SRP Batcher 그대로, 이름 있는 레이어(0~3)와 안 겹침 (2026-12-01)
         const uint WholeLayerBit = 1u << 7;
-        const string WholePrefix = "pillar_";
+        const string WholePrefix = "pillar"; // 옛 pillar_S · L, 새 Pillar (2026-12-11)
         /// <summary>이 비트가 켜진 렌더러는 뚫지 않는다 (WallCutout.hlsl WALL_CUTOUT_KEEP_BIT). 벽 재질(M_Wall)은 처음부터 컷아웃 셰이더라 재질을 안 바꾸는 것만으론 못 막는다 (북쪽 벽, 2026-12-02)</summary>
         public const uint KeepLayerBit = 1u << 6;
         /// <summary>이 비트가 켜진 렌더러는 앞뒤 판정 없이 구멍 원기둥 안을 모두 뚫는다 (WallCutout.hlsl WALL_CUTOUT_FORCE_BIT) — 플레이어를 가린다고 이미 정한 사무실 방 변 (M41-3)</summary>
@@ -202,7 +202,7 @@ namespace APC.Visuals
             if (IsPillar(r.transform)) r.renderingLayerMask |= WholeLayerBit; // 기둥은 피벗 하나로 앞뒤 판정
         }
 
-        /// <summary>피벗 하나로 앞뒤를 정하는 기둥인가 (이름이 pillar_로 시작). SiteWalls.Merge가 이것은 안 합친다.</summary>
+        /// <summary>피벗 하나로 앞뒤를 정하는 기둥인가 (이름이 pillar로 시작). SiteWalls.Merge가 이것은 안 합친다.</summary>
         public static bool IsPillar(Transform t)
             => t.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase)
                || (t.parent != null && t.parent.name.StartsWith(WholePrefix, StringComparison.OrdinalIgnoreCase));
