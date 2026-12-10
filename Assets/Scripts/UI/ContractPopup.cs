@@ -216,7 +216,7 @@ namespace APC.UI
             LayoutModules();
             modulePage.Begin();
             SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
-            var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.7부터 (M28-3, PPT)
+            var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.2부터 (M45-4, 옛 M28-3 Lv.7)
             shownTabs = openDesk == Desk.Office ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab, objectTab } : new[] { facilityTab, truckTab, moduleTab, objectTab })
                 : openDesk == Desk.Boss ? new[] { upgradeTab, moduleTab }
                 : new[] { hireTab, rosterTab };
