@@ -157,6 +157,17 @@ namespace APC.Logistics
             }).SetLink(gameObject);
         }
 
+        /// <summary>선반이 숫자로만 기억하던 상자를 되살린다 (Shelf — 칸 밖 상자는 풀에 돌려 둠, 2026-12-10).</summary>
+        internal void Restore(ItemDefinition item, ItemDefinition trueItem, bool inspected)
+        {
+            Item = item;
+            TrueItem = trueItem;
+            Inspected = inspected;
+            State = CargoState.Normal;
+            Origin = CargoOrigin.Shelf;
+            ApplyLook();
+        }
+
         /// <summary>풀로 돌려준다. 진행 중인 트윈은 모두 멈춘다 (TechStack 5.2).</summary>
         public void Release()
         {
