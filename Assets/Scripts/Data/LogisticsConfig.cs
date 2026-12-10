@@ -77,6 +77,7 @@ namespace APC.Data
         [SerializeField, Tooltip("스캔 원형 게이지 원 스프라이트 (UI/Skin/Knob)")] Sprite scanRingSprite;
         [SerializeField, Tooltip("스캔 말풍선 배경 스프라이트")] Sprite scanBubbleSprite;
         [SerializeField, Tooltip("스캔 말풍선 글자")] string scanBubbleText = "스캔 중";
+        [SerializeField, Tooltip("검수 말풍선 글자 (게이지 · 스프라이트 · 높이는 스캔과 같음, 2026-12-10)")] string inspectBubbleText = "검수 중";
         [SerializeField, Min(0f), Tooltip("스캔 게이지 · 말풍선 높이 (캐릭터 발 기준 m)")] float scanIndicatorHeight = 2.8f;
 
         public int GetNormalTruckCapacity(int truckStep) => normalTruckCapacity != null && normalTruckCapacity.Length > 0 ? normalTruckCapacity[Mathf.Clamp(truckStep, 0, normalTruckCapacity.Length - 1)] : 10;
@@ -98,6 +99,7 @@ namespace APC.Data
         public Sprite ScanRingSprite => scanRingSprite;
         public Sprite ScanBubbleSprite => scanBubbleSprite;
         public string ScanBubbleText => scanBubbleText;
+        public string InspectBubbleText => inspectBubbleText;
         public float ScanIndicatorHeight => scanIndicatorHeight;
         public int ScanPalletCapacity => scanPalletCapacity;
         public int SortPalletCapacity => sortPalletCapacity;

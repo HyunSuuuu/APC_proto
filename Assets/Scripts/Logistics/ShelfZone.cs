@@ -18,6 +18,8 @@ namespace APC.Logistics
 
         readonly Dictionary<Interactor, float> inspectProgress = new();
         readonly List<Interactor> inspectGone = new();
+        readonly Dictionary<Interactor, ScanIndicator> indicators = new(); // 검수하는 사람 머리 위 `검수 중` 게이지 (2026-12-10)
+        readonly Stack<ScanIndicator> spareIndicators = new();
 
         public Shelf Shelf => shelf;
 
@@ -103,7 +105,12 @@ namespace APC.Logistics
         protected override void Update()
         {
             base.Update();
-            if (shelf.Item == null || Large) return;
+            if (shelf.Item == null || Large)
+            {
+                inspectProgress.Clear();
+                ShowIndicators();
+                return;
+            }
             var config = Core.GameManager.Instance.Database.Logistics;
 
             // 멈춰 있는 사람마다 따로 게이지 (M25-2). 움직이거나 나가면 0부터
@@ -128,6 +135,36 @@ namespace APC.Logistics
                 }
                 inspectProgress[who] = progress;
             }
+            ShowIndicators();
+        }
+
+        /// <summary>검수 중인 사람(게이지가 있고 검수할 상자가 남음)마다 `검수 중` 게이지를 띄우고, 그만둔 사람 것은 숨겨 다시 쓴다.</summary>
+        void ShowIndicators()
+        {
+            var working = shelf.Item != null && shelf.CountUninspected > 0;
+            inspectGone.Clear();
+            foreach (var pair in indicators)
+            {
+                if (!working || !inspectProgress.ContainsKey(pair.Key)) inspectGone.Add(pair.Key);
+            }
+            foreach (var who in inspectGone)
+            {
+                var view = indicators[who];
+                indicators.Remove(who);
+                if (view == null) continue; // 씬 내릴 때 먼저 지워짐
+                view.Show(null, 0f);
+                spareIndicators.Push(view);
+            }
+            if (!working) return;
+            foreach (var pair in inspectProgress)
+            {
+                if (!indicators.TryGetValue(pair.Key, out var view))
+                {
+                    view = spareIndicators.Count > 0 ? spareIndicators.Pop() : ScanIndicator.Create(transform, Core.GameManager.Instance.Database.Logistics.InspectBubbleText);
+                    indicators[pair.Key] = view;
+                }
+                view.Show(pair.Key, pair.Value);
+            }
         }
 
         bool CanInspectBy(Interactor who, Data.LogisticsConfig config)
@@ -140,6 +177,7 @@ namespace APC.Logistics
         {
             base.OnDisable();
             inspectProgress.Clear();
+            ShowIndicators();
         }
     }
 }
