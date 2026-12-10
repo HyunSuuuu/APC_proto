@@ -300,7 +300,7 @@ namespace APC.Core
                 {
                     id = placed.Id,
                     module = moduleId,
-                    position = content.InverseTransformPoint(placed.transform.position),
+                    position = Round3(content.InverseTransformPoint(placed.transform.position)), // 다시 계산한 float 오차가 저장마다 쌓여 서버에 objects가 매번 다시 가던 것 (2026-12-10)
                     yaw = Mathf.Round((placed.transform.eulerAngles.y - content.eulerAngles.y) / 90f) * 90f,
                     stage = placed.Stage,
                 });
@@ -419,6 +419,9 @@ namespace APC.Core
             GameManager.Instance.Wallet.Add(refund);
             Debug.LogWarning($"[GameSave] 끊긴 벨트 {cut.Count}개 · 지점 {loose.Count}개를 정리하고 ₩{refund:N0}을 돌려줬습니다.");
         }
+
+        /// <summary>소수 3자리 반올림 (배치는 0.5 칸에 맞춰지므로 잃는 값 없음).</summary>
+        static Vector3 Round3(Vector3 v) => new(Mathf.Round(v.x * 1000f) / 1000f, Mathf.Round(v.y * 1000f) / 1000f, Mathf.Round(v.z * 1000f) / 1000f);
 
         static Transform ContentOf(SiteModule module)
         {
