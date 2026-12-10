@@ -80,6 +80,7 @@ namespace APC.Core
             {
                 level.Value = l;
                 leveledUp.OnNext(l);
+                Server.Metrics.Log(Server.MetricEvents.LevelUp, ("level", l), ("day", Economy.PartService.Instance != null ? Economy.PartService.Instance.Day : 0));
             }
         }
 

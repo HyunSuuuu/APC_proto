@@ -200,6 +200,7 @@ namespace APC.Ads
                 RunOnMainThread(() =>
                 {
                     EndShowing();
+                    Server.Metrics.Log(Server.MetricEvents.AdView, ("placement", placementId));
                     onRewarded?.Invoke();
                 });
             }

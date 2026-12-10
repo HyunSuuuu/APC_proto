@@ -155,7 +155,7 @@ namespace APC.Server
                 else if (local != null && localAt != serverAt)
                 {
                     Debug.Log($"[Server] 로컬 세이브가 더 새것 ({localAt} > {(serverAt.Length > 0 ? serverAt : "서버 없음")}) — 서버에 올림");
-                    await Upload(local);
+                    await Upload(local, false);
                 }
                 else
                 {
@@ -181,6 +181,7 @@ namespace APC.Server
         static void SetOnline(bool online)
         {
             IsOnline = online;
+            if (online) Metrics.Flush(); // 연결 전에 모아 둔 지표
             if (IsOffline == !online) return;
             IsOffline = !online;
             OnOfflineChanged?.Invoke(IsOffline);
@@ -244,9 +245,9 @@ namespace APC.Server
             }
         }
 
-        static async Task Upload(string json)
+        static async Task Upload(string json, bool sync)
         {
-            if (await Server.Save.WriteSaveAsync(json)) return;
+            if (await Server.Save.WriteSaveAsync(json, sync)) return;
             Offline("세이브 올리기 실패");
         }
 
@@ -255,10 +256,11 @@ namespace APC.Server
         /// reconnect = 연결이 안 돼 있으면 다시 연결을 시도 (연결되면 savedAt 비교로 지금 세이브를 올린다). 종료 · 백그라운드 직전엔 false — 뒤끝 초기화가 동기라 멈출 수 있음.
         /// </summary>
         /// 돌려주는 Task = 서버 쓰기까지 끝남 (게임 종료 버튼이 기다린다). 보통은 기다리지 않고 버린다.
-        public static Task WriteSave(string json, bool reconnect)
+        /// sync = 서버 쓰기를 동기로 (백그라운드 · 종료 직전 — 비동기면 프로세스가 먼저 죽을 수 있음)
+        public static Task WriteSave(string json, bool reconnect, bool sync)
         {
             WriteLocal(json);
-            if (IsOnline && Server != null) return Upload(json);
+            if (IsOnline && Server != null) return Upload(json, sync);
             if (reconnect) Connect();
             return Task.CompletedTask;
         }

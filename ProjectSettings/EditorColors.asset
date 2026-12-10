@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &1
+MonoBehaviour:
+  m_ObjectHideFlags: 53
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fc5f2675d53eef41a4f370574bdc2b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EditorColors.Editor::EditorColors.EditorColorsSettings
+  folders:
+  - guid: 70319e3c5d885a448a9e6345f6f27e04
+    hasColor: 1
+    color: {r: 0.325, g: 0.608, b: 0.961, a: 1}
+    area: 1
+    memo: 
+  - guid: 8d5da7a07ea55d744a5345443d1efa0d
+    hasColor: 1
+    color: {r: 0.59607846, g: 0.43137255, b: 0.8862745, a: 1}
+    area: 0
+    memo: 
+  - guid: a0c39c5f801291c45ad1a2dd9c27c966
+    hasColor: 1
+    color: {r: 0.34117648, g: 0.67058825, b: 0.3529412, a: 1}
+    area: 0
+    memo: 
+  icons:
+  - objectId: GlobalObjectId_V1-2-4c1b1af0eb2cf8b49aa218d0bc400245-1729456470-0
+    icon: type:UnityEngine.GameObject, UnityEngine.CoreModule
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - objectId: GlobalObjectId_V1-2-4c1b1af0eb2cf8b49aa218d0bc400245-763603610-0
+    icon: type:UnityEngine.Canvas, UnityEngine.UIModule
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  - objectId: GlobalObjectId_V1-2-4c1b1af0eb2cf8b49aa218d0bc400245-488970365-0
+    icon: type:UnityEngine.GameObject, UnityEngine.CoreModule
+    tint: {r: 1, g: 1, b: 1, a: 1}
+  separators: []

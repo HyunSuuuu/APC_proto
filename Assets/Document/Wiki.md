@@ -1323,7 +1323,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 보관 구역 가운데 존 하나 (2.4 × 2.4m, M20-2 — 옛 선반마다 둘레 존 대체). **내려놓기 먼저** — 같은 품목, Origin = Storage, Normal 상태 화물을 받고 Origin을 Shelf로 바꾼다 (재포장 상자면 `Warehouse.NotifyRepackedShelved`). 내려놓을 것이 없으면 `OrderService.GetDemand(품목) > 0`일 때만 1개씩 꺼낸다 (GDD 8.4). `Shelf` 프로퍼티로 붙은 선반을 읽고, `HasCargoFor`(알바 판단용)를 구현한다. **바뀜** (2026-12-01, 사용자): 선반 오브젝트(`Shelf_*`) 존 = 몸체 둘레 5 × 4(존 위치 선반 로컬 z 0.5, 사방에서 넣고 꺼냄) — 옛 앞 2.6 × 1.
 
 - **M31-8 (2026-11-30)**: 받는 것 = 분류대에서 온 상자(Origin = Storage) — D도 보라 분류대 → 지게차(옛: 지게차는 트럭에서 바로 Origin = Truck).
-- **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다. **바뀜** (2026-12-09): 지게차는 모든 선반 · 분류 팔레트를 씀 (D는 여전히 지게차만).
+- **지게차** (M11-8): `Warehouse.CanHandle` — D 팔레트 랙은 지게차 알바만 넣고(Origin = **Truck**, 하차 칸 공간 안 거침) 꺼내고, 일반 선반은 지게차가 못 쓴다. **바뀜** (2026-12-09): 지게차는 모든 선반 · 분류 팔레트를 씀 (D는 여전히 지게차만 → 2026-12-10 누구나).
 
 - **알림** (M13-3, 플레이어만): 하나도 못 넣으면 이 색 상자(Origin = Storage)를 들었으면 '가득'(선반 꽉 참), 그 밖의 상자(다른 색 · 트럭 화물 · 반품)면 '넣을 수 없음'. 선반에서 꺼낸 상자(상차로 가는 중)는 안 센다. 글자 원본 = `Shelf.CountLabel`.
 
@@ -1361,8 +1361,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **선반 단계** (GDD 7.3 · 19b, **M31-2 2026-11-30: 선반마다 따로** — 옛 보관 모듈 단위 · `ShelfModules` · `FirstShelfOf` 삭제): `GetShelfStage(shelf)` = `Shelf.Stage`, `RaiseShelfStage(shelf)` = 단계 +1 → `SetCapacity(CapacityAt(단계))` + 살짝 튀기(`DOPunchScale`) → 6 · 8 · 10. `Unregister(shelf)` = 선반이 사라질 때 목록에서 뺌. **크기 0에서 키우는 `FacilityPop`은 쓰지 않는다** — 팝업으로 멈춘 동안 0에 머물러 그때 들어온 상자가 크기 0으로 붙는다 (`CargoPile.Add`는 `SetParent(root, true)`).
 
-- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 모든 색(2026-12-09, 옛 D만) · 나머지(플레이어 포함)는 D 말고만. `SharedStorage.CanGive` · `PlanForShelves(forklift)` · `StaffWorker.IsRoleZone`(지게차 = 모든 분류 팔레트 · 선반)도 같은 규칙. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음.
-- **D 물류 열림** (M31-8, 2026-11-30): static `LargeOpen` = 지게차 구역 열림 + `SiteExpansion.Forklifts` ≥ 1 + 보라 분류대(`SharedStorage.HasSorted`) + 보라 선반(`HasShelf`). 열리면 스캔 색 후보에 D가 들어간다(`SharedStorage.CollectScanColors`).
+- **지게차 규칙** (M11-8): static `IsLarge(item)`(`GameDatabase.GetCompanyOf().IsLarge`), `CanHandle(who, item)` = 지게차 알바(`Interactor.Forklift`)는 모든 색(2026-12-09, 옛 D만) · 나머지(플레이어 포함)는 D 말고만. `SharedStorage.CanGive` · `PlanForShelves(forklift)` · `StaffWorker.IsRoleZone`(지게차 = 모든 분류 팔레트 · 선반)도 같은 규칙. `LargeRoom(item)` · `DirectLoad(item)`은 옛 D 전용 트럭용 — M31-8 뒤로 부르는 곳은 `TruckPickupZone`(지게차가 D 트럭에서 꺼내기)뿐인데 D 트럭이 안 오므로 쓰이지 않음. **바뀜** (2026-12-10, 사용자): `CanHandle` = 누구나(D도 일반 상자), `PlanForShelves` forklift 인자 · `SharedStorage` 중간 공간 · 분류 칸 · `StaffWorker` 운반의 D 제외 삭제. 지게차 차이는 적재량(`StaffRules.forkliftCarryMultiplier`)뿐.
+- **D 물류 열림** (M31-8, 2026-11-30): static `LargeOpen` = 지게차 구역 열림 + `SiteExpansion.Forklifts` ≥ 1 + 보라 분류대(`SharedStorage.HasSorted`) + 보라 선반(`HasShelf`). 열리면 스캔 색 후보에 D가 들어간다(`SharedStorage.CollectScanColors`). **바뀜** (2026-12-10, 사용자): 지게차 구역 · 대수 조건 삭제 — 보라 분류 칸 + 보라 선반만.
 
 - **동작**:
 
@@ -1558,7 +1558,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
-- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용).
+- **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용). **바뀜 — 열쇠** (2026-12-10, 사용자): 켜는 수 = `FreeCount`(`Forklifts` − `StaffWorker.CountRiding()` = 아무도 안 탄 지게차). `TryGetSpot(board)` = 탈 자리(켜진 것 중 마지막, 없으면 첫 자리에서 기다림) · 세울 자리(다음에 켜지는 자리). 첫 구역만 봄(`shortcut`).
 
 #### ForkliftLift
 
@@ -1618,6 +1618,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 
+- **지게차 열쇠 (2026-12-10, 사용자 — GDD 18장 98)**: 지게차 직무 = 그 파트 열쇠, 타고 있는지는 `riding`으로 따로(`Riding` · `CountRiding`). `ApplyRide`가 모습 · 적재량(탔을 때만 × 4) · 상자 자리 · 그림자를 맞춤. `Think` 맨 앞 `NeedsYard`(빈손일 때): 열쇠 있는데 안 탐 → `GoYard`로 구역까지 걸어가 탐(서 있는 지게차가 없으면 `Hold`로 기다림), 탔는데 열쇠 없음 · 쉬러(`WantsRest`) · 퇴근 · 해고 → 배달을 먼저 끝낸 뒤 구역에 세우고 내림. `KeyReturnRole` = 열쇠를 받기 전 직무(HUD에서 거두면 여기로, 저장 안 함 — 모르면 대기실). 옛 '그 자리에 세워 두고 쉬기'(`ParkForklift` · `GoBackToForklift`) 삭제, 꺼지면(`OnDisable`) `riding = false`.
 - **파트별 직무 (M37, 2026-12-03)**: `partRoles[3]`(오전 · 오후 · 새벽, null = 그 파트 퇴근). `GetRoleForPart(part)`(파트 0 = 첫 직무) · `SetRoleForPart`(StaffService만) · `InReserve`(셋 다 null) · `Shifts`(칸에서 계산한 비트, 읽기만) · `WorksPart`. `Setup(role)`은 세 칸 모두 그 직무(Idle이면 비움). 지금 직무 `Role`은 `StaffService.ApplyPart`가 파트마다 `Assign`으로 바꾼다. 세이브 `SavePartRoles`(−1 = 없음) · `RestoreState(shifts, dayShare, stress, partRoles)`(옛 세이브는 직무 + 비트로 채움).
 - **2026-12-02 퇴근 멈춤**: 퇴근 · 해고(`OffDuty` · `Fired`)인데 든 화물을 받을 곳이 `StrandedGiveUp`(5초 `임시`) 넘게 없으면(`Stranded`) 화물을 `Release`하고 `Leave` — 옛: `Hold`로 그 자리에서 영영 대기. 출근 · 퇴근이 바뀌면 타이머 초기화.
 - **2026-12-02 갇힌 알바**: 퇴근 이동(`Moving` + `leaving`) 중 `pathFailed` · 내비 밖(`!OnNav`) · `LeaveGiveUp`(30초 `임시`, `Leave`에서 `leaveStartedAt`) 넘으면 도착한 것으로 치고 그 자리에서 사라짐 — 옛: 길 없음 → `Hold` → 다시 `Leave` 무한 반복.
@@ -1906,8 +1907,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ServerService · IGameServer · ISaveDao · ServerConfig · Providers
 [Server/](../Scripts/Server/)
-- **역할 나눔 (2026-12-10)**: `IGameServer` = 초기화 · 로그인 · 서버 시각 + `Save`(`ISaveDao`). `ISaveDao` = 세이브 읽기 · 쓰기 · 지우기(GameSave JSON 한 덩어리를 주고받음, `SaveLoadResult`도 여기). 뒤끝 Base는 `BackendSaveDao`(칼럼 나눔 · 바뀐 칼럼만)로 분리, 안 쓰는 `FirebaseServer`는 자기 자신이 `ISaveDao`(`Save => this`). `ServerService`는 `Server.Save.*`로 부름.
-- **보낸 바이트 로그 (2026-12-10)**: `BackendSaveDao`가 쓸 때마다 `[Server] 세이브 Update — 컬럼 N개 · 합계B (세이브 전체 B) : 컬럼별 B`. 바이트 = 값을 JSON으로 쓴 UTF-8 크기(HTTP 헤더 빼고).
+- **역할 나눔 (2026-12-10)**: `IGameServer` = 초기화 · 로그인 · 서버 시각 + `Save`(`ISaveDao`). `ISaveDao` = 세이브 읽기 · 쓰기 · 지우기(GameSave JSON 한 덩어리를 주고받음, `SaveLoadResult`도 여기). 뒤끝 Base는 `BackendSaveDao`(칼럼 나눔 · 바뀐 칼럼만)로 분리. `ServerService`는 `Server.Save.*`로 부름. **Firebase도 같은 구조** (2026-12-10, 사용자): `FirebaseServer` = 초기화 · 익명 로그인 · 서버 시각만, 세이브 = `FirebaseSaveDao`(Firestore 문서 `users/{uid}`에 뒤끝과 같은 칼럼 이름 · 바뀐 필드만 `SetAsync(MergeAll)` · 같은 바이트 로그, 옛 문서 `data` 한 칸도 읽음 — 옛 필드는 안 지움). 칼럼 규칙(`Map` · 나누기 `Split` · 합치기 `Merge` · 바뀐 것 `Changed` · `LogSent`)은 공용 `SaveColumns`(Server/) 한 곳 — 칼럼을 더하면 두 서버에 같이 적용. 자가 점검 `APC/Server/세이브 컬럼 자가 점검`(로컬 세이브 나누기 → 합치기 왕복, 뒤끝 = 글자 · Firestore = long).
+- **보낸 바이트 로그 (2026-12-10)**: `BackendSaveDao` · `FirebaseSaveDao`가 쓸 때마다 `[Server] 세이브 Update — 컬럼 N개 · 합계B (세이브 전체 B) : 컬럼별 B`. 바이트 = 값을 JSON으로 쓴 UTF-8 크기(HTTP 헤더 빼고). 글자 컬럼이 바뀌면 `[Server] objects 바뀜 @위치 (길이 a→b)` + 서버 · 지금 앞뒤 40자 (`SaveColumns.LogFirstDiff`). 오브젝트 위치는 `GameSave.Round3`(소수 3자리)로 저장 — `InverseTransformPoint` float 오차가 저장마다 바뀌어 objects가 매번 다시 가던 것.
+- **동기 / 비동기 (2026-12-10, 사용자)**: `ISaveDao.WriteSaveAsync(json, sync)`. `GameSave.Save(sync: true)` = 백그라운드(`OnApplicationPause`) · 종료(`OnApplicationQuit`)만 — 비동기면 프로세스가 먼저 죽어 안 올라감. 나머지(파트 변경 · 배치 · 디버그 · 접속 때 로컬 올리기)는 뒤끝 `UpdateMyData(…, callback)` 비동기 → 끊김 없음. Insert · Load · Delete는 그대로 동기. Firebase는 원래 비동기라 `sync` 무시.
+- **유저 지표 (2026-12-10, 사용자 — 강사님 요청 대시보드)**: 게임 코드는 `Metrics.Log(이벤트, (키, 값)...)`만 부른다(`Server/Metrics.cs`). `IGameServer.Metrics`(`IMetricsSender`)가 받음 — 뒤끝 `BackendMetrics` = `Backend.GameLog.InsertLogV2`(비동기, 콘솔 로그 관리), Firebase `FirebaseMetrics` = `FirebaseAnalytics.LogEvent`(Android · iOS만 실제 전송, 콘솔 반영 몇 시간 ~ 하루 · 바로 보려면 DebugView). 서버는 `ServerConfig.provider`를 따름. 연결 전(`IsOnline` false) 이벤트는 최대 200개 모아 두고 `SetOnline(true)` 때 `Flush`. 에디터에선 `[Metrics] 이름 키=값` 로그. 이벤트 이름은 `MetricEvents`: `session_start`(level · day, `GameSave.Finish`) · `level_up`(level · day, `LevelProgress.AddXp`) · `tutorial_step`(step · total, 단계 끝날 때 — step == total = 완료, `TutorialGuide.Run`) · `bankrupt`(day · cash, `PartService` 정산) · `ad_view`(placement, 보상 받았을 때 `AdService`) · `hire`(role · cost, `StaffService.TryHire`) · `place`(kind = object · module · belt · belt_remove · gate · gate_remove · expand — `GameSave.PlacementSaved(kind)` 부르는 곳). DAU · 신규 · 리텐션은 두 서버 모두 로그인 · 앱 실행으로 따로 집계(이벤트 안 심음).
 - **동작**: `ServerService`는 씬에 두지 않는다 — `BeforeSceneLoad`에서 1개 만들고 `DontDestroyOnLoad`. `ServerConfig`(`Assets/Resources/ServerConfig.asset`, 없으면 뒤끝)에서 고른 구현(`BackendServer` · `FirebaseServer`)의 `InitializeAsync()` 결과를 `IsInitialized`에.
 - **지금 쓰는 서버 = Base (2026-12-09)**: `ServerConfig.provider` 0(`BackendServer`) — 게임 정보 개인 테이블 `Save`. **컬럼 나눔 (2026-12-09)**: `version` · `saved_at` + int `level` · `xp` · `carry_step` · `speed_step` · `truck_step` · `cash` · `pad_paid` + JSON 글자 `layout` · `objects` · `belts` · `staff` · `part` · `inventory`. GameSave JSON ↔ 컬럼은 `BackendSaveDao.Map` 한 곳(세이브 필드를 서버에 더하면 한 줄), 바뀐 컬럼만 `UpdateMyData`. 옛 행(`version` 없음)은 `data` 통째로 읽고 다음 저장이 컬럼으로 씀(`data`는 안 지움 — 남은 옛 값). 뒤끝 DB(프리뷰 1.0.1)를 그만 씀: 콘솔 테이블 에디터가 json 컬럼 있는 행을 고치거나 지우지 못함(where에 `"[object Object]"`) · string 컬럼 7개 테이블 생성이 이유 없는 500. `DeleteSaveAsync`는 `rowInDate`를 모르면 먼저 읽어서 찾음(접속 직후 예약 삭제가 Load보다 먼저라 옛 세이브가 되살아나던 것).
 - **뒤끝 DB (2026-12-08 ~ 09) 삭제 (2026-12-10)**: `BackendDatabaseServer` · `SaveRow` · `ServerProvider.BackendDatabase`(번호 3, 다시 쓰지 않음) · `ServerConfig.databaseUuid` · 패키지 `com.backnd.database` · `com.backnd.tools` · `backnd` 레지스트리 지움. 옛 코드는 git(`d2a9d02` 이전)에.
@@ -2310,7 +2313,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **2026-12-02 개편 (회전 다이얼 Concept A · 하이어라키 정적 배치)**: `Assets/Art/Temp/PartDial/*.png` 스프라이트와 프로젝트 파트 아이콘(`PartMorningIcon`, `PartAfternoonIcon`, `PartDawnIcon`)으로 `PartShiftBanner/Banner`(Middle Center, 폭 `880` 좌우 여백 `100`, 기존 `Title` · `Sub` 유지) 위에 `DialStage`(폭 `880`)를 하이어라키에 정적 배치. `PartService.OnShift`(하루 내 전환 및 일일 정산 `Confirm()` 후 `새벽 → 오전`) 시 `SetActive`와 DOTween 무료 API(`DOVirtual.Float` + `DOTween.Sequence`)로 `Anticipation 12°` · `Spring Bounce 40%` · `Duration 0.4s` 2단계 물리 회전 후 배지 팝업(`오전 · AM` / `오후 · PM` / `새벽 · DAWN`)을 재생한다. 우측 상단 상시 시간 HUD([PartDialHud.cs](../Scripts/UI/PartDialHud.cs))는 `HUD Canvas/PartDialHud`(Right Top `(-50, -50)`)에 현재 파트 이미지(`200×200` 비례) + 아래 시간 텍스트(`60pt`)로 표시.
 
-- **역할**: 파트 교대 배너 — 파트 전환(`PartService.OnShift`) 시 게임을 멈추지 않고(CanvasGroup `blocksRaycasts = false`) 화면 상단에 회전 다이얼 패널을 잠깐 띄웠다 사라진다. HUD Canvas `PartShiftBanner`(항상 활성) 아래 `Banner`(평소 비활성).
+- **역할**: 파트 교대 배너 — 파트 전환(`PartService.OnShift`) 시 게임을 멈추지 않고(CanvasGroup `blocksRaycasts = false`) 화면 상단에 회전 다이얼 패널을 잠깐 띄웠다 사라진다. HUD Canvas `PartShiftBanner`(항상 활성) 아래 `Banner`(평소 비활성). 2026-12-10: 레벨업 배너가 떠 있으면 끝난 뒤 뜸(`waiting`), 떠 있거나 기다리는 동안 `Busy` = true → 레벨업 배너가 그 뒤로 미룸.
 
 
 
@@ -2324,7 +2327,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: 구조는 `SiteBuilder.BuildLevelUpBanner`가 만든다(루트에 **하위 Canvas** — 연출 중 열쇠 · 별 메시 갱신이 HUD 전체를 다시 묶지 않게). `BeltPlacer`가 `Dismiss`.
 
-- **주의**: 게임을 멈추지 않고 입력도 막지 않는다 (CanvasGroup `blocksRaycasts = false`). 여러 레벨이 한꺼번에 오르면 차례로 보여준다. 게임 시간 연출. v1 구조로 저장된 씬(TycoonTest · ShaderTestScene)에서는 경고를 내고 꺼진다 → 그 씬도 쓰려면 Build Site(또는 해당 빌더)로 다시 만든다.
+- **주의**: 게임을 멈추지 않고 입력도 막지 않는다 (CanvasGroup `blocksRaycasts = false`). 여러 레벨이 한꺼번에 오르면 차례로 보여준다. 게임 시간 연출. **바뀜** (2026-12-10, 사용자): 파트 교대 배너와 겹치면 파트 변경 먼저 → 레벨업 — `Update`에서 `PartShiftBanner.Busy`가 false일 때만 다음 레벨 시작(같은 프레임 순서 무관하게 한 프레임 기다림), 연출 중엔 `Showing` true → 그 사이 온 파트 교대는 끝난 뒤 뜸. **바뀜** (2026-12-10, 사용자): 제목 두 줄 `LEVEL UP!` / `Lv.N`(`\n`, 폭 그대로) — `TitleBottom` 168 → 251, 씬 `Title` 높이 72 → 155 · y −132 → −173.5(위 끝 그대로). v1 구조로 저장된 씬(TycoonTest · ShaderTestScene)에서는 경고를 내고 꺼진다 → 그 씬도 쓰려면 Build Site(또는 해당 빌더)로 다시 만든다.
 
 
 
@@ -2356,7 +2359,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 레벨업 배너 뱃지 그림. 좌표는 설계 단위(뱃지 지름 100, 아래로 +y) × `unit` 1.5px.
 
-  - 열쇠: 뾰족한 끝 · 왼쪽으로 튀어나온 톱니 2개 · 둥근 손잡이(구멍). `Turn` 0 → 1에 앞면 폭 cosθ, 옆면 폭 두께 × sinθ(몸통 5.5 · 손잡이 10) — 검은 테두리 → 회색 옆면(왼쪽 밝게) → 앞면 순. 피벗 = 열쇠 끝.
+  - 열쇠: 뾰족한 끝 · 왼쪽으로 튀어나온 톱니 2개 · 둥근 손잡이(구멍). **바뀜** (2026-12-10, 사용자): 톱니가 자물쇠 밖으로 보여 어색 → 몸통 50 → 32, 톱니 8~22(자물쇠 몸통 아래 가장자리 = 끝에서 24.3 안쪽), 손잡이 중심 62 → 44 — 꽂히면 톱니는 몸통 안, 연결부만 약 6(9px) 보인 채 돈다. `Turn` 0 → 1에 앞면 폭 cosθ, 옆면 폭 두께 × sinθ(몸통 5.5 · 손잡이 10) — 검은 테두리 → 회색 옆면(왼쪽 밝게) → 앞면 순. 피벗 = 열쇠 끝.
 
   - 고리: 왼쪽 다리 짧게(50), 오른쪽 다리 길게(72) → 13 뽑혀도 오른쪽은 몸통(46~75) 안. 검은 굵은 선 위 크림색 선.
 
@@ -2726,11 +2729,20 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### ForkliftKeyHud
+
+[UI/ForkliftKeyHud.cs](../Scripts/UI/ForkliftKeyHud.cs)
+
+- **역할**: 지게차 열쇠 HUD 패널 (2026-12-10, 사용자 — GDD 18장 98). 씬 `HUD Canvas/ForkliftKeyButton`(카메라 버튼 위, 150 × 150, 위치 · 크기는 씬에서 손으로) — 위 열쇠 그림 `KeyIcon`(샘플 = 레벨업 배너의 정점 열쇠 `LevelUpKeyGraphic`, −30° 기울임), 아래 `열쇠(n/m)`(`StaffService.FreeKeys` − 날아가는 수 / `KeyCount`). 누르면 **열쇠 모드** — 일하는 알바(출근 · 대기실 빼고) 머리 위에 정사각형 박스(흰 빈 박스 = 줄 수 있음 · 노랑 + 열쇠 = 열쇠 있음 · 회색 = 남은 열쇠 없음). 빈 박스를 누르면 패널 열쇠가 위로 볼록하게 날아가(`flySeconds` 0.45초, 알바를 따라감) 박스에 안착 → `StaffService.ToggleKey` = 지게차 직무 + 박스 펀치. 열쇠 든 박스를 누르면 바로 거두고 열쇠가 패널로 돌아감. 명부 지게차 칸과 같은 데이터(파트별 직무, `OnWorkersChanged`)라 양쪽 어디서 바꿔도 같이 바뀜.
+- **동작**: 씬 `HUD Canvas/ForkliftKeyPanel`(전체 펼침 · `CanvasGroup` · 이 컴포넌트) 아래 **가로 `Landscape` · 세로 `Portrait` 패널**(각각 `Image` · `Button` · 자식 `KeyIcon` · `Label`)을 따로 둠 (2026-12-10 사용자 — 각각 손으로 고치게). `ScreenLayout.Portrait`에 맞는 쪽만 켜고, 글자 · 바탕색 · 날아가는 열쇠 출발점 · 머리 박스 스프라이트는 켜진 쪽(`Current`)을 씀. 숨길 때는 부모 `CanvasGroup`(알파 0 · 입력 막음) — 지게차 0대 · 배치 화면 · GameState가 Playing이 아닐 때, 열쇠 모드도 끝남. 머리 박스 · 날아가는 열쇠는 실행 중 만드는 `ForkliftKeyHeads` 캔버스(순서 1 = HUD 위, 1080 × 1920 · match 0.5), 박스는 풀로 재사용. 날아가는 중인 알바는 `flying`에 넣어 두 번 누르기 · 남은 열쇠 넘기기를 막음.
+- **주의**: 가로 · 세로 패널은 `OrientationRect`를 쓰지 않음(오브젝트를 나눔). 박스 크기 · 높이(`boxSize` 72 · `headHeight` 3.2m — 스트레스 막대 위) `임시`. 열쇠 그림은 샘플(정식 아이콘이 오면 `KeyIcon`을 Image로 바꾸고 날아가는 열쇠도 같은 스프라이트로).
+
 #### CameraModeButton
 
 [UI/CameraModeButton.cs](../Scripts/UI/CameraModeButton.cs)
 
 - **역할**: HUD 오른쪽 아래 카메라 버튼. 추적 ↔ 자유 전환, 자유 모드에서는 조이스틱을 끄고 버튼이 **'내 캐릭터로'** 가 된다. 글자는 TMP(`label`).
+- **주의**: 씬 `HUD Canvas/CameraButton`에서 `OrientationRect`를 뗐다 (2026-12-10, 사용자 — 세로에서 세로 값 x −40이 씬 배치를 덮어써서). 가로 · 세로 모두 씬 RectTransform 값 그대로.
 
 
 
@@ -3133,6 +3145,22 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `Assets/Data/Tables/*.csv` 가져오기 → 패키지 `CSVParser`로 읽음 → `Assets/Scripts/Data/Generated/{이름}Row.cs`(struct, namespace `APC.Data`)를 다시 씀(내용이 같으면 안 씀). 바뀌면 다음 틱 `Refresh` → 컴파일. 타입 별칭(int32 · single · boolean 등) · `T[]` · enum 이름. 이름 · 타입이 C# 이름이 아니면 쓰지 않고 에러.
 - **연결**: `LevelTable`(`CsvTableAsset<LevelTableRow>`). 메뉴 `APC/Data/CSV 코드 생성 자가 점검`.
 - **주의**: CSV는 UTF-8(엑셀 기본 CSV = CP949면 한글 깨짐). SO 에셋 Source에 CSV를 연결해야 값이 들어감. 옛 이름 `CsvTables`(같은 날 자체 동기화까지 했으나 기존 패키지와 겹쳐 코드 생성만 남김).
+
+#### CsvTableEditorWindow (2026-12-10, 패키지 `com.company.csvsystem/Editor`)
+
+- **역할**: CSV를 엑셀처럼 칸으로 보여주고 고친 값을 같은 CSV 파일에 저장하는 에디터 창. CSV가 원본, SO는 보기 전용.
+- **동작**: 패키지 `CSVParser.ParseCSV`로 읽음 → 1행 이름 · 2행 타입은 보기만, 데이터 칸은 `DelayedTextField`(타입에 안 맞으면 빨간 칸 · 저장 막음, `CSVParser.TryParseValue`) · `#` 줄은 회색 → 저장 = RFC 4180로 씀(원래 BOM · LF/CRLF · 따옴표 쓰던 파일이면 문자열 칸 감쌈) → `ImportAsset` → `CsvPostprocessor`가 SO 갱신. 행 번호 버튼 = 행 삭제(확인 창), `+ 행 추가`, `다시 읽기`. 안 저장하고 닫으면 저장 묻기(`hasUnsavedChanges`).
+- **연결**: 메뉴 `Assets/CSV 표로 편집` · `Tools/CSV/Table Editor` · `Tools/CSV/Table Editor 자가 점검`(쓰기 → 읽기 왕복).
+- **열 추가** (2026-12-10, 사용자): `+ 열 추가` → 이름(C# 이름 · 중복 금지) · 타입(기본 타입 고르기 또는 enum 이름 · `T[]`) · 설명 입력 → 맨 끝에 붙임. 설명은 첫 `#` 줄(3행 한글 이름)에, 데이터 칸은 빈칸(= 기본값). 기본 타입이 아니면 "같은 이름 enum이 있어야 컴파일" 안내. `Tables/` CSV면 저장 후 행 클래스가 다시 생성 → 컴파일.
+- **저장 형식**: 줄마다 파일에 있던 칸 수(`fileCells`)를 기억해, 그 뒤 빈칸은 쓰지 않는다 — 짧은 `#` 메모 줄에 쉼표가 붙지 않게(처음 버전은 붙였음, `Personality.csv` 4행 고침). 열 추가 때 꽉 찬 줄은 칸 수도 하나 늘림.
+- **주의**: 열 지우기 · 이름 · 타입 바꾸기 · 되돌리기(Undo) · 정렬 없음. 목록(`T[]`) · enum 칸은 타입 검사 안 함(그대로 저장 → 임포트 때 오류). 엑셀로 같은 파일을 동시에 열고 고치면 나중에 저장한 쪽이 이김.
+
+#### Editor Colors (2026-12-10, 패키지 `com.company.editorcolors/Editor`)
+
+- **역할**: Project · Hierarchy 창 꾸미기 + 씬 이동. 기능 ①~⑪은 패키지 `README.md` 표. 게임 코드와 연결 없음(에디터 전용 asmdef `EditorColors.Editor`).
+- **동작**: `ProjectDrawer`(`projectWindowItemOnGUI`) = 폴더 아이콘 색 · 가장 가까운 색 폴더의 영역 그라데이션(부모 줄 + 그 아래 모든 줄) · 메모, Alt+클릭 → `FolderPopup`. `HierarchyDrawer`(`hierarchyWindowItemOnGUI`) = 씬 줄 클릭 → `ScenePopup`(최근 3 · Play 시작 체크 · 씬 열기 전 저장 묻기), `---`로 시작하는 이름 = 구분선 띠(Alt+클릭 색) · 그 자식(손자 포함) 줄 = 같은 색 연한 그라데이션 영역(가장 가까운 구분선 우선, `AreaGradient` 공용), 아이콘 클릭 → `IconPopup`, 오른쪽 컴포넌트 미니 아이콘 · 활성 토글(Undo). `PlayStartScene` = `EditorSceneManager.playModeStartScene` 설정 · 씬 열 때 최근 기록. `FavoritesBar` = 0.5초마다 Project 창(`ProjectBrowser`)을 찾아 `rootVisualElement`에 즐겨찾기 버튼 `Toolbar`를 맨 위(툴바 바로 아래, y 21)에 겹쳐 붙임. 버튼 = 한 칸 보기는 선택 · Ping, 두 칸 보기는 internal `ShowFolderContents`(리플렉션)로 폴더 내용 열기, 우클릭 = 해제. 팝업은 모두 `DropWindow` 상속 → 공용 머리줄(제목 + ✕ 닫기). `ScenePopup`은 닫힌 지 0.2초 안이면 다시 열지 않음(열린 채 씬 줄 재클릭 = 닫기). `Features` = 기능 ①~⑪ 켜고 끄기(개인, 기본 켬), `FeaturesPopup`에서 체크. 끈 기능은 그리기 · 클릭 모두 건너뜀, ⑥을 끄면 `playModeStartScene` 해제.
+- **연결**: 팀 공유 설정 `EditorColorsSettings`(`ScriptableSingleton`) → `ProjectSettings/EditorColors.asset`. 개인 설정(즐겨찾기 · 최근 씬 · Play 시작 씬 · 기능 선택)은 `PersonalPrefs` = EditorPrefs(프로젝트 경로별). 메뉴 `Assets/Editor Colors/…` · `GameObject/Editor Colors/구분선` · `Tools/Editor Colors/기능 선택…`.
+- **주의**: 아이콘은 `GlobalObjectId`로 기억 → 저장 안 한 씬에서는 지정 못 함. 영역 그라데이션은 줄마다 자기 들여쓰기 위치부터 칠함(계단 모양). 아이콘 덮개는 줄 배경색을 흉내 내서 마우스 올림 때 네모가 보일 수 있음. 활성 토글은 시안과 달리 줄 오른쪽 끝(왼쪽은 접기 화살표와 겹침). 즐겨찾기 바는 Project 창 목록 첫 줄을 가린다(IMGUI 창이라 영역을 밀어낼 수 없음, 즐겨찾기가 없으면 숨김). 두 칸 보기 폴더 열기는 Unity 내부 API라 버전이 바뀌면 깨질 수 있다(그때는 한 칸 보기처럼 선택 · Ping). 기존 에셋 `Assets/FolderColor`도 같은 창에 그리므로 같은 폴더에 둘 다 색을 주면 겹친다.
 
 #### SettingsPopupBuilder (2026-12-07)
 

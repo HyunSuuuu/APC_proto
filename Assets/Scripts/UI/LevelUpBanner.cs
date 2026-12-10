@@ -52,7 +52,7 @@ namespace APC.UI
         [SerializeField, Tooltip("뱃지 설계 단위 1 = UI 몇 px (그래픽들과 같게)")] float unit = 1.5f;
 
         // 칩 레이아웃 (px)
-        const float TitleBottom = 168f, ChipGapTop = 14f, ChipHeight = 38f, ChipGapX = 9f, ChipGapY = 10f, ChipPadX = 18f, BottomPad = 30f, SidePad = 34f;
+        const float TitleBottom = 251f, ChipGapTop = 14f, ChipHeight = 38f, ChipGapX = 9f, ChipGapY = 10f, ChipPadX = 18f, BottomPad = 30f, SidePad = 34f;
         static readonly Color ChipFill = new Color32(0xFF, 0xF3, 0xCF, 0xFF);
         static readonly Color ChipLine = new Color32(0xBF, 0x7B, 0x33, 0xFF);
         static readonly Color ChipText = new Color32(0x5A, 0x2D, 0x00, 0xFF);
@@ -62,6 +62,10 @@ namespace APC.UI
         readonly Queue<int> pending = new();
         readonly List<(string text, bool label)> chipItems = new();
         Sequence playing;
+        int enqueuedFrame;
+
+        /// <summary>연출 중. 파트 변경 배너는 이게 true면 끝난 뒤에 뜬다.</summary>
+        public static bool Showing { get; private set; }
 
         Vector2 popupHome, shackleHome, keyHome;
         CanvasGroup[] chipGroups;
@@ -112,8 +116,11 @@ namespace APC.UI
             Hide();
         }
 
+        void OnDestroy() => Showing = false;
+
         void Hide()
         {
+            Showing = false;
             group.alpha = 0f;
             stars.Time = -1f;
             popup.gameObject.SetActive(false);
@@ -122,25 +129,33 @@ namespace APC.UI
         void Enqueue(int level)
         {
             pending.Enqueue(level);
-            if (playing == null) PlayNext();
+            enqueuedFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// 2026-12-10: 파트 변경 배너와 겹치면 파트 변경 먼저 → 레벨업. 레벨업 이벤트가 같은 프레임의 파트 교대보다 먼저 와도
+        /// 한 프레임 기다려 순서를 지킨다. 여러 레벨은 하나씩 (사이에 파트 변경이 오면 그것 먼저).
+        /// </summary>
+        void Update()
+        {
+            if (playing != null || pending.Count == 0 || Time.frameCount <= enqueuedFrame || PartShiftBanner.Busy) return;
+            PlayNext();
         }
 
         void PlayNext()
         {
-            if (pending.Count == 0)
-            {
-                playing = null;
-                Hide();
-                return;
-            }
-
             int level = pending.Dequeue();
-            titleLabel.text = $"LEVEL UP! <color=#CD6100>Lv.{level}</color>";
+            titleLabel.text = $"LEVEL UP!\n<color=#CD6100>Lv.{level}</color>"; // 레벨은 둘째 줄 (2026-12-10)
             int shown = FillChips(level);
 
             popup.gameObject.SetActive(true);
             ResetPose(shown);
-            playing = BuildSequence(shown).SetLink(gameObject).OnComplete(PlayNext);
+            Showing = true;
+            playing = BuildSequence(shown).SetLink(gameObject).OnComplete(() =>
+            {
+                playing = null;
+                Hide();
+            });
         }
 
         // ------------------------------------------------------------------ 연출

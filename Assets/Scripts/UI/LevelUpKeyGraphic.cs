@@ -8,7 +8,7 @@ namespace APC.UI
     /// <see cref="Turn"/>(0 → 1)로 세로축 90° 돌린다: 앞면 폭은 cosθ로 줄고, 옆면(두께) 폭이 두께 × sinθ로 늘어난다.
     /// 손잡이가 몸통보다 두꺼워서 끝까지 돌리면 두께만 보이는 막대가 된다 (종이처럼 납작해지지 않게).
     ///
-    /// 좌표는 설계 단위(열쇠 끝 = 0, 아래로 +y, 손잡이 중심 y = 62)이고 <see cref="unit"/>배 해서 UI로 옮긴다.
+    /// 좌표는 설계 단위(열쇠 끝 = 0, 아래로 +y, 손잡이 중심 y = 44)이고 <see cref="unit"/>배 해서 UI로 옮긴다.
     /// 피벗 = 열쇠 끝. 기본 흰 텍스처라 다른 <see cref="UIShape"/>와 한 드로우콜로 묶인다.
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
@@ -32,16 +32,17 @@ namespace APC.UI
             set { value = Mathf.Clamp01(value); if (Mathf.Approximately(turn, value)) return; turn = value; SetVerticesDirty(); }
         }
 
-        // 몸통 조각 (모두 볼록): 사각 몸통, 뾰족한 끝, 왼쪽으로 튀어나온 톱니 2개 (몸통 아래쪽 = 자물쇠 밖으로 보이는 곳)
+        // 몸통 조각 (모두 볼록): 사각 몸통, 뾰족한 끝, 왼쪽으로 튀어나온 톱니 2개.
+        // 2026-12-10: 톱니가 자물쇠 몸통 안(끝에서 24.3 = 몸통 아래 가장자리, 테두리 포함 22.5까지)에 다 들어가고 연결부만 살짝 보이게 — 몸통 50 → 32, 손잡이 18 위로
         static readonly Vector2[][] ShaftPieces =
         {
-            new[] { new Vector2(-4f, 5f), new Vector2(4f, 5f), new Vector2(4f, 50f), new Vector2(-4f, 50f) },
+            new[] { new Vector2(-4f, 5f), new Vector2(4f, 5f), new Vector2(4f, 32f), new Vector2(-4f, 32f) },
             new[] { new Vector2(-4f, 5.2f), new Vector2(0f, 0f), new Vector2(4f, 5.2f) },
-            new[] { new Vector2(-4f, 25f), new Vector2(-10.5f, 27.5f), new Vector2(-4f, 31.5f) },
-            new[] { new Vector2(-4f, 35f), new Vector2(-10.5f, 37.5f), new Vector2(-4f, 41.5f) },
+            new[] { new Vector2(-4f, 8f), new Vector2(-10.5f, 10.5f), new Vector2(-4f, 14.5f) },
+            new[] { new Vector2(-4f, 15.5f), new Vector2(-10.5f, 18f), new Vector2(-4f, 22f) },
         };
-        const float BowY = 62f, BowR = 14f;
-        const float ShaftTop = 2f, ShaftBottom = 50f, BowTop = 48f, BowBottom = 76f;
+        const float BowY = 44f, BowR = 14f, HoleY = 49f;
+        const float ShaftTop = 2f, ShaftBottom = 32f, BowTop = 30f, BowBottom = 58f;
 
         static readonly Vector2[] tmp = new Vector2[8];
 
@@ -71,7 +72,7 @@ namespace APC.UI
             Bow(vh, -ob * 0.5f, c, wf, line);
             Shaft(vh, -os * 0.5f, c, 0f, face);
             Bow(vh, -ob * 0.5f, c, 0f, face);
-            UIMesh.Ellipse(vh, ToUI(-ob * 0.5f, 67f), 3.4f * c * unit, 3.6f * unit, Tint(hole, alpha), 20);
+            UIMesh.Ellipse(vh, ToUI(-ob * 0.5f, HoleY), 3.4f * c * unit, 3.6f * unit, Tint(hole, alpha), 20);
         }
 
         void Extrusion(VertexHelper vh, float c, float os, float ob, float w, Color32 col)

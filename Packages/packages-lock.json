@@ -6,6 +6,12 @@
       "source": "embedded",
       "dependencies": {}
     },
+    "com.company.editorcolors": {
+      "version": "file:com.company.editorcolors",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.coplaydev.unity-mcp": {
       "version": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#v10.3.0",
       "depth": 0,
@@ -54,6 +60,14 @@
       "depth": 0,
       "source": "embedded",
       "dependencies": {}
+    },
+    "com.google.firebase.analytics": {
+      "version": "file:Firebase/com.google.firebase.analytics-13.16.0.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {
+        "com.google.firebase.app": "13.16.0"
+      }
     },
     "com.google.firebase.app": {
       "version": "file:Firebase/com.google.firebase.app-13.16.0.tgz",

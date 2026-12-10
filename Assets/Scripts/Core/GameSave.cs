@@ -209,30 +209,34 @@ namespace APC.Core
                 LoadStaff(data.staff, data.progress); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
             }
             ready = true;
+            Metrics.Log(MetricEvents.SessionStart, ("level", GameManager.Instance.Level.Level.CurrentValue), ("day", PartService.Instance != null ? PartService.Instance.Day : 0));
             if (PartService.Instance != null)
                 PartService.Instance.Part.Skip(1).Subscribe(_ => Save(reconnect: true)).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날). 오프라인이면 다시 연결도 시도
         }
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) Save();
+            if (paused) Save(sync: true);
         }
 
-        void OnApplicationQuit() => Save();
+        void OnApplicationQuit() => Save(sync: true);
 
         /// <summary>
         /// 배치를 저장했을 때 부른다 (모듈 · 오브젝트 · 벨트 · 게이트 · 구역 확장). 구조 덩어리(layout · objects · belts)는 이때 서버에 올라간다.
         /// 서버에는 바뀐 칼럼만 가므로 정기 저장(파트 변경 · 백그라운드 · 종료)엔 구조 칼럼이 보통 안 실린다.
         /// 배치 비용으로 바뀐 cash도 같이 올라간다 — 따로 보내면 재설치 때 돈 안 낸 배치가 서버에 남을 수 있음.
         /// </summary>
-        public static void PlacementSaved()
+        /// kind = 지표 이벤트 `place`의 종류 (object · module · belt · belt_remove · gate · gate_remove · expand).
+        public static void PlacementSaved(string kind)
         {
+            Metrics.Log(MetricEvents.Place, ("kind", kind));
             if (Instance != null) Instance.Save();
         }
 
         /// <summary>지금 상태를 저장한다 (로컬은 바로, 서버는 연결돼 있으면 Task가 끝날 때). 게임 종료 버튼만 Task를 기다린다.</summary>
         /// reconnect = 오프라인이면 서버에 다시 연결을 시도 (파트가 바뀔 때만. 백그라운드 · 종료 직전엔 하지 않음)
-        public System.Threading.Tasks.Task Save(bool reconnect = false)
+        /// sync = 서버 쓰기가 끝날 때까지 멈춘다 (백그라운드 · 종료 직전만. 나머지는 비동기라 끊김 없음)
+        public System.Threading.Tasks.Task Save(bool reconnect = false, bool sync = false)
         {
             var gm = GameManager.Instance;
             if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return System.Threading.Tasks.Task.CompletedTask; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
@@ -245,7 +249,7 @@ namespace APC.Core
                 economy = CaptureEconomy(gm),
             };
             CaptureStructure(data);
-            return ServerService.WriteSave(JsonUtility.ToJson(data), reconnect); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
+            return ServerService.WriteSave(JsonUtility.ToJson(data), reconnect, sync); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
         }
 
         static EconomyData CaptureEconomy(GameManager gm)
@@ -301,7 +305,7 @@ namespace APC.Core
                 {
                     id = placed.Id,
                     module = moduleId,
-                    position = content.InverseTransformPoint(placed.transform.position),
+                    position = Round3(content.InverseTransformPoint(placed.transform.position)), // 다시 계산한 float 오차가 저장마다 쌓여 서버에 objects가 매번 다시 가던 것 (2026-12-10)
                     yaw = Mathf.Round((placed.transform.eulerAngles.y - content.eulerAngles.y) / 90f) * 90f,
                     stage = placed.Stage,
                 });
@@ -427,6 +431,9 @@ namespace APC.Core
             GameManager.Instance.Wallet.Add(refund);
             Debug.LogWarning($"[GameSave] 끊긴 벨트 {cut.Count}개 · 지점 {loose.Count}개를 정리하고 ₩{refund:N0}을 돌려줬습니다.");
         }
+
+        /// <summary>소수 3자리 반올림 (배치는 0.5 칸에 맞춰지므로 잃는 값 없음).</summary>
+        static Vector3 Round3(Vector3 v) => new(Mathf.Round(v.x * 1000f) / 1000f, Mathf.Round(v.y * 1000f) / 1000f, Mathf.Round(v.z * 1000f) / 1000f);
 
         static Transform ContentOf(SiteModule module)
         {

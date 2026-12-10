@@ -190,7 +190,7 @@ namespace APC.UI
         }
 
         /// <summary>적용하지 않은 배치 변경이 있는가 (자리 · 방향).</summary>
-        public bool HasChanges => CountChanges() > 0;
+        public bool HasChanges => !Staff.ForkliftYard.Closing && CountChanges() > 0; // 지게차 반납을 기다리는 배치는 이미 적용한 것으로
 
         /// <summary>
         /// 적용하지 않은 채 닫으려 할 때 (ContractPopup.Close): "반영되지 않습니다" 확인창. [확인] = 바꾼 배치를 버리고 onConfirm, [취소] = onCancel 후 창만 닫음.
@@ -212,6 +212,11 @@ namespace APC.UI
         /// <summary>[적용]: 미니맵 배치를 실제 부지에 적용하고, 그 배치를 새 기준(되돌리기 대상)으로 삼는다.</summary>
         void ApplyNow()
         {
+            if (Staff.ForkliftYard.Closing)
+            {
+                ShowReason("지게차를 구역에 세우는 중이에요 — 끝나면 배치가 적용돼요", 2f);
+                return;
+            }
             var changes = CountChanges();
             if (changes == 0) return;
             if (BlockedDoor() is { } blocked)
@@ -224,10 +229,61 @@ namespace APC.UI
                 Fail(cells[enclosed], "사무실 벽에 막혀 갈 수 없는 칸이 생겨요");
                 return;
             }
+            if (DeferForForklifts(changes)) return;
             Apply();
             Begin();
             ShowReason($"모듈 배치 {changes}건을 적용했어요", 1.5f);
-            GameSave.PlacementSaved();
+            GameSave.PlacementSaved("module");
+        }
+
+        /// <summary>
+        /// 지게차 구역을 보관함으로 치울 때 (2026-12-10 사용자): 모든 열쇠 반납(지게차 알바 → 대기실) → 탄 알바가 배달 뒤 구역에 다 세우면
+        /// 이번 배치를 통째로 적용한다 (구역 치우기 → 그 칸에 올린 구역 짓기). 기다리는 동안 미니맵은 바꾼 배치 그대로, [적용]은 막는다.
+        /// </summary>
+        // shortcut: 기다리는 중 게임을 끄면 이번 배치는 저장 안 됨, 반납 중 재시작 처리가 필요해지면 저장에 대기 배치를 넣는다
+        bool DeferForForklifts(int changes)
+        {
+            SiteModule yardModule = null;
+            foreach (var module in stagedReturn)
+            {
+                if (module != null && module.GetComponentInChildren<Staff.ForkliftYard>(true) != null) yardModule = module;
+            }
+            if (yardModule == null) return false;
+            Staff.StaffService.Instance?.ReturnAllKeys();
+            if (Staff.StaffWorker.CountRiding() == 0) return false; // 탄 알바가 없으면 바로 적용
+            Staff.ForkliftYard.Close(yardModule);
+
+            var savedStaged = new Dictionary<Vector2Int, SiteModule>(staged);
+            var savedYaw = new Dictionary<SiteModule, int>(stagedYaw);
+            var savedReturn = new HashSet<SiteModule>(stagedReturn);
+            var savedPlacing = new Dictionary<Vector2Int, (string id, int yaw)>(placing);
+            ShowReason("지게차를 모두 구역에 세우면 배치가 적용돼요", 2.5f);
+            Observable.EveryUpdate()
+                .Where(_ => Staff.StaffWorker.CountRiding() == 0)
+                .Take(1)
+                .Subscribe(_ =>
+                {
+                    Restore(staged, savedStaged);
+                    Restore(stagedYaw, savedYaw);
+                    stagedReturn.Clear();
+                    stagedReturn.UnionWith(savedReturn);
+                    Restore(placing, savedPlacing);
+                    Apply();
+                    if (gameObject.activeInHierarchy)
+                    {
+                        Begin();
+                        ShowReason($"모듈 배치 {changes}건을 적용했어요", 1.5f);
+                    }
+                    GameSave.PlacementSaved("module");
+                })
+                .AddTo(this);
+            return true;
+        }
+
+        static void Restore<TKey, TValue>(Dictionary<TKey, TValue> target, Dictionary<TKey, TValue> source)
+        {
+            target.Clear();
+            foreach (var pair in source) target[pair.Key] = pair.Value;
         }
 
         /// <summary>미니맵 배치를 실제 부지에 적용한다 (바뀐 모듈만 옮겨지거나 돌아감).</summary>

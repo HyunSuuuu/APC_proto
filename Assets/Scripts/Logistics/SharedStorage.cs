@@ -161,7 +161,7 @@ namespace APC.Logistics
             {
                 StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && cargo.Home == this,
                 StorageKind.Scan => cargo.Origin == CargoOrigin.Unscanned, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
-                StorageKind.Loading => cargo.Origin == CargoOrigin.Shelf && cargo.State == CargoState.Normal && !Warehouse.IsLarge(cargo.Item), // 선반에서 꺼낸 상자 (M24-3). D는 지게차가 트럭에 바로 (M31-8)
+                StorageKind.Loading => cargo.Origin == CargoOrigin.Shelf && cargo.State == CargoState.Normal, // 선반에서 꺼낸 상자 (M24-3). D도 같음 (2026-12-10, 옛: D는 지게차가 트럭에 바로)
                 _ => false,
             };
         }
@@ -249,8 +249,7 @@ namespace APC.Logistics
         /// 분류 알바 예약용: 지금 집으면 선반에 갈 화물을 품목별로 최대 max개까지 센다 (꺼내지 않음).
         /// TakeForShelves와 같은 순서(최근 것부터) · 같은 조건. 결과는 plan에 비우고 채운다 (알바가 재사용 — 판단마다 new 방지, 2026-11-26). 합계를 돌려준다.
         /// </summary>
-        /// <param name="forklift">true = 모든 색 (지게차, 2026-12-09), false = D 말고만 (운반 알바, M31-8).</param>
-        public int PlanForShelves(int max, Dictionary<ItemDefinition, int> plan, bool forklift = false)
+        public int PlanForShelves(int max, Dictionary<ItemDefinition, int> plan)
         {
             plan.Clear();
             FillSkip(null, null);
@@ -259,7 +258,6 @@ namespace APC.Logistics
             {
                 var item = pile.Items[i].Item;
                 if (pile.Items[i].State != CargoState.Normal || (pile.Items[i].Unsorted && (kind != StorageKind.Pallet || HasSortTable))) continue; // 분류 전 상자는 분류해야 집는다 — 분류 테이블이 없으면 하차 칸에서 바로 (M45-3)
-                if (!forklift && Warehouse.IsLarge(item)) continue;
                 if (SkipPlanned(item)) continue; // 다른 분류 알바가 이미 계획한 상자
                 plan.TryGetValue(item, out var taken);
                 if (ShelfAllowance(item) - taken <= 0) continue;
@@ -542,7 +540,6 @@ namespace APC.Logistics
                                       || (who != null && (!who.RestrictToTarget || !HasSortTable) && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
             StorageKind.Loading => candidate.State == CargoState.Normal && LoadingAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Loading) > 0, // 정차 트럭이 남은 만큼 (M24-3)
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
-                 && (who != null ? Warehouse.CanHandle(who, candidate.Item) : !Warehouse.IsLarge(candidate.Item)) // 스캔된 D는 지게차만(벨트도 안 됨), 지게차는 모든 색 (2026-12-09)
                  && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0)
                     - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Storage) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Shelf) > 0,
         };
