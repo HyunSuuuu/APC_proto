@@ -76,7 +76,16 @@ namespace APC.Staff
         public void DropTrash(Transform seatPoint)
         {
             if (trashModel == null || seatPoint == null || trash.ContainsKey(seatPoint)) return;
-            trash[seatPoint] = RestTrash.Spawn(this, trashModel, seatPoint.position, trashScale);
+            // 자리 점은 소파 뒤라 쓰레기가 가려졌다 — 소파 기준 앞뒤를 뒤집어 앞(카메라 쪽)에 둔다 (2026-12-10 사용자)
+            var at = seatPoint.position;
+            var owner = seatPoint.GetComponentInParent<RestSeat>();
+            if (owner != null)
+            {
+                var local = owner.transform.InverseTransformPoint(at);
+                local.z = -local.z;
+                at = owner.transform.TransformPoint(local);
+            }
+            trash[seatPoint] = RestTrash.Spawn(this, trashModel, at, trashScale);
         }
 
         internal void Remove(RestTrash piece)

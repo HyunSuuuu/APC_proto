@@ -156,7 +156,7 @@ MonoBehaviour:
   - id: SnackBasket
     displayName: "\uAC04\uC2DD \uBC14\uAD6C\uB2C8"
     kind: 0
-    size: {x: 1, y: 1}
+    size: {x: 3, y: 2}
     zones: 32
     required: 0
     price: 100
