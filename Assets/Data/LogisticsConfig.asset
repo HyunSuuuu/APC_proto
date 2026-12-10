@@ -19,9 +19,11 @@ MonoBehaviour:
   overflowWarnRatio: 0.9
   overflowBurstDelay: 5
   overflowSmoke: {fileID: 7068648811416796621, guid: 8020156b7ffbf2f449a3633eb7d14575, type: 3}
+  repairCost: 300
+  repairSeconds: 60
   truckReverseDuration: 2
   truckLeaveDuration: 3
-  inboundArrivalInterval: 20
+  inboundArrivalInterval: 15
   inboundQueueSize: 3
   outboundReverseDuration: 3
   outboundLeaveDuration: 1.5
@@ -72,6 +74,8 @@ MonoBehaviour:
   largeTruckChance: 0.1
   scanStartDelay: 0.25
   scanSecondsPerBox: 1
+  scanMaxBoxes: 10
+  scanMaxSeconds: 10
   maxScanners: 3
   inspectSecondsPerBox: 1
   scanRevealInterval: 0.05
