@@ -13,6 +13,7 @@ namespace APC.EditorTools
     /// 조각 크기는 fbx에서 잰다 — 바깥 면이 칸 경계(±CellSize/2)에 닿게. 막기는 조각 메시와 따로, 변 · 모서리마다 높이 BlockHeight 상자
     /// (낮은 Wall은 CharacterController가 계단처럼 넘고 길찾기 높이 띠에도 안 걸렸다).
     /// 열린 씬의 세 방은 문이 동쪽(회전 270)을 보게 돌린다 — 세 방이 한 열로 서 있어 기본 0이면 문이 다음 방 · 잠긴 칸을 봄. 씬은 직접 저장.
+    /// **바뀜** (2026-12-10 사용자): 사장실은 P4 벽 · 바닥(Assets/Prefabs/P4, 재질 M_P4Wall · M_P4). 벽 바깥 면 4.65m(타일 경계 안쪽), 방 안 Floor_inside · 모서리 Floor_inside_curve · 방 밖 띠 Floor_store.
     /// 방 벽(`OfficeWall_`, M_Prop)은 SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 컷아웃한다 (M41-3). 낮은 세트(2026-12-07)는 M41-3에서 삭제.
     /// </summary>
     static class OfficeWalls
@@ -31,22 +32,37 @@ namespace APC.EditorTools
         // 조각을 변 · 모서리별로 묶어 메시 하나로 합친다 (조각마다 컷아웃이 따로 놀아 부자연스러웠음, 2026-12-02 사용자). 이름 끝 = 로컬 방향 (N=+z, E=+x, S=−z 문 쪽, W=−x)
         static readonly Dictionary<string, List<GameObject>> groups = new();
 
-        static readonly (string prefab, string label, string straight, string curve)[] Rooms =
+        static readonly (string prefab, string label, string straight, string curve, bool p4)[] Rooms =
         {
-            // 세 방 모두 높은 벽 Wall_L (M38-4, 2026-12-03 사용자)
-            ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall_L", "Wall_curve_L"),
-            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_L", "Wall_curve_L"),
-            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall_L", "Wall_curve_L"),
+            // 세 방 모두 높은 벽 Wall_L (M38-4, 2026-12-03 사용자). p4 = P4 벽 · 바닥 (2026-12-10 사용자 — 사장실 먼저, 나머지 방도 바꿀 예정)
+            ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall", "Wall_curve", true),
+            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_L", "Wall_curve_L", false),
+            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall_L", "Wall_curve_L", false),
         };
+
+        // P4 (2026-12-10 사용자): 벽은 바깥 면이 방 경계(±5m)에서 P4Inset 안쪽 — fbx 피벗이 타일 경계, 몸체가 0.35 안. 팔레트는 background_pallet
+        const string P4Root = "Assets/Prefabs/P4/";
+        const float P4Inset = 0.35f;
+        const float P4FaceU = 0.17f; // P4 벽 면 팔레트 u (문틀 0.05)
+        static float faceU = 0.05f; // 그라데이션을 넣을 벽 면 팔레트 u — 옛 벽 u ≈ 0.05
 
         [MenuItem("APC/Setup/Office Walls (벽 비교)")]
         static void Build()
         {
+            foreach (var room in Rooms) BuildPrefab(room.prefab);
+            TurnSceneRooms();
+        }
+
+        /// <summary>방 하나만 다시 세운다 (MCP에서 사장실만 돌릴 때 — 다른 방 메시 에셋을 다시 만들지 않게).</summary>
+        static void BuildPrefab(string prefab)
+        {
+            var room = System.Array.Find(Rooms, r => r.prefab == prefab);
             var cellHalf = BuildKit.Database.Site.CellSize * 0.5f;
             var half = Mathf.Min(RoomSize * 0.5f, cellHalf);
-            var material = WallMaterial();
-            var door = Load("Wall_door");
-            foreach (var room in Rooms)
+            var material = room.p4 ? P4Material(WallMaterialPath, "M_P4Wall") : WallMaterial();
+            var floorMaterial = room.p4 ? P4Material("Assets/Art/Materials/M_Prop.mat", "M_P4") : AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat");
+            var door = room.p4 ? Load(P4Root, "Wall_door") : Load("Wall_door");
+            faceU = room.p4 ? P4FaceU : 0.05f;
             {
                 var root = PrefabUtility.LoadPrefabContents(room.prefab);
                 try
@@ -59,12 +75,14 @@ namespace APC.EditorTools
                     }
                     for (var i = walls.childCount - 1; i >= 0; i--) Object.DestroyImmediate(walls.GetChild(i).gameObject);
                     groups.Clear();
-                    BuildRoom(walls, Load(room.straight), Load(room.curve), door, material, half, cellHalf, room.label);
+                    var model = room.p4 ? P4Root : ModelRoot;
+                    BuildRoom(walls, Load(model, room.straight), Load(model, room.curve), door, material, half - (room.p4 ? P4Inset : 0f), cellHalf, room.label);
                     // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M41-3)
                     Merge(walls, root.name, "OfficeWall_", material);
                     groups.Clear();
-                    StripFloor(root.transform, walls, half);
-                    Merge(walls, root.name, "OfficeFloor_", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat"));
+                    if (room.p4) P4FloorArt(root.transform, half, floorMaterial);
+                    StripFloor(root.transform, walls, half, room.p4 ? Load(P4Root, "Floor_store") : null, floorMaterial);
+                    Merge(walls, root.name, "OfficeFloor_", floorMaterial);
                     foreach (Transform child in walls)
                     {
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
@@ -84,7 +102,6 @@ namespace APC.EditorTools
                     PrefabUtility.UnloadPrefabContents(root);
                 }
             }
-            TurnSceneRooms();
         }
 
         /// <summary>열린 씬에 놓인 세 방을 RoomYaw로 (Undo 가능, 씬 저장은 사람이).</summary>
@@ -111,7 +128,7 @@ namespace APC.EditorTools
         /// `OfficeFloor_floor_..`로 합친다. 같은 구역의 빈 공장 칸(Module_Empty) 타일(floor_basic, 회전 그대로)은 `basic_{x}{z}`.
         /// 방이 바깥 벽 쪽으로 1줄 옮겨 갈 때(SiteWalls.ShowOfficeWalls) 구역마다 방 안이면 floor_, 밖이면 basic_을 켠다. 처음 = 벽이 다 선 모습 (띠만 basic_).
         /// </summary>
-        static void StripFloor(Transform root, Transform walls, float half)
+        static void StripFloor(Transform root, Transform walls, float half, GameObject store, Material material)
         {
             var art = root.Find("FloorArt");
             var basicArt = AssetDatabase.LoadAssetAtPath<GameObject>(BasicFloorModule).transform.Find("FloorArt");
@@ -123,6 +140,12 @@ namespace APC.EditorTools
                 renderer.enabled = sides == "00";
                 if (renderer.enabled) continue;
                 Add("floor_" + sides, Object.Instantiate(renderer.gameObject, walls, true));
+                if (store != null)
+                {
+                    // P4: 방 밖 = 매장 바닥 Floor_store (2026-12-10 사용자)
+                    Add("basic_" + sides, PlaceTile(walls, store, 0f, renderer.bounds, material));
+                    continue;
+                }
                 var cell = renderer.name.Substring(renderer.name.IndexOf('_')); // "_x_z" — 같은 12 × 12 격자
                 foreach (Transform basic in basicArt)
                 {
@@ -133,6 +156,59 @@ namespace APC.EditorTools
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// P4 바닥 (2026-12-10 사용자): FloorArt 타일(12 × 12)을 방 안 Floor_inside로, 방 네 모서리 칸은 둥근 쪽이 바깥을 보는 Floor_inside_curve로 바꾼다.
+        /// 방 밖 띠는 StripFloor가 basic_에 Floor_store를 깐다. 이름 · 순서는 그대로 (세이브 · 합치기는 이름을 안 봄).
+        /// shortcut: 방이 바깥 벽 쪽으로 1줄 옮겨 가면(SiteWalls OfficeShift) 둥근 모서리 타일은 제자리에 남는다 — 그 모습이 거슬리면 모서리도 구역별로 나눈다.
+        /// </summary>
+        static void P4FloorArt(Transform root, float half, Material material)
+        {
+            var art = root.Find("FloorArt");
+            if (art == null) return;
+            var inside = Load(P4Root, "Floor_inside");
+            var curve = Load(P4Root, "Floor_inside_curve");
+            var tiles = new List<Transform>();
+            foreach (Transform t in art) tiles.Add(t);
+            foreach (var old in tiles)
+            {
+                var r = old.GetComponentInChildren<Renderer>(true);
+                if (r == null) continue;
+                var b = r.bounds;
+                var local = root.InverseTransformPoint(b.center);
+                var corner = Mathf.Abs(local.x) > half - 1f && Mathf.Abs(local.x) < half && Mathf.Abs(local.z) > half - 1f && Mathf.Abs(local.z) < half;
+                // 둥근 쪽: 회전 0 = +x −z (fbx 측정). 남동 0 · 남서 90 · 북서 180 · 북동 270
+                var yaw = !corner ? 0f : local.x > 0f ? (local.z < 0f ? 0f : 270f) : (local.z < 0f ? 90f : 180f);
+                var tile = PlaceTile(art, corner ? curve : inside, yaw, b, material);
+                tile.name = old.name;
+                tile.transform.SetSiblingIndex(old.GetSiblingIndex());
+                Object.DestroyImmediate(old.gameObject);
+            }
+        }
+
+        /// <summary>타일을 parent 아래 놓고 경계 상자를 target(월드)에 맞춘다 — 가운데 xz · 밑면 y. fbx마다 피벗이 달라 경계로 맞춘다.</summary>
+        static GameObject PlaceTile(Transform parent, GameObject prefab, float yaw, Bounds target, Material material)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            var t = go.transform;
+            t.rotation = parent.rotation * Quaternion.Euler(0f, yaw, 0f) * prefab.transform.localRotation;
+            var b = go.GetComponentInChildren<Renderer>().bounds;
+            t.position += new Vector3(target.center.x - b.center.x, target.min.y - b.min.y, target.center.z - b.center.z);
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.sharedMaterial = material;
+            return go;
+        }
+
+        /// <summary>P4 재질 = 원본(M_Prop · M_OfficeWall) 복사 + 팔레트만 background_pallet. 없으면 만든다.</summary>
+        static Material P4Material(string source, string name)
+        {
+            var path = $"Assets/Art/Materials/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null) return material;
+            material = new Material(AssetDatabase.LoadAssetAtPath<Material>(source)) { name = name };
+            material.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(P4Root + "background_pallet.png");
+            AssetDatabase.CreateAsset(material, path);
+            return material;
         }
 
         /// <summary>축 위치 → 구간 글자: 방 밖 띠(|v| &gt; half) · 가장자리 줄(half − 1 &lt; |v|, 벽 밑 타일 한 줄) · 안쪽 '0'.</summary>
@@ -187,7 +263,7 @@ namespace APC.EditorTools
         const string WallMaterialPath = "Assets/Art/Materials/M_OfficeWall.mat";
         // 벽 면 높이를 바깥 벽(wall_outside_L 면 0 ~ 7.39m)과 같은 비율로 늘린다 — 같은 전역 그라데이션(SiteWalls, 0 ~ 6.8m)으로 위아래 색이 같게 (2026-12-07 사용자) `임시`
         const float OuterFaceTop = 7.39f;
-        const float FaceUvMax = 0.1f; // 팔레트 벽 면 칸 u ≈ 0.05 — 문틀 등 u 0.17 칸은 그라데이션 제외
+        const float FaceUvMax = 0.1f; // 벽 면 칸 너비 — u가 faceU ± 0.05 안인 면만 그라데이션 (옛 벽 면 u ≈ 0.05 · 문틀 0.17, P4는 반대)
 
         /// <summary>사무실 방 벽 재질 = M_Prop 복사본 + `_WALL_GRADIENT` (바깥 벽 M_Wall과 같은 안쪽 면 그라데이션, 2026-12-07 사용자). 없으면 만든다.</summary>
         static Material WallMaterial()
@@ -215,16 +291,18 @@ namespace APC.EditorTools
             var heights = new List<Vector2>(positions.Length);
             for (var i = 0; i < positions.Length; i++)
             {
-                var face = Mathf.Abs(normals[i].y) < 0.5f && uvs[i].x < FaceUvMax;
+                var face = Mathf.Abs(normals[i].y) < 0.5f && Mathf.Abs(uvs[i].x - faceU) < FaceUvMax * 0.5f;
                 heights.Add(new Vector2((positions[i].y - FloorY) * scale, face ? 3f : 2f));
             }
             mesh.SetUVs(1, heights);
         }
 
-        static GameObject Load(string name)
+        static GameObject Load(string name) => Load(ModelRoot, name);
+
+        static GameObject Load(string folder, string name)
         {
-            var go = AssetDatabase.LoadAssetAtPath<GameObject>(ModelRoot + name + ".fbx");
-            if (go == null) throw new System.IO.FileNotFoundException(ModelRoot + name + ".fbx");
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(folder + name + ".fbx");
+            if (go == null) throw new System.IO.FileNotFoundException(folder + name + ".fbx");
             return go;
         }
 
