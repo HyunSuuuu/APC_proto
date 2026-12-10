@@ -11,6 +11,8 @@ namespace MyCSVSystem.Editor
     /// CSV 표 편집 창 (2026-12-10). CSV를 엑셀처럼 칸으로 보여주고, 고친 값을 같은 CSV 파일에 저장한다.
     /// CSV가 원본이다: 저장하면 ImportAsset → 기존 후처리(CsvPostprocessor · 행 클래스 생성)가 SO를 갱신한다.
     /// 1행 이름 · 2행 타입은 보기만 (타입을 바꾸면 코드 생성이 바뀌므로 파일에서 직접). `#` 줄은 설명 줄로 회색 표시.
+    /// 열 추가 (2026-12-10): 이름(C# 이름 · 중복 금지) · 타입(기본 타입 · enum 이름 · `T[]`) · 설명을 넣어 맨 끝에 붙인다.
+    /// 설명은 첫 `#` 줄(3행 한글 이름)에, 데이터 칸은 빈칸(= 타입 기본값). 저장하면 행 클래스가 다시 생성 → 컴파일된다.
     /// 원래 파일의 BOM · 줄바꿈(LF/CRLF)을 지킨다. 타입에 안 맞는 칸이 있으면 저장하지 않는다.
     /// </summary>
     public sealed class CsvTableEditorWindow : EditorWindow
@@ -25,8 +27,26 @@ namespace MyCSVSystem.Editor
         [SerializeField] float[] widths;
         Vector2 scroll;
 
+        // 열 추가 입력
+        static readonly string[] BasicTypes = { "int", "long", "float", "double", "bool", "string" };
+        static readonly System.Text.RegularExpressions.Regex NamePattern = new(@"^[A-Za-z_][A-Za-z0-9_]*$");
+        static readonly System.Text.RegularExpressions.Regex TypePattern = new(@"^[A-Za-z_][A-Za-z0-9_]*(\[\])?$");
+        bool addingColumn;
+        string newColumnName = "", newColumnType = "int", newColumnLabel = "";
+
         [System.Serializable]
-        sealed class Row { public List<string> cells = new(); }
+        sealed class Row
+        {
+            public List<string> cells = new();
+            public int fileCells = int.MaxValue; // 파일에 있던 칸 수. 저장할 때 이 뒤의 빈칸은 쓰지 않는다 (짧은 # 줄에 쉼표가 붙지 않게). 새 행 = 전부
+
+            /// <summary>저장할 칸: 파일에 있던 칸까지 + 그 뒤에 값을 넣은 칸까지.</summary>
+            public List<string> ToWrite()
+            {
+                int last = cells.FindLastIndex(c => !string.IsNullOrEmpty(c));
+                return cells.Take(System.Math.Max(System.Math.Min(fileCells, cells.Count), last + 1)).ToList();
+            }
+        }
 
         [MenuItem("Tools/CSV/Table Editor")]
         static void OpenEmpty() => GetWindow<CsvTableEditorWindow>("CSV 표");
@@ -77,7 +97,7 @@ namespace MyCSVSystem.Editor
 
             var errors = new List<string>();
             foreach (var cells in CSVParser.ParseCSV(text, errors))
-                rows.Add(new Row { cells = cells });
+                rows.Add(new Row { cells = cells, fileCells = cells.Count });
             foreach (var e in errors) Debug.LogWarning($"[CSV 표] {asset.name}: {e}");
 
             int columns = rows.Count > 0 ? rows[0].cells.Count : 0;
@@ -150,9 +170,68 @@ namespace MyCSVSystem.Editor
                 rows.Add(row);
                 hasUnsavedChanges = true;
             }
+            if (!addingColumn && GUILayout.Button("+ 열 추가", GUILayout.Width(100))) addingColumn = true;
             GUILayout.FlexibleSpace();
             if (invalid > 0) EditorGUILayout.LabelField($"타입에 안 맞는 칸 {invalid}개 (빨간 칸) — 저장 안 됨", EditorStyles.miniBoldLabel);
             EditorGUILayout.EndHorizontal();
+            if (addingColumn) DrawAddColumn();
+        }
+
+        void DrawAddColumn()
+        {
+            EditorGUILayout.Space(4);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.LabelField("열 추가 (맨 끝)", EditorStyles.boldLabel);
+            newColumnName = EditorGUILayout.TextField(new GUIContent("이름 (1행)", "영문 · 숫자 · _ , 숫자로 시작 못 함. 행 클래스 필드 이름이 된다"), newColumnName).Trim();
+            EditorGUILayout.BeginHorizontal();
+            newColumnType = EditorGUILayout.TextField(new GUIContent("타입 (2행)", "int · long · float · double · bool · string, enum 이름, 목록은 T[] (칸 a|b)"), newColumnType).Trim();
+            int picked = EditorGUILayout.Popup(-1, BasicTypes, GUILayout.Width(70));
+            if (picked >= 0) newColumnType = BasicTypes[picked];
+            EditorGUILayout.EndHorizontal();
+            newColumnLabel = EditorGUILayout.TextField(new GUIContent("설명 (# 줄)", "첫 # 설명 줄(3행 한글 이름)에 들어감. 비워도 됨"), newColumnLabel);
+
+            var error = ColumnError(newColumnName, newColumnType);
+            if (error != null) EditorGUILayout.HelpBox(error, MessageType.Warning);
+            else if (!BasicTypes.Contains(newColumnType.TrimEnd('[', ']').ToLowerInvariant()))
+                EditorGUILayout.HelpBox($"'{newColumnType}'은 기본 타입이 아니다 — 같은 이름의 enum이 코드에 있어야 컴파일된다.", MessageType.Info);
+
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("취소", GUILayout.Width(70))) addingColumn = false;
+            using (new EditorGUI.DisabledScope(error != null))
+                if (GUILayout.Button("추가", GUILayout.Width(70))) AddColumn(newColumnName, newColumnType, newColumnLabel);
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.EndVertical();
+        }
+
+        /// <summary>열 이름 · 타입 검사. 문제없으면 null.</summary>
+        string ColumnError(string name, string type)
+        {
+            if (name.Length == 0) return "이름을 넣으세요.";
+            if (!NamePattern.IsMatch(name)) return "이름은 영문 · 숫자 · _ 만, 숫자로 시작 못 함.";
+            if (rows[0].cells.Any(c => string.Equals(c.Trim(), name, System.StringComparison.OrdinalIgnoreCase))) return $"'{name}' 열이 이미 있다.";
+            if (type.Length == 0) return "타입을 넣으세요.";
+            if (!TypePattern.IsMatch(type)) return "타입은 이름 하나(+ 목록이면 [])만.";
+            return null;
+        }
+
+        void AddColumn(string name, string type, string label)
+        {
+            bool labelPlaced = false;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string cell = "";
+                if (i == 0) cell = name;
+                else if (i == 1) cell = type;
+                else if (!labelPlaced && rows[i].cells[0].TrimStart().StartsWith("#")) { cell = label; labelPlaced = true; }
+                if (rows[i].fileCells >= widths.Length && rows[i].fileCells != int.MaxValue) rows[i].fileCells++; // 꽉 찬 줄은 새 열 칸도 쓴다
+                rows[i].cells.Add(cell);
+            }
+            System.Array.Resize(ref widths, widths.Length + 1);
+            widths[^1] = Mathf.Clamp(Mathf.Max(name.Length, type.Length, label.Length) * 8f + 16f, MinColumnWidth, MaxColumnWidth);
+            hasUnsavedChanges = true;
+            addingColumn = false;
+            newColumnName = newColumnLabel = "";
         }
 
         void DrawToolbar()
@@ -197,7 +276,7 @@ namespace MyCSVSystem.Editor
             var types = rows[1].cells;
             bool AlwaysQuote(int row, int col) => quoteStrings && row >= 2 && col < types.Count
                 && types[col].Trim().ToLowerInvariant() == "string" && !rows[row].cells[0].TrimStart().StartsWith("#");
-            File.WriteAllText(path, Format(rows.Select(r => r.cells), crlf ? "\r\n" : "\n", AlwaysQuote), new UTF8Encoding(bom));
+            File.WriteAllText(path, Format(rows.Select(r => r.ToWrite()), crlf ? "\r\n" : "\n", AlwaysQuote), new UTF8Encoding(bom));
             hasUnsavedChanges = false;
             AssetDatabase.ImportAsset(path); // 후처리가 SO · 행 클래스를 갱신
             return true;

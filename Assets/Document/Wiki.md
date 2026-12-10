@@ -1862,8 +1862,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ServerService · IGameServer · ISaveDao · ServerConfig · Providers
 [Server/](../Scripts/Server/)
-- **역할 나눔 (2026-12-10)**: `IGameServer` = 초기화 · 로그인 · 서버 시각 + `Save`(`ISaveDao`). `ISaveDao` = 세이브 읽기 · 쓰기 · 지우기(GameSave JSON 한 덩어리를 주고받음, `SaveLoadResult`도 여기). 뒤끝 Base는 `BackendSaveDao`(칼럼 나눔 · 바뀐 칼럼만)로 분리, 안 쓰는 `FirebaseServer`는 자기 자신이 `ISaveDao`(`Save => this`). `ServerService`는 `Server.Save.*`로 부름.
-- **보낸 바이트 로그 (2026-12-10)**: `BackendSaveDao`가 쓸 때마다 `[Server] 세이브 Update — 컬럼 N개 · 합계B (세이브 전체 B) : 컬럼별 B`. 바이트 = 값을 JSON으로 쓴 UTF-8 크기(HTTP 헤더 빼고).
+- **역할 나눔 (2026-12-10)**: `IGameServer` = 초기화 · 로그인 · 서버 시각 + `Save`(`ISaveDao`). `ISaveDao` = 세이브 읽기 · 쓰기 · 지우기(GameSave JSON 한 덩어리를 주고받음, `SaveLoadResult`도 여기). 뒤끝 Base는 `BackendSaveDao`(칼럼 나눔 · 바뀐 칼럼만)로 분리. `ServerService`는 `Server.Save.*`로 부름. **Firebase도 같은 구조** (2026-12-10, 사용자): `FirebaseServer` = 초기화 · 익명 로그인 · 서버 시각만, 세이브 = `FirebaseSaveDao`(Firestore 문서 `users/{uid}`에 뒤끝과 같은 칼럼 이름 · 바뀐 필드만 `SetAsync(MergeAll)` · 같은 바이트 로그, 옛 문서 `data` 한 칸도 읽음 — 옛 필드는 안 지움). 칼럼 규칙(`Map` · 나누기 `Split` · 합치기 `Merge` · 바뀐 것 `Changed` · `LogSent`)은 공용 `SaveColumns`(Server/) 한 곳 — 칼럼을 더하면 두 서버에 같이 적용. 자가 점검 `APC/Server/세이브 컬럼 자가 점검`(로컬 세이브 나누기 → 합치기 왕복, 뒤끝 = 글자 · Firestore = long).
+- **보낸 바이트 로그 (2026-12-10)**: `BackendSaveDao` · `FirebaseSaveDao`가 쓸 때마다 `[Server] 세이브 Update — 컬럼 N개 · 합계B (세이브 전체 B) : 컬럼별 B`. 바이트 = 값을 JSON으로 쓴 UTF-8 크기(HTTP 헤더 빼고).
 - **동작**: `ServerService`는 씬에 두지 않는다 — `BeforeSceneLoad`에서 1개 만들고 `DontDestroyOnLoad`. `ServerConfig`(`Assets/Resources/ServerConfig.asset`, 없으면 뒤끝)에서 고른 구현(`BackendServer` · `FirebaseServer`)의 `InitializeAsync()` 결과를 `IsInitialized`에.
 - **지금 쓰는 서버 = Base (2026-12-09)**: `ServerConfig.provider` 0(`BackendServer`) — 게임 정보 개인 테이블 `Save`. **컬럼 나눔 (2026-12-09)**: `version` · `saved_at` + int `level` · `xp` · `carry_step` · `speed_step` · `truck_step` · `cash` · `pad_paid` + JSON 글자 `layout` · `objects` · `belts` · `staff` · `part` · `inventory`. GameSave JSON ↔ 컬럼은 `BackendSaveDao.Map` 한 곳(세이브 필드를 서버에 더하면 한 줄), 바뀐 컬럼만 `UpdateMyData`. 옛 행(`version` 없음)은 `data` 통째로 읽고 다음 저장이 컬럼으로 씀(`data`는 안 지움 — 남은 옛 값). 뒤끝 DB(프리뷰 1.0.1)를 그만 씀: 콘솔 테이블 에디터가 json 컬럼 있는 행을 고치거나 지우지 못함(where에 `"[object Object]"`) · string 컬럼 7개 테이블 생성이 이유 없는 500. `DeleteSaveAsync`는 `rowInDate`를 모르면 먼저 읽어서 찾음(접속 직후 예약 삭제가 Load보다 먼저라 옛 세이브가 되살아나던 것).
 - **뒤끝 DB (2026-12-08 ~ 09) 삭제 (2026-12-10)**: `BackendDatabaseServer` · `SaveRow` · `ServerProvider.BackendDatabase`(번호 3, 다시 쓰지 않음) · `ServerConfig.databaseUuid` · 패키지 `com.backnd.database` · `com.backnd.tools` · `backnd` 레지스트리 지움. 옛 코드는 git(`d2a9d02` 이전)에.
@@ -3090,7 +3090,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: CSV를 엑셀처럼 칸으로 보여주고 고친 값을 같은 CSV 파일에 저장하는 에디터 창. CSV가 원본, SO는 보기 전용.
 - **동작**: 패키지 `CSVParser.ParseCSV`로 읽음 → 1행 이름 · 2행 타입은 보기만, 데이터 칸은 `DelayedTextField`(타입에 안 맞으면 빨간 칸 · 저장 막음, `CSVParser.TryParseValue`) · `#` 줄은 회색 → 저장 = RFC 4180로 씀(원래 BOM · LF/CRLF · 따옴표 쓰던 파일이면 문자열 칸 감쌈) → `ImportAsset` → `CsvPostprocessor`가 SO 갱신. 행 번호 버튼 = 행 삭제(확인 창), `+ 행 추가`, `다시 읽기`. 안 저장하고 닫으면 저장 묻기(`hasUnsavedChanges`).
 - **연결**: 메뉴 `Assets/CSV 표로 편집` · `Tools/CSV/Table Editor` · `Tools/CSV/Table Editor 자가 점검`(쓰기 → 읽기 왕복).
-- **주의**: 열 추가 · 이름 · 타입 바꾸기 · 되돌리기(Undo) · 정렬 없음. 목록(`T[]`) · enum 칸은 타입 검사 안 함(그대로 저장 → 임포트 때 오류). 엑셀로 같은 파일을 동시에 열고 고치면 나중에 저장한 쪽이 이김.
+- **열 추가** (2026-12-10, 사용자): `+ 열 추가` → 이름(C# 이름 · 중복 금지) · 타입(기본 타입 고르기 또는 enum 이름 · `T[]`) · 설명 입력 → 맨 끝에 붙임. 설명은 첫 `#` 줄(3행 한글 이름)에, 데이터 칸은 빈칸(= 기본값). 기본 타입이 아니면 "같은 이름 enum이 있어야 컴파일" 안내. `Tables/` CSV면 저장 후 행 클래스가 다시 생성 → 컴파일.
+- **저장 형식**: 줄마다 파일에 있던 칸 수(`fileCells`)를 기억해, 그 뒤 빈칸은 쓰지 않는다 — 짧은 `#` 메모 줄에 쉼표가 붙지 않게(처음 버전은 붙였음, `Personality.csv` 4행 고침). 열 추가 때 꽉 찬 줄은 칸 수도 하나 늘림.
+- **주의**: 열 지우기 · 이름 · 타입 바꾸기 · 되돌리기(Undo) · 정렬 없음. 목록(`T[]`) · enum 칸은 타입 검사 안 함(그대로 저장 → 임포트 때 오류). 엑셀로 같은 파일을 동시에 열고 고치면 나중에 저장한 쪽이 이김.
 
 #### SettingsPopupBuilder (2026-12-07)
 
