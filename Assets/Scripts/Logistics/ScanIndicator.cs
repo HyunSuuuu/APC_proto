@@ -8,7 +8,6 @@ namespace APC.Logistics
     /// <summary>
     /// 하차 스캔 표시 (GDD 7.2a): 스캔하는 사람 머리 위 원형 게이지 + 말풍선(`스캔 중`). 하차 칸 공간 둘레 존(StorageZone)마다 하나를 실행 중에 만든다.
     /// 월드 캔버스, 카메라를 향해 돌린다. 스프라이트 · 글꼴 · 글자 · 높이는 LogisticsConfig.
-    /// 2026-12-10: 선반 검수(`ShelfZone`)도 같은 표시를 글자만 바꿔(`검수 중`) 검수하는 사람마다 하나씩 쓴다.
     /// </summary>
     public sealed class ScanIndicator : MonoBehaviour
     {
@@ -16,8 +15,7 @@ namespace APC.Logistics
         Transform target;
         Camera cam;
 
-        /// <param name="bubbleText">말풍선 글자. null이면 스캔 글자(LogisticsConfig.ScanBubbleText)</param>
-        public static ScanIndicator Create(Transform owner, string bubbleText = null)
+        public static ScanIndicator Create(Transform owner)
         {
             var config = Core.GameManager.Instance.Database.Logistics;
             var go = new GameObject("ScanIndicator", typeof(RectTransform), typeof(Canvas));
@@ -39,7 +37,7 @@ namespace APC.Logistics
             var text = new GameObject("Text", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             text.transform.SetParent(bubble.transform, false);
             if (config.ScanFont != null) text.font = config.ScanFont;
-            text.text = bubbleText ?? config.ScanBubbleText;
+            text.text = config.ScanBubbleText;
             text.fontSize = 32f;
             text.color = new Color(0.15f, 0.15f, 0.18f);
             text.alignment = TextAlignmentOptions.Center;
