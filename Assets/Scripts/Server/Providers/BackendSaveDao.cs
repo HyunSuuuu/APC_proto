@@ -1,46 +1,19 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using System.Threading.Tasks;
 using BackEnd;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace APC.Server
 {
     /// <summary>
     /// 뒤끝 Base 세이브 DAO (2026-12-10 BackendServer에서 분리). 세이브는 게임 정보 테이블 `Save`(개인 테이블)의 행 하나 — 테이블은 뒤끝 콘솔에서 만들어야 한다.
-    /// 2026-12-09: 컬럼을 나눔 — `version` · `saved_at` + 숫자는 int 컬럼 하나씩(콘솔에서 바로 고침), 목록 덩어리 · `part` · `inventory`는 JSON 글자 컬럼.
-    /// GameSave JSON ↔ 컬럼 대응은 <see cref="Map"/> 한 곳. 쓸 때는 지난번과 달라진 컬럼만 보낸다. 옛 행(`data` 한 칸)도 읽는다.
-    /// 쓸 때마다 보낸 컬럼과 바이트(값을 JSON으로 쓴 UTF-8 크기, HTTP 헤더 빼고)를 로그로 남긴다.
+    /// 컬럼 규칙(나누기 · 합치기 · 바이트 로그)은 <see cref="SaveColumns"/> — Firebase(<see cref="FirebaseSaveDao"/>)와 같다. 쓸 때는 지난번과 달라진 컬럼만 보낸다.
     /// 지금은 전부 동기 호출이라 부르는 동안 잠깐 멈춘다 (프로토타입. 나중에 비동기 · SendQueue로).
     /// </summary>
     public sealed class BackendSaveDao : ISaveDao
     {
         const string Table = "Save"; // 콘솔 테이블 이름 그대로 (대소문자 구분)
-        const string OldColumn = "data"; // 2026-12-09 전 세이브 통째로 — 읽기만
-
-        enum Kind { Json, Int, Text } // Json = JSON 조각을 글자로 · Int = 숫자 · Text = JSON 문자열 값 그대로
-
-        /// <summary>컬럼 ← GameSave JSON 위치 (덩어리, 덩어리 안 키 — null이면 덩어리 통째로). 세이브 필드를 서버에 더하면 여기 한 줄.</summary>
-        static readonly (string column, string chunk, string key, Kind kind)[] Map =
-        {
-            ("layout", "layout", null, Kind.Json),
-            ("objects", "objects", null, Kind.Json),
-            ("belts", "belts", null, Kind.Json),
-            ("staff", "staff", null, Kind.Json),
-            ("level", "progress", "level", Kind.Int),
-            ("xp", "progress", "xp", Kind.Int),
-            ("carry_step", "progress", "carryStep", Kind.Int),
-            ("speed_step", "progress", "speedStep", Kind.Int),
-            ("truck_step", "progress", "truckStep", Kind.Int),
-            ("cash", "economy", "cash", Kind.Int),
-            ("pad_paid", "economy", "padPaid", Kind.Int),
-            ("part", "economy", "part", Kind.Json),
-            ("inventory", "economy", "inventory", Kind.Text),
-        };
 
         string rowInDate; // 내 세이브 행 (Load · Insert에서 알게 됨). null = 아직 없음
         readonly Dictionary<string, object> written = new(); // 서버에 있는 컬럼 값 (바뀐 것만 보내려고)
@@ -59,33 +32,15 @@ namespace APC.Server
                 if (rows == null || rows.Count == 0)
                 {
                     rowInDate = null;
+                    written.Clear();
                     return Task.FromResult(new SaveLoadResult(true, null)); // 세이브 없음
                 }
                 var row = rows[0];
                 rowInDate = row["inDate"].ToString();
-                written.Clear();
-                if (!row.ContainsKey("version")) // 옛 행 (2026-12-09 전): data 한 칸 — 다음 저장이 컬럼으로 나눠 씀
-                    return Task.FromResult(new SaveLoadResult(true, row.ContainsKey(OldColumn) ? row[OldColumn].ToString() : null));
-
-                var version = int.Parse(row["version"].ToString(), CultureInfo.InvariantCulture);
-                var root = new JObject { ["version"] = version };
-                written["version"] = version;
-                if (row.ContainsKey("saved_at")) root["savedAt"] = (string)(written["saved_at"] = row["saved_at"].ToString());
-                foreach (var m in Map)
-                {
-                    if (!row.ContainsKey(m.column)) continue;
-                    var text = row[m.column].ToString();
-                    JToken token = m.kind switch
-                    {
-                        Kind.Json => JToken.Parse(text),
-                        Kind.Int => int.Parse(text, CultureInfo.InvariantCulture),
-                        _ => text,
-                    };
-                    written[m.column] = m.kind == Kind.Int ? (int)token : (object)text;
-                    if (m.key == null) root[m.chunk] = token;
-                    else ((JObject)(root[m.chunk] ??= new JObject()))[m.key] = token;
-                }
-                return Task.FromResult(new SaveLoadResult(true, root.ToString(Formatting.None)));
+                var values = new Dictionary<string, object>();
+                foreach (var column in SaveColumns.AllColumns)
+                    if (row.ContainsKey(column)) values[column] = row[column].ToString();
+                return Task.FromResult(new SaveLoadResult(true, SaveColumns.Merge(values, written)));
             }
             catch (Exception e)
             {
@@ -96,42 +51,25 @@ namespace APC.Server
 
         public Task<bool> WriteSaveAsync(string json)
         {
-            JObject root;
-            try { root = JObject.Parse(json); }
+            Dictionary<string, object> values;
+            try { values = SaveColumns.Split(json); }
             catch (Exception e)
             {
                 Debug.LogWarning("[Server] 세이브 JSON을 읽지 못함 : " + e.Message);
                 return Task.FromResult(false);
             }
-            var values = new Dictionary<string, object>
-            {
-                ["version"] = root["version"]?.Value<int>() ?? 0,
-                ["saved_at"] = root["savedAt"]?.Value<string>() ?? "",
-            };
-            foreach (var m in Map)
-            {
-                var token = m.key == null ? root[m.chunk] : root[m.chunk]?[m.key];
-                if (token == null || token.Type == JTokenType.Null) continue;
-                values[m.column] = m.kind switch
-                {
-                    Kind.Json => (object)token.ToString(Formatting.None),
-                    Kind.Int => token.Value<int>(),
-                    _ => token.Value<string>(),
-                };
-            }
-
-            var param = new Param();
-            var sent = new Dictionary<string, object>();
-            foreach (var (column, value) in values)
-            {
-                if (rowInDate != null && written.TryGetValue(column, out var old) && Equals(old, value)) continue; // 바뀐 컬럼만
-                if (value is int i) param.Add(column, i);
-                else param.Add(column, (string)value);
-                sent[column] = value;
-            }
-            if (rowInDate != null && sent.Count == 0) return Task.FromResult(true);
 
             var insert = rowInDate == null;
+            var sent = SaveColumns.Changed(values, written, !insert);
+            if (!insert && sent.Count == 0) return Task.FromResult(true);
+
+            var param = new Param();
+            foreach (var (column, value) in sent)
+            {
+                if (value is int i) param.Add(column, i);
+                else param.Add(column, (string)value);
+            }
+
             BackendReturnObject bro;
             if (insert)
             {
@@ -148,18 +86,8 @@ namespace APC.Server
                 return Task.FromResult(false);
             }
             foreach (var (column, value) in values) written[column] = value;
-            LogSent(insert ? "Insert" : "Update", sent, json);
+            SaveColumns.LogSent(insert ? "Insert" : "Update", sent, json);
             return Task.FromResult(true);
-        }
-
-        /// <summary>보낸 컬럼 · 바이트 로그. 바이트 = 값을 JSON으로 쓴 UTF-8 크기 (문자열은 따옴표 · 이스케이프 포함). 전체 = {"컬럼":값,...} 본문 크기 (HTTP 헤더 빼고).</summary>
-        static void LogSent(string kind, Dictionary<string, object> sent, string fullJson)
-        {
-            var total = Encoding.UTF8.GetByteCount(JsonConvert.SerializeObject(sent));
-            var sb = new StringBuilder($"[Server] 세이브 {kind} — 컬럼 {sent.Count}개 · {total:N0}B (세이브 전체 {Encoding.UTF8.GetByteCount(fullJson):N0}B) :");
-            foreach (var (column, value) in sent)
-                sb.Append(' ').Append(column).Append(' ').Append(Encoding.UTF8.GetByteCount(JsonConvert.SerializeObject(value)).ToString("N0")).Append('B');
-            Debug.Log(sb.ToString());
         }
 
         public Task<bool> DeleteSaveAsync()
