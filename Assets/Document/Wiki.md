@@ -613,6 +613,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### GameSave
 
+- **M45-6 (2026-12-10)**: `MigrateShelves` — 옛 세이브에서 구역마다 선반 1개만(가장 많이 놓인 색 하나를 정가운데로), 나머지는 단계 그대로 보관함(`ObjectInventory.Add`).
+
 [Core/GameSave.cs](../Scripts/Core/GameSave.cs)
 
 - **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
@@ -1313,6 +1315,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### ShelfZone
+
+- **M45-6 ㄷ자 선반 (2026-12-10)**: 존 = 선반 원점(ㄷ자 안쪽 정중앙) **2 × 2**, `WorkSlot` 4개(±0.5, ±0.5, +z 뒤 팔을 봄). 임시 모델 = `Shelf_*` 프리팹의 진짜 `ShelfModel`은 뒤 팔(0, 0, 3), 양옆 팔은 모델 복사(`ArmPiece_0~5`, x ±3 · z −2.5 / 0 / 2.5, 90° — `ShelfModel` · 아이콘 뗌)라 보관함 · 용량 · 상자 칸은 1개 그대로. `ShelfSlot.footprintHalf` (4, 4), 카탈로그 크기 8 × 8.
 
 [Logistics/ShelfZone.cs](../Scripts/Logistics/ShelfZone.cs)
 
@@ -2495,6 +2499,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 아이콘은 `ObjectIconBaker`가 카드 크림색 바탕으로 굽는다 — 카드 색을 바꾸면 다시 굽기.
 
 #### ObjectPlacer
+
+- **M45-6 (2026-12-10)**: `CenterOnly`(프리팹에 `Shelf`) = 선반은 구역 정가운데에만(`CanPlaceAt` "선반은 구역 정가운데에만 놓아요"), 끌면 그 구역 정가운데로 붙음(`DragTo`), 보관함에서 꺼내면 화면 가운데에서 가까운 빈 구역 정가운데(`FindSpot`). 8 × 8 몸체라 구역 하나에 1개. 회전만.
 [UI/ObjectPlacer.cs](../Scripts/UI/ObjectPlacer.cs)
 - **역할**: 오브젝트 배치 화면 (M31-5, 2026-11-30, GDD 19b). 사장실 컴퓨터 `배치` 탭(M33-1, 옛 HUD [배치] 팝업)의 [오브젝트 배치](`ContractPopupView.objectsButton`) → 팝업을 닫고 `Begin()`: 게임 멈춤(`OpenPopup`) · 레벨업 배너 치움 · `hideWhileActive`(카메라 · 배치 버튼) 숨김 · 화면 가운데에 가장 가까운 모듈 칸으로 `CameraRig.BeginTopDown(칸, PlacementCameraConfig 각도)`.
 - **동작**: 위 [구역](`End` → `ContractPopup.OpenPlacement`) · [되돌리기](`Revert`) · [적용](`Apply`) · [닫기](`End`) — 적용 안 한 변경이 있으면 [구역] · [닫기]는 `DiscardConfirm`(벨트 철거 확인창 복제, [버리기] · [계속 배치]) 뒤 되돌리고 나감. 아래 보관함 카드 줄 = `ObjectInventory.Entries()`마다 `cardTemplate` 복제(Frame 색 = `stageColors` 흰 · 동 · 은 · 금, Icon · Name(2단계↑ `N단계`) · Count `×n`), 보관함이 바뀌면 다시 만듦, 비면 `emptyLabel`. 빈 곳 한 손가락 끌기 = `PanTopDown`, 두 손가락 · 휠 = `ZoomTopDown`(UI 위에서 시작한 포인터는 무시). 적용 · 되돌리기는 3단계.

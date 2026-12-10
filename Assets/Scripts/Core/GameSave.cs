@@ -512,6 +512,7 @@ namespace APC.Core
                     placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                     Destroy(placed.gameObject);
                 }
+                MigrateShelves(objects, catalog);
                 foreach (var o in objects)
                 {
                     var definition = catalog != null ? catalog.Get(o.id) : null;
@@ -527,6 +528,40 @@ namespace APC.Core
             LoadBelts(belts.belts, belts.junctions);
             if (expansion != null) expansion.MovePadToPiggy();
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
+        }
+
+        /// <summary>
+        /// 옛 세이브 (M45-6 ㄷ자 선반): 보관 구역마다 선반 1개만 — 가장 많이 놓인 색 하나를 정가운데로, 나머지는 보관함으로 (선반 상자는 원래 저장 안 됨).
+        /// </summary>
+        static void MigrateShelves(List<ObjectSave> objects, APC.Data.ObjectCatalog catalog)
+        {
+            if (catalog == null) return;
+            var byModule = new Dictionary<string, List<ObjectSave>>();
+            foreach (var o in objects)
+            {
+                var definition = catalog.Get(o.id);
+                if (definition == null || definition.prefab == null || !definition.prefab.TryGetComponent<Logistics.Shelf>(out _)) continue;
+                if (!byModule.TryGetValue(o.module ?? "", out var list)) byModule[o.module ?? ""] = list = new List<ObjectSave>();
+                list.Add(o);
+            }
+            foreach (var list in byModule.Values)
+            {
+                ObjectSave keep = null;
+                var best = 0;
+                foreach (var a in list)
+                {
+                    var n = 0;
+                    foreach (var b in list) if (b.id == a.id) n++;
+                    if (n > best) { best = n; keep = a; }
+                }
+                keep.position = Vector3.zero;
+                foreach (var o in list)
+                {
+                    if (o == keep) continue;
+                    objects.Remove(o);
+                    GameManager.Instance.Objects?.Add(o.id, o.stage);
+                }
+            }
         }
 
         static SiteModule FindModule(SiteGrid grid, string id)

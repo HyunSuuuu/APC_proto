@@ -16,7 +16,7 @@ MonoBehaviour:
   - id: ShelfBrown
     displayName: "\uAC08\uC0C9 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 100
@@ -30,7 +30,7 @@ MonoBehaviour:
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 150
@@ -44,7 +44,7 @@ MonoBehaviour:
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 200
@@ -58,7 +58,7 @@ MonoBehaviour:
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 250
