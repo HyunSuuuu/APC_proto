@@ -7,6 +7,9 @@ namespace APC.Data
     // Sort = 운반 · Pick = 상차 (이름은 옛 그대로, M24-4). 3 = 옛 반품 (M23-1 삭제) — 저장된 숫자를 지키려고 비워 둠
     public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5, Inspect = 6, Idle = 7 } // 6 = 검수 (M25-2), 7 = 대기실 (M35-1: 일 안 함, 인사실 근처에서 쉼)
 
+    /// <summary>알바 성격 (기획 CSV `Plan/Enums/Personality.csv` 값 그대로). 2026-12-10 자리만 — 효과 없음. 숫자 고정 — 끝에만 더한다.</summary>
+    public enum Personality { MachineInept = 0, Hasty = 1, Relaxed = 2, Nocturnal = 3, Kleptomaniac = 4 } // 기계치 · 성급함 · 느긋함 · 야행성 · 도벽
+
     /// <summary>
     /// 알바 스탯 4종 (M24-6, 콘텐츠 기획 엑셀): 이동속도 · 힘(필드 이름은 옛 `carry`, 1~10 = 한 번에 드는 상자 수) · 정확도(80~100%, 스캔 오분류 M25) · 스트레스 최대치(M27).
     /// 고용할 때 정해지고 바뀌지 않는다 (스탯 성장은 다음 버전). 음수 불가.
@@ -18,6 +21,7 @@ namespace APC.Data
         public int carry;
         public int accuracy;
         public int stressMax;
+        public Personality[] personalities; // 2026-12-10 자리만 (비어 있음, 효과 없음). 옛 세이브는 null
 
         public StaffStats(int moveSpeed, int carry, int accuracy = 100, int stressMax = 100)
         {
@@ -25,6 +29,7 @@ namespace APC.Data
             this.carry = carry;
             this.accuracy = accuracy;
             this.stressMax = stressMax;
+            personalities = System.Array.Empty<Personality>();
         }
 
         /// <summary>고용금 · 시급 계산용 = 이동속도 + 힘 (정확도 · 스트레스는 넣지 않음 `임시`).</summary>
