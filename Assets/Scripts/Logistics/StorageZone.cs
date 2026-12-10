@@ -38,7 +38,7 @@ namespace APC.Logistics
             if (cargo == null && storage.Count.CurrentValue > 0)
             {
                 if (storage.Kind == StorageKind.Sorted) Notice(who, storage.CountLabel, LabelPosition, "선반 가득"); // 분류대 (M24-2)
-                else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "스캔 팔레트 가득");
+                else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "분류 대기 칸 가득");
             }
             return cargo != null;
         }

@@ -24,7 +24,7 @@ namespace APC.Site
     public sealed class StartSequence : MonoBehaviour
     {
         static readonly string[] StepIds = { null, "In1", "Scan", "Store1", "Out1", "Office" }; // null = 건물 (모듈 없음), Scan = 스캔 구역 (2026-11-24), Store1 = 첫 보관 구역 (M33-3, 옛 StoreA1)
-        static readonly string[] StepTitles = { "건물", "하차 구역", "스캔 구역", "보관 구역", "상차 구역", "사무실" };
+        static readonly string[] StepTitles = { "건물", "하차 구역", "분류 구역", "보관 구역", "상차 구역", "사무실" };
         const int TruckStep = 4;
 
         [SerializeField, Tooltip("입구 바깥 칸 (x = 열, y = 행) — 플레이어 시작 · 울타리 트임")] Vector2Int entranceCell = new(0, 2);

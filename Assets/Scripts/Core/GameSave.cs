@@ -69,6 +69,8 @@ namespace APC.Core
             public int shifts;
             public float dayShare;
             public float stress;
+            public int quitStreak;    // M44-6 스트레스 퇴사 연속 일
+            public int quitDay = -1;
             public int[] partRoles; // 오전 · 오후 · 새벽 직무 (−1 = 없음, M37). 옛 세이브는 비어 있음 → role + shifts로 채움
         }
 
@@ -330,7 +332,7 @@ namespace APC.Core
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles() });
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), quitStreak = w.QuitStreak, quitDay = w.QuitDay });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -357,7 +359,7 @@ namespace APC.Core
             {
                 var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
                 if (worker == null) continue;
-                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles);
+                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }
         }

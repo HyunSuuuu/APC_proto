@@ -23,7 +23,7 @@ namespace APC.UI
     /// PC: 마우스 이동 = 미리보기, 클릭 = 점, 끌기 = 화면 이동, 휠 = 줌. 모바일: 한 손가락 끌기 = 미리보기, 떼기 = 점, 두 손가락 = 이동 · 줌.
     /// [나가기](옛 [취소]) = 저장 안 한 것 버리고 나감, [저장]해도 설치 화면은 남는다 (M20-5).
     /// [게이트] 모드 (M28-4): 벨트 칸을 누르면 게이트 설치 · 게이트를 누르면 철거. 옛 [테이블](벨트 옆 스캔 구역)은 M32-2에서 삭제.
-    /// M40-2 (GDD 7.10a): 하차 팔레트에서 시작한 줄을 깔린 벨트 위에서 끝내면 합류, 깔린 벨트 위에서 시작해 스캔 작업대로 끝내면 분리 —
+    /// M40-2 (GDD 7.10a): 하차 팔레트에서 시작한 줄을 깔린 벨트 위에서 끝내면 합류, 깔린 벨트 위에서 시작해 분류 테이블로 끝내면 분리 —
     /// [저장] 때 그 자리에 지점(`BeltJunction`)을 만들고 깔린 구간을 둘로 자른다(`ConveyorBelt.SplitAt`). 벨트 철거는 [철거] 모드로 옮김.
     /// </summary>
     public sealed class BeltPlacer : MonoBehaviour
@@ -380,13 +380,13 @@ namespace APC.UI
                     startZone = hoverZone;
                     start = AsStart(startZone);
                     points.Add(TileCenter(Center(startZone))); // 시작도 1m 칸 가운데 (M28-3)
-                    drawHint = "가로 · 세로로 늘여 꺾을 곳을 누르고, 스캔 작업대나 깔린 벨트(합류)를 누르세요";
+                    drawHint = "가로 · 세로로 늘여 꺾을 곳을 누르고, 분류 테이블나 깔린 벨트(합류)를 누르세요";
                 }
                 else if (hoverTap != null)
                 {
-                    startTap = hoverTap; // 분리 (M40-2): 깔린 벨트에서 직각으로 나가 스캔 작업대로
+                    startTap = hoverTap; // 분리 (M40-2): 깔린 벨트에서 직각으로 나가 분류 테이블로
                     points.Add(hoverTap.Value.Point);
-                    drawHint = "깔린 벨트와 직각으로 늘여 꺾을 곳을 누르고, 스캔 작업대를 누르세요";
+                    drawHint = "깔린 벨트와 직각으로 늘여 꺾을 곳을 누르고, 분류 테이블를 누르세요";
                 }
                 else
                 {
@@ -535,7 +535,7 @@ namespace APC.UI
 
             var target = InteractionZone.FindAt(ground);
             var candidate = AsEnd(target);
-            if (candidate != null && target != startZone && !ConveyorBelt.HasBeltInto(candidate)) // 스캔 작업대 1줄 (M28-3) — 분리 줄들도 서로 다른 작업대로
+            if (candidate != null && target != startZone && !ConveyorBelt.HasBeltInto(candidate)) // 분류 테이블 1줄 (M28-3) — 분리 줄들도 서로 다른 작업대로
             {
                 endZone = target;
                 if (TryConnect(target, tail, out var bent))
@@ -570,7 +570,7 @@ namespace APC.UI
                     reason = bent ?? "거기로는 직각으로 이을 길이 없어요";
                 }
             }
-            else if (startTap != null && BeltAt(ground) is { } other && other != startTap.Value.Belt) reason = "깔린 벨트끼리는 이을 수 없어요 — 스캔 작업대로 보내세요";
+            else if (startTap != null && BeltAt(ground) is { } other && other != startTap.Value.Belt) reason = "깔린 벨트끼리는 이을 수 없어요 — 분류 테이블로 보내세요";
 
             // 마지막 점에서 가로 또는 세로(움직인 거리가 큰 쪽)로 beltSnap(1m) 칸 가운데(n + 0.5)마다 늘인다. 막히면 멈춤 (M28-3 — 바닥 1m 타일 칸)
             var last = points[^1];
@@ -671,14 +671,14 @@ namespace APC.UI
         }
 
         /// <summary>
-        /// M40-9 (2026-12-07 사용자): 하차 팔레트 · 스캔 작업대에 붙는 끝 1칸(`EndStraight` `임시`)은 곧아야 한다 — 끝맺음은 1자 모델만 맡음(ㄱ자 모델에 끝 모양 없음).
+        /// M40-9 (2026-12-07 사용자): 하차 팔레트 · 분류 테이블에 붙는 끝 1칸(`EndStraight` `임시`)은 곧아야 한다 — 끝맺음은 1자 모델만 맡음(ㄱ자 모델에 끝 모양 없음).
         /// 꺾임 칸 가운데가 끝에서 EndStraight + 반 폭 이상. 지점(합류 · 분리) 쪽 끝은 예외(T · + 모델). 어기면 이유 글귀, 아니면 null.
         /// </summary>
         string BentEndReason(List<Vector3> line, bool endAtZone)
         {
             var need = EndStraight + ConveyorBelt.Width * 0.5f - 0.01f;
             if (startZone != null && StraightRun(line, false) < need) return "하차 팔레트에서 1칸은 곧게 나간 뒤 꺾어 주세요";
-            if (endAtZone && StraightRun(line, true) < need) return "스캔 작업대 앞 1칸은 곧게 들어가게 해 주세요";
+            if (endAtZone && StraightRun(line, true) < need) return "분류 테이블 앞 1칸은 곧게 들어가게 해 주세요";
             return null;
         }
 
@@ -705,7 +705,7 @@ namespace APC.UI
 
         /// <summary>
         /// 그 바닥 점에서 깔린 벨트에 붙을 자리 (GDD 7.10a `임시` 규칙): 이미 있는 지점(합류/분리 섞임 금지 · 3줄까지) 또는
-        /// 구간 위 1m 칸 가운데(꺾인 점 포함) — 양 끝(하차 팔레트 · 스캔 작업대 · 지점) · 게이트에서 1m 이상. reason = 벨트 위인데 못 붙는 이유.
+        /// 구간 위 1m 칸 가운데(꺾인 점 포함) — 양 끝(하차 팔레트 · 분류 테이블 · 지점) · 게이트에서 1m 이상. reason = 벨트 위인데 못 붙는 이유.
         /// asStart = 분리(나가는 줄 추가), 아니면 합류(들어오는 줄 추가).
         /// </summary>
         bool TryTap(Vector3 ground, bool asStart, out Tap tap, out string reason)

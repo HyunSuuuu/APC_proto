@@ -1,20 +1,81 @@
+using DG.Tweening;
+using TMPro;
 using UnityEngine;
 
 namespace APC.Staff
 {
     /// <summary>
-    /// 휴게실 의자 · 자판기 오브젝트 (M31-2 3단계, 2026-11-30): 앉는(서는) 자리들 + 회복 속도. 같은 모듈의 `RestArea`가 모아 쓴다.
-    /// 의자 = 자리 2 · 초당 3, 자판기 = 자리 1 · 초당 6 (M27 `임시`).
-    /// 2026-12-10: 쉬는 알바는 자판기에서 뽑은 뒤 소파에 앉거나(빈자리) 휴게실 안을 서성이며 먹는다 — 줄어드는 속도는 뽑은 자판기 값.
+    /// 휴게실 의자 · 간식 오브젝트 (M31-2 3단계, 2026-11-30): 자리들 + 회복 속도. 같은 모듈의 `RestArea`가 모아 쓴다.
+    /// **M44 (2026-12-10, 규칙 1210)**: `vending` = 간식(자판기 음료 · 간식 바구니 과자, 효과 같음) — 앉는 자리가 아니라 쉬러 온 알바가 들러 1개 꺼내는 곳.
+    /// 재고 `stockMax`(임시), 비면 플레이어가 `RefillRadius` 안에 들어오면 무료로 가득 채운다. 의자 = 앉는 자리(쓰레기가 놓이면 못 씀).
     /// </summary>
     public sealed class RestSeat : MonoBehaviour
     {
+        const float RefillRadius = 1.6f; // `임시` (자리 점에서)
+        const float LabelHeight = 2.4f;
+
         [SerializeField, Tooltip("앉는(서는) 자리. 앞(forward)이 보는 방향")] Transform[] points;
-        [SerializeField, Min(0.01f), Tooltip("이 자리에서 초당 줄어드는 스트레스 `임시`")] float recoverPerSecond = 3f;
-        [SerializeField, Tooltip("자판기 (쉬러 오면 먼저 들러 음료 · 과자를 뽑는 곳)")] bool vending;
+        [SerializeField, Min(0.01f), Tooltip("초당 줄어드는 스트레스 — 간식은 먹은 알바의 회복 속도, 의자는 간식 없이 쉴 때 `임시`")] float recoverPerSecond = 3f;
+        [SerializeField, Tooltip("간식 (자판기 · 간식 바구니): 쉬러 오면 먼저 들러 하나 꺼낸다")] bool vending;
+        [SerializeField, Min(1), Tooltip("간식 재고 최대 (M44-4 임시)")] int stockMax = 10;
+
+        TextMeshPro label;
 
         public Transform[] Points => points;
         public float RecoverPerSecond => recoverPerSecond;
         public bool Vending => vending;
+        public int Stock { get; private set; }
+
+        void Awake()
+        {
+            Stock = stockMax;
+            if (vending) label = BuildLabel();
+            UpdateLabel();
+        }
+
+        /// <summary>간식 1개를 꺼낸다 (재고 없으면 false).</summary>
+        public bool TakeOne()
+        {
+            if (!vending || Stock <= 0) return false;
+            Stock--;
+            UpdateLabel();
+            return true;
+        }
+
+        void Update()
+        {
+            if (!vending || Stock >= stockMax || Logistics.CashCollector.All.Count == 0 || points.Length == 0 || points[0] == null) return;
+            var offset = Logistics.CashCollector.All[0].transform.position - points[0].position;
+            offset.y = 0f;
+            if (offset.sqrMagnitude > RefillRadius * RefillRadius) return;
+            Stock = stockMax; // 플레이어가 앞에 오면 무료로 가득 (M44-4)
+            UpdateLabel();
+            transform.DOKill(true);
+            transform.DOPunchScale(Vector3.one * 0.12f, 0.3f, 6, 0.5f).SetLink(gameObject);
+        }
+
+        void UpdateLabel()
+        {
+            if (label == null) return;
+            label.text = $"{Stock}/{stockMax}";
+            label.color = Stock > 0 ? Color.white : new Color(0.9f, 0.15f, 0.15f);
+        }
+
+        TextMeshPro BuildLabel()
+        {
+            var text = new GameObject("StockLabel").AddComponent<TextMeshPro>();
+            text.transform.SetParent(transform, false);
+            text.transform.localPosition = Vector3.up * LabelHeight;
+            var font = Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Logistics.ScanFont : null;
+            if (font != null) text.font = font;
+            text.fontSize = 4f;
+            text.fontStyle = FontStyles.Bold;
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.outlineWidth = 0.2f;
+            text.outlineColor = Color.black;
+            text.gameObject.AddComponent<UI.Billboard>();
+            return text;
+        }
     }
 }

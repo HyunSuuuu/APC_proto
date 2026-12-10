@@ -225,7 +225,7 @@ namespace APC.UI
                     Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => Built("In1"),
                 },
-                ZoneStep("스캔 구역", "Scan"),
+                ZoneStep("분류 구역", "Scan"),
                 ZoneStep("보관 구역", "Store1"),
                 ZoneStep("상차 구역", "Out1"),
                 new()
@@ -257,19 +257,19 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Message = "팔레트의 상자를 스캔 작업대로 옮기세요",
+                    Message = "팔레트의 상자를 분류 테이블로 옮기세요",
                     Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Pallet),
                     Done = () => ScanPalletHasBoxes() || StorageZone.ScanCount > 0,
                 },
                 new()
                 {
-                    Message = "스캔 작업대 앞에 서서 스캔하세요",
+                    Message = "분류 테이블 앞에 서서 분류하세요",
                     Target = () => Find<StorageZone>(z => z.Storage != null && z.Storage.Kind == StorageKind.Scan),
                     Done = () => StorageZone.ScanCount > 0,
                 },
                 new()
                 {
-                    Message = $"분류대의 상자 {PartService.TutorialBoxes}개를 모두 같은 색 선반에 올리세요", // 작업대 · 스캔 → 분류대 → 선반 (M24)
+                    Message = $"색 칸의 상자 {PartService.TutorialBoxes}개를 모두 같은 색 선반에 올리세요", // 작업대 · 스캔 → 분류대 → 선반 (M24)
                     Target = () => Find<Shelf>(s => s.Item != null),
                     Done = () =>
                     {

@@ -407,9 +407,18 @@ namespace APC.Staff
         /// <summary>파트가 끝날 때 (PartService): 근무 중인 알바는 이 파트 몫을 오늘 근무에 더한다.</summary>
         public void CountPartWorked()
         {
-            foreach (var worker in workers)
+            var day = PartService.Instance != null ? PartService.Instance.Day : 0;
+            foreach (var worker in new List<StaffWorker>(workers)) // 퇴사하면 명단에서 빠진다
             {
-                if (!worker.OffDuty) worker.DayShare += worker.PartShare;
+                if (!worker.OffDuty)
+                {
+                    worker.DayShare += worker.PartShare;
+                    if (worker.JudgeQuit(day)) // 이 파트를 일한 알바만 퇴사 판정 (M44-6)
+                    {
+                        PartService.Instance?.ReportStressQuit(worker.DisplayName);
+                        worker.Quit();
+                    }
+                }
                 worker.PartShare = 1f;
             }
         }
