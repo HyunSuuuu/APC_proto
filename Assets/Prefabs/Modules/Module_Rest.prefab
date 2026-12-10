@@ -542,7 +542,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Staff.RestArea
   trashModel: {fileID: 919132149155446097, guid: d7bb2b7198026a84b931c069427a3795, type: 3}
-  trashScale: 2.5
+  trashScale: 5
   vendSeconds: 1.5
 --- !u!1 &8833319066287181374
 GameObject:
