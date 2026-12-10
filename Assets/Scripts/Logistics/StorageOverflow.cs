@@ -196,16 +196,15 @@ namespace APC.Logistics
         // 경고 세기 0 ~ 2 → 흔들림 크기 배율: 처음엔 아주 작게, 곧 터질 때 크게 (제곱으로 커짐, 2026-12-10 사용자). 속도는 늘 같음
         static float Ramp(float strength) => Mathf.Clamp01(strength * 0.5f) * Mathf.Clamp01(strength * 0.5f);
 
-        // 선반: 부드러운 흔들림 + 부풀었다 줄었다 (꽉 차서 터지려는 모양). 속도 일정, 크기만 점점
+        // 선반: 부들부들 떨림(매 프레임 무작위) + 부풀었다 줄었다 (꽉 차서 터지려는 모양) — 사인 흔들림이 아니라 떨림이 맞다 (2026-12-10 사용자). 부풀기 속도 일정, 떨림 · 부풀기 크기만 점점
         void Bulge(float strength)
         {
             if (Time.timeScale <= 0f) return; // 멈춘 동안(배치 화면)은 그대로
             var t = Time.time + phase;
             var ramp = Ramp(strength);
-            var amp = 0.003f + 0.045f * ramp; // `임시`
-            const float wobble = 6f;
-            var offset = new Vector3(Mathf.Sin(t * wobble) * amp, 0f, Mathf.Sin(t * wobble * 1.3f + 1f) * amp);
-            var pulse = 0.5f + 0.5f * Mathf.Sin(t * 4f);
+            var amp = 0.003f + 0.04f * ramp; // `임시`
+            var offset = new Vector3(Random.Range(-amp, amp), 0f, Random.Range(-amp, amp));
+            var pulse = 0.5f + 0.5f * Mathf.Sin(t * 8f);
             var swell = (0.004f + 0.06f * ramp) * pulse; // `임시`
             var scale = new Vector3(1f + swell, 1f + swell * 0.5f, 1f + swell);
             for (var i = 0; i < shakers.Length; i++)
