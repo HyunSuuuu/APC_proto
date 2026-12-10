@@ -45,8 +45,41 @@ namespace APC.Characters
             current = 0;
         }
 
+        static readonly int ClipY = Shader.PropertyToID("_ClipY");
+        const float RoofClipHeight = 1.66f; // 지게차 지붕 안쪽 높이 (발에서, m) `임시` — 지붕 모델 꼭대기 1.77
+
+        MaterialPropertyBlock clipBlock;
+        SkinnedMeshRenderer[] clipRenderers;
+        float clipShown = float.NaN;
+
+        /// <summary>
+        /// 지게차 탄 동안 지붕 위로 솟는 머리 · 코스튬을 지붕 높이로 눌러 숨긴다 (APC/Toon `_ClipY`, 2026-12-10 사용자 — 코스튬마다 키가 달라 크기 줄이기 대신).
+        /// 끌려 들려도(StaffDragger) 따라가게 매 프레임 발 높이에서 잰다.
+        /// </summary>
+        void UpdateRoofClip()
+        {
+            var clip = UseRiding ? transform.position.y + RoofClipHeight : 100000f;
+            if (clip == clipShown) return;
+            if (float.IsNaN(clipShown) && clip >= 100000f) // 한 번도 안 탐
+            {
+                clipShown = clip;
+                return;
+            }
+            if (clipRenderers == null || UseRiding && clipShown >= 100000f) clipRenderers = GetComponentsInChildren<SkinnedMeshRenderer>(true); // 탈 때마다 (합친 스킨 · 코스튬)
+            clipShown = clip;
+            clipBlock ??= new MaterialPropertyBlock();
+            foreach (var r in clipRenderers)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(clipBlock);
+                clipBlock.SetFloat(ClipY, clip);
+                r.SetPropertyBlock(clipBlock);
+            }
+        }
+
         void LateUpdate()
         {
+            UpdateRoofClip();
             if (animator == null || !animator.isActiveAndEnabled)
             {
                 animator = GetComponentInChildren<Animator>();

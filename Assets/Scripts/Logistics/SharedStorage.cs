@@ -70,8 +70,11 @@ namespace APC.Logistics
         void Awake()
         {
             pile = new CargoPile(pileRoot, layout.GetLocalPosition);
-            StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false); // 90% 휘청 · 가득 5초 뒤 넘어짐 (2026-12-09)
+            Repair = StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false).Repair; // 90% 휘청 · 가득 5초 뒤 넘어짐 → 고장 (2026-12-09 · 10)
         }
+
+        /// <summary>넘쳐서 고장 났을 때 수리 (2026-12-10).</summary>
+        public StorageRepair Repair { get; private set; }
 
         public int Stored => pile.Count;
 
@@ -80,6 +83,17 @@ namespace APC.Logistics
         {
             for (var i = pile.Count - 1; i >= 0; i--) into.Add(Take(i));
             count.Value = 0;
+        }
+
+        int savedCapacity; // 고장 난 동안 (용량 0) 원래 용량
+
+        /// <summary>고장 (터진 뒤 수리 전, 2026-12-10): 용량 0 = 받기 · 벨트 · 빈자리 계산이 모두 막힌다.</summary>
+        public void SetBroken(bool broken)
+        {
+            if (broken == (savedCapacity > 0)) return;
+            if (broken) (savedCapacity, capacity) = (capacity, 0);
+            else (capacity, savedCapacity) = (savedCapacity, 0);
+            if (!broken) countLabel.text = $"{count.Value}/{capacity}";
         }
 
         void Put(Cargo cargo)

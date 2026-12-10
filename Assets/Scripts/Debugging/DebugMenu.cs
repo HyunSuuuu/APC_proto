@@ -163,12 +163,28 @@ namespace APC.Debugging
             GUILayout.EndHorizontal();
             if (GUILayout.Button(APC.Logistics.InboundQueue.ForceGoldenNext ? "[Golden next]" : "Golden truck", buttonStyle)) APC.Logistics.InboundQueue.ForceGoldenNext = true; // 다음 도착 = 황금 트럭 (GDD 6.4)
 
+            DrawOverflowCheats();
             DrawPart();
             DrawOfflineCheats();
             DrawStaffCheats();
             DrawUnlock(gm);
             Header("Final");
             if (GUILayout.Button("Final form (all max)", buttonStyle)) StartCoroutine(FinalForm(gm));
+        }
+
+        /// <summary>넘침 · 수리 (2026-12-10): 플레이어에게 가장 가까운 팔레트 · 선반을 채우거나(경고 → 5초 뒤) 바로 무너뜨림, 고장 전부 고침.</summary>
+        void DrawOverflowCheats()
+        {
+            Header($"Overflow (broken {APC.Logistics.StorageRepair.AllBroken.Count})");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Pallet fill", buttonStyle)) APC.Logistics.StorageOverflow.DebugNearest(false)?.DebugOverfill(false);
+            if (GUILayout.Button("Pallet topple", buttonStyle)) APC.Logistics.StorageOverflow.DebugNearest(false)?.DebugOverfill(true);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Shelf fill", buttonStyle)) APC.Logistics.StorageOverflow.DebugNearest(true)?.DebugOverfill(false);
+            if (GUILayout.Button("Shelf burst", buttonStyle)) APC.Logistics.StorageOverflow.DebugNearest(true)?.DebugOverfill(true);
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("Fix all broken", buttonStyle)) APC.Logistics.StorageRepair.DebugFixAll();
         }
 
         /// <summary>디버그: 진행은 그대로 두는 확인 · 측정 도구.</summary>

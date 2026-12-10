@@ -22,6 +22,7 @@ Shader "APC/Toon"
         [IntRange] _StencilGroup("Stencil Group", Range(1, 255)) = 1
         _OuterColor("Outer Color (관찰 전용)", Color) = (0, 0, 0, 1)
         _OuterWidth("Outer Width (관찰 전용, 픽셀)", Float) = 1
+        _ClipY("Clip Y (월드 높이, 이 위 꼭짓점은 눌러 숨김 — 지게차 지붕)", Float) = 100000
     }
 
     SubShader
@@ -43,11 +44,14 @@ Shader "APC/Toon"
             float _OutlineWidth;
             half4 _OuterColor;
             float _OuterWidth;
+            float _ClipY;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
 
+        // 지게차 탄 알바 (2026-12-10): 지붕 위로 솟은 머리 · 코스튬을 지붕 높이로 눌러 지붕 안에 숨긴다 (CharacterAnimator가 MPB로 넣음, 평소 100000)
+        #define APC_OUTLINE_WS(p) float3((p).x, min((p).y, _ClipY), (p).z)
         #include "../Outline/APC_Outline.hlsl"
 
         struct Attributes
@@ -68,7 +72,7 @@ Shader "APC/Toon"
         Varyings Vert(Attributes input)
         {
             Varyings output;
-            output.positionWS = TransformObjectToWorld(input.positionOS);
+            output.positionWS = APC_OUTLINE_WS(TransformObjectToWorld(input.positionOS));
             output.positionCS = TransformWorldToHClip(output.positionWS);
             output.uv = input.uv; // 그래프처럼 _BaseMap_ST(타일링)는 쓰지 않는다
             output.normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -137,7 +141,7 @@ Shader "APC/Toon"
             // URP ShadowCasterPass.hlsl GetShadowPositionHClip과 같다
             float4 ShadowVert(Attributes input) : SV_POSITION
             {
-                float3 positionWS = TransformObjectToWorld(input.positionOS);
+                float3 positionWS = APC_OUTLINE_WS(TransformObjectToWorld(input.positionOS));
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
                 #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
                 float3 lightDirectionWS = normalize(_LightPosition - positionWS);

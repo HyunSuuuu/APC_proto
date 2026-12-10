@@ -81,6 +81,7 @@ MonoBehaviour:
   points:
   - {fileID: 3034671715858823426}
   recoverPerSecond: 6
+  vending: 1
 --- !u!114 &2761722952805900399
 MonoBehaviour:
   m_ObjectHideFlags: 0
