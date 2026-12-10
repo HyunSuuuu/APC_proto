@@ -1,0 +1,3 @@
+﻿destinationId,itemKind,expiry,progress,weight
+int,string,int,LogisticsState,float
+#행선지,물품종류,유통기한,물류진행상태,무게

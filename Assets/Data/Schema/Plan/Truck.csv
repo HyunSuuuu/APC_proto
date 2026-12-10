@@ -1,0 +1,3 @@
+﻿level,equipment,cost,upgradeCost,prefab
+int,VehicleEquipment,int,int,string
+#레벨,장비,비용,업그레이드 비용,프리팹

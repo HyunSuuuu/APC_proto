@@ -1,0 +1,8 @@
+﻿name,value,unlockLevel,cost
+string,float,int,int
+#name,,,
+1단계,6,1,100
+2단계,9,3,200
+3단계,12,6,400
+4단계,15,10,700
+5단계,18,15,1100

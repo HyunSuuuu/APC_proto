@@ -10,7 +10,7 @@ using UnityEngine;
 namespace APC.Core
 {
     /// <summary>
-    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): JSON 한 덩어리로 저장한다. **2026-12-04 로컬 파일(`save.json`) → 뒤끝 서버**(`ServerService`, 게스트 로그인 · 테이블 `Save`).
+    /// 게임 세이브 (M31-9, GDD 19b 2026-11-30): JSON 한 덩어리로 저장한다. **2026-12-09 로컬 우선**: 로컬 파일(`save_local.json`, `ServerService`)이 원본이고, 연결돼 있으면 서버에도 올린다 (서버가 더 새것이면 받아서 다시 시작).
     /// 상자 · 트럭 · 벨트 위 물건은 저장하지 않는다(불러오면 빈 상태). 저장 = 파트가 바뀔 때마다 + 앱을 내리거나 닫을 때.
     /// 불러오기 = 시작할 때 파일이 있으면, 저장한 파트를 남은 시간부터. 새로 시작 = 디버그 패널 · 에디터 메뉴 `DeleteAndRestart` · `Delete`.
     /// 경제(돈 · 레벨 · 날짜 · 파트 · 공과금 · 오브젝트 보관함)는 Start에서 바로, 구조(장 · 산 구역 · 구역 배치 · 지게차 · 발판 돈 · 놓인 오브젝트)는
@@ -19,7 +19,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 1;
+        const int Version = 3; // 3 = 덩어리 6개 (2026-12-08). 1 = 한 층 — 읽을 때 옮긴다. 2(덩어리 4개, 에디터에서만 몇 시간)는 안 읽음
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
 
@@ -80,29 +80,72 @@ namespace APC.Core
             public bool costume, free, hired;
         }
 
+        // 덩어리 6개 (2026-12-08) = 뒤끝 DB `save` 테이블 컬럼 하나씩 (json 컬럼 12KB 한도라 구조를 셋으로 나눔).
+        // 필드 이름은 v1(한 층) 세이브와 같게 둔다 — v1 JSON을 그대로 덩어리마다 FromJson해서 옮긴다.
+
+        /// <summary>구조: 장 · 산 구역 · 지게차 · 구역 배치.</summary>
+        [Serializable]
+        sealed class LayoutData
+        {
+            public int stage;
+            public List<string> owned;
+            public int forklifts;
+            public List<ModuleSave> modules;
+        }
+
+        /// <summary>놓인 오브젝트.</summary>
+        [Serializable]
+        sealed class ObjectsData
+        {
+            public List<ObjectSave> objects;
+        }
+
+        /// <summary>벨트 · 합류 · 분리 지점.</summary>
+        [Serializable]
+        sealed class BeltsData
+        {
+            public List<BeltSave> belts;
+            public List<JunctionSave> junctions; // M40-7
+        }
+
+        /// <summary>알바 · 지원자.</summary>
+        [Serializable]
+        sealed class StaffData
+        {
+            public List<StaffSave> staff;
+            public List<CandidateSave> candidates;
+        }
+
+        /// <summary>성장: 레벨 · 강화.</summary>
+        [Serializable]
+        sealed class ProgressData
+        {
+            public int level;
+            public int xp;
+            public int carryStep, speedStep, truckStep;
+        }
+
+        /// <summary>경제: 돈 · 파트 · 오브젝트 보관함 · 발판에 낸 돈.</summary>
+        [Serializable]
+        sealed class EconomyData
+        {
+            public int cash;
+            public PartService.State part;
+            public string inventory; // ObjectInventory.Export
+            public int padPaid;
+        }
+
         [Serializable]
         sealed class Data
         {
             public int version;
             public string savedAt;
-            public int cash;
-            public int level;
-            public int xp;
-            public PartService.State part;
-            public string inventory; // ObjectInventory.Export
-            // 구조 (2단계)
-            public int stage;
-            public List<string> owned;
-            public int forklifts;
-            public int padPaid;
-            public List<ModuleSave> modules;
-            public List<ObjectSave> objects;
-            public List<BeltSave> belts;
-            public List<JunctionSave> junctions; // M40-7
-            // 알바 · 강화 (3단계)
-            public List<StaffSave> staff;
-            public List<CandidateSave> candidates;
-            public int carryStep, speedStep, truckStep;
+            public LayoutData layout;
+            public ObjectsData objects;
+            public BeltsData belts;
+            public StaffData staff;
+            public ProgressData progress;
+            public EconomyData economy;
         }
 
         public static GameSave Instance { get; private set; }
@@ -123,48 +166,36 @@ namespace APC.Core
             DebugBlockSave = false;
         }
 
-        void Awake() => Instance = this;
+        void Awake()
+        {
+            Instance = this;
+            ServerService.OnServerSaveNewer += ReloadWithServerSave;
+        }
 
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            ServerService.OnServerSaveNewer -= ReloadWithServerSave;
         }
 
         void Start()
         {
             DeleteLegacyLocalSave();
 
-            // 서버 세이브 (2026-12-04): 뒤끝은 씬 로드 전에 로그인 · 불러오기를 끝내 둔다(동기).
-            // Firebase처럼 비동기라 아직 대기 중이면, 게임을 멈추고 기다렸다가 씬을 한 번 다시 연다 (임시 — 나중에 로딩 씬으로)
-            if (ServerService.SaveStatus == SaveStatus.Pending)
-            {
-                blocked = true;
-                StartCoroutine(WaitServerThenReload());
-                return;
-            }
-            // 불러오기에 실패했으면 새 게임으로 하되, 서버 세이브를 덮지 않게 이번 실행은 저장하지 않는다 (연결 안 됨 팝업이 뜸)
-            if (ServerService.SaveStatus != SaveStatus.Ready)
-            {
-                blocked = true;
-                Debug.LogWarning($"[GameSave] 서버 세이브를 불러오지 못해({ServerService.SaveStatus}) 새 게임으로 시작합니다 — 이번 실행은 저장하지 않습니다.");
-            }
-            var data = loadOnStart && ServerService.SaveStatus == SaveStatus.Ready && ServerService.LoadedSave != null ? Read(ServerService.LoadedSave) : null;
+            // 로컬 우선 (2026-12-09): 로컬 세이브로 바로 시작한다. 서버는 뒤에서 연결 · 비교하고, 서버가 더 새것이면 ReloadWithServerSave
+            var data = loadOnStart && ServerService.LocalSave != null ? Read(ServerService.LocalSave) : null;
             if (data != null) LoadEconomy(data);
             StartCoroutine(Finish(data));
         }
 
-        /// <summary>서버 준비(비동기 로그인 · 불러오기)를 기다린다. 끝나면 씬을 다시 열어 처음부터 세이브대로 시작 — 실패면 멈춘 채 연결 안 됨 팝업.</summary>
-        IEnumerator WaitServerThenReload()
+        /// <summary>서버 세이브가 로컬보다 새로워 로컬이 바뀌었다 (재설치 · 다른 기기) — 지금 상태를 저장하지 않고 씬을 다시 열어 그 세이브로 시작.</summary>
+        void ReloadWithServerSave()
         {
-            Debug.Log("[GameSave] 서버 세이브를 기다리는 중 — 받으면 씬을 다시 엽니다");
-            while (ServerService.SaveStatus == SaveStatus.Pending)
-            {
-                var gm = GameManager.Instance;
-                if (gm != null && !gm.IsPaused) gm.SetPaused(true); // 기다리는 동안 진행 멈춤 (튜토리얼 · 파트 시계)
-                yield return null;
-            }
-            if (ServerService.SaveStatus != SaveStatus.Ready) yield break; // 실패 — ServerErrorPopup이 뜸, 멈춘 채
-            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name); // timeScale은 새 GameManager가 되돌린다
+            if (this == null) return;
+            Debug.Log("[GameSave] 서버 세이브가 더 새로워 씬을 다시 엽니다");
+            blocked = true;
+            Time.timeScale = 1f;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
         }
 
         IEnumerator Finish(Data data)
@@ -172,12 +203,12 @@ namespace APC.Core
             yield return null; // 다른 서비스 Start 뒤 (장 확장 발판 · 구역)
             if (data != null)
             {
-                LoadStructure(data);
-                LoadStaff(data); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
+                LoadStructure(data.layout, data.objects.objects, data.belts, data.economy.padPaid);
+                LoadStaff(data.staff, data.progress); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
             }
             ready = true;
             if (PartService.Instance != null)
-                PartService.Instance.Part.Skip(1).Subscribe(_ => Save()).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날)
+                PartService.Instance.Part.Skip(1).Subscribe(_ => Save(reconnect: true)).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날). 오프라인이면 다시 연결도 시도
         }
 
         void OnApplicationPause(bool paused)
@@ -187,28 +218,61 @@ namespace APC.Core
 
         void OnApplicationQuit() => Save();
 
-        /// <summary>지금 상태를 파일에 쓴다.</summary>
-        public void Save()
+        /// <summary>
+        /// 배치를 저장했을 때 부른다 (모듈 · 오브젝트 · 벨트 · 게이트 · 구역 확장). 구조 덩어리(layout · objects · belts)는 이때 서버에 올라간다.
+        /// 서버에는 바뀐 칼럼만 가므로 정기 저장(파트 변경 · 백그라운드 · 종료)엔 구조 칼럼이 보통 안 실린다.
+        /// 배치 비용으로 바뀐 cash도 같이 올라간다 — 따로 보내면 재설치 때 돈 안 낸 배치가 서버에 남을 수 있음.
+        /// </summary>
+        public static void PlacementSaved()
+        {
+            if (Instance != null) Instance.Save();
+        }
+
+        /// <summary>지금 상태를 저장한다 (로컬은 바로, 서버는 연결돼 있으면 Task가 끝날 때). 게임 종료 버튼만 Task를 기다린다.</summary>
+        /// reconnect = 오프라인이면 서버에 다시 연결을 시도 (파트가 바뀔 때만. 백그라운드 · 종료 직전엔 하지 않음)
+        public System.Threading.Tasks.Task Save(bool reconnect = false)
         {
             var gm = GameManager.Instance;
-            if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
+            if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return System.Threading.Tasks.Task.CompletedTask; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
             var data = new Data
             {
                 version = Version,
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                cash = gm.Wallet.Cash.CurrentValue,
-                level = gm.Level.Level.CurrentValue,
-                xp = gm.Level.Xp.CurrentValue,
-                part = PartService.Instance.Capture(),
-                inventory = gm.Objects != null ? gm.Objects.Export() : null,
+                staff = CaptureStaff(),
+                progress = CaptureProgress(gm),
+                economy = CaptureEconomy(gm),
             };
             CaptureStructure(data);
-            CaptureStaff(data);
-            ServerService.WriteSave(JsonUtility.ToJson(data)); // 서버에 통째로 (실패는 ServerService가 로그)
+            return ServerService.WriteSave(JsonUtility.ToJson(data), reconnect); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
         }
 
-        static void CaptureStructure(Data data)
+        static EconomyData CaptureEconomy(GameManager gm)
         {
+            var pad = SiteExpansion.Instance != null ? SiteExpansion.Instance.Pad : null;
+            return new EconomyData
+            {
+                cash = gm.Wallet.Cash.CurrentValue,
+                part = PartService.Instance.Capture(),
+                inventory = gm.Objects != null ? gm.Objects.Export() : null,
+                padPaid = pad != null ? pad.Paid : 0,
+            };
+        }
+
+        static ProgressData CaptureProgress(GameManager gm) => new()
+        {
+            level = gm.Level.Level.CurrentValue,
+            xp = gm.Level.Xp.CurrentValue,
+            carryStep = gm.Upgrades.CarryStep.CurrentValue,
+            speedStep = gm.Upgrades.SpeedStep.CurrentValue,
+            truckStep = gm.Upgrades.TruckStep.CurrentValue,
+        };
+
+        /// <summary>구조 덩어리 셋(layout · objects · belts)을 채운다.</summary>
+        static void CaptureStructure(Data root)
+        {
+            var data = root.layout = new LayoutData();
+            var objects = root.objects = new ObjectsData { objects = new List<ObjectSave>() };
+            var belts = root.belts = new BeltsData { belts = new List<BeltSave>(), junctions = new List<JunctionSave>() };
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;
             if (expansion != null)
@@ -216,7 +280,6 @@ namespace APC.Core
                 data.stage = expansion.Stage.CurrentValue;
                 data.owned = new List<string>(expansion.OwnedIds);
                 data.forklifts = expansion.Forklifts;
-                data.padPaid = expansion.Pad != null ? expansion.Pad.Paid : 0;
             }
             if (grid == null) return;
             data.modules = new List<ModuleSave>();
@@ -226,14 +289,13 @@ namespace APC.Core
                 var cell = grid.WorldToCell(entry.instance.transform.position);
                 data.modules.Add(new ModuleSave { id = entry.id, col = cell.x, row = cell.y, yaw = SiteGrid.YawOf(entry.instance), active = entry.instance.gameObject.activeSelf });
             }
-            data.objects = new List<ObjectSave>();
             foreach (var placed in PlacedObject.All)
             {
                 var module = placed.GetComponentInParent<SiteModule>();
                 var moduleId = module != null ? grid.IdOf(module) : null;
                 if (moduleId == null) continue;
                 var content = ContentOf(module);
-                data.objects.Add(new ObjectSave
+                objects.objects.Add(new ObjectSave
                 {
                     id = placed.Id,
                     module = moduleId,
@@ -242,10 +304,8 @@ namespace APC.Core
                     stage = placed.Stage,
                 });
             }
-            data.junctions = new List<JunctionSave>();
             var junctions = new List<Logistics.BeltJunction>(Logistics.BeltJunction.All);
-            foreach (var junction in junctions) data.junctions.Add(new JunctionSave { position = junction.transform.position, cost = junction.Cost });
-            data.belts = new List<BeltSave>();
+            foreach (var junction in junctions) belts.junctions.Add(new JunctionSave { position = junction.transform.position, cost = junction.Cost });
             foreach (var belt in Logistics.ConveyorBelt.All)
             {
                 if (belt.Start is not Component start || belt.End is not Component end) continue;
@@ -257,18 +317,15 @@ namespace APC.Core
                     endNode = junctions.IndexOf(end as Logistics.BeltJunction) + 1,
                 };
                 foreach (var gate in belt.Gates) save.gates.Add(gate.Distance);
-                data.belts.Add(save);
+                belts.belts.Add(save);
             }
         }
 
-        static void CaptureStaff(Data data)
+        static StaffData CaptureStaff()
         {
-            var upgrades = GameManager.Instance.Upgrades;
-            data.carryStep = upgrades.CarryStep.CurrentValue;
-            data.speedStep = upgrades.SpeedStep.CurrentValue;
-            data.truckStep = upgrades.TruckStep.CurrentValue;
+            var data = new StaffData();
             var service = Staff.StaffService.Instance;
-            if (service == null) return;
+            if (service == null) return data;
             data.staff = new List<StaffSave>();
             foreach (var w in service.Workers)
             {
@@ -278,12 +335,13 @@ namespace APC.Core
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
                 data.candidates.Add(new CandidateSave { role = (int)c.Role, stats = c.Stats, costume = c.Costume, free = c.Free, hired = c.Hired });
+            return data;
         }
 
         /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
-        static void LoadStaff(Data data)
+        static void LoadStaff(StaffData data, ProgressData progress)
         {
-            GameManager.Instance.Upgrades.Restore(data.carryStep, data.speedStep, data.truckStep);
+            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
             if (data.candidates != null && data.candidates.Count > 0)
@@ -391,7 +449,18 @@ namespace APC.Core
             try
             {
                 var data = JsonUtility.FromJson<Data>(json);
-                return data != null && data.version == Version ? data : null;
+                if (data == null) return null;
+                if (data.version == 1) // 한 층 세이브 → 덩어리 (필드 이름이 같아 그대로 읽힘)
+                {
+                    data.layout = JsonUtility.FromJson<LayoutData>(json);
+                    data.objects = JsonUtility.FromJson<ObjectsData>(json);
+                    data.belts = JsonUtility.FromJson<BeltsData>(json);
+                    data.staff = JsonUtility.FromJson<StaffData>(json);
+                    data.progress = JsonUtility.FromJson<ProgressData>(json);
+                    data.economy = JsonUtility.FromJson<EconomyData>(json);
+                    data.version = Version;
+                }
+                return data.version == Version && data.layout != null && data.objects != null && data.belts != null && data.staff != null && data.progress != null && data.economy != null ? data : null;
             }
             catch (Exception e)
             {
@@ -403,28 +472,29 @@ namespace APC.Core
         void LoadEconomy(Data data)
         {
             var gm = GameManager.Instance;
-            gm.Wallet.SettleDay(data.cash);
-            gm.Level.Restore(data.level, data.xp);
-            if (gm.Objects != null && data.inventory != null) gm.Objects.Import(data.inventory);
-            if (PartService.Instance != null) PartService.Instance.Restore(data.part);
+            var economy = data.economy;
+            gm.Wallet.SettleDay(economy.cash);
+            gm.Level.Restore(data.progress.level, data.progress.xp);
+            if (gm.Objects != null && economy.inventory != null) gm.Objects.Import(economy.inventory);
+            if (PartService.Instance != null) PartService.Instance.Restore(economy.part);
             Loaded = true; // 튜토리얼은 이것을 보고 시작하지 않는다 (TutorialGuide.Start, M29에서 다시 정리)
-            Debug.Log($"[GameSave] 불러옴: {data.savedAt} · {data.part?.settled + 1}일 {PartService.PartName(data.part?.part ?? 0)} · ₩{data.cash:N0} · Lv.{data.level}");
+            Debug.Log($"[GameSave] 불러옴: {data.savedAt} · {economy.part?.settled + 1}일 {PartService.PartName(economy.part?.part ?? 0)} · ₩{economy.cash:N0} · Lv.{data.progress.level}");
         }
 
         /// <summary>장 → 구역 자리 → 오브젝트(지금 것을 지우고 저장대로) → 발판 · 길찾기.</summary>
-        void LoadStructure(Data data)
+        void LoadStructure(LayoutData data, List<ObjectSave> objects, BeltsData belts, int padPaid)
         {
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;
-            if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, data.padPaid);
+            if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, padPaid);
             if (grid == null || data.modules == null) return;
             foreach (var m in data.modules) grid.RestoreModule(m.id, new Vector2Int(m.col, m.row), m.yaw, m.active);
 
-            if (data.objects != null)
+            if (objects != null)
             {
                 var catalog = GameManager.Instance.Database.Objects;
                 var saved = new HashSet<string>();
-                foreach (var o in data.objects) saved.Add(o.id);
+                foreach (var o in objects) saved.Add(o.id);
                 foreach (var placed in new List<PlacedObject>(PlacedObject.All))
                 {
                     // 필수 오브젝트가 세이브에 없으면 지금 것을 남긴다 (빠진 채로 불러오지 않게)
@@ -433,7 +503,7 @@ namespace APC.Core
                     placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                     Destroy(placed.gameObject);
                 }
-                foreach (var o in data.objects)
+                foreach (var o in objects)
                 {
                     var definition = catalog != null ? catalog.Get(o.id) : null;
                     var module = FindModule(grid, o.module);
@@ -445,7 +515,7 @@ namespace APC.Core
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
                 }
             }
-            LoadBelts(data.belts, data.junctions);
+            LoadBelts(belts.belts, belts.junctions);
             if (expansion != null) expansion.MovePadToPiggy();
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
         }
@@ -468,18 +538,10 @@ namespace APC.Core
             shelf.SetCapacity(shelf.CapacityAt(stage));
         }
 
-        /// <summary>서버 세이브를 지운다 (에디터 메뉴 · 디버그). 서버 로그인이 필요해 Play 중에만 된다.</summary>
-        public static void Delete()
-        {
-            if (!Application.isPlaying)
-            {
-                Debug.LogWarning("[GameSave] 세이브는 서버에 있어 Play 중에만 지울 수 있습니다 — Play 후 디버그 메뉴 [세이브 지우고 다시 시작]");
-                return;
-            }
-            ServerService.DeleteSave();
-        }
+        /// <summary>세이브를 지운다 (에디터 메뉴 · 디버그). 로컬은 바로, 서버는 연결돼 있으면 지금 · 아니면 다음 연결 때 (Play 밖에서도 됨).</summary>
+        public static void Delete() => ServerService.DeleteSave();
 
-        /// <summary>디버그 [세이브 지우고 다시 시작]: 서버 세이브를 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
+        /// <summary>디버그 [세이브 지우고 다시 시작]: 로컬 · 서버 세이브를 지우고, 나가며 다시 저장하지 않게 막은 뒤 씬을 다시 연다.</summary>
         public void DeleteAndRestart()
         {
             blocked = true;

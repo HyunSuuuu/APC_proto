@@ -1,0 +1,6 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,Normal,정상
+1,Broken,고장
+2,Repairing,수리중

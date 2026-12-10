@@ -52,7 +52,8 @@ namespace APC.EditorTools
             });
             Set(levels, so =>
             {
-                var list = so.FindProperty("levels");
+                so.FindProperty("source").objectReferenceValue = null; // 복사본은 CSV에서 다시 가져오지 않게 (가져오면 999가 지워짐)
+                var list = so.FindProperty("rows"); // CsvTableAsset 행 (2026-12-09 전 "levels")
                 for (var i = 0; i < list.arraySize; i++) list.GetArrayElementAtIndex(i).FindPropertyRelative("maxStaff").intValue = 999;
                 so.FindProperty("overflowMaxStaff").intValue = 999;
             });

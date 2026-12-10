@@ -17,8 +17,9 @@ namespace APC.Server
     /// SDK(com.google.firebase.app · auth · firestore tgz)를 넣고 Scripting Define Symbols에 `APC_FIREBASE`가 있어야 컴파일된다.
     /// 콘솔: Authentication 익명 사용 설정, Firestore 규칙 `users/{uid}`는 본인만 읽기 · 쓰기.
     /// </summary>
-    public sealed class FirebaseServer : IGameServer
+    public sealed class FirebaseServer : IGameServer, ISaveDao
     {
+        public ISaveDao Save => this; // shortcut: 세이브 DAO를 따로 떼지 않음 (서브 구현). 쓰게 되면 BackendSaveDao처럼 분리
         public ServerProvider Provider => ServerProvider.Firebase;
 
 #if APC_FIREBASE

@@ -1,0 +1,3 @@
+﻿id,level,xp,cash,staffIds,reputation,objectIds,part
+int,int,int,int,int[],int,int[],Part
+#ID,지역레벨,경험치,지역재화,알바 리스트,평판,오브젝트 리스트,현재 시간(파트)

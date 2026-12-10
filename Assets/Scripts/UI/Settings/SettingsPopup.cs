@@ -117,10 +117,20 @@ namespace APC.UI
             dialog.DOScale(1f, 0.22f).SetEase(Ease.OutBack, 2f).SetUpdate(true).SetLink(dialog.gameObject);
         }
 
-        /// <summary>확인창 [종료] — 앱을 끈다. 저장은 GameSave.OnApplicationQuit이 한다. 에디터에서는 Play를 멈춘다.</summary>
-        void QuitGame()
+        bool quitting;
+
+        /// <summary>
+        /// 확인창 [종료] — 저장(서버 쓰기까지)을 기다린 뒤 앱을 끈다. 에디터에서는 Play를 멈춘다 (2026-12-08).
+        /// 뒤끝 DB는 비동기라 OnApplicationQuit 저장은 서버에 닿기 전에 잘린다. 늦으면 3초 뒤 그냥 끈다 — 로컬 파일이 다음 실행 때 올라간다.
+        /// </summary>
+        async void QuitGame()
         {
+            if (quitting) return; // 기다리는 중 또 누름
+            quitting = true;
             onQuitConfirmed.Invoke();
+            if (GameSave.Instance != null)
+                await System.Threading.Tasks.Task.WhenAny(GameSave.Instance.Save(), System.Threading.Tasks.Task.Delay(3000));
+            if (this == null) return; // 기다리는 중 Play가 멈춤
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else

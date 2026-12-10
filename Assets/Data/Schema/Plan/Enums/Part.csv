@@ -1,0 +1,6 @@
+﻿value,name,label
+int,string,string
+#값,이름(코드),표시 이름
+0,Morning,오전
+1,Afternoon,오후
+2,Dawn,새벽

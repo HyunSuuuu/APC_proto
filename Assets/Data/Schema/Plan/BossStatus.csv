@@ -1,0 +1,3 @@
+﻿id,regionId,staffIds,utilityMisses,bankrupt
+int,int,int[],int,bool
+#ID,소속 지역,알바리스트,공과금미납횟수,파산

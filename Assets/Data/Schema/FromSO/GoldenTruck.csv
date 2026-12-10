@@ -1,0 +1,4 @@
+﻿chance,valueMultiplier,solidColor,pulsePeriod,useSparkle,sparkleRate,sparkleLifetime,sparkleSize,sparkleRise,dumpDelay,dumpInterval,dumpJumpPower,dumpFlyDuration,leaveDelay,absorbRadiusBonus,absorbInterval,absorbFlyDuration,absorbArcHeight,absorbSpin
+float,float,bool,float,bool,float,float,float,float,float,float,float,float,float,float,float,float,float,float
+#"하차 트럭이 황금 트럭일 확률 (0.0005 = 0.05%, GDD 6.4 임시). 금 = 상자 수만큼",금 1덩이 = 지폐 다발 × 이 배율 (GDD 6.4),켜면 무늬(팔레트 텍스처)를 지우고 단색 금으로 칠한다. 끄면 원래 무늬에 색을 곱한다 (빨간 트럭은 주황빛),몸체 깜빡임 한 주기 (초). 0 = 깜빡이지 않음,,초당 개수,한 알 수명 (초),한 알 크기 (m),위로 떠오르는 속도 (m/초),주차한 뒤 쏟기 시작까지 (초),금 1덩이씩 쏟는 간격 (초),쏟을 때 튀어 오르는 높이 (m),트럭에서 바닥까지 날아가는 시간 (초),다 쏟은 뒤 트럭이 떠나기까지 (초),흡수 반경 = 현금 줍기 반경 + 이 값 (m),1덩이씩 빨려 가는 간격 (초),사람에게 날아가는 시간 (초),날아가는 포물선 높이 (m),"날아가며 도는 속도 (도/초, Y축)"
+0.0005,2,true,1.2,true,20,0.9,0.7,0.8,0.3,0.08,1.5,0.4,0,1,0.08,0.35,1.2,720

@@ -1,0 +1,7 @@
+﻿id,displayName,unitPrice,modelScale,boxModel
+string,string,int,float,string
+#예: A1,,주문 보상 = Σ(단가 × 수량),모델 크기 배율. 색 상자 0.3m × 1.667 = 옛 상자 0.5m (2026-11-19 사용자 요청 '크게'),일반 상자 (예: Brown_Box)
+A,A 갈색,10,1.667,Brown_Box
+B,B 초록,10,1.667,Green_Box
+C,C 파랑,10,1.667,Blue_Box
+D,D 보라,10,1.667,Purple_Box

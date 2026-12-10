@@ -27,7 +27,8 @@
 | AI Navigation | 2.0.14 | Unity 레지스트리 | `NavMeshSurface` 런타임 재굽기, 알바 경로 탐색 |
 | Visual Studio Editor | 2.0.26 | Unity 레지스트리 | VS Code 연동 |
 | 2D Sprite | 1.0.0 | Unity 레지스트리 | Sprite Editor — `Art/Temp` UI 그림 자르기(Multiple, 2026-11-18). 에디터 전용 |
-| 뒤끝 SDK (TheBackend) | - | `Assets/TheBackend` (`Plugins/Backend.dll`, 키는 `Resources/TheBackendSettings.asset`) | 서버 — 초기화만 연결(`BackendManager`, 2026-12-04). 로그인 · 저장은 아직 |
+| 뒤끝 SDK (TheBackend) | - | `Assets/TheBackend` (`Plugins/Backend.dll`, 키는 `Resources/TheBackendSettings.asset`) | 서버 — 초기화 · 게스트 로그인 · 서버 시각 (`BackendServer`) |
+| ~~뒤끝 데이터베이스 (`com.backnd.database` · `com.backnd.tools`)~~ | — | — | **2026-12-10 삭제** (패키지 · scoped registry `backnd` · `BackendDatabaseServer`). 2026-12-08 ~ 09 세이브용으로 시도했지만 프리뷰라 콘솔 버그(json 컬럼 행 편집 · 테이블 생성 500) — 세이브는 Base 게임 정보 `Save` 테이블 |
 
 Git UPM 패키지는 모두 **태그로 버전을 고정**했다 (`Packages/manifest.json`). 업데이트할 때는 태그를 바꾼다.
 
@@ -137,6 +138,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 
 - 밸런스 수치는 모두 ScriptableObject로 뺀다 (GDD `임시` 값 = 조정 대상).
 - 테이블: 회사·품목, 레벨·해금, 비용, 주문 생성 규칙, 확장 칸, 알바 스탯 생성 규칙, 플레이어, 조작·카메라.
+- **기획 CSV 표** (2026-12-09): CSV 패키지 `com.company.csvsystem`(Packages/, 1.1.0) + 행 클래스 자동 생성 `CsvRowCodeGen`. CSV 형식: 1행 필드 이름 · 2행 타입 · 3행부터 데이터, **A열 = 행 ID(중복 금지)**, A열이 `#`로 시작하는 줄 = 설명 줄(3행 한글 이름), 열 이름이 `#`면 메모. 타입 `int` · `long` · `float` · `double` · `bool` · `string`, `T[]` = 목록(칸 `a|b`), 그 밖의 이름 = enum. ① `Assets/Data/Tables/{이름}.csv`를 넣으면 `Assets/Scripts/Data/Generated/{이름}Row.cs` 자동 생성(직접 고치지 않음, 커밋함) — 2행 타입을 바꾸면 클래스가 바뀌어 맞지 않는 코드는 컴파일 에러. ② SO는 `CsvTableAsset<{이름}Row>`를 상속, 에셋 인스펙터 Source에 CSV 연결 → 패키지가 CSV 저장 · 에디터 로드 · Play 직전에 다시 가져옴(오류면 이전 값 유지, `ImportErrors`). Source가 없으면 에셋 값 그대로(Tycoon 복사본). 빌드엔 SO(+ 연결된 CSV TextAsset)만, 런타임 파싱 없음. 메뉴 `Tools/CSV/Reimport All` · `APC/Data/CSV 코드 생성 자가 점검`. 연결된 표: `LevelTable`(A열 `level`). 패키지 수정(2026-12-09): `#` 설명 줄 건너뜀, 2행의 모르는 타입(목록 · enum)은 오류 대신 글자 그대로 두고 필드 타입으로 변환. `Resources/Data`(런타임 `DatabaseManager`용)는 안 써서 지움. **스키마 초안**: `Assets/Data/Schema/Plan/`(기획 임시 스키마 표 23 + `Enums/` 9) · `Schema/FromSO/`(게임 데이터 SO 현재 값 16개) — 가져오기 · 코드 생성 대상 아님, 확정되면 `Tables/`로 옮기고 SO 연결
 - 진입점은 `Assets/Data/GameDatabase.asset` 하나. 새 테이블은 여기에 연결한다. (예외: 측정용 `NavGridConfig` · `NavBenchmarkConfig`는 메뉴가 에셋 경로로 읽음, 2026-11-24)
 - **어셈블리 정의는 `APC.Navigation` 하나** (`Assets/Scripts/Navigation/`, 2026-11-24): 길찾기 코어를 게임 코드와 떼어 알파로 옮기기 위함. 이 폴더 코드는 `APC.*` 게임 코드를 참조하지 않는다 (UnityEngine만). 나머지는 그대로 Assembly-CSharp. 테스트 프레임워크 대신 `NavSelfTest.Run()` 자기 검사.
 - Player Settings **Frame Timing Stats 켬** (2026-11-26): 성능 패널이 기기 GPU 시간을 `FrameTimingManager`로 읽는다. 기기 측정 APK는 Development 빌드(GC 할당 수치가 그때만 나옴).
