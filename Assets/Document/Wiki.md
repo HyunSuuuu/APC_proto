@@ -2265,7 +2265,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **2026-12-02 개편 (회전 다이얼 Concept A · 하이어라키 정적 배치)**: `Assets/Art/Temp/PartDial/*.png` 스프라이트와 프로젝트 파트 아이콘(`PartMorningIcon`, `PartAfternoonIcon`, `PartDawnIcon`)으로 `PartShiftBanner/Banner`(Middle Center, 폭 `880` 좌우 여백 `100`, 기존 `Title` · `Sub` 유지) 위에 `DialStage`(폭 `880`)를 하이어라키에 정적 배치. `PartService.OnShift`(하루 내 전환 및 일일 정산 `Confirm()` 후 `새벽 → 오전`) 시 `SetActive`와 DOTween 무료 API(`DOVirtual.Float` + `DOTween.Sequence`)로 `Anticipation 12°` · `Spring Bounce 40%` · `Duration 0.4s` 2단계 물리 회전 후 배지 팝업(`오전 · AM` / `오후 · PM` / `새벽 · DAWN`)을 재생한다. 우측 상단 상시 시간 HUD([PartDialHud.cs](../Scripts/UI/PartDialHud.cs))는 `HUD Canvas/PartDialHud`(Right Top `(-50, -50)`)에 현재 파트 이미지(`200×200` 비례) + 아래 시간 텍스트(`60pt`)로 표시.
 
-- **역할**: 파트 교대 배너 — 파트 전환(`PartService.OnShift`) 시 게임을 멈추지 않고(CanvasGroup `blocksRaycasts = false`) 화면 상단에 회전 다이얼 패널을 잠깐 띄웠다 사라진다. HUD Canvas `PartShiftBanner`(항상 활성) 아래 `Banner`(평소 비활성).
+- **역할**: 파트 교대 배너 — 파트 전환(`PartService.OnShift`) 시 게임을 멈추지 않고(CanvasGroup `blocksRaycasts = false`) 화면 상단에 회전 다이얼 패널을 잠깐 띄웠다 사라진다. HUD Canvas `PartShiftBanner`(항상 활성) 아래 `Banner`(평소 비활성). 2026-12-10: 레벨업 배너가 떠 있으면 끝난 뒤 뜸(`waiting`), 떠 있거나 기다리는 동안 `Busy` = true → 레벨업 배너가 그 뒤로 미룸.
 
 
 
@@ -2279,7 +2279,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: 구조는 `SiteBuilder.BuildLevelUpBanner`가 만든다(루트에 **하위 Canvas** — 연출 중 열쇠 · 별 메시 갱신이 HUD 전체를 다시 묶지 않게). `BeltPlacer`가 `Dismiss`.
 
-- **주의**: 게임을 멈추지 않고 입력도 막지 않는다 (CanvasGroup `blocksRaycasts = false`). 여러 레벨이 한꺼번에 오르면 차례로 보여준다. 게임 시간 연출. v1 구조로 저장된 씬(TycoonTest · ShaderTestScene)에서는 경고를 내고 꺼진다 → 그 씬도 쓰려면 Build Site(또는 해당 빌더)로 다시 만든다.
+- **주의**: 게임을 멈추지 않고 입력도 막지 않는다 (CanvasGroup `blocksRaycasts = false`). 여러 레벨이 한꺼번에 오르면 차례로 보여준다. 게임 시간 연출. **바뀜** (2026-12-10, 사용자): 파트 교대 배너와 겹치면 파트 변경 먼저 → 레벨업 — `Update`에서 `PartShiftBanner.Busy`가 false일 때만 다음 레벨 시작(같은 프레임 순서 무관하게 한 프레임 기다림), 연출 중엔 `Showing` true → 그 사이 온 파트 교대는 끝난 뒤 뜸. v1 구조로 저장된 씬(TycoonTest · ShaderTestScene)에서는 경고를 내고 꺼진다 → 그 씬도 쓰려면 Build Site(또는 해당 빌더)로 다시 만든다.
 
 
 
@@ -2311,7 +2311,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 레벨업 배너 뱃지 그림. 좌표는 설계 단위(뱃지 지름 100, 아래로 +y) × `unit` 1.5px.
 
-  - 열쇠: 뾰족한 끝 · 왼쪽으로 튀어나온 톱니 2개 · 둥근 손잡이(구멍). `Turn` 0 → 1에 앞면 폭 cosθ, 옆면 폭 두께 × sinθ(몸통 5.5 · 손잡이 10) — 검은 테두리 → 회색 옆면(왼쪽 밝게) → 앞면 순. 피벗 = 열쇠 끝.
+  - 열쇠: 뾰족한 끝 · 왼쪽으로 튀어나온 톱니 2개 · 둥근 손잡이(구멍). **바뀜** (2026-12-10, 사용자): 톱니가 자물쇠 밖으로 보여 어색 → 몸통 50 → 32, 톱니 8~22(자물쇠 몸통 아래 가장자리 = 끝에서 24.3 안쪽), 손잡이 중심 62 → 44 — 꽂히면 톱니는 몸통 안, 연결부만 약 6(9px) 보인 채 돈다. `Turn` 0 → 1에 앞면 폭 cosθ, 옆면 폭 두께 × sinθ(몸통 5.5 · 손잡이 10) — 검은 테두리 → 회색 옆면(왼쪽 밝게) → 앞면 순. 피벗 = 열쇠 끝.
 
   - 고리: 왼쪽 다리 짧게(50), 오른쪽 다리 길게(72) → 13 뽑혀도 오른쪽은 몸통(46~75) 안. 검은 굵은 선 위 크림색 선.
 
