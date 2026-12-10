@@ -8,12 +8,12 @@ namespace APC.EditorTools
 {
     /// <summary>
     /// 사무실 방 3곳 벽 다시 세우기 (M36-2 D2, 2026-12-02). 메뉴 `APC/Setup/Office Walls (벽 비교)`.
-    /// 세 방(사장실 OPS · 사무실 DEV · 인사 담당실 HR) 모두 Wall_L + Wall_curve_L (M38-4 — 옛 방마다 다른 벽 비교).
+    /// 세 방(사장실 OPS · 사무실 DEV · 인사 담당실 HR) 모두 P4 Wall + Wall_curve (옛 Wall_L은 2026-12-11까지).
     /// 프리팹 자식 `Walls`를 비우고 다시 만든다: 모서리 4개(회전 0 = +x+z), 변은 직선 조각 하나를 길이만큼 늘임, 앞(−z) 가운데 `Wall_door`, 문 위 · 바닥 방 이름.
     /// 조각 크기는 fbx에서 잰다 — 바깥 면이 칸 경계(±CellSize/2)에 닿게. 막기는 조각 메시와 따로, 변 · 모서리마다 높이 BlockHeight 상자
     /// (낮은 Wall은 CharacterController가 계단처럼 넘고 길찾기 높이 띠에도 안 걸렸다).
     /// 열린 씬의 세 방은 문이 동쪽(회전 270)을 보게 돌린다 — 세 방이 한 열로 서 있어 기본 0이면 문이 다음 방 · 잠긴 칸을 봄. 씬은 직접 저장.
-    /// **바뀜** (2026-12-10 사용자): 사장실은 P4 벽 · 바닥(Assets/Prefabs/P4, 재질 M_P4Wall · M_P4). 벽 바깥 면 4.65m(타일 경계 안쪽), 방 안 Floor_inside · 모서리 Floor_inside_curve · 방 밖 띠 Floor_store.
+    /// **바뀜** (2026-12-10 · 12-11 사용자): 세 방 모두 P4 벽 · 바닥(Assets/Prefabs/P4, 재질 M_P4Wall · M_P4). 벽 바깥 면 4.65m(타일 경계 안쪽), 방 안 Floor_inside · 모서리 Floor_inside_curve · 방 밖 띠 Floor_store.
     /// 방 벽(`OfficeWall_`, M_Prop)은 SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 컷아웃한다 (M41-3). 낮은 세트(2026-12-07)는 M41-3에서 삭제.
     /// </summary>
     static class OfficeWalls
@@ -34,10 +34,10 @@ namespace APC.EditorTools
 
         static readonly (string prefab, string label, string straight, string curve, bool p4)[] Rooms =
         {
-            // 세 방 모두 높은 벽 Wall_L (M38-4, 2026-12-03 사용자). p4 = P4 벽 · 바닥 (2026-12-10 사용자 — 사장실 먼저, 나머지 방도 바꿀 예정)
+            // p4 = P4 벽 · 바닥 (2026-12-10 사장실, 2026-12-11 사무실 · 인사 담당실도 — 사장실과 같은 배치: 벽 밑면이 바깥 둘째 줄 타일 안, 안쪽 8 × 8)
             ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall", "Wall_curve", true),
-            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall_L", "Wall_curve_L", false),
-            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall_L", "Wall_curve_L", false),
+            ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall", "Wall_curve", true),
+            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall", "Wall_curve", true),
         };
 
         // P4 (2026-12-10 사용자): 벽은 바깥 면이 방 경계(±5m)에서 P4Inset 안쪽 — fbx 피벗이 타일 경계, 몸체가 0.35 안. 팔레트는 background_pallet
