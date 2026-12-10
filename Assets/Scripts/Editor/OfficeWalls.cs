@@ -76,7 +76,7 @@ namespace APC.EditorTools
                     for (var i = walls.childCount - 1; i >= 0; i--) Object.DestroyImmediate(walls.GetChild(i).gameObject);
                     groups.Clear();
                     var model = room.p4 ? P4Root : ModelRoot;
-                    BuildRoom(walls, Load(model, room.straight), Load(model, room.curve), door, material, half - (room.p4 ? P4Inset : 0f), cellHalf, room.label);
+                    BuildRoom(walls, Load(model, room.straight), Load(model, room.curve), door, material, half - (room.p4 ? P4Inset : 0f), cellHalf, room.label, room.p4 ? 180f : 0f);
                     // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M41-3)
                     Merge(walls, root.name, "OfficeWall_", material);
                     groups.Clear();
@@ -306,7 +306,7 @@ namespace APC.EditorTools
             return go;
         }
 
-        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, float cellHalf, string label)
+        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, float cellHalf, string label, float cornerYaw)
         {
             // 직선: 회전 0에서 길이 = x, 두께 = z. 바깥 면이 칸 경계에 닿도록 중심선 = half − 두께/2
             var size = Measure(walls, straight).size;
@@ -320,7 +320,8 @@ namespace APC.EditorTools
             {
                 var yaw = i * 90f;
                 var turn = Quaternion.Euler(0f, yaw, 0f);
-                Add(Corners[i], Place(walls, curve, yaw, turn * new Vector3(pivot, 0f, pivot), 1f, material));
+                // cornerYaw: P4 Wall_curve는 둥근 쪽이 옛 모델과 반대 (2026-12-10 사용자 — 180° 돌려야 바깥이 둥긂)
+                Add(Corners[i], Place(walls, curve, yaw + cornerYaw, turn * new Vector3(pivot, 0f, pivot), 1f, material));
                 // 모서리 막기 = 합친 곡선 메시 그대로 MeshCollider (Merge). 상자 근사는 안 · 밖 구석에 파묻히거나 못 갔다 (2026-12-02 사용자)
             }
 
