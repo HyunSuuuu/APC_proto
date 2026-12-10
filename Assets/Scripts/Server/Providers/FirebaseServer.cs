@@ -124,7 +124,7 @@ namespace APC.Server
         sealed class NoSdkSaveDao : ISaveDao
         {
             public Task<SaveLoadResult> LoadSaveAsync() => Task.FromResult(SaveLoadResult.Failed);
-            public Task<bool> WriteSaveAsync(string json) => Task.FromResult(false);
+            public Task<bool> WriteSaveAsync(string json, bool sync) => Task.FromResult(false);
             public Task<bool> DeleteSaveAsync() => Task.FromResult(false);
         }
 #endif

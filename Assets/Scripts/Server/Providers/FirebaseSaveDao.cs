@@ -43,7 +43,7 @@ namespace APC.Server
             }
         }
 
-        public async Task<bool> WriteSaveAsync(string json)
+        public async Task<bool> WriteSaveAsync(string json, bool sync) // sync 무시 — Firestore는 동기 API가 없다
         {
             Dictionary<string, object> values;
             try { values = SaveColumns.Split(json); }

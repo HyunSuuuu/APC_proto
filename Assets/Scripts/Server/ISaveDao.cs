@@ -27,8 +27,8 @@ namespace APC.Server
         /// <summary>내 세이브(JSON 한 덩어리)를 읽는다.</summary>
         Task<SaveLoadResult> LoadSaveAsync();
 
-        /// <summary>내 세이브를 쓴다 (없으면 만든다).</summary>
-        Task<bool> WriteSaveAsync(string json);
+        /// <summary>내 세이브를 쓴다 (없으면 만든다). sync = 끝날 때까지 메인 스레드를 막는다 — 백그라운드 · 종료 직전 (비동기면 프로세스가 먼저 죽을 수 있음).</summary>
+        Task<bool> WriteSaveAsync(string json, bool sync);
 
         /// <summary>내 세이브를 지운다. 원래 없으면 성공.</summary>
         Task<bool> DeleteSaveAsync();

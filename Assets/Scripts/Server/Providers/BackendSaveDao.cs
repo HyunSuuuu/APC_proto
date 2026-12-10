@@ -9,7 +9,7 @@ namespace APC.Server
     /// <summary>
     /// 뒤끝 Base 세이브 DAO (2026-12-10 BackendServer에서 분리). 세이브는 게임 정보 테이블 `Save`(개인 테이블)의 행 하나 — 테이블은 뒤끝 콘솔에서 만들어야 한다.
     /// 컬럼 규칙(나누기 · 합치기 · 바이트 로그)은 <see cref="SaveColumns"/> — Firebase(<see cref="FirebaseSaveDao"/>)와 같다. 쓸 때는 지난번과 달라진 컬럼만 보낸다.
-    /// 지금은 전부 동기 호출이라 부르는 동안 잠깐 멈춘다 (프로토타입. 나중에 비동기 · SendQueue로).
+    /// 정기 저장(파트 변경 · 배치)의 Update는 비동기, 백그라운드 · 종료 저장과 Load · Insert · Delete는 동기 (2026-12-10).
     /// </summary>
     public sealed class BackendSaveDao : ISaveDao
     {
@@ -49,19 +49,19 @@ namespace APC.Server
             }
         }
 
-        public Task<bool> WriteSaveAsync(string json)
+        public async Task<bool> WriteSaveAsync(string json, bool sync)
         {
             Dictionary<string, object> values;
             try { values = SaveColumns.Split(json); }
             catch (Exception e)
             {
                 Debug.LogWarning("[Server] 세이브 JSON을 읽지 못함 : " + e.Message);
-                return Task.FromResult(false);
+                return false;
             }
 
             var insert = rowInDate == null;
             var sent = SaveColumns.Changed(values, written, !insert);
-            if (!insert && sent.Count == 0) return Task.FromResult(true);
+            if (!insert && sent.Count == 0) return true;
 
             var param = new Param();
             foreach (var (column, value) in sent)
@@ -73,21 +73,29 @@ namespace APC.Server
             BackendReturnObject bro;
             if (insert)
             {
-                bro = Backend.PlayerData.InsertData(Table, param);
+                bro = Backend.PlayerData.InsertData(Table, param); // 처음 한 번뿐이라 동기 (rowInDate를 바로 알아야 함)
                 if (bro.IsSuccess()) rowInDate = bro.GetInDate();
+            }
+            else if (sync)
+            {
+                bro = Backend.PlayerData.UpdateMyData(Table, rowInDate, param);
             }
             else
             {
-                bro = Backend.PlayerData.UpdateMyData(Table, rowInDate, param);
+                // 콜백 스레드가 어디든, await 뒤는 부른 쪽(메인 스레드) 문맥으로 돌아온다
+                // shortcut: 비동기 Update가 날아가는 중에 종료 sync 저장이 먼저 닿으면 옛 값이 나중에 덮을 수 있음 (ms 단위 틈). 문제 되면 쓰기를 한 줄로 세운다
+                var done = new TaskCompletionSource<BackendReturnObject>();
+                Backend.PlayerData.UpdateMyData(Table, rowInDate, param, callback => done.TrySetResult(callback));
+                bro = await done.Task;
             }
             if (!bro.IsSuccess())
             {
                 Debug.LogWarning("[Server] 뒤끝 세이브 쓰기 실패 : " + bro);
-                return Task.FromResult(false);
+                return false;
             }
             foreach (var (column, value) in values) written[column] = value;
-            SaveColumns.LogSent(insert ? "Insert" : "Update", sent, json);
-            return Task.FromResult(true);
+            SaveColumns.LogSent(insert ? "Insert" : sync ? "Update" : "Update(비동기)", sent, json);
+            return true;
         }
 
         public Task<bool> DeleteSaveAsync()

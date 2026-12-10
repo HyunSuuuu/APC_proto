@@ -111,10 +111,23 @@ namespace APC.Server
             var sent = new Dictionary<string, object>();
             foreach (var (column, value) in values)
             {
-                if (rowExists && written.TryGetValue(column, out var old) && Equals(old, value)) continue;
+                object old = null;
+                if (rowExists && written.TryGetValue(column, out old) && Equals(old, value)) continue;
                 sent[column] = value;
+                if (old is string before && value is string after) LogFirstDiff(column, before, after);
             }
             return sent;
+        }
+
+        /// <summary>글자 컬럼이 왜 "바뀜"인지 — 처음 다른 위치 앞뒤를 찍는다 (2026-12-10, objects가 접속마다 다시 가는 원인 찾기).</summary>
+        static void LogFirstDiff(string column, string before, string after)
+        {
+            var i = 0;
+            var n = Math.Min(before.Length, after.Length);
+            while (i < n && before[i] == after[i]) i++;
+            var from = Math.Max(0, i - 40);
+            string Cut(string s) => s.Substring(from, Math.Min(s.Length, i + 40) - from);
+            Debug.Log($"[Server] {column} 바뀜 @{i} (길이 {before.Length}→{after.Length})\n  서버 …{Cut(before)}…\n  지금 …{Cut(after)}…");
         }
 
         /// <summary>보낸 컬럼 · 바이트 로그. 바이트 = 값을 JSON으로 쓴 UTF-8 크기 (문자열은 따옴표 · 이스케이프 포함). 전체 = {"컬럼":값,...} 본문 크기 (HTTP 헤더 빼고).</summary>
