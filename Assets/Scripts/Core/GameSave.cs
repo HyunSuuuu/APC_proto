@@ -124,7 +124,7 @@ namespace APC.Core
         {
             public int level;
             public int xp;
-            public int carryStep, speedStep, truckStep;
+            public int carryStep, speedStep, truckStep, workStep;
         }
 
         /// <summary>경제: 돈 · 파트 · 오브젝트 보관함 · 발판에 낸 돈.</summary>
@@ -270,6 +270,7 @@ namespace APC.Core
             xp = gm.Level.Xp.CurrentValue,
             carryStep = gm.Upgrades.CarryStep.CurrentValue,
             speedStep = gm.Upgrades.SpeedStep.CurrentValue,
+            workStep = gm.Upgrades.WorkStep.CurrentValue,
             truckStep = gm.Upgrades.TruckStep.CurrentValue,
         };
 
@@ -347,7 +348,7 @@ namespace APC.Core
         /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
         static void LoadStaff(StaffData data, ProgressData progress)
         {
-            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep);
+            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep, progress.workStep);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
             if (data.candidates != null && data.candidates.Count > 0)

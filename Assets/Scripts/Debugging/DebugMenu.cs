@@ -423,7 +423,7 @@ namespace APC.Debugging
             var level = gm.Level;
             while (!level.IsMax) level.LevelUpNow();
             var player = gm.Database.Player;
-            gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.TruckSteps.Length);
+            gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.TruckSteps.Length, player.WorkSteps.Length);
 
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;

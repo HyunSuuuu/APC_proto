@@ -67,6 +67,7 @@ namespace APC.Characters
             upgrades.CarryStep.Subscribe(_ => stack.SetCapacity(upgrades.Capacity)).AddTo(this); // 업그레이드 탭 (GDD 5.1)
             var interactor = GetComponent<Interactor>();
             interactor.Configure(config.PickInterval, config.InteractionDelay);
+            upgrades.WorkStep.Subscribe(_ => interactor.WorkSpeed = upgrades.WorkSpeed).AddTo(this); // M46-7
             interactor.ConfigureRules(taskLock: true, config.TransferSwitchCooldown); // GDD 5.3 — 플레이어만
         }
     }

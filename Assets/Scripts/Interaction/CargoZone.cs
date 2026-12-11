@@ -27,7 +27,7 @@ namespace APC.Interaction
                 repair.Tick(who);
                 return;
             }
-            who.TransferTimer += deltaTime;
+            who.TransferTimer += deltaTime * who.WorkSpeed; // 사장 작업 속도 (M46-7)
             if (who.TransferTimer < who.TransferInterval) return;
 
             // 옮길 것이 없으면 간격을 채운 채로 둬서, 생기는 즉시 옮긴다.

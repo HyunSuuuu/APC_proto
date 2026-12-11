@@ -271,7 +271,7 @@ namespace APC.Logistics
                 return;
             }
             var seconds = GameManager.Instance.Database.Logistics.RepairSeconds;
-            progress += Time.deltaTime;
+            progress += Time.deltaTime * repairer.WorkSpeed; // 사장 작업 속도 (M46-7)
             knockTimer -= Time.deltaTime;
             if (knockTimer <= 0f)
             {
