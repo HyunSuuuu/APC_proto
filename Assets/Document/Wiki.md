@@ -716,6 +716,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteLayout (자세히)
 
 - **역할**: 부지의 설계도. 모듈 하나마다 `ModulePlacement`가 있다.
+- **위 · 오른쪽으로 넓어짐 (2026-12-11, 사용자)**: 3 · 5장 빈 칸(`Empty_R4C*` · `Empty_R5C*`, id는 옛 이름 그대로)과 그 줄 기본 자리 모듈이 4 → **0행**, 5 → **−1행**. 칸 범위는 `StageBounds(장)` = 장 1 ~ n 배치 칸을 감싼 `RectInt` — `Stage.size`(1행부터 셈)로 범위를 구하지 않는다.
 
 
 
@@ -2056,6 +2057,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteBackground
 
+- **2026-12-11**: 둘레 · 도로 줄 = `SiteLayout.StageBounds` 기준(위 도로 = 맨 윗줄 − 2, 아래 도로 = 맨 아랫줄 + 2). 옛 `size`(1행부터) 계산 삭제.
 - **M28-1 (2026-11-29)**: 장 확장이 있으면 `Rebuild()`(시작 · 장 확장 · 구역 이동 `OnMoved`) — 지금 장 크기 둘레 `ringDepth` 3칸: 하차 · 상차 구역이 바깥을 보는 칸 = `parking`(같은 회전), 위 · 아래 두 번째 줄 = `road`(`roadTopYaw` 270 · `roadBottomYaw` 90), 나머지 = `grass`. 장이 없으면 옛 `SiteLayout.Background` 표.
 - **디바운스 (2026-12-03)**: `OnUnlocked` · `OnMoved` · `SiteExpansion.Expand`는 `RequestRebuild()`(dirty)만 하고 `LateUpdate`에서 프레임당 한 번 `Rebuild()`. `Start`의 첫 배치는 즉시. `[DefaultExecutionOrder(-10)]` — 같은 프레임 `WallCutout.LateUpdate` 스캔보다 먼저 깔아야 새 `tree_*` · `street_lamp`가 컷아웃 재질로 바뀐다. 세이브 불러오기(5장 · 알바 112명, PC 에디터): 불러오기 프레임 11.1초 → 1.8초, 메시 메모리 최고 1,476MB → 192MB (한 프레임에 약 40번 다시 깔던 것).
 
@@ -2093,6 +2095,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
+- **2026-12-11**: 위로 넓어지므로 `ShiftEdgeLots`는 오른쪽만(아래 · 남 270 분기 삭제), `OpenCells` 범위 = `StageBounds(마지막 장)` ± 1.
 - **M46-3 (2026-12-11)**: `startOwned`(기본 In1 · Store1 · Out1) = 새 게임에 산 것으로 보관함에(세이브를 불러오면 `Restore`가 덮음). 씬 시작 구역은 사장실 하나(아래 가운데).
 
 - **넓어진 칸 보여 주기 (2026-12-08)**: 발판 `Purchased` → `ExpandAndReveal` = `Expand` 앞뒤 열린 칸(`SiteGrid.IsCellOpen`) 차이 → `Reveal` 코루틴: 새 칸마다 바닥 위 사각형(메시 하나, `M_BeltOverlay` 복사본 알파 깜빡임) + `GameManager.OpenPopup` · `CameraRig.Spotlight`(튜토리얼과 같은 방식) → `revealHold`초 또는 탭 → `EndSpotlight` · `ClosePopup` → 빛 0.6초 사라짐. 인스펙터 `새 칸 보여 주기`(색 · 줌 · 이동 · 보여 주는 시간). 불러오기(`Restore`) · 디버그는 `Expand`를 바로 불러 안 보여 줌.
@@ -2604,6 +2607,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ModulePanel
 
+- **2026-12-11**: 칸 지도 = `SiteRect`(`StageBounds(마지막 장)`, 행 −1 ~ 3) — 옛 `SiteSize` · `Rows` 대신 `MinRow` · `MaxRow`.
 - **끌기 손짓 (2026-12-11)**: [UI/ModulePanel.Hint.cs](../Scripts/UI/ModulePanel.Hint.cs) — 정적 `SetDragHint(id, 칸)` · `ClearDragHint`. 켜진 패널의 `LateUpdate`가 주황 삼각형(`GuideArrow.CreateTriangle`)을 보관함 그 모듈 → 도면 칸으로 1.4초마다 미끄러뜨림, 보관함에 없고 바뀐 게 있으면 [배치 적용] 위에서 콕콕. `OnEnable`이 `SyncShopInventory` — [구역] 탭에서 사고 [배치] 탭으로 오면 보관함이 비어 보이던 것 고침.
 - **M46-2 (2026-12-11, 레벨디자인 엑셀)**: `Fits` — 하차는 트럭 쪽이 **오른쪽(회전 180)**, 상차는 **왼쪽(회전 0)** 바깥일 때만(옛: 어느 쪽이든 바깥). 안내 글자도 같이.
 - **지게차 구역 치우기 (2026-12-10, 사용자)**: 보관함으로 치우는 배치에 지게차 구역이 있으면 `DeferForForklifts` — `StaffService.ReturnAllKeys` + `ForkliftYard.Close` 뒤, 탄 지게차가 0대가 되면 이번 배치를 통째로 적용(탄 알바가 없으면 바로). 기다리는 동안 [적용]을 다시 누르면 `지게차를 구역에 세우는 중이에요`. 기다리는 중 게임을 끄면 그 배치는 저장 안 됨(`shortcut`).

@@ -257,7 +257,7 @@ namespace APC.UI
         {
             if (!showUnlockedOnly || cells.Count == 0)
             {
-                (minCol, maxCol, minRow, maxRow) = (1, Columns, 1, Rows);
+                (minCol, maxCol, minRow, maxRow) = (1, Columns, MinRow, MaxRow);
                 return;
             }
             minCol = int.MaxValue; maxCol = int.MinValue;
@@ -272,7 +272,7 @@ namespace APC.UI
                 if (cell.y < minRow) minRow = cell.y;
                 if (cell.y > maxRow) maxRow = cell.y;
             }
-            if (!any) (minCol, maxCol, minRow, maxRow) = (1, Columns, 1, Rows);
+            if (!any) (minCol, maxCol, minRow, maxRow) = (1, Columns, MinRow, MaxRow);
         }
 
         Vector2 ComputeCellSize(float boardWidth, float boardHeight)

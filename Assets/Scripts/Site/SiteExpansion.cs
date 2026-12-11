@@ -258,9 +258,9 @@ namespace APC.Site
         HashSet<Vector2Int> OpenCells()
         {
             var result = new HashSet<Vector2Int>();
-            var size = layout.Stages[layout.Stages.Count - 1].size;
-            for (var x = -1; x <= size.x + 1; x++)
-            for (var y = -1; y <= size.y + 1; y++)
+            var bounds = layout.StageBounds(layout.Stages.Count);
+            for (var x = bounds.xMin - 1; x <= bounds.xMax; x++)
+            for (var y = bounds.yMin - 1; y <= bounds.yMax; y++)
             {
                 var cell = new Vector2Int(x, y);
                 if (grid.IsCellOpen(cell)) result.Add(cell);
@@ -329,25 +329,22 @@ namespace APC.Site
         }
 
         /// <summary>
-        /// 넓어진 쪽(오른쪽 · 아래) 옛 가장자리에서 바깥을 보던 하차 · 상차 구역을 새 가장자리 칸(빈 공간)과 맞바꾼다.
-        /// 회전: 로컬 −x = 주차장 쪽 — 180 = 동(오른쪽), 270 = 남(아래).
+        /// 오른쪽으로 넓어지면 옛 오른쪽 가장자리에서 바깥을 보던 하차 · 상차 구역을 새 가장자리 칸(빈 공간)과 맞바꾼다.
+        /// 회전: 로컬 −x = 주차장 쪽 — 180 = 동(오른쪽). 위로 넓어질 때는 할 것 없음 — 하차 · 상차는 왼쪽 · 오른쪽 벽에만 놓인다 (2026-12-11, 옛 아래 = 남 270).
         /// </summary>
         void ShiftEdgeLots(Vector2Int before, Vector2Int after)
         {
             var arrangement = new Dictionary<SiteModule, (Vector2Int cell, int yaw)>();
-            var right = after.x > before.x;
-            var down = after.y > before.y;
-            if (!right && !down) return;
-            var facing = right ? 180 : 270;
-            var step = right ? Vector2Int.right : Vector2Int.up; // 칸 y = 행 (아래로 늘어남)
+            if (after.x <= before.x) return;
+            const int facing = 180;
             foreach (var entry in grid.Entries)
             {
                 var module = entry.instance;
                 if (module == null || !module.gameObject.activeSelf || module.Kind == SiteModule.ModuleKind.Empty) continue;
                 if (SiteGrid.YawOf(module) != facing || module.GetComponentInChildren<Logistics.InboundBay>(true) == null && module.GetComponentInChildren<Logistics.OutboundBay>(true) == null) continue;
                 var cell = grid.WorldToCell(module.transform.position);
-                if (right ? cell.x != before.x : cell.y != before.y) continue;
-                var target = cell + step;
+                if (cell.x != before.x) continue;
+                var target = cell + Vector2Int.right;
                 var empty = grid.ModuleAt(target);
                 if (empty == null || empty.Kind != SiteModule.ModuleKind.Empty) continue;
                 arrangement[module] = (target, facing);

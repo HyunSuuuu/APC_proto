@@ -72,7 +72,7 @@ namespace APC.Site
                 return;
             }
 
-            var size = layout.Stages[expansion.Stage.CurrentValue - 1].size;
+            var bounds = layout.StageBounds(expansion.Stage.CurrentValue); // 위 · 오른쪽으로 넓어짐 — 행이 1보다 작아질 수 있다 (2026-12-11)
             var lots = new System.Collections.Generic.Dictionary<Vector2Int, int>(); // 주차장 칸 → 회전
             var grid = SiteGrid.Instance;
             foreach (var entry in grid.Entries)
@@ -84,16 +84,16 @@ namespace APC.Site
                 lots[grid.WorldToCell(module.transform.position) + Outward(yaw)] = yaw;
             }
 
-            for (var row = 1 - ringDepth; row <= size.y + ringDepth; row++)
-            for (var column = 1 - ringDepth; column <= size.x + ringDepth; column++)
+            for (var row = bounds.yMin - ringDepth; row < bounds.yMax + ringDepth; row++)
+            for (var column = bounds.xMin - ringDepth; column < bounds.xMax + ringDepth; column++)
             {
-                if (row >= 1 && row <= size.y && column >= 1 && column <= size.x) continue; // 부지 안
+                if (bounds.Contains(new Vector2Int(column, row))) continue; // 부지 안
                 var cell = new Vector2Int(column, row);
                 GameObject prefab;
                 int yaw;
                 if (lots.TryGetValue(cell, out var lotYaw)) (prefab, yaw) = (parking, lotYaw);
-                else if (row == -1) (prefab, yaw) = (road, roadTopYaw);
-                else if (row == size.y + 2) (prefab, yaw) = (road, roadBottomYaw);
+                else if (row == bounds.yMin - 2) (prefab, yaw) = (road, roadTopYaw);
+                else if (row == bounds.yMax + 1) (prefab, yaw) = (road, roadBottomYaw);
                 else (prefab, yaw) = (grass, grassYaw);
                 Place(prefab, row, column, yaw);
             }

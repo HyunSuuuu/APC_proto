@@ -216,7 +216,7 @@ MonoBehaviour:
     stage: 2
   - id: Empty_R4C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 1
     rotation: 0
     isStartArea: 0
@@ -227,7 +227,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 2
     rotation: 0
     isStartArea: 0
@@ -238,7 +238,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 3
     rotation: 0
     isStartArea: 0
@@ -249,7 +249,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 4
     rotation: 0
     isStartArea: 0
@@ -293,7 +293,7 @@ MonoBehaviour:
     stage: 4
   - id: Empty_R4C5
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 5
     rotation: 0
     isStartArea: 0
@@ -304,7 +304,7 @@ MonoBehaviour:
     stage: 4
   - id: Empty_R5C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 1
     rotation: 0
     isStartArea: 0
@@ -315,7 +315,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 2
     rotation: 0
     isStartArea: 0
@@ -326,7 +326,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 3
     rotation: 0
     isStartArea: 0
@@ -337,7 +337,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 4
     rotation: 0
     isStartArea: 0
@@ -348,7 +348,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C5
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 5
     rotation: 0
     isStartArea: 0
@@ -404,7 +404,7 @@ MonoBehaviour:
     stage: 0
   - id: Rest
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
-    row: 4
+    row: 0
     column: 1
     rotation: 0
     isStartArea: 0
@@ -427,7 +427,7 @@ MonoBehaviour:
     stage: 0
   - id: Out3
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
-    row: 4
+    row: 0
     column: 4
     rotation: 0
     isStartArea: 0
@@ -450,7 +450,7 @@ MonoBehaviour:
     stage: 0
   - id: Out4
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
-    row: 4
+    row: 0
     column: 5
     rotation: 0
     isStartArea: 0
@@ -461,7 +461,7 @@ MonoBehaviour:
     stage: 0
   - id: Rest2
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
-    row: 5
+    row: -1
     column: 1
     rotation: 0
     isStartArea: 0
@@ -484,7 +484,7 @@ MonoBehaviour:
     stage: 0
   - id: Store6
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: 4
+    row: 0
     column: 2
     rotation: 0
     isStartArea: 0
@@ -496,7 +496,7 @@ MonoBehaviour:
     stage: 0
   - id: Store7
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: 5
+    row: -1
     column: 2
     rotation: 0
     isStartArea: 0
@@ -508,7 +508,7 @@ MonoBehaviour:
     stage: 0
   - id: Store8
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: 5
+    row: -1
     column: 3
     rotation: 0
     isStartArea: 0
@@ -520,7 +520,7 @@ MonoBehaviour:
     stage: 0
   - id: Store9
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: 5
+    row: -1
     column: 4
     rotation: 0
     isStartArea: 0
