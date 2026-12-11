@@ -3065,7 +3065,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
 - **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
-- **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐.
+- **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐. **주의 (2026-12-12)**: main 병합으로 `M_Prop`이 `APC/MatCapToon`이 되자 `M_Prop2`(`APC/MatCap`)가 갈아 끼워져 상자 색이 깨졌음 → `M_Prop2`도 MatCapToon. `M_Prop` 셰이더를 바꾸면 `M_Prop2`도 같이 바꾼다.
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
