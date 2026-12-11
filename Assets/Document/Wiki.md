@@ -797,7 +797,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag()` → `StaffService.Assign`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
 
-- **직무 매핑**: 하차 팔레트(`Pallet`) · 트럭 옆(`TruckPickupZone`) = 하차, 작업대(`Scan`) · 벨트 스캔 구역 = 스캔, 분류대(`Sorted`) = 운반, 일반 선반 = 운반(M45-2 검수 삭제, 옛 M25 검수), 중간 공간(`Loading`) · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
+- **직무 매핑**: 하차 팔레트(`Pallet`) · 트럭 옆(`TruckPickupZone`) = 하차, 작업대(`Scan`) · 벨트 스캔 구역 = 스캔, 분류대(`Sorted`) = 운반, 일반 선반 · 트럭 적재 = 상차(2026-12-11 — 옛: 선반 = 운반, 중간 공간 `Loading` = 상차), D 랙 = 지게차(열렸을 때).
 
 - **연결**: GameManager가 있는 씬이 열리면 스스로 생김(`Bootstrap` + `SceneManager.sceneLoaded` — 씬을 다시 열어도(세이브 지우고 다시 시작) 다시 생김, 2026-12-03). `[DefaultExecutionOrder(-50)]` — 같은 프레임에 조이스틱보다 먼저 손가락을 잡고, `FloatingJoystick`은 `ClaimsPointer`인 손가락을 건너뛴다.
 
@@ -1151,6 +1151,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M45-3 (2026-12-10)**: `HasSortTable` = 분류 테이블(`Scan`)이 하나라도 놓임. 없으면(Lv.1 · 분류 모듈 전) 하차 칸 `CanGive` · `PlanForShelves` · `FindForShelves`가 분류 전 상자를 알바에게도 내줌 → 운반 알바가 하차 칸 → 선반 바로.
 - **M45-2 (2026-12-10)**: 색은 하차 때 정함 — `PickInboundItem()`(선반이 놓인 색 중 색 가중치, 선반이 없으면 D 말고 모든 색, `InboundTruck` · `StorageOverflow`가 씀). 분류 = `SortOne()` — `NextSortable()`(**나중에 온 것부터** — 후입선출, 하차 칸과 같음 · 날아오는 중인 상자는 마지막, 2026-12-10, 제 색 `ScanRoom` ≥ 1인 분류 전 상자) 1개를 그 색 칸으로. `CanScan` = 그런 상자가 있음. 하차 칸(`Pallet`) `CanGive` = 분류 대기 칸 여유 **또는** 플레이어면 그 색 `ShelfAllowance` > 0(분류 건너뛰기, D는 `CanHandle`). 옛 `RevealUnsorted` · `RevealOne` · `MisscanColor` · `RevealAs` · `AnyScanRoom`(M25-1 오분류 · 10개 묶음) 삭제.
 
+- **2026-12-11 중간 공간 삭제**: 상차 모듈 프리팹(`Module_LotOutbound` · `_M`)의 `Content/LoadingSpace` 삭제. `LoadingAllowance` · `CountInLoading` · `LoadingRoom` · `LogisticsConfig.loadingSpaceCapacity` 삭제, `StorageKind.Loading`(8) · `CargoOrigin.Loading`(7)은 번호만 남김(코드에서 안 씀). 아래 M24-3 줄은 옛 내용.
 - **M24-3 (2026-11-28)**: `Loading`(8) = 상차 구역 중간 공간. 받기 = Origin Shelf, 주기 = `LoadingAllowance`(정차 트럭 남은 수 − 들고 가는 `CargoOrigin.Loading`), 꺼낸 상자 출처 `Loading`. `CountInLoading` · `LoadingRoom`은 주문 수요 · 보관 알바 판단용.
 
 - **M24-2 (2026-11-28)**: `Sorted`(7) = 스캔 모듈 모서리 색별 분류대(`item` 색, 용량 `sortPalletCapacity`). 스캔 작업대(`Scan`)에 색이 정해진 상자가 오면 `Store` · `MoveRevealedToSorted`가 `SortedFor(item)` 분류대로 옮김(없으면 작업대에 남음). `ScanRoom` = min(선반 기준, `SortedFree` − 벨트 위).
@@ -1637,6 +1638,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 
+- **2026-12-11 직무 정리**: `IsRoleZone` · `CouldBeRoleZone` — 하차 = 트럭 옆 · 하차 팔레트(분류 테이블이 없으면 하차 칸 → 선반까지, 그때 `PickBudget`), 운반(`Sort`) = 분류대(`Sorted`) → 선반만, 상차(`Pick`) = `ShelfZone` → 트럭 바로(예약 없음, `ShelfZone.TryGive`가 주문 수요만큼). 옛 운반의 하차 칸 → 선반(M45-3) · 선반 → 중간 공간(M24-3), 상차의 중간 공간 → 트럭 삭제. `StaffDragger`: 선반에 끌어 놓으면 상차.
 - **지게차 열쇠 (2026-12-10, 사용자 — GDD 18장 98)**: 지게차 직무 = 그 파트 열쇠, 타고 있는지는 `riding`으로 따로(`Riding` · `CountRiding`). `ApplyRide`가 모습 · 적재량(탔을 때만 × 4) · 상자 자리 · 그림자를 맞춤. `Think` 맨 앞 `NeedsYard`(빈손일 때): 열쇠 있는데 안 탐 → `GoYard`로 구역까지 걸어가 탐(서 있는 지게차가 없으면 `Hold`로 기다림), 탔는데 열쇠 없음 · 쉬러(`WantsRest`) · 퇴근 · 해고 → 배달을 먼저 끝낸 뒤 구역에 세우고 내림. `KeyReturnRole` = 열쇠를 받기 전 직무(HUD에서 거두면 여기로, 저장 안 함 — 모르면 대기실). 옛 '그 자리에 세워 두고 쉬기'(`ParkForklift` · `GoBackToForklift`) 삭제, 꺼지면(`OnDisable`) `riding = false`.
 - **파트별 직무 (M37, 2026-12-03)**: `partRoles[3]`(오전 · 오후 · 새벽, null = 그 파트 퇴근). `GetRoleForPart(part)`(파트 0 = 첫 직무) · `SetRoleForPart`(StaffService만) · `InReserve`(셋 다 null) · `Shifts`(칸에서 계산한 비트, 읽기만) · `WorksPart`. `Setup(role)`은 세 칸 모두 그 직무(Idle이면 비움). 지금 직무 `Role`은 `StaffService.ApplyPart`가 파트마다 `Assign`으로 바꾼다. 세이브 `SavePartRoles`(−1 = 없음) · `RestoreState(shifts, dayShare, stress, partRoles)`(옛 세이브는 직무 + 비트로 채움).
 - **2026-12-02 퇴근 멈춤**: 퇴근 · 해고(`OffDuty` · `Fired`)인데 든 화물을 받을 곳이 `StrandedGiveUp`(5초 `임시`) 넘게 없으면(`Stranded`) 화물을 `Release`하고 `Leave` — 옛: `Hold`로 그 자리에서 영영 대기. 출근 · 퇴근이 바뀌면 타이머 초기화.

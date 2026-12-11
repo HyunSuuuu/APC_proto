@@ -135,9 +135,7 @@ namespace APC.Orders
         public int GetDemand(ItemDefinition item)
         {
             reserved.TryGetValue(item, out var booked);
-            // 중간 공간에 있거나 거기서 꺼내 가는 상자도 이미 수요를 채운 것 (M24-3)
-            return GetDockedRemaining(item) - Warehouse.CountCarried(item, CargoOrigin.Shelf) - Warehouse.CountCarried(item, CargoOrigin.Loading)
-                   - SharedStorage.CountInLoading(item) - booked;
+            return GetDockedRemaining(item) - Warehouse.CountCarried(item, CargoOrigin.Shelf) - booked;
         }
 
         /// <summary>정차한 상차 트럭들이 아직 받을 그 품목 수.</summary>

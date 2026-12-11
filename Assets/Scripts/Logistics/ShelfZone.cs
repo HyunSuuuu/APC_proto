@@ -69,7 +69,7 @@ namespace APC.Logistics
             if (shelf.Item == null || !Warehouse.CanHandle(who, shelf.Item)) return false;
             var orders = OrderService.Instance;
             var demand = orders != null && orders.GetDemand(shelf.Item) + who.Reserved(this, shelf.Item)
-                - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Shelf) - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Loading) > 0; // 플레이어 손 상자도 수요를 채운 것 (2026-12-02)
+                - CarriedIndex.HeldByPlayer(who, shelf.Item, CargoOrigin.Shelf) > 0; // 플레이어 손 상자도 수요를 채운 것 (2026-12-02)
             if (demand) cargo = shelf.TakeReady(); // 출처는 Shelf 그대로 → 상차 존만 받는다
             return cargo != null;
         }

@@ -853,7 +853,7 @@ namespace APC.Staff
             {
                 var cargoZone = candidates[i];
                 if (!IsSettled(cargoZone)) continue;
-                var ok = drop ? cargoZone.CanReceiveAny(interactor) && !(Role == StaffRole.Sort && cargoZone is TruckLoadZone) // 보관(운반) 알바는 트럭에 싣지 않고 중간 공간까지 (M24-3)
+                var ok = drop ? cargoZone.CanReceiveAny(interactor)
                     : IsRoleZone(cargoZone) && HasWork(cargoZone);
                 if (!ok) continue;
 
@@ -891,8 +891,8 @@ namespace APC.Staff
         static bool CouldBeRoleZone(StaffRole role, CargoZone zone) => role switch
         {
             StaffRole.Unload => zone is TruckPickupZone || (zone is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
-            StaffRole.Sort => (zone is StorageZone storage && storage.Storage.Kind is StorageKind.Sorted or StorageKind.Pallet) || zone is ShelfZone, // 분류대 → 선반 (M24-2) · 하차 칸 → 선반 (M45-3) · 선반 → 중간 공간 (M24-3)
-            StaffRole.Pick => zone is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3)
+            StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted, // 분류대 → 선반만 (2026-12-11)
+            StaffRole.Pick => zone is ShelfZone, // 선반 → 트럭 바로 (2026-12-11, 옛 M24-3 중간 공간 삭제)
             StaffRole.Forklift => (zone is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 보라 분류대 → D 선반 → 상차 트럭 (M31-8)
             _ => false,
         };
@@ -921,12 +921,10 @@ namespace APC.Staff
 
         bool IsRoleZone(CargoZone candidate) => Role switch
         {
-            // 하차 알바 = 트럭 → 하차 칸 공간 + 공간의 미분류 → 스캔 팔레트 (+ 스캔), 보관 알바 = 스캔 팔레트 → 선반 (2026-11-24)
-            StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet && SharedStorage.HasSortTable), // 분류 테이블이 없으면 하차 칸 → 선반은 운반 몫 (M45-3)
-            StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
-                              || (candidate is StorageZone pallet && pallet.Storage.Kind == StorageKind.Pallet && !SharedStorage.HasSortTable) // 분류 테이블이 없으면 하차 칸 → 선반 (M45-3)
-                              || (candidate is ShelfZone && SharedStorage.LoadingRoom() > 0), // 선반 → 중간 공간 (M24-3)
-            StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
+            // 하차 알바 = 하차 칸 미분류 → 분류 테이블, 분류 테이블이 없으면(Lv.1) 하차 칸 → 선반 (2026-12-11, 옛 M45-3 운반 몫)
+            StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
+            StaffRole.Sort => candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted, // 운반 = 분류대 → 선반만 (2026-12-11)
+            StaffRole.Pick => candidate is ShelfZone, // 상차 = 선반 → 트럭 바로 (2026-12-11, 옛 M24-3 중간 공간 삭제)
             StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반, 모든 색 (2026-12-09, 옛 보라만)
                                   || candidate is ShelfZone, // 선반 → 상차 트럭 바로 (모든 색)
             _ => false,
@@ -1027,10 +1025,9 @@ namespace APC.Staff
             zone = target;
             SetStand(target, ChooseStand(target));
             dropping = drop;
-            if (!drop && Role == StaffRole.Sort && target is StorageZone sortZone && sortZone.Storage.Kind is StorageKind.Sorted or StorageKind.Pallet)
-                pickBudget = PickBudget(sortZone.Storage); // 출발할 때 스캔된 상자만 (GDD 7.2a)
-            else if (!drop && Role == StaffRole.Sort && target is ShelfZone shelfTarget)
-                pickBudget = stack.Count.CurrentValue + Mathf.Min(stack.Capacity.CurrentValue - stack.Count.CurrentValue, SharedStorage.LoadingRoom()); // 중간 공간 빈자리까지만 (M24-3)
+            if (!drop && target is StorageZone sortZone
+                && ((Role == StaffRole.Sort && sortZone.Storage.Kind == StorageKind.Sorted) || (Role == StaffRole.Unload && sortZone.Storage.Kind == StorageKind.Pallet && !SharedStorage.HasSortTable)))
+                pickBudget = PickBudget(sortZone.Storage); // 출발할 때 선반에 갈 상자만 (GDD 7.2a)
             if (!drop) Reserve();
 
             SetPath(OccupiedPosition);
@@ -1528,8 +1525,6 @@ namespace APC.Staff
                     reservedCount = count;
                     break;
                 }
-                case StorageZone { Storage: { Kind: StorageKind.Loading } }:
-                    return; // 중간 공간 → 트럭: 예약 없음 (정차 트럭 남은 수로만 판단, M24-3)
                 case StorageZone storageZone when Warehouse.Instance != null:
                 {
                     var warehouse = Warehouse.Instance;

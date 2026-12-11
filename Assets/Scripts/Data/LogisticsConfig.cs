@@ -65,7 +65,6 @@ namespace APC.Data
         [Header("하차 스캔 (GDD 6.3 · 7.2a, M17-4)")]
         [SerializeField, Min(1), Tooltip("분류 대기 칸(분류 테이블) 용량 — 차면 못 놓고 벨트도 멈춤 (M45-4, 50 임시)")] int scanPalletCapacity = 50;
         [SerializeField, Min(1), Tooltip("색 칸 1칸 용량 — 차면 그 색 분류만 멈춤 (M45-4, 25 임시)")] int sortPalletCapacity = 25;
-        [SerializeField, Min(1), Tooltip("상차 구역 '상자를 갖고 가는 공간' 용량 (M24-3, 엑셀 10)")] int loadingSpaceCapacity = 10;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
         [SerializeField, Min(0.05f), Tooltip("상차 트럭 상자 1개 싣는 시간 (초) [0] 1단계 ~ [3] 4단계 — 누가 넣든 트럭이 이 간격마다 1개만 받음 (M46-6 엑셀)")] float[] outboundLoadSeconds = { 1f, 0.8f, 0.6f, 0.4f };
         [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
@@ -104,7 +103,6 @@ namespace APC.Data
         public float ScanIndicatorHeight => scanIndicatorHeight;
         public int ScanPalletCapacity => scanPalletCapacity;
         public int SortPalletCapacity => sortPalletCapacity;
-        public int LoadingSpaceCapacity => loadingSpaceCapacity;
 
         public float BeltCellSize => beltCellSize;
         public float BeltCellsPerSecond => beltCellsPerSecond;
