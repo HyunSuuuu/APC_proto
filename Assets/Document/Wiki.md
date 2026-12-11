@@ -1300,6 +1300,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `Break` = `SetBroken(true)`(용량 0) + 선반 모델 5~9° 기울기 · MPB `_BaseColor` 회색 · 글자 "수리 필요" 빨강, `AllBroken` 목록에 넣음. `CargoZone.Tick`이 고장이면 운반 대신 `Tick(who)` — 고치는 사람이 있으면 무시, 알바면 바로 `StartRepair`, 플레이어면 월드 캔버스 말풍선(`[₩비용 바로 수리]` → `Wallet.TrySpend` → `Fix(paid)` 반짝, `[직접 수리 N초]` → `StartRepair`). 수리 중 = `PlayerMover.Frozen`, 0.45초마다 두드림(모델 펀치 · 고치는 사람 끄덕임 · 연기 · "뚝딱"), 존을 벗어나면 멈춤, `RepairSeconds`면 `Fix`(되돌리고 `SetBroken(false)` · 연기 · "수리 완료!"). 공용 `Smoke(pos, scale, burst, emitTime)`.
 - **연결**: 수치 `LogisticsConfig.repairCost`(300) · `repairSeconds`(5) `임시`. 알바는 `StaffWorker.TryRepair`(판단 때 스캔보다 먼저, 고장 · 고치는 사람 없음 · 다른 알바가 가는 중 아님 · 가장 가까운 것).
 - **바뀜 (2026-12-10 범위)**: `Attach(…, body, cleanupOnly)`. 팔레트는 `StorageOverflow.Attach`가 자식 `Box_Interaction`(판)을 찾아 모델로, 보관함의 `StorageZone`을 `body`(말풍선 · 두드림 · 연기 · 펀치 중심)로 넘김 — 하차 · 상차는 `SharedStorage`가 모듈 `Content`에 있어 예전엔 모듈 전체가 들썩였음. 판은 `Crumple` = 메시 사본의 정점을 펄린 노이즈로 꺼뜨리고 한쪽 모서리를 내려앉힘(판 크기 비례) + 2~4° 기울기, `Fix` · `OnDestroy`에서 원본 메시로(사본 Destroy). 판이 없는 분류대 = `cleanupOnly`: 글자 "수습 중..." 주황, `RepairSeconds` 뒤 저절로 `Fix`(말풍선 · 알바 · `AllBroken` 없음).
+- **바뀜 (2026-12-12, 사용자)**: 분류대 `cleanupOnly` 글자 "수습 중..." → **"수습 중 N초"**(남은 초 올림, 주황) — 수리 중 "수리 중 N초"와 같은 `ShowCountdown`(초가 바뀔 때만 글자를 씀).
 - **주의**: 고장은 저장 안 함. 배치에서 빼면(Destroy) `OnDisable`이 목록 · 얼림 정리. 찌그러뜨리려면 메시가 읽기 가능해야 함 — `Box_Interaction.fbx` Read/Write 켬(꺼져 있으면 기울임 · 회색만). 말풍선 버튼 위 터치는 `UiHitTest`(EventSystem)가 막아 조이스틱 안 움직임.
 
 #### ShelfModel
@@ -2062,6 +2063,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `Of(mesh, up)` — 면 노멀 · up > 0.99인 삼각형만, UV · 정점 색 그대로, 노멀 = up. (메시, 위 축)마다 한 번 만들어 정적 캐시(Play 시작 때 비움). 못 읽거나 남는 게 없으면 null. 사본은 읽기 가능(SiteBackground가 정점을 읽음).
 - **연결**: `SiteBackground.SimplifyForFar`(차선 타일) · `ModuleFloor`(사이트 모듈 멀리용) · `RoomFloor`.
 - **주의**: 타일 윗면이 칸을 빈틈 없이 덮는다는 전제(지금 타일 9종 모두 윗면 넓이 = 1칸). 옆면이 보이던 곳(주차장 인도 줄무늬)은 줌아웃에서 안 보인다.
+- **추가 (2026-12-12, 최적화 3차 M6)**: `CullHidden(mesh, parts)` — 합친 바닥(읽기 가능, `CombineMeshes` 바로 뒤)에서 밑면 · 같은 묶음 다른 타일 몸통(바닥 ~ 가장 낮은 윗면)에 묻힌 옆면을 빼고, 위치 · 노멀 · 색 · uv0만 남긴다(탄젠트 · uv3 버림, `Clear(false)`로 레이아웃까지). 1m 칸 해시로 이웃 타일을 찾는다. 연석처럼 높이가 다른 이웃 쪽 · 모듈 가장자리 옆면은 남는다. 바닥 재질이 탄젠트 · 외곽선(uv3)을 쓰게 되면 여기도 바꿔야 한다. 불러올 때 1회 약 0.32초(에디터).
 
 #### ModuleFloor
 
@@ -2071,6 +2073,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다. **바뀜** (2026-12-05, 최적화 2차 M1): 합친 메시는 `UploadMeshData(true)`로 CPU 사본을 버린다 — 합친 것을 다시 읽거나 합칠 수 없다(`BakedShadows`는 `DrawRenderer`라 괜찮음).
 - **바뀜 (2026-12-12, 최적화 3차 V1)**: `Start`에서 원본 타일마다 `FloorTops.Of` 윗면을 재질별로 합친 `FloorFar_*`(꺼진 채, `FloorArt` 자식)를 만들고 `CameraRig.ZoomedOut`에 따라 합친 바닥(`near`) ↔ 멀리용(`far`)을 바꾼다 — 사이트 모듈 1개 2,880 → 576정점. 배경 모듈은 `FarByBackground`(SiteBackground가 켬)라 안 만든다. 못 바꾸는 타일이 하나라도 있거나 `FloorArt`가 꺼진 모듈(방)은 그대로.
+- **바뀜 (2026-12-12, 최적화 3차 M6)**: `Combine`이 `prefix == ArtName`(바닥 타일)이면 합친 뒤 `FloorTops.CullHidden` — 합친 바닥 정점 85.7만 → 38.5만, 메시 메모리 108 → 29MB. 배경 장식(`BgMerged`)은 그대로.
 - **주의** (2026-12-02, 사용자): 모듈 프리팹 24개(배경 포함) `FloorArt` 로컬 y = `ModuleFloorEditor.ArtY`(**−0.02**) · 가장 많은 타일 윗면 = FloorArt 로컬 0 → 바닥 윗면 −0.02(도로 연석 +0.04). **바뀜**: 옛 −0.1 + 타일 두께 상수 오류(0.6, 실제 0.3)로 윗면이 −0.4라 오브젝트가 떠 보였음. `Rebuild`가 깔고 나서 `LevelMostCommonTop`으로 윗면을 맞춘다(사무실 `Floor`는 0.2m라 바닥면 기준이면 0.1 낮았음). `SiteWalls.FloorTop` · `OfficeWalls.FloorY` = −0.04.
 
   - 재배치(M12-2, GDD 4.4): `ApplyArrangement(모듈 → 칸)` — 보관 · 반품 · 빈 공간 모듈의 자리 맞바꿈이라 열린 칸은 그대로. 모듈 **통째로** 옮기므로 선반 · 상자 · 작업 지점이 같이 간다. 옮긴 모듈은 팝 연출, `OnMoved`(네비메시 · 알바 · 발판이 구독).
@@ -2865,6 +2868,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/WallCutout.cs](../Scripts/Visuals/WallCutout.cs)
 
 - **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (**바뀜** 2026-12-05: 셰이더 `APC/Flat`의 `_WALL_CUTOUT` 키워드 + `Shaders/WallCutout.hlsl`, 재질 `M_WallCutout` — 옛 `APC/WallCutout`(URP Lit 복사본) 삭제). Game 씬 · ShaderTestScene의 Player에 붙음. `APC/Flat`의 `_WALL_GRADIENT` 키워드(`M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션. `M_Wall`은 컷아웃 키워드가 이미 켜져 있어 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상 뒤쪽(카메라가 보는 쪽, 기본 시점 북 · 서)에 있는 벽을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02). **바뀜** (2026-12-06, 사용자): 픽셀 위치(`x < 0 || z > 0`)로 재서 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분이 구멍 안인데도 안 뚫렸다 → 세운 면은 그 면이 마주 보는 축으로만(동 · 서 벽 = x, 남 · 북 벽 = z), 윗면은 대상 뒤 사분면일 때만 건너뜀. 방향은 카메라 축 부호(`sign(axis.xz)`)라 시점 회전을 따른다(전엔 월드 고정). 사무실 방 벽은 스캔으로 뚫지 않는다 — 2026-12-06 판 비트(4 · 5) · `AdoptOccluder`는 지웠다. **추가** (M41-3, 2026-12-07): `Force(renderer, hole)` — `SiteWalls`가 사무실 방의 걸린 변만 뚫을 때, 켜면 컷아웃 사본으로 바꾸고 렌더링 레이어 비트 5(`ForceLayerBit`)를 켜며 KEEP(6)을 끔 → 셰이더(`WALL_CUTOUT_FORCE_BIT`)가 뒤쪽 건너뛰기 · 기둥 깊이 판정 없이 구멍. 끄면 비트 5 끄고 KEEP 켬. `OnDisable`에서도 비트 5를 지움.
+ **바뀜** (2026-12-12 사용자 — 서 · 북쪽 벽은 캐릭터를 안 가림): FORCE도 뒤쪽 건너뛰기를 따른다(`if (skip) continue;`, 전엔 `skip && !force`). 모서리 조각이 선분에 걸리면 `PieceBits`가 그 모서리의 두 변을 다 뚫고 `LinkTouchingSides`가 붙은 방 변까지 넘겨, 대상 북 · 서쪽 방 벽(예: 인사 담당실 위 사무실 남쪽 벽)이 뚫렸었다. 지금은 대상 남 · 동쪽 면(카메라 축 기준)만 뚫린다.
  **바뀜** (2026-12-07 사용자, M41-7 — 하차장 회전 뒤 안 뚫림): `Adopt`는 이미 스캔이 본 렌더러도 컷아웃 재질로 바꾼다 — 처음 시점에서 Keep이라 건너뛴 주차장을 `SiteWalls.Build`가 회전으로 제외를 풀 때 넘긴다(스캔은 해금 · 이동 · 레벨업 때만 돌아 회전 뒤엔 다시 안 봄).
 
 - **동작**: 매 프레임 구멍 대상 배열 `_WallCutoutCenters`(최대 8 = `MaxTargets` = hlsl `WALL_CUTOUT_MAX`, [0] = 플레이어 발 + `height` · `radius`만 씀 — 트럭 대상 `WallCutoutTarget`은 2026-11-23 삭제) · `_WallCutoutCount`(= 1) · 디더 폭 · `depthBias`를 전역 셰이더 값으로 (2026-11-20 배열로 바뀜). 픽셀마다 대상 수만큼 반복해 가장 많이 버리는 값을 씀. 부지가 바뀔 때만(켜질 때 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경 = 공사 울타리, 2026-11-20 — 전에는 0.5초마다) 그 프레임 LateUpdate에서 씬 렌더러를 한 번 훑어, 이름이 `structurePrefixes`(wall_ · pillar_ · window_ · parking · tree_ 등)로 시작하는 렌더러(또는 부모)와 `extraWalls` 아래 렌더러의 URP Lit 재질을 사본 + 컷아웃 셰이더로 바꿈. 지워진 옛 벽 조각은 그때 목록에서 뺌. 끄면 되돌림.

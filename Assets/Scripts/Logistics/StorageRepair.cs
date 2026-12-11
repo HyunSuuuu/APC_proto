@@ -37,6 +37,7 @@ namespace APC.Logistics
         Color labelColor;
         Interactor repairer;
         float progress;
+        int shownSeconds = -1; // 글자에 쓴 남은 초 — 바뀔 때만 다시 씀
         float knockTimer;
         int knocks;
         GameObject prompt;
@@ -97,10 +98,11 @@ namespace APC.Logistics
             if (IsBroken) return;
             IsBroken = true;
             progress = 0f;
+            shownSeconds = -1;
             storage.SetBroken(true);
             if (cleanupOnly)
             {
-                SetLabel("수습 중...", new Color(1f, 0.6f, 0.2f));
+                SetLabel(CountdownText("수습 중", GameManager.Instance.Database.Logistics.RepairSeconds), new Color(1f, 0.6f, 0.2f));
                 return;
             }
             BrokenList.Add(this);
@@ -244,8 +246,11 @@ namespace APC.Logistics
             if (!IsBroken) return;
             if (cleanupOnly)
             {
+                // 수리 중처럼 남은 초를 보여 준다 (2026-12-12 사용자 — 스캔구역 색라인 '수습 중...'은 얼마나 기다릴지 몰랐다)
+                var cleanup = GameManager.Instance.Database.Logistics.RepairSeconds;
                 progress += Time.deltaTime;
-                if (progress >= GameManager.Instance.Database.Logistics.RepairSeconds) Fix(paid: false);
+                if (progress >= cleanup) Fix(paid: false);
+                else ShowCountdown("수습 중", cleanup);
                 return;
             }
             if (repairer != null) TickRepair();
@@ -278,10 +283,21 @@ namespace APC.Logistics
                 knockTimer = KnockInterval;
                 Knock();
             }
-            var label = storage.CountLabel;
-            if (label != null) label.text = $"수리 중 {Mathf.CeilToInt(Mathf.Max(0f, seconds - progress))}초";
+            ShowCountdown("수리 중", seconds);
             if (progress >= seconds) Fix(paid: false);
         }
+
+        /// <summary>수량 글자 자리에 "{what} N초" (남은 초, 올림) — 초가 바뀔 때만 글자를 만든다.</summary>
+        void ShowCountdown(string what, float seconds)
+        {
+            var left = Mathf.CeilToInt(Mathf.Max(0f, seconds - progress));
+            var label = storage.CountLabel;
+            if (left == shownSeconds || label == null) return;
+            shownSeconds = left;
+            label.text = CountdownText(what, left);
+        }
+
+        static string CountdownText(string what, float left) => $"{what} {Mathf.CeilToInt(left)}초";
 
         // 뚝딱: 모델이 튀고, 고치는 사람이 꾸벅(망치질), 두 번에 한 번 연기 · 글자
         void Knock()
