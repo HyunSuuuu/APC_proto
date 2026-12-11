@@ -784,10 +784,10 @@ namespace APC.UI
                 ? GameManager.Instance.Database.Site.TryGetPlacement(p.id, out var placement) && IsRoom(placement.module)
                 : staged.TryGetValue(cell, out var m) && IsRoom(m);
 
-        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 · 상차 = 트럭 쪽이 바깥, 사무실 = 문 앞 칸이 열려 있고 다른 사무실이 아님 (M36-2 D2).</summary>
+        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 = 트럭 쪽이 오른쪽(동, 180) 바깥, 상차 = 왼쪽(서, 0) 바깥 (M46-2 엑셀 — 옛: 어느 쪽이든 바깥), 사무실 = 문 앞 칸이 열려 있고 다른 사무실이 아님 (M36-2 D2).</summary>
         bool Fits(SiteModule module, Vector2Int cell, int yaw)
         {
-            if (IsLot(module)) return TruckSideOutside(cell, yaw);
+            if (IsLot(module)) return yaw % 360 == (IsInbound(module) ? 180 : 0) && TruckSideOutside(cell, yaw);
             if (!IsRoom(module)) return true;
             var front = cell + DoorSide[yaw / 90 % 4];
             return IsOpenCell(front) && !IsRoomAt(front);

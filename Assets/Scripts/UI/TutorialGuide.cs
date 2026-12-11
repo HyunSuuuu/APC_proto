@@ -216,8 +216,8 @@ namespace APC.UI
                 // 구역 사기 · 놓기 (M29-1): 처음 하나는 나눠서 자세히, 나머지는 한 단계로
                 new()
                 {
-                    Message = "사무실 컴퓨터 [구역] 탭에서 하차 구역을 사세요",
-                    Target = () => DeskPc(ContractPopup.Desk.Office),
+                    Message = "사장실 컴퓨터 [구역] 탭에서 하차 구역을 사세요",
+                    Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => Owns("In1"),
                 },
                 new()
@@ -230,8 +230,8 @@ namespace APC.UI
                 ZoneStep("상차 구역", "Out1"),
                 new()
                 {
-                    Message = "사무실 컴퓨터 [오브젝트] 탭에서 갈색 선반을 사세요",
-                    Target = () => DeskPc(ContractPopup.Desk.Office),
+                    Message = "사장실 컴퓨터 [오브젝트] 탭에서 갈색 선반을 사세요",
+                    Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => ShelfIds.TrueForAll(id => GameManager.Instance.Objects.Owned(id) > 0),
                 },
                 new()
@@ -335,11 +335,11 @@ namespace APC.UI
 
         static readonly List<string> ShelfIds = new() { "ShelfBrown" }; // Lv.1은 갈색 지역만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
-        /// <summary>구역 하나 사서 놓기 (사무실 `구역` 탭 → 사장실 `배치`): 사기 전엔 사무실 PC, 산 뒤엔 사장실 PC를 가리킨다.</summary>
+        /// <summary>구역 하나 사서 놓기 (사장실 `구역` 탭 → `배치`, M46-2).</summary>
         static Step ZoneStep(string name, string placementId) => new()
         {
-            Message = $"{name}도 사서 놓으세요 — 사무실 [구역] → 사장실 [배치]",
-            Target = () => DeskPc(Owns(placementId) ? ContractPopup.Desk.Boss : ContractPopup.Desk.Office),
+            Message = $"{name}도 사서 놓으세요 — 사장실 [구역] → [배치]",
+            Target = () => DeskPc(ContractPopup.Desk.Boss),
             Done = () => Built(placementId),
         };
 

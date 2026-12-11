@@ -481,7 +481,7 @@ namespace APC.UI
                 (title, letter, badge, badgeText) = (name, name.Length > 0 ? name.Substring(0, 1) : "?", color, textColor);
                 tag = "보관함";
                 desc = isLot
-                    ? "도면의 빈 부지(노란 테두리)를 탭하거나 끌어 놓아 배치하세요. 하차 · 상차는 바깥 테두리에만 놓여요."
+                    ? "도면의 빈 부지(노란 테두리)를 탭하거나 끌어 놓아 배치하세요. 하차는 오른쪽, 상차는 왼쪽 바깥 테두리에만 놓여요."
                     : "도면의 빈 부지(노란 테두리)를 탭하거나 끌어 놓아 배치하세요.";
                 (tagFill, tagText) = (new Color(0.992f, 0.902f, 0.541f), Amber900);
             }
@@ -499,7 +499,7 @@ namespace APC.UI
                 (title, letter, badge, badgeText) = (name, name.Length > 0 ? name.Substring(0, 1) : "?", color, textColor);
                 tag = "놓을 예정";
                 desc = isLot
-                    ? "노란 테두리 칸을 탭하거나 끌어 옮겨요. 바깥 테두리에만 놓여요. [배치 적용]으로 건설."
+                    ? "노란 테두리 칸을 탭하거나 끌어 옮겨요. 하차는 오른쪽, 상차는 왼쪽 바깥 테두리에만. [배치 적용]으로 건설."
                     : "노란 테두리 칸을 탭하거나 끌어 옮겨요. [회전]으로 돌리고 [배치 적용]으로 건설.";
                 (tagFill, tagText) = (new Color(0.992f, 0.902f, 0.541f), Amber900);
             }
@@ -522,7 +522,7 @@ namespace APC.UI
                 {
                     tag = "이동 선택됨";
                     desc = IsLot(module)
-                        ? "노란 테두리 칸을 탭해 옮기세요. 바깥 테두리에만 놓여요. [회전] = 트럭 출입구 방향."
+                        ? "노란 테두리 칸을 탭해 옮기세요. 하차는 오른쪽, 상차는 왼쪽 바깥 테두리에만 놓여요."
                         : "노란 테두리 칸을 탭해 옮기세요. [회전]으로 90°씩 돌려요.";
                     (tagFill, tagText) = (new Color(0.992f, 0.902f, 0.541f), Amber900);
                 }

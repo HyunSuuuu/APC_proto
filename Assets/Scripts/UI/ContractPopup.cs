@@ -8,7 +8,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 사무실 책상 팝업 (GDD 4.3, 4.4, 5.1, 11.1, 11.3, 12.3). 방 3개의 컴퓨터가 같이 쓰고 연 방에 따라 탭이 다르다 (Open(Desk), M30-2 2026-11-30):
-    /// 인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭 | 구역 | 벨트 | 오브젝트`, 사장실 = `스탯 | 배치`(플레이어 업그레이드 · 칸 지도, M33-1 — 옛 HUD [배치] 버튼). 옛: A책상 `고용 | 배치 | 스탯` · B책상. 열려 있는 동안 게임이 멈춘다.
+    /// 인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭`(강화만), 사장실 = `스탯 | 구역 | 배치 | 벨트 | 오브젝트`(사는 곳 = 사장실, M46-2 — 옛: 사무실이 구역 · 벨트 · 오브젝트 구매). 옛: A책상 `고용 | 배치 | 스탯` · B책상. 열려 있는 동안 게임이 멈춘다.
     /// 모양은 클립보드 (UI 샘플 ClipboardScene 방식, 2026-11-19): 나무 판 위 종이 더미, 오른쪽 인덱스 탭(선택 탭은 앞 종이 위로),
     /// 탭을 바꾸면 종이가 흔들리고(셔플) 새 페이지가 아래에서 떠오르며 제목이 튄다.
     /// 모듈 탭(ModulePanel)의 재배치는 [적용]으로 부지에 반영하고, 적용하지 않고 닫으면 확인창을 띄운다.
@@ -37,6 +37,7 @@ namespace APC.UI
         Button truckTab => view.TruckTab;
         Button beltTab => view.BeltTab;
         Button objectTab => view.ObjectTab;
+        Button zoneTab => view.ZoneTab;
         GameObject objectPage => view.ObjectPage;
         GameObject hirePage => view.HirePage;
         GameObject rosterPage => view.RosterPage;
@@ -56,7 +57,7 @@ namespace APC.UI
         TMP_Text sheetDesc => view.SheetDesc;
 
         // 순서 = Tab
-        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 구매", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매" };
+        static readonly string[] Titles = { "알바 고용", "알바 명부", "스탯 강화", "구역 배치", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매", "구역 구매" };
 
         Sequence transition;
         RectMask2D[] shuffleMasks; // 셔플 동안 끈 마스크 (명부 목록 등)
@@ -98,6 +99,13 @@ namespace APC.UI
         /// <summary>지금 화면(view) 한 벌의 버튼을 연결하고 탭 색 · 자리를 기억한다 (Awake에서 화면마다 한 번).</summary>
         void Wire()
         {
+            if (view.ZoneTab == null)
+            {
+                view.ZoneTab = Instantiate(moduleTab, moduleTab.transform.parent);
+                view.ZoneTab.name = "ZoneTab";
+                foreach (var label in view.ZoneTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "구역";
+                foreach (var label in moduleTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "배치";
+            }
             SetViewArrays();
             closeButton.onClick.AddListener(Close);
             beltInstallButton.onClick.AddListener(() => CloseThen(() =>
@@ -129,12 +137,11 @@ namespace APC.UI
 
         void SetViewArrays()
         {
-            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab };
-            // `모듈` 탭 자리 = 컴퓨터에선 구역 구매(M28-2), HUD [배치]로 열면 칸 지도(모듈 배치)
-            var zonePage = view.ZoneShopPage != null && !placementMode ? view.ZoneShopPage : modulePage.gameObject;
-            if (view.ZoneShopPage != null) view.ZoneShopPage.SetActive(false);
+            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab, zoneTab };
+            // `배치` = 칸 지도(ModulePanel), `구역` = 구역 구매(ZoneShopPanel) — M46-2부터 둘 다 사장실, 탭 따로
+            view.ZoneShopPage.SetActive(false);
             modulePage.gameObject.SetActive(false);
-            pages = new[] { hirePage, rosterPage, upgradePage, zonePage, facilityPage, truckPage, beltPage, objectPage };
+            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage, objectPage, view.ZoneShopPage };
             tabColors = view.TabColors;
             tabY = view.TabY;
             tabX = view.TabX;
@@ -179,7 +186,6 @@ namespace APC.UI
         {
             if (IsOpen) return;
             IsOpen = true;
-            placementMode = desk == Desk.Boss; // 사장실 `배치` 탭 = 칸 지도(모듈 배치), 사무실 `구역` 탭 = 구역 구매
             SetView(IsPortrait());
             openDesk = desk;
             ShowView((int)tab);
@@ -196,7 +202,6 @@ namespace APC.UI
         }
 
         Desk openDesk;
-        bool placementMode;
 
         /// <summary>
         /// 사장실 컴퓨터 `배치` 탭으로 연다 (M33-1, 옛 HUD [배치] 버튼 M28-2): 칸 지도(모듈 배치) — 보관함 구역 놓기 · 옮기기 · 돌리기 · [적용],
@@ -215,14 +220,12 @@ namespace APC.UI
             Canvas.ForceUpdateCanvases(); // 모듈 탭은 아직 코드 배치 — 켠 뒤에 새 캔버스 크기로 (세로 UI 분리 5단계에서 없앰)
             LayoutModules();
             modulePage.Begin();
-            SetViewArrays(); // `모듈` 자리 페이지 = 구역 구매 / 칸 지도
             var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.2부터 (M45-4, 옛 M28-3 Lv.7)
-            shownTabs = openDesk == Desk.Office ? (beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab, objectTab } : new[] { facilityTab, truckTab, moduleTab, objectTab })
-                : openDesk == Desk.Boss ? new[] { upgradeTab, moduleTab }
+            shownTabs = openDesk == Desk.Office ? new[] { facilityTab, truckTab }
+                : openDesk == Desk.Boss ? (beltOpen ? new[] { upgradeTab, zoneTab, moduleTab, beltTab, objectTab } : new[] { upgradeTab, zoneTab, moduleTab, objectTab })
                 : new[] { hireTab, rosterTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
-            foreach (var label in moduleTab.GetComponentsInChildren<TMP_Text>(true)) label.text = placementMode ? "배치" : "구역"; // 같은 탭 자리: 사장실 = 칸 지도, 사무실 = 구역 구매
-            if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(placementMode);
+            if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(openDesk == Desk.Boss);
             PlaceTabs();
             current = -1;
             SelectTab((Tab)tab, true);
@@ -255,7 +258,7 @@ namespace APC.UI
                 });
         }
 
-        enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object }
+        enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, Zone }
 
         // 선택 탭 크기 = 펀치 시작 크기, 펀치 최대 크기 = 시작 × (1 + TabPunch)
         const float ActiveTabScale = 1.03f;
@@ -281,7 +284,7 @@ namespace APC.UI
                 SetTabLook(i, i == index, instant);
             }
             stampArea.SetActive(tab == Tab.Hire);
-            sheetTitle.text = placementMode && tab == Tab.Module ? "구역 배치" : Titles[index];
+            sheetTitle.text = Titles[index];
             if (sheetDesc != null) sheetDesc.gameObject.SetActive(false);
 
             // 새 페이지: 아래 16에서 떠오르며 나타남
