@@ -507,8 +507,8 @@ MonoBehaviour:
   layout:
     columns: 2
     rows: 2
-    spacing: 0.6
-    layerHeight: 0.5
+    spacing: 1.05
+    layerHeight: 0.8
     rowSpacing: 0
   countLabel: {fileID: 5132454759141927130}
 --- !u!114 &4891414253960558769

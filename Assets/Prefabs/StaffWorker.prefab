@@ -547,7 +547,7 @@ MonoBehaviour:
   forklift: {fileID: 7641875340510737268}
   forkliftAnchor: {fileID: 6321005739580267333}
   forkliftGrid: 2
-  forkliftSpacing: 0.6
+  forkliftSpacing: 1.05
   angryColor: {r: 0.9, g: 0.1, b: 0.1, a: 1}
 --- !u!114 &8765782978629794662
 MonoBehaviour:
