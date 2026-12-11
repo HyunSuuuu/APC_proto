@@ -18,11 +18,15 @@ namespace APC.Logistics
         [SerializeField] float firstLevelHeight = 0.13f;
         [SerializeField, Min(0.1f)] float levelHeight = 0.8f;
         [SerializeField, Min(1), Tooltip("상자가 제자리에 놓이는 단 수. 넘치면 안쪽 칸에 우겨넣는다 (2026-12-09)")] int levels = 2;
+        [SerializeField, Tooltip("단마다 높이 (모델 로컬, M47-4 — 판 간격이 고르지 않은 Prop_2 선반). 비우면 firstLevelHeight + 단 × levelHeight, 넘는 단은 마지막 값 + levelHeight씩")] float[] levelHeights;
 
         /// <summary>제자리 칸 수 (한 단 × 단 수). 넘는 상자는 화면에 두지 않는다 (Shelf, 2026-12-10).</summary>
         public int NaturalSlots => boxesPerSide * (boxRows > 0 ? boxRows : boxesPerSide) * levels;
 
         public Renderer IconRenderer => iconRenderer;
+
+        /// <summary>제자리 단 수 — 선반 단계마다 모델 판 수가 다르다 (Shelf, M47-4).</summary>
+        public int Levels { get => levels; set => levels = Mathf.Max(1, value); }
 
         /// <summary>
         /// index번째 칸을 부모(`Shelf`) 로컬로. 크기 0 팝 연출 중에도 맞도록 월드 변환 대신 로컬 TRS를 곱한다.
@@ -42,7 +46,14 @@ namespace APC.Logistics
             var inLevel = index % perLevel;
             var halfX = (boxesPerSide - 1) * 0.5f;
             var halfZ = (rows - 1) * 0.5f;
-            return new Vector3((inLevel % boxesPerSide - halfX) * boxSpacing, firstLevelHeight + level * levelHeight, (inLevel / boxesPerSide - halfZ) * boxSpacing);
+            return new Vector3((inLevel % boxesPerSide - halfX) * boxSpacing, LevelY(level), (inLevel / boxesPerSide - halfZ) * boxSpacing);
+        }
+
+        float LevelY(int level)
+        {
+            if (levelHeights == null || levelHeights.Length == 0) return firstLevelHeight + level * levelHeight;
+            var last = levelHeights.Length - 1;
+            return level <= last ? levelHeights[level] : levelHeights[last] + (level - last) * levelHeight;
         }
 
         // 상자 칸 (2단)

@@ -21,6 +21,12 @@ namespace APC.Logistics
         [SerializeField] TMP_Text countLabel;
         [SerializeField, Range(0.3f, 1f), Tooltip("선반에 올라간 상자 크기 배율 (선반 칸 밖으로 안 튀어나오게, 2026-12-02)")] float boxScale = 0.8f;
 
+        [Header("단계 모델 (M47-4, Prop_2 선반)")]
+        [SerializeField, Tooltip("1 ~ 4단계 모델 — 지금 단계만 켠다. 비우면 모양 그대로")] GameObject[] stageModels;
+        [SerializeField, Tooltip("단계별 상자 단 수 (그 모델의 판 수) — 선반 모델마다 Levels로 넣는다")] int[] stageLevels;
+        [SerializeField, Tooltip("단계별 수량 글자 높이 (모델 꼭대기 위)")] float[] labelHeights;
+        [SerializeField, Tooltip("넘침 흔들림 · 고장 기울임 대상. 비우면 선반 모델(ShelfModel)마다")] Transform shakeRoot;
+
         /// <summary>화면에서 뺀 상자 (넣은 순서).</summary>
         struct Packed
         {
@@ -35,6 +41,7 @@ namespace APC.Logistics
         int savedCapacity; // 고장 난 동안 (용량 0) 원래 용량
         bool broken;
         int naturalSlots;
+        int stage = 1;
 
         public ItemDefinition Item { get; private set; }
         public int Capacity => capacity;
@@ -52,10 +59,19 @@ namespace APC.Logistics
         {
             models = GetComponentsInChildren<ShelfModel>(true);
             if (models.Length == 0) Debug.LogWarning($"[Shelf] {name} 아래에 선반 모델이 없습니다.", this);
-            foreach (var model in models) naturalSlots += model.NaturalSlots;
             pile = new CargoPile(boxRoot, SlotPosition);
+            ApplyStageLook();
+            if (shakeRoot != null) ShakeTargets = new[] { shakeRoot };
+            else
+            {
+                ShakeTargets = new Transform[models.Length];
+                for (var i = 0; i < models.Length; i++) ShakeTargets[i] = models[i].transform;
+            }
             Repair = StorageOverflow.Attach(gameObject, this, boxRoot, isShelf: true).Repair; // 90% 떨림 · 가득 5초 뒤 연기 내며 터짐 → 고장 (2026-12-09 · 10)
         }
+
+        /// <summary>넘침 흔들림 · 고장 기울임 대상 (StorageOverflow, M47-4).</summary>
+        public Transform[] ShakeTargets { get; private set; }
 
         /// <summary>넘쳐서 고장 났을 때 수리 (2026-12-10).</summary>
         public StorageRepair Repair { get; private set; }
@@ -91,7 +107,43 @@ namespace APC.Logistics
         public int BaseCapacity { get; private set; }
 
         /// <summary>이 선반의 강화 단계 (M31-2: 선반마다 따로, 1부터). 보관함에 들어가도 유지 (M31-3).</summary>
-        public int Stage { get; set; } = 1;
+        public int Stage
+        {
+            get => stage;
+            set
+            {
+                stage = Mathf.Max(1, value);
+                ApplyStageLook();
+            }
+        }
+
+        // 단계 모델만 켜고 제자리 칸 · 글자 높이를 맞춘다. 칸이 늘면 기억만 하던 상자로 채운다 (아래 단 칸 자리는 단계마다 같음)
+        void ApplyStageLook()
+        {
+            var i = stage - 1;
+            if (stageModels != null && stageModels.Length > 0)
+            {
+                i = Mathf.Min(i, stageModels.Length - 1);
+                for (var k = 0; k < stageModels.Length; k++)
+                    if (stageModels[k] != null) stageModels[k].SetActive(k == i);
+            }
+            if (stageLevels != null && stageLevels.Length > 0)
+                foreach (var model in models) model.Levels = stageLevels[Mathf.Min(i, stageLevels.Length - 1)];
+            if (labelHeights != null && labelHeights.Length > 0 && countLabel != null)
+            {
+                var p = countLabel.transform.localPosition;
+                p.y = labelHeights[Mathf.Min(i, labelHeights.Length - 1)];
+                countLabel.transform.localPosition = p;
+            }
+            naturalSlots = 0;
+            foreach (var model in models) naturalSlots += model.NaturalSlots;
+            while (pile.Count < naturalSlots && packed.Count > 0)
+            {
+                var refill = Unpack(0);
+                refill.transform.localScale = Vector3.one * boxScale;
+                pile.Add(refill);
+            }
+        }
 
         /// <summary>단계 용량 (GDD 7.3): 단계마다 모델 1개당 `shelfStageStepPerModel`(2)칸씩 → 랙 1개 6 · 8 · 10.</summary>
         public int CapacityAt(int stage)

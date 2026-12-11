@@ -1283,6 +1283,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: 선반 오브젝트 프리팹 `Assets/Prefabs/Objects/Shelf_Brown · Green · Blue · Purple`(뿌리 = ShelfSlot + Shelf, 자식 = 모델 `Shelf_A`(보라는 `PalletRack`) z +0.5 · `Boxes` · `CountLabel` · `Zone` 2.6 × 1.0m z −1.0) — 3 × 3칸, 앞(−z) 1줄이 작업 자리 (`ObjectCatalog` Shelf*의 `prefab`). 보관 모듈 = `Module_Storage`(빈 칸) 하나 — 시작 보관 구역 `Store1`도 같음, 갈색 선반 4개는 새 게임 보관함(`ObjectDefinition.startCount`)에서 직접 놓음 (M33-3, `Module_Storage_Start` 삭제). `Warehouse.SetupShelf`가 품목 · 용량을 넣는다. 옛 `Module_ShelfArea_A~E`는 레이아웃에서 빠짐(파일만 남음).
 
+- **바뀜 (2026-12-11, M47-4 Prop_2 선반)**: 네 프리팹의 옛 조각(`ShelfModel_*` + `ArmPiece_0~6`)을 지우고 `Model`(y 180° — 윗다리가 뒤 +z, 앞 −z 열림) 아래 `Level1~4` = `Prop_2/Shelves_<색>_Level1~4`(갈색 = Red) 중 **지금 단계만 켬**(`stageModels`). 상자 칸 = 양팔 `ArmL` · `ArmR`(x ∓3, z −0.85, 각각 `ShelfModel` 1 × 6줄 간격 0.88 + `BoxCollider` 1.8 × 4 × 7.9 · NavMeshObstacle). 단 수 `stageLevels` 2 · 4 · 6 · 8 → 제자리 칸 24 · 48 · 72 · 96, 글자 높이 `labelHeights` 4.6 · 7.2 · 10.2 · 13.2, `boxScale` 1(상자 원본 크기). `Stage` 세터가 `ApplyStageLook`(모델 · `ShelfModel.Levels` · 글자 · 칸이 늘면 packed로 채움) — 세이브 불러오기 · `RaiseShelfStage` 둘 다 이 길. 넘침 흔들림 · 고장 기울임 = `ShakeTargets`(`shakeRoot` = `Model`). 가운데 통로(작업 자리 4개)는 그대로, 뒤 연결부 판에는 상자를 두지 않음.
 - **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게). `boxRoot`(`Boxes`)는 Shelf 로컬 **원점**이어야 한다 — 네 프리팹 모두 z −0.5여서 앞줄 상자가 선반 앞면 밖으로 0.27m 튀어나왔음 (2026-12-02 고침).
 
 
@@ -1313,6 +1314,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 보관 구역 선반 모델 하나 (M20-2). 모양 · 상자 칸 배치 · 장애물만 갖는다 (보관함 · 존 · 수량 없음). 정리 (2026-12-01): `ShelfModel_*` 변형에서 꺼진 옛 `Shelf` 메시 2개 · 빈 `Boxes`(boxRoot 없음 = 모델 원점) 제거, 선반 오브젝트 `Shelf_*` 작업 지점은 존 안 앞 2개(±0.7, 선반 쪽 봄)로 — 옛 4개는 3번이 존 밖 · 4번이 랙 안이었음.
 - **보라 선반** (M39-2, 2026-12-04): `Shelf_Purple`의 `ShelfModel_Purple/Model` 아래 `Purple_Shelf` 2개는 끄고(프리팹 오버라이드) `Purple_Pallet.fbx`(M_PropUnlit) 하나를 가운데에, 칸 = `boxesPerSide` 1 · `boxRows` 1 · `firstLevelHeight` 0.16(팔레트 윗면) · `levelHeight` 0.7(보라 큰 상자 0.86 × `boxScale` 0.8) → 한 줄로 위로 쌓임. **바뀜** (2026-12-09, 큰 상자 삭제): `boxesPerSide` 2 · `boxRows` 2 · `boxSpacing` 0.5 · `levelHeight` 0.4(일반 상자 0.5 × 0.8) — 팔레트(1.15m) 위 2 × 2 격자.
 
+- **바뀜 (2026-12-11, M47-4)**: `levelHeights`(단마다 높이, 판 간격이 고르지 않은 Prop_2 선반 — 넘는 단은 마지막 + `levelHeight`) · `Levels`(설정 가능, Shelf가 단계마다 넣음). Prop_2 선반은 판이 양팔마다 0.08 다르고 앞뒤로 ±0.04 기울어 있음(상자는 가운데 높이).
 - **동작**: `SlotInParent(i)` = i번째 칸을 부모(Shelf) 로컬로. 한 단 = 가로 `boxesPerSide` × 세로 `boxRows`(0이면 정사각형), 다 차면 위 단. `IconRenderer`(구역이 색칠). `Shelf.prefab` = 모델 `Shelf` 1.2배 2개 등 맞대기(2.15 × 1.6m, 3 × 2칸, 첫 단 0.29 · 단 높이 0.59, M14-3), `PalletRack.prefab` = 1 × 1, 단 높이 1.45.
 
 - **연결**: `ShelfArea` 네 모서리(±2.4)에 중첩 프리팹 — `Shelf.prefab`을 고치면 A~C 구역 선반 전부에 반영 (M19-1). `BeltPlacer`는 모델마다 막힘으로 본다(가운데 통로는 비움).
