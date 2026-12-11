@@ -22,7 +22,13 @@ namespace APC.Staff
         TextMeshPro label;
 
         public Transform[] Points => points;
-        public float RecoverPerSecond => recoverPerSecond;
+        /// <summary>강화 단계 (M46-8, 사무실 PC [설비]). 1 = 처음.</summary>
+        public int Stage { get; set; } = 1;
+
+        /// <summary>그 단계 회복 +비율 (0 = 처음, 단계마다 `EconomyConfig.restStageBonus`).</summary>
+        public float BonusAt(int stage) => Core.GameManager.Instance.Database.Economy.RestStageBonus * (stage - 1);
+
+        public float RecoverPerSecond => recoverPerSecond * (1f + BonusAt(Stage));
         public bool Vending => vending;
         public int Stock { get; private set; }
 

@@ -94,7 +94,12 @@ namespace APC.Logistics
         public int Stage { get; set; } = 1;
 
         /// <summary>단계 용량 (GDD 7.3): 단계마다 모델 1개당 `shelfStageStepPerModel`(2)칸씩 → 랙 1개 6 · 8 · 10.</summary>
-        public int CapacityAt(int stage) => BaseCapacity + Core.GameManager.Instance.Database.Logistics.ShelfStageStepPerModel * ModelCount * (stage - 1);
+        public int CapacityAt(int stage)
+        {
+            var config = Core.GameManager.Instance.Database.Logistics;
+            return BaseCapacity == config.ShelfCapacity ? config.GetShelfStageCapacity(stage) // 선반 30 · 45 · 60 · 90 (M46-8)
+                : BaseCapacity + config.ShelfStageStepPerModel * ModelCount * (stage - 1);
+        }
 
         /// <summary>선반 단계 (GDD 7.3): 용량만 바뀌고 모양 · 상자는 그대로.</summary>
         public void SetCapacity(int value)

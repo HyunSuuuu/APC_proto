@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using APC.Core;
 using APC.Logistics;
 using APC.Site;
+using APC.Staff;
 using DG.Tweening;
 using R3;
 using TMPro;
@@ -30,7 +31,7 @@ namespace APC.UI
         };
 
         readonly List<RectTransform> cards = new();
-        readonly List<Shelf> shelves = new();
+        readonly List<Component> shelves = new(); // 선반(Shelf) · 휴게 물건(RestSeat, M46-8)
         readonly List<string> names = new();
         int filter;
 
@@ -89,6 +90,18 @@ namespace APC.UI
                 names.Add($"보관 구역 {modules.IndexOf(module) + 1} · {colorName} {colorIndex}번");
                 shelves.Add(shelf);
             }
+            // 휴게 물건 (소파 · 자판기 · 간식 바구니, M46-8) — '전체' 필터에서만
+            if (id.Length == 0)
+            {
+                var n = 0;
+                foreach (var seat in FindObjectsByType<RestSeat>(FindObjectsSortMode.InstanceID))
+                {
+                    if (!seat.TryGetComponent<PlacedObject>(out var placed)) continue;
+                    var definition = catalog != null ? catalog.Get(placed.Id) : null;
+                    names.Add($"휴게실 · {(definition != null ? definition.displayName : placed.Id)} {++n}번");
+                    shelves.Add(seat);
+                }
+            }
             if (emptyLabel != null) emptyLabel.gameObject.SetActive(shelves.Count == 0);
 
             for (var i = 0; i < shelves.Count; i++)
@@ -108,13 +121,22 @@ namespace APC.UI
             Refresh();
         }
 
-        void Buy(Shelf shelf)
+        static int[] CostsOf(Component c) => c is Shelf ? GameManager.Instance.Database.Economy.ShelfStageCosts : GameManager.Instance.Database.Economy.RestStageCosts;
+        static int StageOf(Component c) => c is Shelf s ? s.Stage : ((RestSeat)c).Stage;
+
+        void Buy(Component target)
         {
-            var costs = GameManager.Instance.Database.Economy.ShelfStageCosts;
-            var stage = shelf.Stage;
+            var costs = CostsOf(target);
+            var stage = StageOf(target);
             if (stage > costs.Length || !GameManager.Instance.Wallet.TrySpend(costs[stage - 1])) return;
-            Warehouse.Instance.RaiseShelfStage(shelf);
-            var card = cards[shelves.IndexOf(shelf)];
+            if (target is Shelf shelf) Warehouse.Instance.RaiseShelfStage(shelf);
+            else
+            {
+                ((RestSeat)target).Stage++;
+                target.transform.DOKill(true);
+                target.transform.DOPunchScale(Vector3.one * 0.12f, 0.35f, 6, 0.5f).SetLink(target.gameObject);
+            }
+            var card = cards[shelves.IndexOf(target)];
             card.DOKill(true);
             card.DOPunchScale(Vector3.one * 0.08f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();
@@ -123,27 +145,30 @@ namespace APC.UI
         void Refresh()
         {
             if (Warehouse.Instance == null) return;
-            var costs = GameManager.Instance.Database.Economy.ShelfStageCosts;
             var cash = GameManager.Instance.Wallet.Cash.CurrentValue;
             for (var i = 0; i < cards.Count; i++)
             {
-                var shelf = shelves[i];
-                if (shelf == null) continue;
+                if (shelves[i] == null) continue;
+                var costs = CostsOf(shelves[i]);
                 var card = cards[i];
-                var stage = shelf.Stage;
+                var stage = StageOf(shelves[i]);
                 card.Find("Frame").GetComponent<Image>().color = stageColors[Mathf.Clamp(stage - 1, 0, stageColors.Length - 1)];
                 var info = card.Find("Info").GetComponent<TMP_Text>();
-                card.Find("Owned").GetComponent<TMP_Text>().text = $"{stage}단계 · 상자 {shelf.Count.CurrentValue}/{shelf.Capacity}";
                 var buy = card.Find("Buy").GetComponent<Button>();
                 var label = buy.GetComponentInChildren<TMP_Text>();
+                var shelf = shelves[i] as Shelf;
+                var seat = shelves[i] as RestSeat;
+                card.Find("Owned").GetComponent<TMP_Text>().text = shelf != null ? $"{stage}단계 · 상자 {shelf.Count.CurrentValue}/{shelf.Capacity}" : $"{stage}단계";
+                var prefix = shelf != null ? "상자" : "회복";
+                string Value(int s) => shelf != null ? shelf.CapacityAt(s).ToString() : $"+{Mathf.RoundToInt(seat.BonusAt(s) * 100f)}%";
                 if (stage > costs.Length)
                 {
-                    info.text = $"상자 {shelf.CapacityAt(stage)}개 (최대)";
+                    info.text = $"{prefix} {Value(stage)} (최대)";
                     label.text = "최대";
                     buy.interactable = false;
                     continue;
                 }
-                info.text = $"상자 {shelf.CapacityAt(stage)} → {shelf.CapacityAt(stage + 1)}";
+                info.text = $"{prefix} {Value(stage)} → {Value(stage + 1)}";
                 label.text = $"₩{costs[stage - 1]:N0}";
                 buy.interactable = cash >= costs[stage - 1];
             }

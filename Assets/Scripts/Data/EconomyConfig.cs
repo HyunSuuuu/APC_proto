@@ -18,6 +18,8 @@ namespace APC.Data
         [SerializeField] int[] playerCarryUpgradeCosts = { 100, 200, 350 };
         [SerializeField] int[] playerSpeedUpgradeCosts = { 100, 200, 350 };
         [SerializeField, Tooltip("선반 단계 2 · 3단계 비용 (보관 모듈 하나, GDD 7.3 · 9.4 임시). 단계 = 이 배열 길이 + 1")] int[] shelfStageCosts = { 150, 300 };
+        [SerializeField, Min(0), Tooltip("휴게 물건(소파 · 자판기 · 간식 바구니) 1개 강화 비용 — 단계 수 = 길이 + 1 (M46-8 엑셀 ₩300 · 750)")] int[] restStageCosts = { 300, 750 };
+        [SerializeField, Min(0f), Tooltip("휴게 물건 단계마다 회복 +비율 (M46-8 엑셀 +20%)")] float restStageBonus = 0.2f;
         [SerializeField] int[] storageCapacityUpgradeCosts = { 150, 300 };
 
         [Header("현금 더미 (GDD 7.6)")]
@@ -58,6 +60,8 @@ namespace APC.Data
         public int[] PlayerCarryUpgradeCosts => playerCarryUpgradeCosts;
         public int[] PlayerSpeedUpgradeCosts => playerSpeedUpgradeCosts;
         public int[] ShelfStageCosts => shelfStageCosts;
+        public int[] RestStageCosts => restStageCosts;
+        public float RestStageBonus => restStageBonus;
         public int[] StorageCapacityUpgradeCosts => storageCapacityUpgradeCosts;
         public int CashPerBundle => cashPerBundle;
         public int CashMaxVisibleBundles => cashMaxVisibleBundles;

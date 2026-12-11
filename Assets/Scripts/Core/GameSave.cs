@@ -521,6 +521,7 @@ namespace APC.Core
                     go.transform.localPosition = o.position;
                     go.transform.localRotation = Quaternion.Euler(0f, o.yaw, 0f);
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
+                    if (o.stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = o.stage; // M46-8
                 }
             }
             LoadBelts(belts.belts, belts.junctions);

@@ -14,8 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LogisticsConfig
   sharedStorageCapacity: 60
   truckDumpInterval: 0.15
-  shelfCapacity: 100
+  shelfCapacity: 30
   shelfStageStepPerModel: 2
+  shelfStageCapacities: 1e0000002d0000003c0000005a000000
   overflowWarnRatio: 0.9
   overflowBurstDelay: 5
   overflowSmoke: {fileID: 7068648811416796621, guid: 8020156b7ffbf2f449a3633eb7d14575, type: 3}

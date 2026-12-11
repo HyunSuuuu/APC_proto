@@ -17,7 +17,9 @@ MonoBehaviour:
   padFillDuration: 1.5
   playerCarryUpgradeCosts: 64000000c80000005e010000
   playerSpeedUpgradeCosts: 64000000c80000005e010000
-  shelfStageCosts: 960000002c01000058020000
+  shelfStageCosts: 96000000c2010000b0040000
+  restStageCosts: 2c010000ee020000
+  restStageBonus: 0.2
   storageCapacityUpgradeCosts: 960000002c010000
   cashPerBundle: 10
   cashMaxVisibleBundles: 40
