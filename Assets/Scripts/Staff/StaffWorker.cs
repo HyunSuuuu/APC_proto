@@ -125,7 +125,7 @@ namespace APC.Staff
         public float Stress => stress;
 
         /// <summary>스트레스 최대치 = 스탯 (옛 저장 0이면 100).</summary>
-        public float StressMax => Stats.stressMax > 0 ? Stats.stressMax : 100f;
+        public float StressMax => GameManager.Instance.Database.Staff.GetStressMax(Stats.stressMax); // 단계 1 ~ 5 → 60 ~ 100 (M46-9)
 
         /// <summary>가득 차서 쉬어야 한다.</summary>
         public bool NeedsRest => stress >= StressMax;
@@ -396,7 +396,7 @@ namespace APC.Staff
             }
             rules = GameManager.Instance.Database.Staff;
             Stats = stats;
-            interactor.Accuracy = stats.accuracy > 0 ? stats.accuracy : 100; // 스캔 오분류 (M25-1). 0 = 정확도 없던 옛 저장
+            interactor.Accuracy = rules.GetAccuracy(stats.accuracy); // 스캔 오분류 (M25-1). 단계 1 ~ 5 → 80 ~ 100% (M46-9)
             speed = rules.GetMoveSpeed(stats.moveSpeed);
             interactor.Configure(rules.PickInterval, rules.InteractionDelay);
             thinkTimer = Random.value * ThinkInterval; // 같은 프레임에 고용한 알바가 매번 같은 프레임에 판단하지 않게 (100명 = 90ms 끊김, 2026-11-25)

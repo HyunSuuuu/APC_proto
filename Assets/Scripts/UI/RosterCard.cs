@@ -93,17 +93,17 @@ namespace APC.UI
             if (valuesOnly)
             {
                 speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";
-                if (accuracyLabel != null) accuracyLabel.text = $"{stats.accuracy}%";
+                if (accuracyLabel != null) accuracyLabel.text = $"{rules.GetAccuracy(stats.accuracy)}%";
                 carryLabel.text = $"{stats.carry}/{rules.StatMax}{forkliftCarry}";
             }
             else
             {
                 speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
-                if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
+                if (accuracyLabel != null) accuracyLabel.text = $"정확도  {rules.GetAccuracy(stats.accuracy)}%";
                 carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}{forkliftCarry}";
             }
             if (speedBar != null) speedBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.moveSpeed / rules.StatMax), 1f);
-            if (accuracyBar != null) accuracyBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(stats.accuracy / 100f), 1f);
+            if (accuracyBar != null) accuracyBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.accuracy / rules.StatMax), 1f);
             if (carryBar != null) carryBar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)stats.carry / rules.StatMax), 1f);
             statsLabel.text = wageValueOnly
                 ? $"{rules.GetWage(stats.Total):N0}"

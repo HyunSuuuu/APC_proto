@@ -50,17 +50,17 @@ namespace APC.UI
             {
                 speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";
                 carryLabel.text = $"{stats.carry}/{rules.StatMax}";
-                if (accuracyLabel != null) accuracyLabel.text = $"{stats.accuracy}%";
+                if (accuracyLabel != null) accuracyLabel.text = $"{rules.GetAccuracy(stats.accuracy)}%";
             }
             else
             {
                 speedLabel.text = $"이동 속도  {stats.moveSpeed}/{rules.StatMax}";
                 carryLabel.text = $"힘  {stats.carry}/{rules.StatMax}"; // 작은 글씨(적재 개수) 없음 (M34)
-                if (accuracyLabel != null) accuracyLabel.text = $"정확도  {stats.accuracy}%";
+                if (accuracyLabel != null) accuracyLabel.text = $"정확도  {rules.GetAccuracy(stats.accuracy)}%";
             }
             SetBar(speedBar, (float)stats.moveSpeed / rules.StatMax);
             SetBar(carryBar, (float)stats.carry / rules.StatMax);
-            if (accuracyBar != null) SetBar(accuracyBar, stats.accuracy / 100f);
+            if (accuracyBar != null) SetBar(accuracyBar, (float)stats.accuracy / rules.StatMax);
             if (statusLabel != null)
             {
                 if (valuesOnly)

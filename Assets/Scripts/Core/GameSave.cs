@@ -355,7 +355,7 @@ namespace APC.Core
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)
-                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats, c.costume, c.free) { Hired = c.hired });
+                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats.Upgraded(), c.costume, c.free) { Hired = c.hired });
                 service.RestoreCandidates(list);
             }
             if (data.staff == null) return;
@@ -366,7 +366,7 @@ namespace APC.Core
                 {
                     for (var i = 0; i < s.partRoles.Length; i++) s.partRoles[i] = s.partRoles[i] == 6 ? (int)APC.Data.StaffRole.Sort : s.partRoles[i];
                 }
-                var worker = service.Spawn(RoleOf(s.role), s.stats, s.costume);
+                var worker = service.Spawn(RoleOf(s.role), s.stats.Upgraded(), s.costume); // 옛 1 ~ 10 · % 스탯 → 1 ~ 5 (M46-9)
                 if (worker == null) continue;
                 worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
