@@ -660,7 +660,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2eb534cf692246429ff608132471f6d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.ShelfZone
-  size: {x: 2, y: 2}
+  size: {x: 4, y: 4}
   floor: {fileID: 0}
   idleColor: {r: 0.5, g: 0.62, b: 0.8, a: 1}
   activeColor: {r: 0.35, g: 0.7, b: 1, a: 1}

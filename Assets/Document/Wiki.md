@@ -1326,6 +1326,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ShelfZone
 
+- **상호작용 구간 4 × 4m (2026-12-11, 사용자)**: 색 선반 프리팹 4개(`Shelf_Brown · Green · Blue · Purple`) `Zone` 크기 2 → 4 (ㄷ자 안쪽 폭 약 4.2m 안). 작업 자리(`WorkSlot`)는 그대로.
 - **M45-6 ㄷ자 선반 (2026-12-10)**: 존 = 선반 원점(ㄷ자 안쪽 정중앙) **2 × 2**, `WorkSlot` 4개(±0.5, ±0.5, +z 뒤 팔을 봄). 임시 모델 = `Shelf_*` 프리팹의 뒤 1자 = 선반 2개(진짜 `ShelfModel` (−1.08, 0, 3) + 복사 `ArmPiece_6` (1.08, 0, 3)), 양옆 팔은 모델 복사(`ArmPiece_0~5`, x ±3 · z −2.1 / 0 / 2.1, 90° — `ShelfModel` · 아이콘 뗌). 조각 충돌체가 붙어 있어 안쪽은 앞 뚫린 곳으로만 드나듦라 보관함 · 용량 · 상자 칸은 1개 그대로. `ShelfSlot.footprintHalf` (4, 4), 카탈로그 크기 8 × 8.
 
 [Logistics/ShelfZone.cs](../Scripts/Logistics/ShelfZone.cs)
@@ -1550,6 +1551,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/CashZone.cs](../Scripts/Logistics/CashZone.cs)
 
+- **`Hold` (2026-12-11)**: 정적 — 켜져 있으면 `Update`가 줍기를 시작 안 함 (튜토리얼 첫 돈).
 - **역할**: 상차 존 옆 현금 존. 출고 현금이 **10원당 다발 1개**로 보이되 **최대 40개**(4 × 5 × 2층), 넘으면 위에 `+금액`(`overflowLabel`). 플레이어가 **줍는 구역 안에 들어서면** **멈추지 않아도** 흡수 → **저금통**으로 (2026-11-19, 옛 반경 1.5m). 구역 = `useModuleArea`(기본 켬)면 부모 `SiteModule` 칸 전체(`Size × CellSize`, 모듈 루트 기준 · 회전 반영), 모듈이 없거나 끄면 존 바닥 타일 `tileSize`(2.4 × 2.9). **돈 있음 알림** (2026-12-01, 글로우 대신): 넘침 글자를 본떠 `MoneyAlert` "!"(노랑, 4.5m 위, 위아래 튐)를 만들고 돈이 있는 동안만 켠다. 벽을 뚫고 보이게 그린다(사본 재질 ZTest Always + 렌더 큐 Overlay 4000 — 트럭 문 간판 같은 투명 물체보다도 나중). 값 `alertHeight` · `alertScale` · `alertColor` · `alertBob` (상차 모듈 프리팹 2개).
 
 - **글로우**: 삭제 (2026-12-01, 사용자) — `TileGlow` · 셰이더 `APC_ZoneGlow` · 재질 `M_CashGlow`도 지움. 줍는 구역(모듈 칸 전체)은 그대로.
@@ -2418,6 +2420,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **2026-12-11 (사용자 피드백)**: 첫 돈 = 상차 단계부터 `CashZone.Hold`(못 주움) → `걸어가면 주워요`에서 풂(`Finish`도 풂). 모듈 배치 단계(`PlaceStep` · 열림 안내 `PlaceModuleStep`) = 짧은 문구 + `ModulePanel.SetDragHint`(보관함 → 목표 칸 화살표, 놓은 뒤 [배치 적용]) — 끝 · `Finish` · `EndUnlock`에서 `ClearDragHint`. 컴퓨터가 열린 동안 배너가 커졌다 작아짐(`Update`). `RunSteps` 화살표는 `ObjectPlacer` · `BeltPlacer`가 켜져 있으면 끔(예전엔 `Target`이 null을 줘도 `?? target`으로 사장실 컴퓨터를 계속 가리킴). 선반 문구 = 첫 회사 이름(빨강).
 - **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터. + 열림 안내(M48, `TutorialGuide.Unlock.cs` partial).
 
 - **M48-1 (2026-12-11) 열림 안내 틀**: [UI/TutorialGuide.Unlock.cs](../Scripts/UI/TutorialGuide.Unlock.cs). 첫 튜토리얼 끝(`Run` → `Finish`) · 세이브 이어 하기 · `Disabled`(디버그 — 풀릴 때까지 쉼) 뒤 `RunUnlocks` — 0.5초(실제 시간)마다 `Unlock` 목록을 순서대로(= 같이 열릴 때 순서) 보고 `Opened`(레벨 + 돈) 첫 것을 돌림, `Playing`(팝업 · 강조 없음)일 때만 시작. `Owned`면 해 본 것으로 저장만(옛 세이브). 같은 `Id`를 해 봤으면 `Short`, 다시 열리는 안내는 `Key`(예 `E10@2`). 단계 실행은 `RunSteps(steps, spotlightEach, stepDone)`로 첫 튜토리얼과 공용 — 열림 안내는 첫 단계만 강조(게임 덜 멈춤), 파트 시계는 안 멈춤. 잠금 = 카메라 버튼(`LockCameraButtons`) + `ContractPopup.SetTutorialTab`. 끝 = `EndUnlock`(키 저장 · 잠금 · 배너 · 화살표 풂). 조각: `BuyModuleStep`(사장실 [구역], `Owns`), `PlaceModuleStep`([배치], 레이아웃 자리에서 가장 가까운 빈 칸 반짝임 `TryFindEmptyCell`), `DeskStep`(그 방 컴퓨터를 열면). 저장 = 정적 `doneGuides` ↔ `ExportGuides` · `RestoreGuides`(세이브 `progress.guides`, **서버 컬럼 없음 — 로컬만**). 디버그 `Stop` = 지금 안내만 끝내고 목록은 계속. M48-2 목록 = E10 저금통(키 `E10@장`, 두 번째부터 1단계) · E08 쓰레기(휴게실 바닥 쓰레기 가득 — 쓰레기통 무제한이라) · E02 사무실 · E03 선반 강화(선반이 있을 때) · E04 사장 강화 · E05 인사 담당실 · 고용 · 배치 · E06 휴게실 · E07 휴게 물건 강화. 조각 `TapStep`(누르면 끝, 탭 잠금 풂) · `PaidStep`(저금통 `Paid`가 늘면). M48-3 목록 = E11 넓히기(키 `E11@장`, 2장부터 — 1장에서 열리면 키가 `E11`이 돼 2장이 짧게 나옴) · E12 옮기기(이번 실행 전 Lv.2면 건너뜀) · E13 초록 · E14 분류 · E15 초록 상차 · 선반 · E16 벨트 · E17 트럭 2단계 · E18 꾸미기(E12 ~ 17 뒤). 조각 `ShelfStep`(그 색 선반 사서 놓기) · `NewCellStep`(넓힌 칸 반짝임). M48-4 목록 = E19 `NewRegion(2 · 3)`(키 `E19@지역`) · E20 `MoreInbound(In2 · In3)` · E21 지게차(구역 · 지게차 · 배치) · E22 늘어난 것 알림(키 `E22@레벨`, 맨 끝 = 그 레벨 안내가 다 끝난 뒤, `Gains`). 지역 이름 조사 `Josa`
@@ -2563,6 +2566,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
 
+- **2026-12-11**: 색 필터 글자를 `Start`에서 선반 이름 앞말로 바꿔 씀(씬 글자 `갈색` → `빨강`, 씬은 안 고침).
 - **M46-8**: [전체] 필터에 휴게 물건(`RestSeat`) 카드도 — 비용 `EconomyConfig.restStageCosts`, 글 `회복 +0% → +20%`. 선반 비용 ₩150 · 450 · 1,200
 - **역할**: 사무실 컴퓨터 `설비` 탭 = **선반별 강화** (GDD 7.3 · 19b, **M31-7 2026-11-30: 선반 카드 격자** — 옛 M31-2 줄 목록 · M16-3 모듈 단위). 놓인 선반마다 카드 한 장, 위 색 필터 [전체 · 갈색 · 초록 · 파랑 · 보라](`filterButtons` ↔ `filterIds` 오브젝트 id). 레벨 제한 · XP 없음, 지갑 돈만.
 
@@ -2591,6 +2595,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ModulePanel
 
+- **끌기 손짓 (2026-12-11)**: [UI/ModulePanel.Hint.cs](../Scripts/UI/ModulePanel.Hint.cs) — 정적 `SetDragHint(id, 칸)` · `ClearDragHint`. 켜진 패널의 `LateUpdate`가 주황 삼각형(`GuideArrow.CreateTriangle`)을 보관함 그 모듈 → 도면 칸으로 1.4초마다 미끄러뜨림, 보관함에 없고 바뀐 게 있으면 [배치 적용] 위에서 콕콕. `OnEnable`이 `SyncShopInventory` — [구역] 탭에서 사고 [배치] 탭으로 오면 보관함이 비어 보이던 것 고침.
 - **M46-2 (2026-12-11, 레벨디자인 엑셀)**: `Fits` — 하차는 트럭 쪽이 **오른쪽(회전 180)**, 상차는 **왼쪽(회전 0)** 바깥일 때만(옛: 어느 쪽이든 바깥). 안내 글자도 같이.
 - **지게차 구역 치우기 (2026-12-10, 사용자)**: 보관함으로 치우는 배치에 지게차 구역이 있으면 `DeferForForklifts` — `StaffService.ReturnAllKeys` + `ForkliftYard.Close` 뒤, 탄 지게차가 0대가 되면 이번 배치를 통째로 적용(탄 알바가 없으면 바로). 기다리는 동안 [적용]을 다시 누르면 `지게차를 구역에 세우는 중이에요`. 기다리는 중 게임을 끄면 그 배치는 저장 안 됨(`shortcut`).
 - **M36-2 D2 (2026-12-02)**: 사무실 방(`ContractPC`가 있는 모듈) 문 규칙 — `Fits`(하차 · 상차 = 트럭 쪽 바깥, 사무실 = 문 앞 칸 `DoorSide`가 열린 칸 · 다른 사무실 아님)를 [회전] · `TryFitPlacing` · `TryFitInbound`가 같이 씀. `BlockedDoor`가 [배치 적용] 전에 바뀐 방 · 바뀐 문 앞 칸만 다시 검사. 도면 문 쪽 하늘색 막대(`DoorBarColor`). 이어서 `EnclosedCell`(BFS)이 사무실 아닌 열린 칸이 한 덩어리인지 봄 — 아니면 작은 덩어리 칸을 빨갛게 하고 적용 막음 (전체 배치를 보므로 지금 배치가 이미 갇혀 있으면 고칠 때까지 적용 안 됨).

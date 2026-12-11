@@ -43,6 +43,12 @@ namespace APC.Logistics
         /// <summary>쌓여 있는 금액 (아직 줍지 않음).</summary>
         public int StoredCash => amount;
 
+        /// <summary>튜토리얼: 첫 돈을 '돈이 나왔어요'로 보여 주기 전엔 못 줍게 (2026-12-11 사용자 — 먼저 주우면 다 주운 뒤에 안내가 뜸).</summary>
+        public static bool Hold { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetHold() => Hold = false;
+
         void Start()
         {
             economy = GameManager.Instance.Database.Economy;
@@ -98,7 +104,7 @@ namespace APC.Logistics
 
         void Update()
         {
-            if (collecting || amount <= 0) return;
+            if (collecting || amount <= 0 || Hold) return;
 
             foreach (var collector in CashCollector.All)
             {

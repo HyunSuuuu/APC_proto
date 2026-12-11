@@ -167,6 +167,12 @@ namespace APC.UI
             ScrollToStart();
         }
 
+        // [구역] 탭에서 산 동안엔 이 페이지가 꺼져 있어 못 받음 → [배치] 탭이 켜질 때 맞춘다 (사고 바로 넘어오면 보관함이 비어 보이던 것)
+        void OnEnable()
+        {
+            if (shopSub != null) SyncShopInventory();
+        }
+
         void SyncShopInventory()
         {
             if (!HasShop || !gameObject.activeInHierarchy) return;

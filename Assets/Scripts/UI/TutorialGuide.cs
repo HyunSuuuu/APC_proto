@@ -106,6 +106,8 @@ namespace APC.UI
             if (IsPortrait() != portrait || inPc != atBottom) ApplyBannerLayout(IsPortrait(), inPc); // 화면 회전
             var show = bannerOn && (spotlighting || inPc || GameManager.Instance.State.CurrentValue != GameState.Popup);
             if (bannerRoot.activeSelf != show) bannerRoot.SetActive(show);
+            // 컴퓨터 화면 아래 배너는 잘 안 보여서 커졌다 작아졌다 (2026-12-11 사용자)
+            bannerRoot.transform.localScale = Vector3.one * (inPc ? 1f + 0.06f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3f)) : 1f);
         }
 
         IEnumerator Start()
@@ -191,7 +193,7 @@ namespace APC.UI
                 while (!skipStep && !step.Done())
                 {
                     if (step.Target != null) target = step.Target() ?? target;
-                    GuideArrow.TutorialTarget = target;
+                    GuideArrow.TutorialTarget = Placing() || BeltPlacing() ? null : target; // 오브젝트 · 벨트를 놓는 동안엔 화살표 없음 (컴퓨터를 가리켜 거기 놓으라는 것처럼 보임)
                     if (!spotlit && target != null && GameManager.Instance.State.CurrentValue == GameState.Playing
                         && Time.unscaledTime - stepStart >= spotlightDelay)
                     {
@@ -213,6 +215,8 @@ namespace APC.UI
             var grid = SiteGrid.Instance;
             if (grid != null && !grid.IsUnlocked(BossId)) grid.Unlock(BossId); // 디버그로 멈춰도 사장실은 있게
             ShowGlow(null);
+            ModulePanel.ClearDragHint();
+            CashZone.Hold = false;
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
             StartSequence.ReleaseTutorial(); // 이제 보통 게임 (파트 시계 · 하차 트럭)
@@ -279,15 +283,15 @@ namespace APC.UI
                     Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => popup.IsOpen,
                 },
-                PlaceStep("물건이 들어오는 곳이에요 — 하차를 오른쪽 가운데 칸에 놓고 [적용]", "In1"),
-                PlaceStep("상자를 보관하는 곳이에요 — 보관을 가운데 칸에 놓고 [적용]", "Store1"),
+                PlaceStep("하차(물건이 들어와요)를 끌어 놓고 [적용]", "In1"),
+                PlaceStep("보관(상자를 둬요)을 끌어 놓고 [적용]", "Store1"),
                 new()
                 {
-                    Message = "갈색 선반을 놓아요 — [오브젝트 배치]에서 보관 안에 놓고 [적용]",
+                    Message = $"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — [오브젝트 배치]에서 보관 안에 놓고 [적용]",
                     Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                     Done = () => !Placing() && ShelfIds.TrueForAll(id => PlacedObject.CountPlaced(id) > 0),
                 },
-                PlaceStep("물건을 내보내는 곳이에요 — 상차를 왼쪽 가운데 칸에 놓고 [적용]", "Out1"),
+                PlaceStep("상차(물건이 나가요)를 끌어 놓고 [적용]", "Out1"),
                 new()
                 {
                     Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
@@ -341,6 +345,7 @@ namespace APC.UI
                 new()
                 {
                     Message = "든 채로 상차 트럭 앞에 가면 실려요",
+                    Begin = () => CashZone.Hold = true, // 첫 돈은 '돈이 나왔어요'를 보여 준 뒤에 줍게
                     Target = () => Find<TruckLoadZone>(_ => true),
                     Done = () => Loaded() > 0 || Cash() != null,
                 },
@@ -355,6 +360,7 @@ namespace APC.UI
                 new()
                 {
                     Message = "걸어가면 주워요",
+                    Begin = () => CashZone.Hold = false,
                     Target = () => Cash() ?? Find<CashZone>(_ => true),
                     Done = () => Cash() == null,
                 },
@@ -362,17 +368,28 @@ namespace APC.UI
             };
         }
 
-        static readonly List<string> ShelfIds = new() { "ShelfBrown" }; // Lv.1은 갈색 지역만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
+        static readonly List<string> ShelfIds = new() { "ShelfBrown" }; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
         /// <summary>보관함의 구역 하나를 사장실 [배치]에서 놓기 (M46-3 무료 세트).</summary>
         static Step PlaceStep(string message, string placementId) => new()
         {
             Message = message,
+            Begin = () =>
+            {
+                if (GameManager.Instance.Database.Site.TryGetPlacement(placementId, out var p)) ModulePanel.SetDragHint(placementId, new Vector2Int(p.column, p.row));
+            },
             Target = () => DeskPc(ContractPopup.Desk.Boss),
-            Done = () => Built(placementId),
+            Done = () =>
+            {
+                if (!Built(placementId)) return false;
+                ModulePanel.ClearDragHint();
+                return true;
+            },
         };
 
         static bool Placing() => ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive;
+
+        static bool BeltPlacing() => BeltPlacer.Instance != null && BeltPlacer.Instance.IsActive;
 
         bool Carrying() => player != null && player.Stack != null && player.Stack.Items.Count > 0;
 

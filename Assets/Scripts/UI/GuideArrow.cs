@@ -139,7 +139,7 @@ namespace APC.UI
         }
 
         /// <summary>아래를 가리키는 삼각형 스프라이트 (아트가 들어오기 전 임시).</summary>
-        static Sprite CreateTriangle()
+        internal static Sprite CreateTriangle()
         {
             const int size = 64;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };

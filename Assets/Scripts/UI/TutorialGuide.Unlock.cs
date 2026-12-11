@@ -94,6 +94,7 @@ namespace APC.UI
             currentUnlock = null;
             stepIndex = -1;
             ShowGlow(null);
+            ModulePanel.ClearDragHint();
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
             GuideArrow.TutorialTarget = null;
@@ -165,7 +166,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         BuyModuleStep("업그레이드하는 곳이에요 — [구역]에서 사무실을 사요", "Office"),
-                        PlaceModuleStep("반짝이는 칸에 사무실을 놓고 [적용]", "Office"),
+                        PlaceModuleStep("사무실을 끌어 놓고 [적용]", "Office"),
                         DeskStep("여기서 물건을 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office),
                     },
                 },
@@ -205,7 +206,7 @@ namespace APC.UI
                         return new List<Step>
                         {
                             BuyModuleStep("알바를 뽑는 곳이에요 — [구역]에서 인사 담당실을 사요", "HrRoom"),
-                            PlaceModuleStep("반짝이는 칸에 인사 담당실을 놓고 [적용]", "HrRoom"),
+                            PlaceModuleStep("인사 담당실을 끌어 놓고 [적용]", "HrRoom"),
                             DeskStep("후보 3명이 와요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
                             new()
                             {
@@ -235,7 +236,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         BuyModuleStep("알바가 쉬는 곳이에요 — [구역]에서 휴게실을 사요", "Rest"),
-                        PlaceModuleStep("반짝이는 칸에 휴게실을 놓고 [적용]", "Rest"),
+                        PlaceModuleStep("휴게실을 끌어 놓고 [적용]", "Rest"),
                         new()
                         {
                             Message = "쉴 곳을 놓아요 — [오브젝트]에서 소파를 사서 휴게실 안에",
@@ -296,7 +297,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         BuyModuleStep("색을 나눠 주는 곳이에요 — [구역]에서 분류 구역을 사요", "Scan"),
-                        PlaceModuleStep("반짝이는 칸에 분류 구역을 놓고 [적용]", "Scan"),
+                        PlaceModuleStep("분류 구역을 끌어 놓고 [적용]", "Scan"),
                         new()
                         {
                             Message = "하차 상자를 분류 대기 칸에 놓아요",
@@ -321,7 +322,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         BuyModuleStep($"{Region(1).DisplayName} 트럭이 오는 곳 — [구역]에서 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 사요", OutboundId(1)),
-                        PlaceModuleStep($"반짝이는 칸에 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 놓고 [적용]", OutboundId(1)),
+                        PlaceModuleStep($"상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 끌어 놓고 [적용]", OutboundId(1)),
                         ShelfStep($"{Region(1).DisplayName} 선반을 놓아요 — [오브젝트]에서 사서 보관 안에", 1),
                         new()
                         {
@@ -395,7 +396,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         BuyModuleStep("지게차가 서는 곳이에요 — [구역]에서 지게차 구역을 사요", SiteExpansion.ForkliftZoneId),
-                        PlaceModuleStep("반짝이는 칸에 지게차 구역을 놓고 [적용]", SiteExpansion.ForkliftZoneId),
+                        PlaceModuleStep("지게차 구역을 끌어 놓고 [적용]", SiteExpansion.ForkliftZoneId),
                         new()
                         {
                             Message = "지게차를 사요 — 사장실 [구역]",
@@ -435,13 +436,13 @@ namespace APC.UI
             {
                 TapStep($"새 지역 '{Region(i).DisplayName}'{Josa(Region(i).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
                 BuyModuleStep($"[구역]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사요", OutboundId(i)),
-                PlaceModuleStep($"반짝이는 칸에 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 놓고 [적용]", OutboundId(i)),
+                PlaceModuleStep($"상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 끌어 놓고 [적용]", OutboundId(i)),
                 ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 보관 안에", i),
             },
             Short = () => new List<Step>
             {
                 BuyModuleStep($"새 지역 '{Region(i).DisplayName}' — [구역]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사요", OutboundId(i)),
-                PlaceModuleStep($"반짝이는 칸에 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 놓고 [적용]", OutboundId(i)),
+                PlaceModuleStep($"상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 끌어 놓고 [적용]", OutboundId(i)),
                 ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 보관 안에", i),
             },
         };
@@ -456,13 +457,13 @@ namespace APC.UI
             Steps = () => new List<Step>
             {
                 BuyModuleStep("하차를 하나 더 — [구역]에서 하차를 사요", id),
-                PlaceModuleStep("반짝이는 칸에 하차를 놓고 [적용]", id),
+                PlaceModuleStep("하차를 끌어 놓고 [적용]", id),
                 TapStep("트럭 줄이 하나 더 생겨요 (화면을 누르세요)", () => Find<SiteModule>(m => m.name == "Module_" + id)),
             },
             Short = () => new List<Step>
             {
                 BuyModuleStep("하차를 하나 더 — [구역]에서 하차를 사요", id),
-                PlaceModuleStep("반짝이는 칸에 하차를 놓고 [적용]", id),
+                PlaceModuleStep("하차를 끌어 놓고 [적용]", id),
             },
         };
 
@@ -652,13 +653,16 @@ namespace APC.UI
                 ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Module);
                 // 반짝이는 칸 = 레이아웃 자리에서 가장 가까운 빈 칸 (시작 세트를 플레이어가 놓아 레이아웃 자리가 차 있을 수 있음)
                 var preferred = GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? new Vector2Int(p.column, p.row) : Vector2Int.zero;
-                if (SiteGrid.Instance.TryFindEmptyCell(preferred, out var cell)) ShowGlow(cell);
+                if (!SiteGrid.Instance.TryFindEmptyCell(preferred, out var cell)) return;
+                ShowGlow(cell);
+                ModulePanel.SetDragHint(id, cell);
             },
             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
             Done = () =>
             {
                 if (!Built(id)) return false;
                 ShowGlow(null);
+                ModulePanel.ClearDragHint();
                 return true;
             },
         };

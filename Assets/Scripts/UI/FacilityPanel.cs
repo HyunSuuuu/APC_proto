@@ -48,7 +48,16 @@ namespace APC.UI
             }
         }
 
-        void Start() => GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
+        void Start()
+        {
+            GameManager.Instance.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
+            // 필터 글자 = 선반 이름 앞말 (빨강 선반 → 빨강) — 색 이름이 바뀌어도 씬을 안 고치게 (2026-12-11 갈색 → 빨강)
+            for (var i = 0; i < filterButtons.Length && i < filterIds.Length; i++)
+            {
+                var definition = string.IsNullOrEmpty(filterIds[i]) ? null : GameManager.Instance.Database.Objects.Get(filterIds[i]);
+                if (definition != null && filterButtons[i].GetComponentInChildren<TMP_Text>(true) is { } label) label.text = definition.displayName.Split(' ')[0];
+            }
+        }
 
         void OnEnable() => Rebuild();
 

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Company_A
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.CompanyDefinition
   id: A
-  displayName: "\uAC08\uC0C9"
+  displayName: "\uBE68\uAC15"
   unlockLevel: 1
   weight: 40
   isLarge: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Item_A
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.ItemDefinition
   id: A
-  displayName: "A \uAC08\uC0C9"
+  displayName: "A \uBE68\uAC15"
   tapeColor: {r: 0.55, g: 0.36, b: 0.2, a: 1}
   icon: {fileID: 0}
   unitPrice: 10
