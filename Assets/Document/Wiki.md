@@ -1497,7 +1497,16 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundTruck.cs](../Scripts/Logistics/OutboundTruck.cs)
 
-- **역할**: 출고 트럭 1대. 주문 1건을 맡고 위에 **주문 게이지**를 띄운다 (GDD 12.2): 색마다 한 줄 `색 이름 실은/필요 ■■□` (■ 실음 · □ 남음, 그 색 글자, 다 실은 줄은 초록).
+- **역할**: 출고 트럭 1대. 주문 1건을 맡고 위에 **주문 말풍선**(`OrderBubble`)을 띄운다 (GDD 12.2): 모든 줄 합 `실은 / 필요` + 막대, 색 = 덜 실은 첫 줄 `TapeColor`, 다 실으면 초록.
+- **바뀜 (2026-12-11)**: 옛 글자 게이지(`색 이름 실은/필요 ■■□`) 대신 말풍선. 프리팹 `OrderLabel`(TMP)은 자리 · 글꼴만 빌려 주고 꺼진다 — 처음 `Bubble`을 쓸 때 그 자리에 만든다.
+
+#### OrderBubble
+
+[Logistics/OrderBubble.cs](../Scripts/Logistics/OrderBubble.cs)
+
+- **역할**: 상차 트럭 주문 말풍선 (시안 A). 월드 캔버스 · 둥근 그림(9-slice)을 모두 코드로 만든다 — 프리팹 · 텍스처 파일 없음.
+- **동작**: `Create(parent, 자리, 글꼴)` → `Set(실은, 필요, 색)` · `Punch()`(실을 때). `Billboard.PullToCamera = 8` — 상차 문 벽에 가리지 않게.
+- **주의**: 숫자는 `enableAutoSizing`(30~56) · 줄바꿈 없음, ` / 필요`는 `<size=60%>` — 절대 크기 태그를 쓰면 자동 크기에서 안 줄어든다.
 
 - **모델** (M36-2): `Assign` 때 `TruckRig.SetModel(GameDatabase.GetRandomTruckModel(트럭 단계))` = 회사 트럭 색(갈 · 초 · 파 · 보) 중 무작위 × 단계 (옛 `Prop_old/Truck.fbx` 대신, 뒷면 z −2.2 = 옛 모델 뒷면). 일반 하차 트럭(`InboundTruck.LoadNormal`)도 같은 함수.
 - **바뀜 (2026-12-11, M47-5)**: 모델 = 주문 회사 `CompanyDefinition.GetTruckModel(상차 트럭 단계 − 1)` — 회사마다 4칸(1 · 2단계 = `Prop_2/Truck_<색>_Level1 · 2`, 3 · 4단계 = 새 모델이 올 때까지 옛 Prop_1 중간 · 큰). 하차 트럭(`InboundTruck.Load` · `LoadNormal`)은 모두 흰색 `LogisticsConfig.normalTruckModels[0]` = `Truck_White_Level2`. `GameDatabase.GetRandomTruckModel` 삭제.

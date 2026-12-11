@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.ItemDefinition
   id: A
   displayName: "A \uBE68\uAC15"
-  tapeColor: {r: 0.55, g: 0.36, b: 0.2, a: 1}
+  tapeColor: {r: 0.8784314, g: 0.28235295, b: 0.24313726, a: 1}
   icon: {fileID: 0}
   unitPrice: 10
   modelScale: 1

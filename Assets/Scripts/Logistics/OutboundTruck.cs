@@ -1,4 +1,3 @@
-using System.Text;
 using APC.Core;
 using APC.Orders;
 using DG.Tweening;
@@ -18,7 +17,7 @@ namespace APC.Logistics
         [SerializeField] TMP_Text orderLabel;
         [SerializeField, Tooltip("모델 갈아 끼우기 · 문 · 바퀴 (M36-2). 상차 트럭 = 무작위 색 × 트럭 단계")] TruckRig rig;
 
-        readonly StringBuilder text = new();
+        OrderBubble bubble; // 시안 A 말풍선 (2026-12-11) — orderLabel 자리에 코드로 만든다, 옛 글자는 끔
         System.IDisposable orderSubscription; // 풀에서 다시 쓰므로 AddTo(this) 대신 직접 푼다
 
         public Order Order { get; private set; }
@@ -45,11 +44,21 @@ namespace APC.Logistics
             orderSubscription?.Dispose();
             orderSubscription = null;
             Order = null;
-            orderLabel.transform.DOKill(true);
-            orderLabel.text = string.Empty;
+            Bubble.transform.DOKill(true);
         }
 
-        void Start() => Cameras.CameraRig.HideWhenZoomedOut(orderLabel, this); // 줌아웃하면 주문 게이지 글자 숨김 (2026-11-30)
+        OrderBubble Bubble
+        {
+            get
+            {
+                if (bubble != null) return bubble;
+                bubble = OrderBubble.Create(orderLabel.transform.parent, orderLabel.transform.localPosition, orderLabel.font);
+                orderLabel.gameObject.SetActive(false);
+                return bubble;
+            }
+        }
+
+        void Start() => Cameras.CameraRig.HideWhenZoomedOut(Bubble.Canvas, this); // 줌아웃하면 주문 말풍선 숨김 (2026-11-30)
 
         void OnDestroy() => orderSubscription?.Dispose();
 
@@ -71,24 +80,24 @@ namespace APC.Logistics
                 .OnComplete(cargo.Release);
             t.DOScale(0.6f, config.FlyDuration).SetEase(Ease.InQuad);
 
-            orderLabel.transform.DOKill(true);
-            orderLabel.transform.DOPunchScale(Vector3.one * 0.2f, 0.2f, 6, 0.5f);
+            Bubble.Punch();
         }
 
-        /// <summary>주문 게이지 (GDD 12.2): 색마다 한 줄 `색 이름 실은/필요` + 칸 막대(■ 실음 · □ 남음, 그 색). 다 실은 줄은 초록.</summary>
+        /// <summary>주문 말풍선 (GDD 12.2): 모든 줄 합 `실은 / 필요` + 막대. 색 = 아직 덜 실은 첫 줄의 테이프 색, 다 실으면 초록.</summary>
         void Refresh()
         {
-            text.Clear();
+            int loaded = 0, total = 0;
+            var color = Color.white;
+            var colored = false;
             foreach (var line in Order.Lines)
             {
-                if (text.Length > 0) text.Append('\n');
-                var done = line.Remaining <= 0;
-                var color = done ? "4CAF50" : ColorUtility.ToHtmlStringRGB(line.Item.TapeColor);
-                text.Append("<color=#").Append(color).Append('>').Append(line.Company.DisplayName).Append(' ')
-                    .Append(line.Loaded).Append('/').Append(line.Quantity).Append(' ')
-                    .Append('■', line.Loaded).Append('□', line.Remaining).Append("</color>");
+                loaded += line.Loaded;
+                total += line.Quantity;
+                if (colored || line.Remaining <= 0) continue;
+                color = line.Item.TapeColor;
+                colored = true;
             }
-            orderLabel.text = text.ToString();
+            Bubble.Set(loaded, total, color);
         }
     }
 }
