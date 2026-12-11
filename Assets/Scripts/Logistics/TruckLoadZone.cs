@@ -18,13 +18,15 @@ namespace APC.Logistics
         {
             var truck = bay.DockedTruck;
             return truck != null
-                   && (cargo.Origin is CargoOrigin.Shelf or CargoOrigin.Loading
+                   && (cargo.Origin == CargoOrigin.Shelf
                        || (cargo.Origin == CargoOrigin.Unscanned && !who.RestrictToTarget)) // 플레이어는 분류를 건너뛰고 하차 상자를 바로 (M45-2)
                    && cargo.State == CargoState.Normal
                    && truck.Order.GetRemaining(cargo.Item) > 0;
         }
 
         protected override void Receive(Cargo cargo, Interactor who) => bay.DockedTruck.Receive(cargo);
+
+        protected override bool ReadyToReceive => bay.DockedTruck == null || bay.DockedTruck.ReadyToLoad;
 
         /// <summary>
         /// 하나도 못 실었을 때 (플레이어만): '넣을 수 없음' 표시. 트럭은 선반에서 꺼낸 상자 · 플레이어가 하차 칸에서 바로 가져온 상자 · 중간 공간 상자 중 주문에 남은 것만 받는다 —

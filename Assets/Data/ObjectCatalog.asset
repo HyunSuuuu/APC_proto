@@ -14,15 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.ObjectCatalog
   objects:
   - id: ShelfBrown
-    displayName: "\uAC08\uC0C9 \uC120\uBC18 (\uC77C\uBC18)"
+    displayName: "\uBE68\uAC15 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
     size: {x: 8, y: 8}
     zones: 8
     required: 0
-    price: 100
+    price: 150
     unlockLevel: 1
     maxCount: 16
-    startCount: 0
+    maxPerLevel: 0100000003000000050000000600000009000000
+    limitGroup: Shelf
+    startCount: 1
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
@@ -36,6 +38,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 16
+    maxPerLevel: 0100000003000000050000000600000009000000
+    limitGroup: Shelf
     startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
@@ -47,9 +51,11 @@ MonoBehaviour:
     size: {x: 8, y: 8}
     zones: 8
     required: 0
-    price: 200
+    price: 150
     unlockLevel: 1
     maxCount: 16
+    maxPerLevel: 0100000003000000050000000600000009000000
+    limitGroup: Shelf
     startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
@@ -61,9 +67,11 @@ MonoBehaviour:
     size: {x: 8, y: 8}
     zones: 8
     required: 0
-    price: 250
-    unlockLevel: 19
+    price: 150
+    unlockLevel: 4
     maxCount: 16
+    maxPerLevel: 0100000003000000050000000600000009000000
+    limitGroup: Shelf
     startCount: 0
     capacity: 4
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
@@ -78,6 +86,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -92,6 +102,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -106,6 +118,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -120,6 +134,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -131,9 +147,11 @@ MonoBehaviour:
     size: {x: 3, y: 1}
     zones: 32
     required: 0
-    price: 150
-    unlockLevel: 12
+    price: 90
+    unlockLevel: 1
     maxCount: 4
+    maxPerLevel: 0200000002000000020000000400000004000000
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -145,9 +163,11 @@ MonoBehaviour:
     size: {x: 1, y: 1}
     zones: 32
     required: 0
-    price: 200
-    unlockLevel: 12
+    price: 150
+    unlockLevel: 1
     maxCount: 4
+    maxPerLevel: 0100000001000000010000000200000002000000
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -159,9 +179,11 @@ MonoBehaviour:
     size: {x: 3, y: 2}
     zones: 32
     required: 0
-    price: 100
-    unlockLevel: 12
+    price: 0
+    unlockLevel: 1
     maxCount: 4
+    maxPerLevel: 0100000001000000010000000200000002000000
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -174,8 +196,10 @@ MonoBehaviour:
     zones: 32
     required: 0
     price: 60
-    unlockLevel: 12
+    unlockLevel: 1
     maxCount: 2
+    maxPerLevel: 0100000001000000010000000200000002000000
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -190,6 +214,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -204,6 +230,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -218,6 +246,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -232,6 +262,8 @@ MonoBehaviour:
     price: 20
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -246,6 +278,8 @@ MonoBehaviour:
     price: 50
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -260,6 +294,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -274,6 +310,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -288,6 +326,8 @@ MonoBehaviour:
     price: 20
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -302,6 +342,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -316,6 +358,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -330,6 +374,8 @@ MonoBehaviour:
     price: 90
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -344,6 +390,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -358,6 +406,8 @@ MonoBehaviour:
     price: 50
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -372,6 +422,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -386,6 +438,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -400,6 +454,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
@@ -414,6 +470,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
+    maxPerLevel: 
+    limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}

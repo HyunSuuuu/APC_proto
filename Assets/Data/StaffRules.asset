@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: StaffRules
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.StaffRules
   statMin: 1
-  statMax: 10
+  statMax: 5
   accuracyMin: 80
-  stressMaxMin: 50
+  stressMaxMin: 60
   stressMaxMax: 100
   baseMoveSpeed: 2.5
-  moveSpeedPerPoint: 0.111
+  moveSpeedPerPoint: 0.25
   pickInterval: 0.25
   forkliftCarry: 4
   interactionDelay: 0.5
@@ -35,10 +35,9 @@ MonoBehaviour:
   candidateRefreshSeconds: 1800
   manualRefreshCost: 20
   manualRefreshCostStep: 10
-  hireCostPerStat: 8
-  wagePerStat: 2
-  forkliftHireBonus: 300
-  costumeChance: 0.1
+  hireCostPerStat: 9
+  wagePerStat: 3
+  costumeChance: 0.2
   unloadColor: {r: 0.95, g: 0.55, b: 0.15, a: 1}
   sortColor: {r: 0.15, g: 0.75, b: 0.75, a: 1}
   pickColor: {r: 0.55, g: 0.35, b: 0.8, a: 1}

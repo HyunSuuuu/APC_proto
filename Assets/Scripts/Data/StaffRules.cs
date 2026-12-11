@@ -23,7 +23,7 @@ namespace APC.Data
         public int stressMax;
         public Personality[] personalities; // 2026-12-10 자리만 (비어 있음, 효과 없음). 옛 세이브는 null
 
-        public StaffStats(int moveSpeed, int carry, int accuracy = 100, int stressMax = 100)
+        public StaffStats(int moveSpeed, int carry, int accuracy = 5, int stressMax = 5)
         {
             this.moveSpeed = moveSpeed;
             this.carry = carry;
@@ -32,8 +32,20 @@ namespace APC.Data
             personalities = System.Array.Empty<Personality>();
         }
 
-        /// <summary>고용금 · 시급 계산용 = 이동속도 + 힘 (정확도 · 스트레스는 넣지 않음 `임시`).</summary>
-        public int Total => moveSpeed + carry;
+        /// <summary>능력치 합 (M46-9: 4개 × 1 ~ 5) — 일급 = 합 × 3, 고용금 = 일급 × 3.</summary>
+        public int Total => moveSpeed + carry + accuracy + stressMax;
+
+        /// <summary>옛 세이브(힘 · 이동 1 ~ 10, 정확도 %, 스트레스 최대치 값)면 1 ~ 5 단계로 (M46-9). 정확도가 5보다 크면 옛 값.</summary>
+        public StaffStats Upgraded()
+        {
+            if (accuracy <= 5 && stressMax <= 5) return this;
+            var s = this;
+            s.moveSpeed = UnityEngine.Mathf.Clamp((moveSpeed + 1) / 2, 1, 5);
+            s.carry = UnityEngine.Mathf.Clamp((carry + 1) / 2, 1, 5);
+            s.accuracy = UnityEngine.Mathf.Clamp(UnityEngine.Mathf.RoundToInt((accuracy - 75) / 5f), 1, 5);
+            s.stressMax = UnityEngine.Mathf.Clamp(UnityEngine.Mathf.RoundToInt((stressMax - 50) / 10f), 1, 5);
+            return s;
+        }
     }
 
     /// <summary>알바 스탯 생성 · 효과 · 비용 · 외형 (GDD 11.1, 11.2, 11.7, 9.4).</summary>
@@ -43,8 +55,8 @@ namespace APC.Data
         [Header("스탯 생성 (M24-6: 힘 · 이동 1~10, 낮은 값이 더 자주)")]
         [SerializeField, Min(1)] int statMin = 1;
         [SerializeField, Min(1)] int statMax = 10;
-        [SerializeField, Range(0, 100), Tooltip("정확도 최소 (%) — 엑셀 80~100")] int accuracyMin = 80;
-        [SerializeField, Range(1, 200), Tooltip("스트레스 최대치 범위 (M27 임시)")] int stressMaxMin = 50;
+        [SerializeField, Range(0, 100), Tooltip("정확도 1단계 (%) — 5단계 = 100, 사이는 고르게 (M46-9)")] int accuracyMin = 80;
+        [SerializeField, Range(1, 200), Tooltip("스트레스 최대치 1단계 · 5단계 값 (M46-9: 60 ~ 100, 사이는 고르게)")] int stressMaxMin = 50;
         [SerializeField, Range(1, 200)] int stressMaxMax = 100;
 
         [Header("스탯 효과")]
@@ -84,7 +96,6 @@ namespace APC.Data
         [Header("비용")]
         [SerializeField, Min(0)] int hireCostPerStat = 15;
         [SerializeField, Min(0), Tooltip("파트 정산마다")] int wagePerStat = 4;
-        [SerializeField, Min(0), Tooltip("지게차 알바 고용금 추가 (월급은 그대로, GDD 9.4 임시)")] int forkliftHireBonus = 300;
 
         [Header("외형 (GDD 11.1)")]
         [SerializeField, Range(0f, 1f), Tooltip("코스튬 알바가 나올 확률 (나머지는 물류 유니폼)")] float costumeChance = 0.1f;
@@ -127,8 +138,18 @@ namespace APC.Data
 
         public bool RollCostume() => ForceCostume || Random.value < costumeChance;
 
-        /// <summary>최대 적재 수 = 힘 그대로 (M24-6, 엑셀 '한 번에 드는 상자 수').</summary>
-        public int GetCarryCapacity(int carry) => Mathf.Max(1, carry);
+        /// <summary>최대 적재 수 (M46-9): 알바 힘 n = 사장 힘 (n − 1)단계 → 4 · 6 · 8 · 10 · 12 (PlayerConfig.carrySteps).</summary>
+        public int GetCarryCapacity(int carry)
+        {
+            var player = Core.GameManager.Instance.Database.Player;
+            return carry <= 1 ? player.MaxCarry : (int)player.CarrySteps[Mathf.Min(carry - 2, player.CarrySteps.Length - 1)].value;
+        }
+
+        /// <summary>정확도 단계 1 ~ 5 → % (M46-9): 80 · 85 · 90 · 95 · 100. 0 = 정확도 없던 옛 저장 → 100.</summary>
+        public int GetAccuracy(int level) => level <= 0 ? 100 : accuracyMin + (100 - accuracyMin) * (Mathf.Clamp(level, 1, statMax) - 1) / Mathf.Max(1, statMax - 1);
+
+        /// <summary>스트레스 최대치 단계 1 ~ 5 → 값 (M46-9): 60 · 70 · 80 · 90 · 100.</summary>
+        public float GetStressMax(int level) => level <= 0 ? 100f : stressMaxMin + (stressMaxMax - stressMaxMin) * (Mathf.Clamp(level, 1, statMax) - 1) / (float)Mathf.Max(1, statMax - 1);
 
         /// <summary>이동 속도 = 기본 × (1 + 증가율 × (이동 속도 − 1))</summary>
         public float GetMoveSpeed(int moveSpeed) => baseMoveSpeed * (1f + moveSpeedPerPoint * (moveSpeed - statMin));
@@ -136,8 +157,8 @@ namespace APC.Data
         /// <summary>그 직무의 최대 적재 수: 지게차는 고정, 나머지는 적재량 스탯 (GDD 11.2 · 11.3).</summary>
         public int GetCarry(StaffRole role, int carry) => GetCarryCapacity(carry) * (role == StaffRole.Forklift ? forkliftCarryMultiplier : 1);
 
-        /// <summary>고용금 = 스탯 총합 × 계수 (+ 지게차 추가금, GDD 9.4).</summary>
-        public int GetHireCost(StaffRole role, int statTotal) => statTotal * hireCostPerStat + (role == StaffRole.Forklift ? forkliftHireBonus : 0);
+        /// <summary>고용금 = 능력치 합 × 계수 (M46-9 엑셀: 일급 × 3 = 합 × 9). 옛 지게차 추가금 +300은 삭제 (2026-12-11 사용자 — 지게차는 열쇠, 직무 고용 없음).</summary>
+        public int GetHireCost(int statTotal) => statTotal * hireCostPerStat;
         public int GetWage(int statTotal) => statTotal * wagePerStat;
 
         public Color GetRoleColor(StaffRole role) => role switch
@@ -150,20 +171,9 @@ namespace APC.Data
             _ => forkliftColor,
         };
 
-        /// <summary>스탯 생성 (M24-6): 힘 · 이동은 1~10 중 낮은 값일수록 자주(가중치 = 11 − 값), 정확도 80~100, 스트레스 최대치 범위 안 무작위.</summary>
-        public StaffStats RollStats() => new(RollLow(), RollLow(), Random.Range(accuracyMin, 101), Random.Range(stressMaxMin, stressMaxMax + 1));
+        /// <summary>스탯 생성 (M46-9): 능력치 4개 모두 1 ~ 5 고르게 (평균 합 12, 옛 M24-6 '낮은 값 자주' 삭제).</summary>
+        public StaffStats RollStats() => new(Roll(), Roll(), Roll(), Roll());
 
-        int RollLow()
-        {
-            var span = statMax - statMin + 1;
-            var sum = span * (span + 1) / 2; // 가중치 span, span−1, …, 1
-            var roll = Random.Range(0, sum);
-            for (var v = 0; v < span; v++)
-            {
-                roll -= span - v;
-                if (roll < 0) return statMin + v;
-            }
-            return statMin;
-        }
+        int Roll() => Random.Range(statMin, statMax + 1);
     }
 }

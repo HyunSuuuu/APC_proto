@@ -320,11 +320,10 @@ namespace APC.Controls
                         StorageKind.Pallet => StaffRole.Unload,
                         StorageKind.Scan => StaffRole.Scan,
                         StorageKind.Sorted => StaffRole.Sort,
-                        StorageKind.Loading => StaffRole.Pick,
                         _ => null,
                     };
                 case ShelfZone:
-                    return StaffRole.Sort; // 선반 = 운반 (M45-2), D 선반도 (2026-12-10 — 지게차는 주차 지게차에 놓아서)
+                    return StaffRole.Pick; // 선반 = 상차 (2026-12-11 — 선반 → 트럭 바로, 옛 운반 M45-2)
                 case TruckLoadZone:
                     return StaffRole.Pick;
                 case TruckPickupZone:

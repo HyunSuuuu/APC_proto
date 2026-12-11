@@ -12,7 +12,8 @@ namespace APC.Site
     /// <summary>
     /// 장 확장 (M28-1, 기획 발표 PPT 지역 1): 1장 3×3에서 시작해 장마다 한 줄씩 넓어진다 (SiteLayout.Stages).
     /// 다음 장 = ① 누적 번 돈(LevelProgress.TotalXp) ≥ 그 장의 earnedRequired + ② 사장실 저금통(발판)에 확장 비용을 다 넣음.
-    /// 돈은 나눠서 · 미리 넣어도 된다 — 다 넣었는데 누적 금액이 모자라면 발판이 99%에서 기다린다 (ExpansionPad.FinishGate).
+    /// 돈은 나눠서 넣어도 되지만 누적 금액 조건이 되기 전엔 발판이 잠긴다 (ExpansionPad.FinishGate, M46-1 엑셀 — 옛 '미리 넣고 99% 대기' 삭제).
+    /// 넓어지면 레벨도 오른다 (레벨 = 장, LevelProgress.ReachLevel).
     /// 넓어지면: 그 장의 빈 공간 칸(SiteLayout `stage`)이 열리고, 넓어진 쪽 가장자리에서 바깥을 보던 하차 · 상차 구역은 새 가장자리로 한 칸 밀린다
     /// (PPT '상차 구역은 이 줄로 내려간다'), 배경(도로 · 주차장)을 다시 깐다.
     /// 저금통 발판은 사무실(사장실) 저금통 옆에 놓는다. SiteGrid 오브젝트에 붙는다.
@@ -100,8 +101,9 @@ namespace APC.Site
         // ── 지게차 (M28-5): 지게차 구역을 놓은 뒤 `구역` 탭에서 산다. 대수 = 지게차 알바 자리 수 ──
         /// <summary>지게차 구역 배치 id.</summary>
         public const string ForkliftZoneId = "ForkliftZone";
-        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 500;
-        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 4;
+        [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음)")] string[] startOwned = { "In1", "Store1", "Out1" };
+        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 750;
+        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 3;
 
         /// <summary>가진 지게차 대수.</summary>
         public int Forklifts { get; private set; }
@@ -155,6 +157,7 @@ namespace APC.Site
             Instance = this;
             grid = GetComponent<SiteGrid>();
             layout = GameManager.Instance.Database.Site;
+            foreach (var id in startOwned) owned.Add(id); // 세이브를 불러오면 Restore가 덮음
         }
 
         void OnDestroy()
@@ -229,6 +232,7 @@ namespace APC.Site
 
             var before = layout.Stages[stage.Value - 1].size;
             stage.Value++;
+            GameManager.Instance.Level.ReachLevel(stage.Value);
             var after = layout.Stages[stage.Value - 1].size;
 
             foreach (var placement in layout.Modules)
@@ -255,9 +259,9 @@ namespace APC.Site
         HashSet<Vector2Int> OpenCells()
         {
             var result = new HashSet<Vector2Int>();
-            var size = layout.Stages[layout.Stages.Count - 1].size;
-            for (var x = -1; x <= size.x + 1; x++)
-            for (var y = -1; y <= size.y + 1; y++)
+            var bounds = layout.StageBounds(layout.Stages.Count);
+            for (var x = bounds.xMin - 1; x <= bounds.xMax; x++)
+            for (var y = bounds.yMin - 1; y <= bounds.yMax; y++)
             {
                 var cell = new Vector2Int(x, y);
                 if (grid.IsCellOpen(cell)) result.Add(cell);
@@ -326,25 +330,22 @@ namespace APC.Site
         }
 
         /// <summary>
-        /// 넓어진 쪽(오른쪽 · 아래) 옛 가장자리에서 바깥을 보던 하차 · 상차 구역을 새 가장자리 칸(빈 공간)과 맞바꾼다.
-        /// 회전: 로컬 −x = 주차장 쪽 — 180 = 동(오른쪽), 270 = 남(아래).
+        /// 오른쪽으로 넓어지면 옛 오른쪽 가장자리에서 바깥을 보던 하차 · 상차 구역을 새 가장자리 칸(빈 공간)과 맞바꾼다.
+        /// 회전: 로컬 −x = 주차장 쪽 — 180 = 동(오른쪽). 위로 넓어질 때는 할 것 없음 — 하차 · 상차는 왼쪽 · 오른쪽 벽에만 놓인다 (2026-12-11, 옛 아래 = 남 270).
         /// </summary>
         void ShiftEdgeLots(Vector2Int before, Vector2Int after)
         {
             var arrangement = new Dictionary<SiteModule, (Vector2Int cell, int yaw)>();
-            var right = after.x > before.x;
-            var down = after.y > before.y;
-            if (!right && !down) return;
-            var facing = right ? 180 : 270;
-            var step = right ? Vector2Int.right : Vector2Int.up; // 칸 y = 행 (아래로 늘어남)
+            if (after.x <= before.x) return;
+            const int facing = 180;
             foreach (var entry in grid.Entries)
             {
                 var module = entry.instance;
                 if (module == null || !module.gameObject.activeSelf || module.Kind == SiteModule.ModuleKind.Empty) continue;
                 if (SiteGrid.YawOf(module) != facing || module.GetComponentInChildren<Logistics.InboundBay>(true) == null && module.GetComponentInChildren<Logistics.OutboundBay>(true) == null) continue;
                 var cell = grid.WorldToCell(module.transform.position);
-                if (right ? cell.x != before.x : cell.y != before.y) continue;
-                var target = cell + step;
+                if (cell.x != before.x) continue;
+                var target = cell + Vector2Int.right;
                 var empty = grid.ModuleAt(target);
                 if (empty == null || empty.Kind != SiteModule.ModuleKind.Empty) continue;
                 arrangement[module] = (target, facing);

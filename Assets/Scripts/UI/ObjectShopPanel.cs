@@ -562,7 +562,7 @@ namespace APC.UI
                 var definition = entry.Definition;
                 var block = inventory.CanBuy(definition.id);
                 var locked = block == ObjectInventory.BuyBlock.Locked;
-                entry.OwnedText.text = locked ? $"Lv.{definition.unlockLevel}에 열림" : $"가진 개수 {inventory.Owned(definition.id)}/{definition.maxCount}";
+                entry.OwnedText.text = locked ? $"Lv.{definition.unlockLevel}에 열림" : $"가진 개수 {inventory.OwnedForLimit(definition)}/{inventory.MaxOf(definition)}";
                 entry.IconImage.color = locked ? lockedTint : Color.white;
                 entry.BuyButton.interactable = block == ObjectInventory.BuyBlock.None;
                 if (entry.BuyLabel != null)

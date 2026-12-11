@@ -11,7 +11,7 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). **하차 칸마다 따로** 약 `inboundArrivalInterval`(× 0.7 ~ 1.3)마다 트럭 1대가 그 칸으로 온다 (2026-12-10, 첫 트럭은 바로).
+    /// 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). **하차 칸마다 따로** `inboundArrivalInterval`(M46-4 30초)마다 트럭 1대가 그 칸으로 온다 (2026-12-10, 첫 트럭은 바로).
     /// 대기 줄은 **하차 칸마다 그 칸 앞**(도로 너머)에 하나씩 (2026-11-25 — 멀리 있는 한 줄은 안 보였다).
     /// 비어 기다리는 칸이면 바로 넘기고, 아니면 그 칸 줄 뒤에 선다. 줄 합계가 `inboundQueueSize`이거나 칸마다 몫(합계 ÷ 칸 수)이 차면 도착을 멈춘다.
     /// 하차장에 넘기는 것은 하차 파트(1)와 사무실 전에만 (PartService.InboundOpen, 2026-11-19). 상차 파트 동안 도착한 트럭은 줄에서 기다린다.
@@ -98,17 +98,17 @@ namespace APC.Logistics
                 for (var i = 0; i < bays.Count && Waiting < config.InboundQueueSize; i++)
                 {
                     // 하차 칸마다 따로 (2026-12-10 사용자 — 한 시계로 가장 한가한 칸에 주면 늘 같은 칸으로 갔다): 처음은 무작위로 어긋나게(첫 트럭은 바로),
-                    // 도착할 때마다 다음은 간격 × 0.7 ~ 1.3 `임시`. 줄이 차 있으면 시계를 미뤄 자리가 나자마자 오지 않게
+                    // 도착할 때마다 다음은 정확히 간격 뒤 (M46-4, 옛 × 0.7 ~ 1.3). 줄이 차 있으면 시계를 미뤄 자리가 나자마자 오지 않게
                     var bay = bays[i];
                     if (!nextArrival.TryGetValue(bay, out var at)) nextArrival[bay] = at = arrived == 0 ? 0f : Time.time + Random.value * interval;
                     if (!FillAtOnce && Time.time < at) continue;
                     if (LineOf(bay).Count >= perBay)
                     {
-                        nextArrival[bay] = Time.time + interval * Random.Range(0.7f, 1.3f);
+                        nextArrival[bay] = Time.time + interval;
                         continue;
                     }
                     Arrive(bay, config);
-                    nextArrival[bay] = Time.time + interval * Random.Range(0.7f, 1.3f);
+                    nextArrival[bay] = Time.time + interval;
                     if (FillAtOnce) break; // 한 프레임에 한 대 (풀에서 꺼내므로 끊김 없음)
                 }
             }
@@ -127,7 +127,7 @@ namespace APC.Logistics
         {
                 var truck = TruckPool.Get(truckPrefab, transform);
                 var tutorialTruck = arrived++ == 0 && !Site.StartSequence.OfficeBuilt; // 튜토리얼 트럭: 상자 TutorialBoxes개, 황금 없음
-                var step = GameManager.Instance.Upgrades.TruckStep.CurrentValue;
+                const int step = 0; // M46-4: 하차 단계 없음 (TruckStep은 상차 트럭)
                 truck.LoadNormal(tutorialTruck ? Mathf.Min(Economy.PartService.TutorialBoxes, config.GetNormalTruckCapacity(step)) : config.GetNormalTruckCapacity(step));
                 if (!tutorialTruck && (ForceGoldenNext || Random.value < GameManager.Instance.Database.GoldenTruck.Chance)) truck.MakeGolden(); // 황금 트럭 (GDD 6.4)
                 ForceGoldenNext = false;

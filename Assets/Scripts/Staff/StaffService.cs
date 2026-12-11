@@ -31,7 +31,7 @@ namespace APC.Staff
     }
 
     /// <summary>고용할 수 없는 이유.</summary>
-    public enum HireBlock { None, Hired, MaxStaff, Cash, NoForklift }
+    public enum HireBlock { None, Hired, Cash, NoForklift }
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
@@ -62,8 +62,6 @@ namespace APC.Staff
 
         /// <summary>명단이 바뀌었다: 고용 · 해고 (배치 탭이 다시 그린다).</summary>
         public Observable<Unit> OnWorkersChanged => workersChanged;
-
-        public int MaxStaff => GameManager.Instance.Level.MaxStaff;
 
         /// <summary>후보 자동 교체까지 남은 초. 음수 = 아직 시작 안 함 (1파트 전).</summary>
         public float CandidateRefreshRemaining => refreshRemaining;
@@ -184,7 +182,7 @@ namespace APC.Staff
             candidatesChanged.OnNext(Unit.Default);
         }
 
-        public int GetHireCost(StaffCandidate candidate) => candidate.Free ? 0 : GameManager.Instance.Database.Staff.GetHireCost(candidate.Role, candidate.Stats.Total);
+        public int GetHireCost(StaffCandidate candidate) => candidate.Free ? 0 : GameManager.Instance.Database.Staff.GetHireCost(candidate.Stats.Total);
 
         /// <summary>튜토리얼 첫 고용 (GDD 13): 첫 후보 자리를 무료 고정 알바로 바꾼다. 이미 있으면 그대로.</summary>
         public void OfferFreeCandidate(StaffRole role, StaffStats stats)
@@ -202,7 +200,6 @@ namespace APC.Staff
         public HireBlock GetBlock(StaffCandidate candidate)
         {
             if (candidate.Hired) return HireBlock.Hired;
-            if (workers.Count >= MaxStaff) return HireBlock.MaxStaff;
             if (candidate.Role == StaffRole.Forklift && !HasFreeForklift) return HireBlock.NoForklift; // 지게차 대수만큼 (M28-5)
             return GameManager.Instance.Wallet.Cash.CurrentValue < GetHireCost(candidate) ? HireBlock.Cash : HireBlock.None;
         }

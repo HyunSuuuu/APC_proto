@@ -5,7 +5,7 @@ using UnityEngine;
 namespace APC.Staff
 {
     /// <summary>
-    /// 휴게실 쓰레기 1개 (2026-12-10 사용자): 다 쉰 알바가 확률로 휴게실 바닥 무작위 자리에 남긴다 (RestArea.DropTrash, M46).
+    /// 휴게실 쓰레기 1개 (2026-12-10 사용자): 다 쉰 알바가 확률로 휴게실 바닥 무작위 자리에 남긴다 (RestArea.DropTrash, M49).
     /// 플레이어가 `PickupRadius` 안을 지나가면 저절로 주워 `Carried`에 더한다 → 쓰레기통(TrashBinZone)에 버린다.
     /// **M44-5 (규칙 1210)**: 상자를 들고 있으면 줍지 않고, 한 번에 `MaxCarried`(임시)까지. 쓰레기를 들고 있으면 상자를 못 든다 (Interactor.CanPickOrigin).
     /// 주운 쓰레기는 택배처럼 손(운반 스택 바닥)에 쌓인다 (2026-12-11, 머리 위 개수 글자 삭제).

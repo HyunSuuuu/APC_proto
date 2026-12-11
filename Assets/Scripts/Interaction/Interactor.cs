@@ -52,6 +52,9 @@ namespace APC.Interaction
         /// </summary>
         public bool RestrictToTarget { get; set; }
 
+        /// <summary>손작업 배수 (옮기기 · 분류 · 수리, M46-7). 플레이어 = 사장 작업 속도, 알바 = 1.</summary>
+        public float WorkSpeed { get; set; } = 1f;
+
         /// <summary>RestrictToTarget일 때 상호작용할 존 (작업 지점에 도착하면 알바가 정한다).</summary>
         public InteractionZone Target { get; set; }
 

@@ -19,7 +19,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 3; // 3 = 덩어리 6개 (2026-12-08). 1 = 한 층 — 읽을 때 옮긴다. 2(덩어리 4개, 에디터에서만 몇 시간)는 안 읽음
+        const int Version = 4; // 4 = 레벨 = 장 · 누적 번 돈 (M46-1, 2026-12-11) — 옛 세이브(1~3)는 안 읽고 새로 시작 (사용자)
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
 
@@ -124,7 +124,8 @@ namespace APC.Core
         {
             public int level;
             public int xp;
-            public int carryStep, speedStep, truckStep;
+            public int carryStep, speedStep, truckStep, workStep;
+            public List<string> guides; // 끝낸 열림 안내 키 (M48, TutorialGuide)
         }
 
         /// <summary>경제: 돈 · 파트 · 오브젝트 보관함 · 발판에 낸 돈.</summary>
@@ -270,7 +271,9 @@ namespace APC.Core
             xp = gm.Level.Xp.CurrentValue,
             carryStep = gm.Upgrades.CarryStep.CurrentValue,
             speedStep = gm.Upgrades.SpeedStep.CurrentValue,
+            workStep = gm.Upgrades.WorkStep.CurrentValue,
             truckStep = gm.Upgrades.TruckStep.CurrentValue,
+            guides = UI.TutorialGuide.ExportGuides(),
         };
 
         /// <summary>구조 덩어리 셋(layout · objects · belts)을 채운다.</summary>
@@ -347,14 +350,15 @@ namespace APC.Core
         /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
         static void LoadStaff(StaffData data, ProgressData progress)
         {
-            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep);
+            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep, progress.workStep);
+            UI.TutorialGuide.RestoreGuides(progress.guides);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
             if (data.candidates != null && data.candidates.Count > 0)
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)
-                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats, c.costume, c.free) { Hired = c.hired });
+                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats.Upgraded(), c.costume, c.free) { Hired = c.hired });
                 service.RestoreCandidates(list);
             }
             if (data.staff == null) return;
@@ -365,7 +369,7 @@ namespace APC.Core
                 {
                     for (var i = 0; i < s.partRoles.Length; i++) s.partRoles[i] = s.partRoles[i] == 6 ? (int)APC.Data.StaffRole.Sort : s.partRoles[i];
                 }
-                var worker = service.Spawn(RoleOf(s.role), s.stats, s.costume);
+                var worker = service.Spawn(RoleOf(s.role), s.stats.Upgraded(), s.costume); // 옛 1 ~ 10 · % 스탯 → 1 ~ 5 (M46-9)
                 if (worker == null) continue;
                 worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
@@ -466,16 +470,6 @@ namespace APC.Core
             {
                 var data = JsonUtility.FromJson<Data>(json);
                 if (data == null) return null;
-                if (data.version == 1) // 한 층 세이브 → 덩어리 (필드 이름이 같아 그대로 읽힘)
-                {
-                    data.layout = JsonUtility.FromJson<LayoutData>(json);
-                    data.objects = JsonUtility.FromJson<ObjectsData>(json);
-                    data.belts = JsonUtility.FromJson<BeltsData>(json);
-                    data.staff = JsonUtility.FromJson<StaffData>(json);
-                    data.progress = JsonUtility.FromJson<ProgressData>(json);
-                    data.economy = JsonUtility.FromJson<EconomyData>(json);
-                    data.version = Version;
-                }
                 return data.version == Version && data.layout != null && data.objects != null && data.belts != null && data.staff != null && data.progress != null && data.economy != null ? data : null;
             }
             catch (Exception e)
@@ -532,6 +526,7 @@ namespace APC.Core
                     go.transform.localRotation = Quaternion.Euler(0f, o.yaw, 0f);
                     KeepRestSeatInRoom(go.transform, module, o.module, o.id);
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
+                    if (o.stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = o.stage; // M46-8
                 }
             }
             LoadBelts(belts.belts, belts.junctions);

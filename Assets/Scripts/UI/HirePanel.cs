@@ -150,7 +150,7 @@ namespace APC.UI
             var canUseAd = bankrupt && (AdService.Instance == null || AdService.Instance.CanUseReliefToday(parts.Day));
             var showAdRelief = canUseAd && adReliefButton != null;
 
-            if (staffCountLabel != null) staffCountLabel.text = $"{staff.Workers.Count}/{staff.MaxStaff}";
+            if (staffCountLabel != null) staffCountLabel.text = $"{staff.Workers.Count}"; // 최대 알바 제한 없음 (M46-1)
             if (cashLabel != null) cashLabel.text = bankrupt ? $"<color=#D92626>-₩{Mathf.Max(0, -cash):N0}</color>" : $"{cash:N0}";
 
             if (headerLabel != null)
@@ -165,7 +165,7 @@ namespace APC.UI
                     headerLabel.gameObject.SetActive(true);
                     headerLabel.text = bankrupt
                         ? $"<color=#D92626>파산 중 (부채 ₩{Mathf.Max(0, -cash):N0}) · 빚을 다 갚으면 불이 켜져요</color>"
-                        : $"알바 {staff.Workers.Count}/{staff.MaxStaff}   ·   보유 재화 {cash:N0}";
+                        : $"알바 {staff.Workers.Count}   ·   보유 재화 {cash:N0}";
                 }
             }
 

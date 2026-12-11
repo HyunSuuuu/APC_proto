@@ -121,6 +121,25 @@ namespace APC.Data
         public bool IsStartOpen(ModulePlacement placement)
             => TryGetPlacement(GetUnlockRoot(placement.id), out var root) && root.isStartArea;
 
+        /// <summary>
+        /// 그 장까지 열리는 칸 범위 (x = 열, y = 행) = 장 1 ~ stage 배치의 칸을 모두 감싼 사각형.
+        /// 부지는 위 · 오른쪽으로 넓어져 행이 0 · −1까지 간다 (2026-12-11 사용자, 옛 아래 · 오른쪽) — 범위를 size로 계산하지 않는다.
+        /// </summary>
+        public RectInt StageBounds(int stage)
+        {
+            int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
+            foreach (var placement in modules)
+            {
+                if (placement.stage < 1 || placement.stage > stage) continue;
+                foreach (var cell in GetCells(placement))
+                {
+                    minX = Mathf.Min(minX, cell.x); maxX = Mathf.Max(maxX, cell.x);
+                    minY = Mathf.Min(minY, cell.y); maxY = Mathf.Max(maxY, cell.y);
+                }
+            }
+            return minX > maxX ? new RectInt(1, 1, 0, 0) : new RectInt(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        }
+
         /// <summary>배치가 차지하는 칸들 (x = 열, y = 행). 회전을 반영한다.</summary>
         public static List<Vector2Int> GetCells(ModulePlacement placement)
         {

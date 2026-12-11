@@ -27,6 +27,7 @@ namespace APC.UI
         [SerializeField] Sprite restIcon;
         [SerializeField] Sprite scanIcon;
         [SerializeField] Sprite forkliftIcon;
+        [SerializeField, Tooltip("사무실 · 인사 담당실 (M46-3, 비우면 아이콘 없음)")] Sprite officeIcon;
 
         [Header("색상")]
         [SerializeField] Color buyReadyColor = new(0.345f, 0.604f, 0.282f, 1f);
@@ -38,7 +39,7 @@ namespace APC.UI
         [SerializeField] Color dotEmptyColor = new(1f, 0.992f, 0.965f, 1f);
         [SerializeField] Color inkColor = new(0.231f, 0.153f, 0.102f, 1f);
 
-        enum ZoneGroupKind { Inbound, Outbound, Storage, Rest, Scan, Forklift }
+        enum ZoneGroupKind { Inbound, Outbound, Storage, Rest, Scan, Forklift, Office, Hr }
 
         sealed class ZoneGroup
         {
@@ -172,6 +173,13 @@ namespace APC.UI
                 TintColor = new Color(0.996f, 0.961f, 0.839f, 1f),
                 Icon = scanIcon
             },
+            ZoneGroupKind.Office or ZoneGroupKind.Hr => new ZoneGroup
+            {
+                Kind = kind, CategoryName = kind == ZoneGroupKind.Office ? "사무실" : "인사 담당실",
+                AccentColor = new Color(0.431f, 0.384f, 0.333f, 1f),
+                TintColor = new Color(0.937f, 0.918f, 0.890f, 1f),
+                Icon = officeIcon
+            },
             _ => new ZoneGroup
             {
                 Kind = kind, CategoryName = "지게차 구역",
@@ -188,6 +196,8 @@ namespace APC.UI
             if (id.StartsWith("Store")) return ZoneGroupKind.Storage;
             if (id.StartsWith("Rest")) return ZoneGroupKind.Rest;
             if (id.StartsWith("Scan")) return ZoneGroupKind.Scan;
+            if (id == "Office") return ZoneGroupKind.Office; // M46-3: 처음엔 사장실만, 사무실 · 인사 담당실은 사서 놓음
+            if (id == "HrRoom") return ZoneGroupKind.Hr;
             return ZoneGroupKind.Forklift;
         }
 

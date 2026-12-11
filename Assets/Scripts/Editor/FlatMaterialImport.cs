@@ -7,7 +7,7 @@ namespace APC.EditorTools
 {
     /// <summary>
     /// 소품 fbx는 내장 재질을 만들지 않고(Material Creation Mode = None) 모든 렌더러 슬롯에 폴더의 팔레트 재질 하나를 입힌다:
-    /// `Art/Model/Prop` → `M_Prop`, `Art/Model/Prop_old` → `M_Prop_Old`. 팔레트 텍스처가 폴더마다 하나라 재질 하나여야 GPU 인스턴싱 · SRP Batcher로 묶인다
+    /// `Art/Model/Prop_1` → `M_Prop`, `Art/Model/Prop_2` → `M_Prop2`, `Art/Model/Prop_old` → `M_Prop_Old`. 팔레트 텍스처가 폴더마다 하나라 재질 하나여야 GPU 인스턴싱 · SRP Batcher로 묶인다
     /// (M41-5, 2026-12-07 — 옛: Prop 내장 재질을 `APC/Flat` + `_LAMBERT`로 바꿈, 최적화 2차 4.1). 실행 중 `PropPalette`는 `M_Prop_Old`를 보고 옛 모델을 가린다.
     /// 정점 색 = `APC/MatCapToon` · `APC/MatCap` 마스크(R 광택 · G 털). 3ds Max가 딸려 보낸 (0,0,0,0) · 흰색뿐인 정점 색은 버리고
     /// **바뀜** (2026-12-11 사용자): 기본 R1 G0(광택 = MatCap 그대로, 털 없음)으로 칠한 뒤 `MaskRules`(메시 이름 + 팔레트 칸)를 덮는다.
@@ -18,8 +18,9 @@ namespace APC.EditorTools
     {
         static readonly (string folder, string material)[] Folders =
         {
-            ("Assets/Art/Model/Prop/", "Assets/Art/Materials/M_Prop.mat"),
+            ("Assets/Art/Model/Prop_1/", "Assets/Art/Materials/M_Prop.mat"),
             ("Assets/Art/Model/Prop_old/", "Assets/Art/Materials/M_Prop_Old.mat"),
+            ("Assets/Art/Model/Prop_2/", "Assets/Art/Materials/M_Prop2.mat"), // M47-1: 수정본 모델, 팔레트 `Color_P.png`
         };
 
         // 바닥 · 벽 계열 소품은 외곽선 패스를 끈 M_PropFloor (2026-12-11 사용자: 풀밭 타일 이음매 · 벽에 선이 보임). 파일 이름 앞부분, 대소문자 무시.

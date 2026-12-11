@@ -22,19 +22,20 @@ namespace APC.UI
     /// </summary>
     public sealed partial class ModulePanel : MonoBehaviour
     {
-        // 칸 지도 크기 = 마지막 장 부지 (M28-2, 5 × 5). 장이 없으면 옛 6 × 4 (보관함은 독립 패널)
-        static Vector2Int SiteSize
+        // 칸 지도 범위 = 마지막 장까지 열리는 칸 (M28-2, 5 × 5 — 위로 넓어져 행 −1 ~ 3, 2026-12-11). 장이 없으면 옛 6 × 4 (보관함은 독립 패널)
+        static RectInt SiteRect
         {
             get
             {
                 var gm = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>(FindObjectsInactive.Include);
-                var stages = gm != null && gm.Database != null && gm.Database.Site != null ? gm.Database.Site.Stages : null;
-                return stages != null && stages.Count > 0 ? stages[stages.Count - 1].size : new Vector2Int(6, 4);
+                var site = gm != null && gm.Database != null ? gm.Database.Site : null;
+                return site != null && site.Stages.Count > 0 ? site.StageBounds(site.Stages.Count) : new RectInt(1, 1, 6, 4);
             }
         }
 
-        static int Columns => SiteSize.x;
-        static int Rows => SiteSize.y;
+        static int Columns => SiteRect.xMax - 1;
+        static int MinRow => SiteRect.yMin;
+        static int MaxRow => SiteRect.yMax - 1;
         static bool HasShop => SiteExpansion.Instance != null && GameManager.Instance.Database.Site.Stages.Count > 0;
 
         [SerializeField, Tooltip("칸 템플릿 (꺼진 채). 위치 = (1,1) 칸")] ModuleCell cellTemplate;
@@ -165,6 +166,12 @@ namespace APC.UI
             reasonLabel.gameObject.SetActive(false);
             if (sheetUi != null && sheetUi.activeSelf && hasLayout) Layout(portrait, layoutHeader, layoutBottom, layoutSide);
             ScrollToStart();
+        }
+
+        // [구역] 탭에서 산 동안엔 이 페이지가 꺼져 있어 못 받음 → [배치] 탭이 켜질 때 맞춘다 (사고 바로 넘어오면 보관함이 비어 보이던 것)
+        void OnEnable()
+        {
+            if (shopSub != null) SyncShopInventory();
         }
 
         void SyncShopInventory()
@@ -784,10 +791,10 @@ namespace APC.UI
                 ? GameManager.Instance.Database.Site.TryGetPlacement(p.id, out var placement) && IsRoom(placement.module)
                 : staged.TryGetValue(cell, out var m) && IsRoom(m);
 
-        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 · 상차 = 트럭 쪽이 바깥, 사무실 = 문 앞 칸이 열려 있고 다른 사무실이 아님 (M36-2 D2).</summary>
+        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 = 트럭 쪽이 오른쪽(동, 180) 바깥, 상차 = 왼쪽(서, 0) 바깥 (M46-2 엑셀 — 옛: 어느 쪽이든 바깥), 사무실 = 문 앞 칸이 열려 있고 다른 사무실이 아님 (M36-2 D2).</summary>
         bool Fits(SiteModule module, Vector2Int cell, int yaw)
         {
-            if (IsLot(module)) return TruckSideOutside(cell, yaw);
+            if (IsLot(module)) return yaw % 360 == (IsInbound(module) ? 180 : 0) && TruckSideOutside(cell, yaw);
             if (!IsRoom(module)) return true;
             var front = cell + DoorSide[yaw / 90 % 4];
             return IsOpenCell(front) && !IsRoomAt(front);
@@ -980,7 +987,7 @@ namespace APC.UI
                 }
             }
 
-            for (var row = 1; row <= Rows; row++)
+            for (var row = MinRow; row <= MaxRow; row++)
             for (var column = 1; column <= Columns; column++)
             {
                 var cell = Instantiate(cellTemplate, gridParent);

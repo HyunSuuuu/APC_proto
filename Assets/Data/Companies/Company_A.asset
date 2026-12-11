@@ -13,18 +13,25 @@ MonoBehaviour:
   m_Name: Company_A
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.CompanyDefinition
   id: A
-  displayName: "\uAC08\uC0C9"
+  displayName: "\uBE68\uAC15"
   unlockLevel: 1
   weight: 40
   isLarge: 0
   items:
   - {fileID: 11400000, guid: 4fbaf75b4a9481342a1e3abf87d4428a, type: 2}
-  inboundTruckCapacity: 10
-  inboundTruckCapacityStage2: 15
-  inboundTruckCapacityStage3: 20
+  inboundTruckCapacity: 30
+  inboundTruckCapacityStage2: 30
+  inboundTruckCapacityStage3: 30
   truckModels:
-  - {fileID: 919132149155446097, guid: 650b7fbab2a787346b0cef23fceed8d0, type: 3}
+  - {fileID: 919132149155446097, guid: c2c7e55b6708f734684c1977e300e70e, type: 3}
+  - {fileID: 919132149155446097, guid: df351f30cec2b3945aafb7df88eedb74, type: 3}
   - {fileID: 919132149155446097, guid: 4c7b2f28fd84d6847939adb1e09f9764, type: 3}
   - {fileID: 919132149155446097, guid: 26cde5d88685e1e4ab9b121ad26a62b8, type: 3}
   contractUnitPrice: 10
+  outboundCapacity: 14000000190000001e00000028000000
+  outboundReturnSeconds:
+  - 30
+  - 25
+  - 20
+  - 15
   shelfAreaId: StoreA1

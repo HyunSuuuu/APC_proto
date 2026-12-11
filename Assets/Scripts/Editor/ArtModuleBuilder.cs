@@ -11,7 +11,7 @@ namespace APC.EditorTools
     /// </summary>
     public static class ArtModuleBuilder
     {
-        const string PropFolder = "Assets/Art/Model/Prop";
+        const string PropFolder = "Assets/Art/Model/Prop_1";
         const string TestFolder = "Assets/Prefabs/Modules/Test";
         const string PropMaterialPath = "Assets/Art/Materials/M_Prop.mat";
         const float TileSize = 1f;

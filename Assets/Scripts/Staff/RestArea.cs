@@ -10,7 +10,7 @@ namespace APC.Staff
     /// 다 쉬면 **그 자리에** 쓰레기(`RestTrash`, 간식을 먹었을 때만). 쓰레기가 놓인 자리는 못 쓴다 → 최대 = 의자 자리 수, 모두 차면 휴게실 못 씀 (`Usable`).
     /// 자리가 없으면 줄 자리에서 기다리다 일하러 돌아간다 (StaffWorker). 플레이어가 지나가며 주워 쓰레기통(`TrashBinZone`, 용량 무제한)에 버린다.
     /// 휴게실이 하나라도 켜져 있어야 스트레스가 오른다 (`AnyOpen`).
-    /// **M46 (2026-12-11 사용자)**: 위 '그 자리에 쓰레기'를 대체 — 쓰레기는 `trashChance` 확률로 **휴게실 바닥 무작위 자리**에(의자를 막지 않음), 최대 `TrashCapacity` 50.
+    /// **M49 (2026-12-11 사용자)**: 위 '그 자리에 쓰레기'를 대체 — 쓰레기는 `trashChance` 확률로 **휴게실 바닥 무작위 자리**에(의자를 막지 않음), 최대 `TrashCapacity` 50.
     /// 50이면 못 씀 + 쉬던 알바 모두 일하러 (StaffWorker.RestBlocked). 상태 = 초록 · 노랑(30~) · 빨강(50) — 쓰레기통 아이콘(TrashBinZone) · 화면 밖이면 캡슐 토스트(RestTrashToast).
     /// **정원 (2026-12-11 사용자)**: 한 휴게실에 쉬는 알바 최대 `capacity`(10) — 의자 수가 아니라 정원으로 받는다. 빈 의자가 있으면 앉고, 없으면 방 안 바닥 자리에 서서
     /// 쉰다(소파에 안 앉아도 휴게실에 있으면 회복, 속도 `standRecoverPerSecond`). 정원 · 쓰레기 최대는 인스펙터에서 바꾼다.
@@ -26,16 +26,16 @@ namespace APC.Staff
         [SerializeField, Tooltip("바닥 쓰레기 모델 (Prop/Trash)")] GameObject trashModel;
         [SerializeField, Min(0.1f), Tooltip("바닥 쓰레기 크기 배율 (모델이 0.2m라 작음) `임시`")] float trashScale = 5f;
         [SerializeField, Min(0f), Tooltip("간식을 꺼내는 시간 (초) `임시`")] float vendSeconds = 1.5f;
-        [SerializeField, Range(0f, 100f), Tooltip("다 쉰 알바가 쓰레기를 남길 확률 (%) — 시뮬레이션용 `임시` (M46-1)")] float trashChance = 100f;
+        [SerializeField, Range(0f, 100f), Tooltip("다 쉰 알바가 쓰레기를 남길 확률 (%) — 시뮬레이션용 `임시` (M49-1)")] float trashChance = 100f;
 
         [SerializeField, Min(1), Tooltip("정원 — 이 휴게실에서 동시에 쉬는 알바 최대 (2026-12-11 사용자 `임시`)")] int capacity = 10;
-        [SerializeField, Min(1), Tooltip("쓰레기 최대 — 차면 휴게실 못 씀 (M46-2 `임시`)")] int trashCapacity = 50;
+        [SerializeField, Min(1), Tooltip("쓰레기 최대 — 차면 휴게실 못 씀 (M49-2 `임시`)")] int trashCapacity = 50;
         [SerializeField, Min(0.01f), Tooltip("기본 회복 — 간식 없이 쉴 때 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
         [SerializeField, Min(1f), Tooltip("소파에 앉아 있으면 회복 배율 — 기본(간식이면 간식 속도)보다 20% 빠르게 (2026-12-11 사용자)")] float sofaMultiplier = 1.2f;
 
-        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M46-2, 인스펙터).</summary>
+        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M49-2, 인스펙터).</summary>
         public int TrashCapacity => trashCapacity;
-        /// <summary>이 수부터 노랑 — 최대의 60% (M46-4: 50 중 30 `임시`).</summary>
+        /// <summary>이 수부터 노랑 — 최대의 60% (M49-4: 50 중 30 `임시`).</summary>
         public int TrashYellowAt => Mathf.CeilToInt(trashCapacity * 0.6f);
         const float FloorMargin = 1.5f; // 바닥 무작위 자리를 모듈 가장자리(벽)에서 띄움 `임시`
         const float RoomInner = 3.4f; // 방 벽 안쪽 면(3.95m)에서 쓰레기 모델 반 크기(약 0.5m)만큼 안 `임시`
@@ -100,10 +100,10 @@ namespace APC.Staff
 
         RestSeat[] Seats => scope.GetComponentsInChildren<RestSeat>();
 
-        /// <summary>쓰레기가 최대(50) 아래라 쉴 수 있다 (M46-2).</summary>
+        /// <summary>쓰레기가 최대(50) 아래라 쉴 수 있다 (M49-2).</summary>
         public bool Usable => trash.Count < TrashCapacity;
 
-        /// <summary>다 쉰 알바가 `trashChance` 확률로 휴게실 바닥 무작위 자리에 쓰레기 1개를 남긴다 (M46-1 · 2).</summary>
+        /// <summary>다 쉰 알바가 `trashChance` 확률로 휴게실 바닥 무작위 자리에 쓰레기 1개를 남긴다 (M49-1 · 2).</summary>
         public void DropTrash()
         {
             if (trashModel == null || !Usable) return;
@@ -111,7 +111,7 @@ namespace APC.Staff
             trash.Add(RestTrash.Spawn(this, trashModel, RandomFloorPoint(), trashScale));
         }
 
-        // shortcut: 모듈 바닥 네모 안 무작위 — 물건 몸체 · 다른 쓰레기와 겹칠 수 있음 (GDD 18장 99 ④), 겹침이 문제면 길 위 점으로 바꾼다
+        // shortcut: 모듈 바닥 네모 안 무작위 — 물건 몸체 · 다른 쓰레기와 겹칠 수 있음 (GDD 18장 101 ④), 겹침이 문제면 길 위 점으로 바꾼다
         Vector3 RandomFloorPoint()
         {
             var module = scope.GetComponent<Site.SiteModule>();
@@ -123,7 +123,7 @@ namespace APC.Staff
             return scope.TransformPoint(new Vector3(Random.Range(-half.x, half.x), 0f, Random.Range(-half.y, half.y)));
         }
 
-        /// <summary>디버그: 확률 없이 바닥 쓰레기를 count개까지 채움 (DebugMenu, M46).</summary>
+        /// <summary>디버그: 확률 없이 바닥 쓰레기를 count개까지 채움 (DebugMenu, M49).</summary>
         public void DebugFillTrash(int count)
         {
             if (trashModel == null) return;
@@ -147,7 +147,7 @@ namespace APC.Staff
         bool Free(Transform point, StaffWorker worker)
             => point != null && (!taken.TryGetValue(point, out var who) || who == null || who == worker);
 
-        // 정원에 자리가 있다 (worker가 이미 들었으면 true). 쓰레기 50 = 못 씀 (M46-2)
+        // 정원에 자리가 있다 (worker가 이미 들었으면 true). 쓰레기 50 = 못 씀 (M49-2)
         bool HasRoom(StaffWorker worker) => Usable && (members.Count < capacity || (worker != null && members.Contains(worker)));
 
         /// <summary>어느 휴게실이든 정원에 자리가 있다 — 기다리다 돌아간 알바가 다시 쉬러 갈 때 (M44-3).</summary>

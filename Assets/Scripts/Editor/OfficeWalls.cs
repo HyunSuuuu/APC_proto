@@ -18,7 +18,7 @@ namespace APC.EditorTools
     /// </summary>
     static class OfficeWalls
     {
-        const string ModelRoot = "Assets/Art/Model/Prop/";
+        const string ModelRoot = "Assets/Art/Model/Prop_1/";
         const float FloorY = -0.04f; // 벽 밑면 = 바닥 타일 윗면(ModuleFloorEditor.ArtY −0.02)보다 조금 아래 — 밑면이 바닥과 겹쳐 깜빡이지 않게 (2026-12-02)
         const float BlockHeight = 3f;
         const float RoomYaw = 270f; // SiteLayout 사무실 3방 rotation과 같게

@@ -11,6 +11,7 @@ namespace APC.Data
         [SerializeField, Min(0.02f), Tooltip("정차한 하차 트럭이 하차 팔레트에 상자를 쏟는 간격 (초, M24-1 임시). 팔레트가 차면 기다렸다 마저 쏟는다")] float truckDumpInterval = 0.15f;
         [SerializeField, Min(1), Tooltip("보관 구역 하나 용량 (선반 4개 통합, GDD 7.3 M20-2, 1단계 24). 팔레트 랙은 ShelfSlot.capacity")] int shelfCapacity = 24;
         [SerializeField, Min(0), Tooltip("선반 단계마다 모델 1개당 늘어나는 칸 (GDD 7.3) → 구역 24 · 32 · 40, 랙 16 · 24 · 32")] int shelfStageStepPerModel = 2;
+        [SerializeField, Min(1), Tooltip("선반 1개 단계별 용량 [0] 1단계 ~ [3] 4단계 (M46-8 엑셀 30 · 45 · 60 · 90). 칸 수가 정해진 랙(ShelfSlot.capacity)은 옛 공식")] int[] shelfStageCapacities = { 30, 45, 60, 90 };
 
         [Header("넘침 (2026-12-09 임시)")]
         [SerializeField, Range(0.5f, 1f), Tooltip("이만큼 차면 경고 — 파레트 상자 휘청 · 선반 떨림")] float overflowWarnRatio = 0.9f;
@@ -64,9 +65,9 @@ namespace APC.Data
         [Header("하차 스캔 (GDD 6.3 · 7.2a, M17-4)")]
         [SerializeField, Min(1), Tooltip("분류 대기 칸(분류 테이블) 용량 — 차면 못 놓고 벨트도 멈춤 (M45-4, 50 임시)")] int scanPalletCapacity = 50;
         [SerializeField, Min(1), Tooltip("색 칸 1칸 용량 — 차면 그 색 분류만 멈춤 (M45-4, 25 임시)")] int sortPalletCapacity = 25;
-        [SerializeField, Min(1), Tooltip("상차 구역 '상자를 갖고 가는 공간' 용량 (M24-3, 엑셀 10)")] int loadingSpaceCapacity = 10;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
-        [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
+        [SerializeField, Min(0.05f), Tooltip("상차 트럭 상자 1개 싣는 시간 (초) [0] 1단계 ~ [3] 4단계 — 누가 넣든 트럭이 이 간격마다 1개만 받음 (M46-6 엑셀)")] float[] outboundLoadSeconds = { 1f, 0.8f, 0.6f, 0.4f };
+        [SerializeField, Tooltip("하차 트럭 모델 [0] (M47-5: 흰색 `Prop_2/Truck_White_Level2`, 하차 트럭은 단계 없음). [1] · [2]는 안 씀")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
         [SerializeField, Min(0.05f), Tooltip("분류 1개 시간 (초). 1개씩 분류 (M45-2). 플레이어 · 알바 같음, 같이 하면 사람 수만큼 빨라짐 (GDD 7.2a 임시)")] float scanSecondsPerBox = 1f;
@@ -81,9 +82,12 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("스캔 게이지 · 말풍선 높이 (캐릭터 발 기준 m)")] float scanIndicatorHeight = 2.8f;
 
         public int GetNormalTruckCapacity(int truckStep) => normalTruckCapacity != null && normalTruckCapacity.Length > 0 ? normalTruckCapacity[Mathf.Clamp(truckStep, 0, normalTruckCapacity.Length - 1)] : 10;
+        /// <summary>상차 트럭 단계(1 ~ 4) 상자 1개 싣는 시간 (초, M46-6).</summary>
+        public float GetOutboundLoadSeconds(int stage) => outboundLoadSeconds[Mathf.Clamp(stage - 1, 0, outboundLoadSeconds.Length - 1)];
         public GameObject GetNormalTruckModel(int truckStep) => normalTruckModels != null && truckStep < normalTruckModels.Length ? normalTruckModels[truckStep] : null;
         public float LargeTruckChance => largeTruckChance;
         public float ScanStartDelay => scanStartDelay;
+        public int GetShelfStageCapacity(int stage) => shelfStageCapacities[Mathf.Clamp(stage - 1, 0, shelfStageCapacities.Length - 1)];
         public float ScanSecondsPerBox => scanSecondsPerBox;
         public int MaxScanners => maxScanners;
         public float ScanRevealInterval => scanRevealInterval;
@@ -99,7 +103,6 @@ namespace APC.Data
         public float ScanIndicatorHeight => scanIndicatorHeight;
         public int ScanPalletCapacity => scanPalletCapacity;
         public int SortPalletCapacity => sortPalletCapacity;
-        public int LoadingSpaceCapacity => loadingSpaceCapacity;
 
         public float BeltCellSize => beltCellSize;
         public float BeltCellsPerSecond => beltCellsPerSecond;

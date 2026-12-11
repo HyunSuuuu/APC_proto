@@ -230,6 +230,7 @@ namespace APC.Logistics
             knockTimer = 0f;
             knocks = 0;
             if (who.TryGetComponent<Characters.PlayerMover>(out var mover)) mover.Frozen = true;
+            ShowCarried(who, false); // 수리 동안 든 상자 숨김 (2026-12-11)
             var look = body.position - who.transform.position;
             look.y = 0f;
             if (look.sqrMagnitude > 0.01f) who.transform.rotation = Quaternion.LookRotation(look);
@@ -238,7 +239,14 @@ namespace APC.Logistics
         void StopRepair()
         {
             if (repairer != null && repairer.TryGetComponent<Characters.PlayerMover>(out var mover)) mover.Frozen = false;
+            if (repairer != null) ShowCarried(repairer, true);
             repairer = null;
+        }
+
+        static void ShowCarried(Interactor who, bool visible)
+        {
+            if (!who.TryGetComponent<CarryStack>(out var stack)) return;
+            foreach (var cargo in stack.Items) cargo.Visual.gameObject.SetActive(visible);
         }
 
         void Update()
@@ -276,7 +284,7 @@ namespace APC.Logistics
                 return;
             }
             var seconds = GameManager.Instance.Database.Logistics.RepairSeconds;
-            progress += Time.deltaTime;
+            progress += Time.deltaTime * repairer.WorkSpeed; // 사장 작업 속도 (M46-7)
             knockTimer -= Time.deltaTime;
             if (knockTimer <= 0f)
             {

@@ -23,7 +23,6 @@ namespace APC.Logistics
         protected override CargoOrigin GiveOrigin => storage.Kind switch
         {
             StorageKind.Pallet => CargoOrigin.Unscanned, // 하차 칸 공간 = 미분류만 줌 (SharedStorage.OriginOnTake와 같게 — 다르면 작업 고정에 걸려 1개만 집힘)
-            StorageKind.Loading => CargoOrigin.Loading, // 중간 공간 → 트럭 (M24-3)
             _ => CargoOrigin.Storage,
         };
 
@@ -151,7 +150,9 @@ namespace APC.Logistics
             // 사람 수만큼 빨리 찬다 (2명 = 2배, 2026-12-02)
             if (scanner != null && storage.CanScan)
             {
-                scanElapsed += Time.deltaTime * ScannerCount;
+                var rate = scanner.WorkSpeed; // 사람마다 작업 속도 합 (M46-7, 옛 사람 수)
+                for (var i = 0; i < helpers.Count; i++) rate += helpers[i].WorkSpeed;
+                scanElapsed += Time.deltaTime * rate;
                 scanProgress = Mathf.Min(1f, scanElapsed / config.ScanSecondsPerBox);
                 if (scanProgress >= 1f)
                 {

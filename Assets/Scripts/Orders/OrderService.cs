@@ -10,7 +10,7 @@ namespace APC.Orders
 {
     /// <summary>
     /// 상차 트럭 주문 (GDD 8.1~8.4, 변경사항 2). 주문서 큐 · 생성 간격은 없다: **상차 칸이 비면** 그 칸이 `CreateForTruck`으로 새 주문을 바로 만든다.
-    /// 주문 = 색(회사)별 필요 개수, 합계 3~6 · 색 최대 2. 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
+    /// 주문 = 1색 × 그 색 · 상차 트럭 단계 싣는 수 (M46-5, 옛 합계 3~6). 상차 트럭을 사기 전(TruckStep 0)엔 안 생긴다. 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
     /// 다 실으면 Complete로 보상을 받는다. 씬에 하나 둔다 (Site/Logistics).
     /// </summary>
     public sealed class OrderService : MonoBehaviour
@@ -24,7 +24,6 @@ namespace APC.Orders
         readonly Dictionary<CompanyDefinition, int> free = new(); // 재사용: 빈 상차 칸마다 매 프레임 부른다 (새로 만들면 8칸 × 프레임당 8.6KB GC, 2026-11-25)
 
         int nextNumber = 1;
-        int pendingQuantity; // 다음 주문 수량 (선반이 찰 때까지 그대로, 0 = 아직 안 뽑음)
         bool firstOrderMade; // 첫 상차 트럭은 선반에 있는 만큼만 (튜토리얼)
 
         /// <summary>출발하지 않은 주문 (상차 칸마다 1건).</summary>
@@ -60,11 +59,17 @@ namespace APC.Orders
         {
             var contracts = ContractService.Instance;
             if (contracts == null || !contracts.HasAnyContract || Warehouse.Instance == null) return false;
-            if (pendingQuantity <= 0) pendingQuantity = GameManager.Instance.Database.Orders.RollQuantity();
-            var best = 0; // 1색만 (M45-5) — 한 색 여유가 수량만큼
+            var stage = GameManager.Instance.Upgrades.TruckStep.CurrentValue;
+            if (stage <= 0) return false; // 상차 트럭을 아직 안 삼 (M46-5)
             var contracted = contracts.Contracted;
-            for (var i = 0; i < contracted.Count; i++) best = Mathf.Max(best, Free(contracted[i].Items[0], pendingQuantity));
-            return firstOrderMade ? best >= pendingQuantity : best > 0;
+            for (var i = 0; i < contracted.Count; i++) // 1색만 (M45-5) — 한 색 여유가 그 색 싣는 수만큼
+            {
+                if (!OutboundBay.HasBayFor(contracted[i])) continue; // 그 색 상차 칸이 없으면 트럭이 못 옴
+                var cap = contracted[i].GetOutboundCapacity(stage);
+                var n = Free(contracted[i].Items[0], cap);
+                if (firstOrderMade ? n >= cap : n > 0) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -72,14 +77,14 @@ namespace APC.Orders
         /// 없으면 null(트럭이 아직 안 옴, OutboundBay가 매 프레임 다시 부름). 수량은 한 번 뽑아 두고 주문이 생길 때까지 그대로 (작은 수가 유리해지지 않게).
         /// 색 = 선반 여유(선반 수 − 다른 주문에 잡힌 수)가 주문 수량만큼 있는 색 중 가중치로, **1색만** (M45-5 — 트럭은 그 색 상자만 받음, 옛 최대 2색).
         /// </summary>
-        public Order CreateForTruck()
+        /// <param name="only">그 상차 칸의 색 (`OutboundBay.Company`) — 그 색만. null = 아무 색 (테스트 모듈).</param>
+        public Order CreateForTruck(CompanyDefinition only = null)
         {
             var contracts = ContractService.Instance;
             if (contracts == null || !contracts.HasAnyContract || Warehouse.Instance == null) return null;
 
-            var rules = GameManager.Instance.Database.Orders;
-            if (pendingQuantity <= 0) pendingQuantity = rules.RollQuantity();
-            var total = pendingQuantity;
+            var stage = GameManager.Instance.Upgrades.TruckStep.CurrentValue;
+            if (stage <= 0) return null; // 상차 트럭을 아직 안 삼 (M46-5)
 
             candidates.Clear();
             free.Clear();
@@ -87,24 +92,25 @@ namespace APC.Orders
             for (var i = 0; i < contracted.Count; i++) // foreach는 IReadOnlyList 열거자 박싱 (매 프레임 호출)
             {
                 var company = contracted[i];
-                var n = Free(company.Items[0], total);
+                if (only != null && company != only) continue; // 상차 칸 = 지역 1색 (2026-12-11)
+                var n = Free(company.Items[0], company.GetOutboundCapacity(stage)); // 수량 = 그 색 · 단계 싣는 수 (M46-5, 옛 3~6 뽑기)
                 if (n <= 0) continue;
                 candidates.Add(company);
                 free[company] = n;
             }
-            // 1색만 (M45-5): 그 색만으로 수량을 채울 수 있는 색 중 가중치로. 첫 상차 트럭(튜토리얼)은 고른 색 선반에 있는 만큼 (2026-11-19 · 11-20)
+            // 1색만 (M45-5): 그 색만으로 수량을 채울 수 있는 색 중 가중치로. 첫 상차 트럭(튜토리얼)은 TutorialBoxes개 (M46-11)
             if (firstOrderMade)
             {
                 for (var i = candidates.Count - 1; i >= 0; i--)
                 {
-                    if (free[candidates[i]] < total) candidates.RemoveAt(i);
+                    if (free[candidates[i]] < candidates[i].GetOutboundCapacity(stage)) candidates.RemoveAt(i);
                 }
             }
             if (candidates.Count == 0) return null; // 선반에 아직 모자람
             var first = StockBalancer.PickByWeight(candidates);
-            if (!firstOrderMade) total = Economy.PartService.TutorialPhase ? free[first] : Mathf.Min(total, free[first]);
+            var total = first.GetOutboundCapacity(stage);
+            if (!firstOrderMade && Economy.PartService.TutorialPhase) total = Mathf.Min(total, Economy.PartService.TutorialBoxes); // 튜토리얼 첫 상차 트럭 8개 (튜토리얼_1 설정)
             var lines = new List<OrderLine> { new(first, total) };
-            pendingQuantity = 0;
             firstOrderMade = true;
 
             var order = new Order(nextNumber++, lines);
@@ -132,9 +138,7 @@ namespace APC.Orders
         public int GetDemand(ItemDefinition item)
         {
             reserved.TryGetValue(item, out var booked);
-            // 중간 공간에 있거나 거기서 꺼내 가는 상자도 이미 수요를 채운 것 (M24-3)
-            return GetDockedRemaining(item) - Warehouse.CountCarried(item, CargoOrigin.Shelf) - Warehouse.CountCarried(item, CargoOrigin.Loading)
-                   - SharedStorage.CountInLoading(item) - booked;
+            return GetDockedRemaining(item) - Warehouse.CountCarried(item, CargoOrigin.Shelf) - booked;
         }
 
         /// <summary>정차한 상차 트럭들이 아직 받을 그 품목 수.</summary>
@@ -162,20 +166,9 @@ namespace APC.Orders
         }
 
         /// <summary>
-        /// 새 주문에 그 색을 몇 개까지 넣을 수 있나. 튜토리얼 첫 주문만 선반 여유까지, 그 밖에는 **선반 재고와 상관없이** 선반이 있는 색이면 주문 수량 전부 (2026-12-02 —
-        /// 선반에 있을 때만 트럭이 와서 시스템이 답을 아는 것처럼 보였다).
+        /// 새 주문에 그 색을 몇 개까지 넣을 수 있나: **선반 재고와 상관없이** 선반이 있는 색이면 주문 수량 전부 (2026-12-02 —
+        /// 선반에 있을 때만 트럭이 와서 시스템이 답을 아는 것처럼 보였다). 튜토리얼 첫 주문도 같다 (M46-11 — 트럭을 사면 바로 옴).
         /// </summary>
-        int Free(ItemDefinition item, int total) => !firstOrderMade && Economy.PartService.TutorialPhase ? ShelfFree(item) : Warehouse.Instance.HasShelf(item) ? total : 0;
-
-        /// <summary>
-        /// 새 주문에 쓸 수 있는 선반 여유 = 선반(랙 포함)에 있는 수 + 이미 꺼내 상차하러 가는 수 − 출발 안 한 주문들의 남은 수량.
-        /// (옛 규칙 '하차 칸 · 트럭 어딘가에 있으면 요구 · 없으면 갈색'은 2026-11-19 삭제 — 선반에 충분할 때만 트럭이 온다.)
-        /// </summary>
-        int ShelfFree(ItemDefinition item)
-        {
-            var committed = 0;
-            foreach (var order in orders) committed += order.GetRemaining(item);
-            return Warehouse.Instance.GetShelfCount(item) + Warehouse.CountCarried(item, CargoOrigin.Shelf) - committed;
-        }
+        int Free(ItemDefinition item, int total) => Warehouse.Instance.HasShelf(item) ? total : 0;
     }
 }

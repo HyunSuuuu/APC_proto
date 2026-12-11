@@ -38,7 +38,7 @@ namespace APC.Orders
         /// <summary>입고 트럭 1대에 실을 품목 목록 = 그 회사 품목으로 가득. 수 = B책상에서 산 트럭 단계 (GDD 7.1 — 도착할 때 정함).</summary>
         public static List<ItemDefinition> ComposeInboundLoad(CompanyDefinition company)
         {
-            var count = company.GetInboundCapacity(Core.GameManager.Instance.Upgrades.TruckStep.CurrentValue);
+            var count = company.GetInboundCapacity(0) /* M46-4: 하차 단계 없음 */;
             var load = new List<ItemDefinition>(count);
             for (var i = 0; i < count; i++) load.Add(company.Items[0]);
             return load;

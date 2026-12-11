@@ -8,7 +8,7 @@ namespace APC.Staff
     /// 휴게실 쓰레기통 (M27-3 → 2026-12-10 사용자 개편): 용량 무제한, 플레이어만 쓴다.
     /// 휴게실 바닥에서 주운 쓰레기(`RestTrash.Carried`)를 든 채 둘레 존에 멈춰 서면 머리 위 게이지(HeadGaugeBar)가
     /// 1개당 `secondsPerTrash`(0.3초 `임시`)씩 차고, 다 차면 든 쓰레기를 모두 버린다.
-    /// 쓰레기 수 글자(`쓰레기 n/50`)는 삭제 (2026-12-11 사용자). 상태 아이콘(M46-4)은 문 옆 입간판 `UI.RestStatusStand`.
+    /// 쓰레기 수 글자(`쓰레기 n/50`)는 삭제 (2026-12-11 사용자). 상태 아이콘(M49-4)은 문 옆 입간판 `UI.RestStatusStand`.
     /// </summary>
     public sealed class TrashBinZone : GaugeZone
     {

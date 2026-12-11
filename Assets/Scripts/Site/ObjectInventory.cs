@@ -68,13 +68,31 @@ namespace APC.Site
             return list;
         }
 
+        /// <summary>지금 레벨의 최대 개수 (M46-10: `maxPerLevel`, 없으면 `maxCount`).</summary>
+        public int MaxOf(ObjectDefinition definition)
+            => definition.maxPerLevel != null && definition.maxPerLevel.Length > 0
+                ? definition.maxPerLevel[Mathf.Clamp(level.Level.CurrentValue - 1, 0, definition.maxPerLevel.Length - 1)]
+                : definition.maxCount;
+
+        /// <summary>최대 개수에 세는 수 = 같은 `limitGroup` 종류 합 (선반 4색, M46-10). 그룹 없으면 그 종류만.</summary>
+        public int OwnedForLimit(ObjectDefinition definition)
+        {
+            if (string.IsNullOrEmpty(definition.limitGroup)) return Owned(definition.id);
+            var n = 0;
+            foreach (var other in catalog.Objects)
+            {
+                if (other.limitGroup == definition.limitGroup) n += Owned(other.id);
+            }
+            return n;
+        }
+
         /// <summary>지금 살 수 있나 (해금 레벨 · 최대 개수 · 돈).</summary>
         public BuyBlock CanBuy(string id)
         {
             var definition = catalog.Get(id);
             if (definition == null) return BuyBlock.Unknown;
             if (level.Level.CurrentValue < definition.unlockLevel) return BuyBlock.Locked;
-            if (Owned(id) >= definition.maxCount) return BuyBlock.Max;
+            if (OwnedForLimit(definition) >= MaxOf(definition)) return BuyBlock.Max;
             if (wallet.Cash.CurrentValue < definition.price) return BuyBlock.NoMoney;
             return BuyBlock.None;
         }

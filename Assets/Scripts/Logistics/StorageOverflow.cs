@@ -82,9 +82,7 @@ namespace APC.Logistics
             }
             if (isShelf)
             {
-                var shelfModels = go.GetComponentsInChildren<ShelfModel>(true);
-                models = new Transform[shelfModels.Length];
-                for (var i = 0; i < shelfModels.Length; i++) models[i] = shelfModels[i].transform;
+                models = go.GetComponent<Shelf>().ShakeTargets; // 선반 모델마다 또는 단계 모델 묶음 (M47-4)
                 overflow.shakers = new Transform[models.Length + 1];
                 overflow.shakers[0] = overflow.pileRoot;
                 models.CopyTo(overflow.shakers, 1);

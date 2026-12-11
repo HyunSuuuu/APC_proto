@@ -19,18 +19,18 @@ MonoBehaviour:
     row: 2
     column: 1
     rotation: 270
-    isStartArea: 1
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 200
     unlockWith: 
     content: "\uC0AC\uBB34\uC2E4 (\uAD6C\uC5ED \xB7 \uC124\uBE44 \xB7 \uD2B8\uB7ED
       \xB7 \uBCA8\uD2B8 \uAD6C\uB9E4)"
     stage: 1
   - id: BossRoom
     module: {fileID: 6676918541067930893, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
-    row: 1
-    column: 1
-    rotation: 270
+    row: 3
+    column: 2
+    rotation: 180
     isStartArea: 1
     unlockLevel: 1
     cost: 0
@@ -42,20 +42,20 @@ MonoBehaviour:
     row: 3
     column: 1
     rotation: 270
-    isStartArea: 1
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 200
     unlockWith: 
     content: "\uC778\uC0AC \uB2F4\uB2F9\uC2E4 (\uC54C\uBC14 \uACE0\uC6A9 \xB7 \uBA85\uBD80)"
     stage: 1
   - id: In1
     module: {fileID: 5740824032745028593, guid: 8e547ddb107c7634991b1d8e5a618413, type: 3}
-    row: 1
-    column: 2
-    rotation: 90
-    isStartArea: 1
+    row: 2
+    column: 3
+    rotation: 180
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 450
     unlockWith: 
     content: "\uD558\uCC28 1 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
     stage: 1
@@ -68,30 +68,30 @@ MonoBehaviour:
     unlockLevel: 2
     cost: 600
     unlockWith: 
-    content: "분류 구역"
+    content: "\uBD84\uB958 \uAD6C\uC5ED"
     stage: 0
   - id: Store1
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
-    column: 3
+    column: 2
     rotation: 0
-    isStartArea: 1
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC2DC\uC791 \uC120\uBC18
       4\uAC1C\uB294 \uBCF4\uAD00\uD568)"
     stage: 1
   - id: Out1
     module: {fileID: 3356708243036896552, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
-    row: 3
-    column: 2
-    rotation: 270
-    isStartArea: 1
+    row: 2
+    column: 1
+    rotation: 0
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 1 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uBE68\uAC15 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 1
   - id: Empty_R1C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -124,7 +124,62 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 1
+  - id: Empty_R1C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 1
+  - id: Empty_R2C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 1
+  - id: Empty_R3C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 1
+  - id: Empty_R1C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 2
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 1
+  - id: Empty_R2C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 3
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R1C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -161,7 +216,7 @@ MonoBehaviour:
     stage: 2
   - id: Empty_R4C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 1
     rotation: 0
     isStartArea: 0
@@ -172,7 +227,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 2
     rotation: 0
     isStartArea: 0
@@ -183,7 +238,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 3
     rotation: 0
     isStartArea: 0
@@ -194,7 +249,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 4
     rotation: 0
     isStartArea: 0
@@ -238,7 +293,7 @@ MonoBehaviour:
     stage: 4
   - id: Empty_R4C5
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 4
+    row: 0
     column: 5
     rotation: 0
     isStartArea: 0
@@ -249,7 +304,7 @@ MonoBehaviour:
     stage: 4
   - id: Empty_R5C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 1
     rotation: 0
     isStartArea: 0
@@ -260,7 +315,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 2
     rotation: 0
     isStartArea: 0
@@ -271,7 +326,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 3
     rotation: 0
     isStartArea: 0
@@ -282,7 +337,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 4
     rotation: 0
     isStartArea: 0
@@ -293,7 +348,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C5
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 5
+    row: -1
     column: 5
     rotation: 0
     isStartArea: 0
@@ -306,10 +361,10 @@ MonoBehaviour:
     module: {fileID: 2737670130235483938, guid: b9055c8b03ad52f4b98cab154148e486, type: 3}
     row: 1
     column: 3
-    rotation: 90
+    rotation: 180
     isStartArea: 0
-    unlockLevel: 4
-    cost: 200
+    unlockLevel: 3
+    cost: 450
     unlockWith: 
     content: "\uD558\uCC28 2 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
     stage: 0
@@ -317,12 +372,12 @@ MonoBehaviour:
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
     row: 3
     column: 3
-    rotation: 270
+    rotation: 0
     isStartArea: 0
-    unlockLevel: 5
-    cost: 250
+    unlockLevel: 2
+    cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 2 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uCD08\uB85D (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
   - id: Store2
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
@@ -330,8 +385,8 @@ MonoBehaviour:
     column: 4
     rotation: 0
     isStartArea: 0
-    unlockLevel: 6
-    cost: 300
+    unlockLevel: 2
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
@@ -340,21 +395,21 @@ MonoBehaviour:
     module: {fileID: 2737670130235483938, guid: b9055c8b03ad52f4b98cab154148e486, type: 3}
     row: 1
     column: 4
-    rotation: 90
+    rotation: 180
     isStartArea: 0
-    unlockLevel: 9
-    cost: 400
+    unlockLevel: 5
+    cost: 450
     unlockWith: 
     content: "\uD558\uCC28 3 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
     stage: 0
   - id: Rest
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
-    row: 4
+    row: 0
     column: 1
     rotation: 270
     isStartArea: 0
-    unlockLevel: 12
-    cost: 500
+    unlockLevel: 1
+    cost: 400
     unlockWith: 
     content: "\uD734\uAC8C\uC2E4 (\uC18C\uD30C \xB7 \uC790\uD310\uAE30 \xB7 \uC4F0\uB808\uAE30\uD1B5)"
     stage: 0
@@ -364,22 +419,22 @@ MonoBehaviour:
     column: 3
     rotation: 0
     isStartArea: 0
-    unlockLevel: 13
-    cost: 500
+    unlockLevel: 2
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
     stage: 0
   - id: Out3
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
-    row: 4
+    row: 0
     column: 4
-    rotation: 270
+    rotation: 0
     isStartArea: 0
-    unlockLevel: 15
-    cost: 600
+    unlockLevel: 3
+    cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 3 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uD30C\uB791 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
   - id: Store4
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
@@ -387,42 +442,31 @@ MonoBehaviour:
     column: 5
     rotation: 0
     isStartArea: 0
-    unlockLevel: 19
-    cost: 800
+    unlockLevel: 3
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
     stage: 0
-  - id: In4
-    module: {fileID: 2737670130235483938, guid: b9055c8b03ad52f4b98cab154148e486, type: 3}
-    row: 1
-    column: 5
-    rotation: 90
-    isStartArea: 0
-    unlockLevel: 21
-    cost: 700
-    unlockWith: 
-    content: "\uD558\uCC28 4 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
-    stage: 0
   - id: Out4
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
-    row: 4
+    row: 0
     column: 5
-    rotation: 270
+    rotation: 0
     isStartArea: 0
-    unlockLevel: 22
-    cost: 800
+    unlockLevel: 4
+    cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 4 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uBCF4\uB77C (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
   - id: Rest2
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
-    row: 5
+    row: -1
     column: 1
     rotation: 270
     isStartArea: 0
-    unlockLevel: 24
-    cost: 800
+    unlockLevel: 4
+    cost: 400
     unlockWith: 
     content: "\uD734\uAC8C\uC2E4 \u2461"
     stage: 0
@@ -432,20 +476,56 @@ MonoBehaviour:
     column: 4
     rotation: 0
     isStartArea: 0
-    unlockLevel: 25
-    cost: 900
+    unlockLevel: 3
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
     stage: 0
   - id: Store6
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: 4
+    row: 0
     column: 2
     rotation: 0
     isStartArea: 0
-    unlockLevel: 26
-    cost: 900
+    unlockLevel: 4
+    cost: 200
+    unlockWith: 
+    content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
+      \uB530\uB85C \uC0BC)"
+    stage: 0
+  - id: Store7
+    module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
+    row: -1
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 5
+    cost: 200
+    unlockWith: 
+    content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
+      \uB530\uB85C \uC0BC)"
+    stage: 0
+  - id: Store8
+    module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
+    row: -1
+    column: 3
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 5
+    cost: 200
+    unlockWith: 
+    content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
+      \uB530\uB85C \uC0BC)"
+    stage: 0
+  - id: Store9
+    module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
+    row: -1
+    column: 4
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 5
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
       \uB530\uB85C \uC0BC)"
@@ -456,8 +536,8 @@ MonoBehaviour:
     column: 5
     rotation: 0
     isStartArea: 0
-    unlockLevel: 18
-    cost: 600
+    unlockLevel: 4
+    cost: 2200
     unlockWith: 
     content: "\uC9C0\uAC8C\uCC28 \uAD6C\uC5ED (\uC8FC\uCC28 4)"
     stage: 0
@@ -715,14 +795,14 @@ MonoBehaviour:
     earnedRequired: 0
     cost: 0
   - size: {x: 4, y: 3}
-    earnedRequired: 1500
-    cost: 500
+    earnedRequired: 3000
+    cost: 1200
   - size: {x: 4, y: 4}
-    earnedRequired: 5000
-    cost: 1500
-  - size: {x: 5, y: 4}
-    earnedRequired: 12000
+    earnedRequired: 10500
     cost: 3000
+  - size: {x: 5, y: 4}
+    earnedRequired: 31000
+    cost: 8200
   - size: {x: 5, y: 5}
-    earnedRequired: 25000
-    cost: 6000
+    earnedRequired: 75000
+    cost: 17600

@@ -11,9 +11,10 @@ namespace APC.Visuals
     /// </summary>
     public static class PropPalette
     {
-        /// <summary>fbx 재질 → 입힐 재질. legacy가 없으면 늘 modern.</summary>
+        /// <summary>fbx 재질 → 입힐 재질. 옛 재질이면 legacy, modern과 같은 셰이더의 팔레트 재질(`M_Prop2` 등, M47-1)이면 그대로, 아니면 modern.</summary>
         public static Material Pick(Material embedded, Material modern, Material legacy)
-            => legacy != null && embedded == legacy ? legacy : modern;
+            => legacy != null && embedded == legacy ? legacy
+                : embedded != null && embedded.shader == modern.shader ? embedded : modern;
 
         /// <summary>렌더러의 슬롯마다 Pick으로 갈아 끼운다. modern이 없으면 그대로 둔다.</summary>
         public static void Apply(Renderer renderer, Material modern, Material legacy)

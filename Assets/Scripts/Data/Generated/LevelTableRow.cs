@@ -7,8 +7,6 @@ namespace APC.Data
     public struct LevelTableRow
     {
         public int level;
-        public int xpToNext;
-        public int maxStaff;
         public string unlockNote;
     }
 }

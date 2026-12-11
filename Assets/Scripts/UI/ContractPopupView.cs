@@ -52,6 +52,7 @@ namespace APC.UI
         internal Color[] TabColors;
         internal float[] TabY;
         internal float TabX;
+        internal Button ZoneTab; // 사장실 `구역`(구매) 탭 — `배치` 탭 버튼을 복제해 실행 중에 만든다 (M46-2)
 
         public CanvasGroup Group => group;
         public RectTransform Panel => panel;
