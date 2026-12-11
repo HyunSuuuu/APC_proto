@@ -185,7 +185,7 @@ namespace APC.UI
             var toRoot = root.worldToLocalMatrix;
             foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter.sharedMesh == null || !filter.TryGetComponent<Renderer>(out var renderer) || !renderer.enabled) continue;
+                if (filter.sharedMesh == null || !filter.TryGetComponent<Renderer>(out var renderer) || !renderer.enabled || IsLabel(renderer)) continue;
                 var m = toRoot * filter.transform.localToWorldMatrix;
                 var b = filter.sharedMesh.bounds;
                 var box = new Bounds(m.MultiplyPoint3x4(b.center), Vector3.zero);
@@ -198,14 +198,17 @@ namespace APC.UI
             return result;
         }
 
-        /// <summary>모델(렌더러) 범위. 바닥에 붙은 납작한 표시(작업 자리 등)는 뺀다.</summary>
+        /// <summary>글자(TMP) · 그림(SpriteRenderer) 표시 — 모델이 아니다. 쓰레기통 머리 위 글자(3.2m)가 방 모서리 벽에 닿아 쓰레기통이 밀리던 것 (2026-12-11).</summary>
+        static bool IsLabel(Renderer r) => r is SpriteRenderer || r.TryGetComponent<TMPro.TMP_Text>(out _);
+
+        /// <summary>모델(렌더러) 범위. 바닥에 붙은 납작한 표시(작업 자리 등) · 글자 · 그림은 뺀다.</summary>
         static bool TryVisualBounds(PlacedObject placed, out Bounds bounds)
         {
             bounds = default;
             var has = false;
             foreach (var r in placed.GetComponentsInChildren<Renderer>())
             {
-                if (!r.enabled || r.bounds.size.y < 0.05f) continue;
+                if (!r.enabled || r.bounds.size.y < 0.05f || IsLabel(r)) continue;
                 if (!has) { bounds = r.bounds; has = true; }
                 else bounds.Encapsulate(r.bounds);
             }
