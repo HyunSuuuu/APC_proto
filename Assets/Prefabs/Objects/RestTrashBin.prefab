@@ -284,7 +284,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a152c0a0517fd894db753e9f905c1968, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Staff.TrashBinZone
-  size: {x: 3.2, y: 3.2}
+  size: {x: 3, y: 3}
   floor: {fileID: 0}
   idleColor: {r: 1, g: 1, b: 1, a: 1}
   activeColor: {r: 1, g: 1, b: 1, a: 1}

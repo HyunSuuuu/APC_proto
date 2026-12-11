@@ -78,7 +78,7 @@ namespace APC.Controls
             if (Touchscreen.current != null && Touch.activeTouches.Count > 0)
             {
                 foreach (var touch in Touch.activeTouches)
-                    Samples.Add(new PointerSample(touch.finger.index, touch.screenPosition, touch.delta, touch.phase));
+                    if (Finite(touch.screenPosition)) Samples.Add(new PointerSample(touch.finger.index, touch.screenPosition, touch.delta, touch.phase));
                 return;
             }
 
@@ -88,10 +88,14 @@ namespace APC.Controls
             var button = mouse.leftButton;
             var position = mouse.position.ReadValue();
             var delta = mouse.delta.ReadValue();
+            if (!Finite(position)) return;
             if (button.wasPressedThisFrame) Samples.Add(new PointerSample(MouseId, position, Vector2.zero, TouchPhase.Began));
             else if (button.wasReleasedThisFrame) Samples.Add(new PointerSample(MouseId, position, delta, TouchPhase.Ended));
             else if (button.isPressed)
                 Samples.Add(new PointerSample(MouseId, position, delta, delta == Vector2.zero ? TouchPhase.Stationary : TouchPhase.Moved));
         }
+
+        // 에디터에서 Game 뷰 밖 · 포커스가 바뀔 때 Input System이 NaN 좌표를 줄 때가 있다 → 그 프레임 입력은 버림
+        static bool Finite(Vector2 p) => float.IsFinite(p.x) && float.IsFinite(p.y);
     }
 }
