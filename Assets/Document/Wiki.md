@@ -1610,7 +1610,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 휴게실 쓰레기통 둘레 존 (M27-3). 쉬고 나온 알바가 `TryAdd`로 1개씩, `capacity` 6 `임시`가 차면 `Full` → 그 휴게실 못 씀. 플레이어가 존에 멈추면(`Tick`, 알바는 무시) 한 번에 비우고 모델 펀치. 수량 `countLabel`(`3/6`, 가득이면 빨강).
 - **바뀜 (2026-12-10)**: `GaugeZone`으로 — 용량 없음, 플레이어가 주운 쓰레기(`RestTrash.Carried`)가 있을 때만 머리 위 게이지(`HeadGaugeBar`)가 차고(`Advance` = 1개당 `secondsPerTrash` 0.3초), 다 차면 `ClearCarried` · 모델 펀치. 글자 = 같은 모듈 `RestArea`의 바닥 쓰레기 `N/30`(못 쓰면 빨강) → M44-5: `쓰레기 N/의자 자리 수`(의자를 놓고 빼면 다시 씀). `capacity` · `TryAdd` · `Full` 삭제. 존은 쓰레기통 앞(−1.4, 2×2)이 아니라 **쓰레기통 둘레**(0,0 · 3×3, `RestTrashBin` 프리팹). **바뀜 (2026-12-11)**: 3.2 → 3 — 3.2면 옆 칸으로 0.1m 나가 `ObjectPlacer.CanPlaceAt`의 작업 자리 판정(몸체는 0.05 줄여 봄)에 걸려 옆에 오브젝트가 있으면 배치가 막혔음.
-- **바뀜 (M46-4, 2026-12-11)**: 글자 `쓰레기 N/50` + 글자 왼쪽에 상태 아이콘 — 처음 바뀔 때 `countLabel` 자식 `TrashLevelIcon`(SpriteRenderer, 크기 = 글자 크기 × 0.15 `임시`)을 만들어 빌보드와 같이 돈다. **바뀜 (2026-12-11 사용자)**: 아이콘 부모 = 같은 모듈 방 이름 글자 `Walls/RoomLabel`(OfficeWalls가 만듦, '휴게실') 왼쪽, 크기 = 그 글자 크기 × 0.15. 방 이름 글자가 없으면 `countLabel` 옆. → 방 이름이 매달린 안내판(`RoomSign`)이면 그 `StatusAnchor`(판 오른쪽 바깥)에 0.9m(`SignIconSize` `임시`, 캔버스 배율 0.01로 나눔).
+- **바뀜 (M46-4, 2026-12-11)**: 글자 `쓰레기 N/50` + 글자 왼쪽에 상태 아이콘 — 처음 바뀔 때 `countLabel` 자식 `TrashLevelIcon`(SpriteRenderer, 크기 = 글자 크기 × 0.15 `임시`)을 만들어 빌보드와 같이 돈다. **바뀜 (2026-12-11 사용자)**: 아이콘 부모 = 같은 모듈 방 이름 글자 `Walls/RoomLabel`(OfficeWalls가 만듦, '휴게실') 왼쪽, 크기 = 그 글자 크기 × 0.15. 방 이름 글자가 없으면 `countLabel` 옆. → 방 이름이 매달린 안내판(`RoomSign`)이면 그 `StatusAnchor`(판 오른쪽 바깥)에 0.9m(`SignIconSize` `임시`, 캔버스 배율 0.01로 나눔). → **바뀜 (2026-12-11 사용자)**: 아이콘 코드 삭제 — 문 옆 입간판(`RestStatusStand`)이 띄움. 쓰레기통엔 글자만. → **삭제 (2026-12-11 사용자)**: `쓰레기 n/50` 글자 · `countLabel` · `Update` 삭제, `RestTrashBin` 프리팹 `CountLabel` 오브젝트도 지움.
 
 
 
@@ -2787,8 +2787,16 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 방(사장실 · 사무실 · 인사 담당실 · 휴게실) 이름 매달린 **3D** 안내판 — 방 모듈 바로 아래 `RoomSign`(상자 메시 + TextMeshPro 3D + 아이콘 SpriteRenderer, `Walls` 밖이라 벽 판정 · 그림자 · 컷아웃에 안 잡힘). 옛 `Walls/RoomLabel` 떠 있는 TMP 글자를 대체. 방 가운데 위, 세워진 판 — `Start`에서 한 번 월드 yaw = 기본 시점 yaw(`Controls.Yaw`) − `FaceOffset` 45°(모듈 회전과 상관없이 기본 시점에서 앞면이 화면 우하단), 시점을 돌려도 판은 안 돎 — 판 뒤쪽에 같은 내용(`Board/Back` = `Front` 180° 복사)이 있어 반대 시점에서도 읽힘. (2026-12-11 사용자: 문 위 → 방 가운데, 빌보드 → 세운 판, 캔버스 → 3D, 시점 따라 돎 → 고정 + 앞뒤 양면)
 - **동작**: `board`(피벗 위 가운데)를 ±`swingDegrees` 1.2° · `swingPeriod` 3.6초로 흔듦(방마다 위상 다름). 플레이어(`CashCollector.All[0]`)가 방 안(모듈 로컬 |x|, |z| ≤ `roomHalf`)이면 알파 → `insideAlpha` 0.15, `fadeSeconds` 0.25초 (모두 `임시`). 흐린 동안만 메시 재질을 반투명 복사본(APC/Flat `_SrcBlend` SrcAlpha, ZWrite 켠 채 Transparent 큐)으로 바꾸고 다 돌아오면 공용 재질로. 글자 `TMP_Text.alpha` · 스프라이트 색 알파도 같이.
-- **연결**: `StatusAnchor`(앞면 기준 판 오른쪽 바깥 — 뒷면 시점에선 왼쪽) = 휴게실 쓰레기 상태 아이콘 자리(`TrashBinZone`). 만드는 곳 = `RoomSignBuilder`.
+- **연결**: 만드는 곳 = `RoomSignBuilder`. (옛 `StatusAnchor` 휴게실 상태 아이콘 자리는 삭제 — 문 옆 입간판 `RestStatusStand`로, 2026-12-11 사용자)
 
+
+#### RestStatusStand
+
+[UI/RestStatusStand.cs](../Scripts/UI/RestStatusStand.cs) (2026-12-11 사용자)
+
+- **역할**: 휴게실 문 옆 바깥 A자 입간판 — 양면(`Front` · `Back`, 위 경첩 축으로 14° 기움)에 휴게실 상태 아이콘(`RestArea.LevelIcon`: 초록 · 노랑 · 빨강). 머리띠에 "휴게실"(TMP 3D).
+- **동작**: `Update`에서 같은 모듈 `RestArea`를 찾고, `Level`이 바뀔 때만 `icons` 둘의 그림 · 크기(`iconSize` 0.55m `임시`)를 바꾼다.
+- **연결**: 만드는 곳 = `RoomSignBuilder.BuildRestStand`. 모듈 바로 아래 `RestStatusStand`(Walls 밖), 콜라이더 없음(지나갈 수 있음).
 #### Billboard
 
 [UI/Billboard.cs](../Scripts/UI/Billboard.cs)
@@ -3219,6 +3227,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 방 이름 3D 안내판(4.9 RoomSign)을 모듈 바로 아래 `RoomSign`으로 만든다(옛 `RoomSign` · `Walls/RoomLabel`은 지움) — 천장 고정쇠 + 와이어 2줄 + 금색 리벳(구), 판 = 진한 몸통(두께 0.18m) + 왼쪽 방 색 띠 · 크림 앞판(0.04m 튀어나옴) · 아이콘 칸(`Art/Icons/Objects` HrDesk · OfficeComputer · BossComputer · Sofa) · 이름(TMP 3D 4.4) · 영문(2.2) — 판 내용은 `Board/Front`에 묶고 180° 돌린 복사본 `Board/Back`(복사 뒤 자식 위치를 앞면에서 다시 넣음 — TMP 위치가 (0,0)으로 풀리는 일 있음). 루트 yaw = `Controls.Yaw` − 45°(런타임 `RoomSign.Start`가 모듈 회전을 빼고 다시 맞춤). 재질 = 색마다 `Art/Materials/RoomSign/M_RoomSign_{색}.mat`(APC/Flat + `_LAMBERT` — 면마다 밝기가 달라 입체, 시간대 색 받음), 그림자 안 드리움. 방 색: 인사 담당실 #C86D44 · 사무실 #D49B35 · 사장실 #4A3728 · 휴게실 #6F825A. 판 아래끝 = 방 가운데, 벽 윗면(벽 메시 가장 높은 곳) + `Lift` 0.6m, 치수 모두 `임시`.
 - **연결**: `OfficeWalls.BuildRoom`이 방을 세울 때 부름. 메뉴 `APC/UI/Build Room Signs` = 네 방 프리팹의 안내판만 다시 만듦(벽 메시 안 건드림, 옛 TMP 글자면 그 자리에서 바꿈).
+- **바뀜 (2026-12-11 사용자, 휴게실 입간판)**: `BuildRestStand(walls)` = 합친 문 메시(`Walls/OfficeWall_side_S_door`) 오른쪽(+x 끝 + 0.75m) · 문 바깥(−z, 발이 벽에서 0.25m 띔)에 `RestStatusStand`(몸통 Ink · 머리띠 휴게실 색 · 크림 판 · 상태 아이콘 SpriteRenderer, 판 0.8 × 1.3m 14° `임시`). `OfficeWalls.BuildPrefab`(휴게실, Merge 뒤) · 메뉴 `Build Room Signs`(휴게실)이 부름. 안내판 `StatusAnchor` 만들기는 삭제.
 
 #### RestTrashToastBuilder (2026-12-11)
 

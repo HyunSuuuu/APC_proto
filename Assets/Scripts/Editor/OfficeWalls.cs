@@ -84,6 +84,7 @@ namespace APC.EditorTools
                     groups.Clear();
                     foreach (Transform child in walls)
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
+                    if (room.label == "휴게실") RoomSignBuilder.BuildRestStand(walls); // 문 옆 상태 입간판 — 합친 문 메시 기준이라 Merge 뒤 (2026-12-11 사용자)
                     BuildRoomFloor(root.transform, half, floorMaterial);
                     PrefabUtility.SaveAsPrefabAsset(root, room.prefab);
                     Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}: {walls.childCount}개");

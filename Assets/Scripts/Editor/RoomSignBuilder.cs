@@ -55,6 +55,7 @@ namespace APC.EditorTools
                     foreach (var mf in walls.GetComponentsInChildren<MeshFilter>(true))
                         if (mf.sharedMesh != null) top = Mathf.Max(top, walls.InverseTransformPoint(mf.transform.TransformPoint(mf.sharedMesh.bounds.max)).y);
                     Build(walls, label, new Vector3(0f, top, 0f), RoomHalf(walls));
+                    if (label == "휴게실") BuildRestStand(walls);
                     PrefabUtility.SaveAsPrefabAsset(root, path);
                     Debug.Log($"[RoomSign] {label} 안내판 (3D)");
                 }
@@ -136,16 +137,72 @@ namespace APC.EditorTools
             back.localRotation = Quaternion.Euler(0f, 180f, 0f);
             for (var i = 0; i < face.childCount; i++) back.GetChild(i).localPosition = face.GetChild(i).localPosition; // 복사된 TMP 위치가 (0,0)으로 풀리는 일이 있음
 
-            // 상태 아이콘 자리 (판 오른쪽 바깥, 휴게실 쓰레기 — TrashBinZone)
-            var status = new GameObject("StatusAnchor").transform;
-            status.SetParent(board, false);
-            status.localPosition = new Vector3(w * 0.5f + 0.6f, cy, 0f);
-
             var sign = root.GetComponent<RoomSign>();
             BuildKit.SetRef(sign, "board", board);
-            BuildKit.SetRef(sign, "statusAnchor", status);
             BuildKit.SetFloat(sign, "roomHalf", roomHalf);
             return sign;
+        }
+
+        const string StandName = "RestStatusStand";
+        const float StandW = 0.8f, StandL = 1.3f, StandTilt = 14f, StandThick = 0.05f, StandHeader = 0.26f; // 입간판 치수 (m · 도) `임시`
+
+        /// <summary>
+        /// 휴게실 문 옆 바깥에 A자 입간판(`RestStatusStand`, 2026-12-11 사용자) — 양면 = 진한 몸통 + 방 색 머리띠(휴게실) + 크림 판 + 상태 아이콘.
+        /// 위치 = 문 메시(`OfficeWall_side_S_door`, 합친 뒤) 오른쪽(+x) 옆 · 문 바깥(−z). 모듈 바로 아래 (Walls 밖), 콜라이더 없음. 옛 것은 지운다.
+        /// </summary>
+        public static void BuildRestStand(Transform walls)
+        {
+            var module = walls.parent;
+            var old = module.Find(StandName);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var door = walls.Find("OfficeWall_side_S_door")?.GetComponent<MeshFilter>();
+            if (door == null || door.sharedMesh == null) { Debug.LogWarning("[RoomSign] 휴게실 문 메시(OfficeWall_side_S_door) 없음 — 입간판 안 만듦"); return; }
+            var b = door.sharedMesh.bounds; // 합친 메시는 walls 로컬 좌표
+
+            var root = new GameObject(StandName, typeof(RestStatusStand)).transform;
+            root.SetParent(module, false);
+            var footZ = StandL * Mathf.Sin(StandTilt * Mathf.Deg2Rad);
+            root.localPosition = module.InverseTransformPoint(walls.TransformPoint(new Vector3(b.max.x + StandW * 0.5f + 0.35f, 0f, b.min.z - footZ - 0.25f)));
+            root.localRotation = walls.localRotation;
+
+            var top = StandL * Mathf.Cos(StandTilt * Mathf.Deg2Rad);
+            Box(root, "Hinge", Ink, new Vector3(0f, top, 0f), new Vector3(StandW + 0.06f, 0.07f, 0.14f));
+            var accent = Hex(Rooms.First(r => r.ko == "휴게실").accent);
+            var sprite = Resources.LoadAll<Sprite>("Breakroom/GreenCheck").FirstOrDefault();
+            var icons = new SpriteRenderer[2];
+            for (var i = 0; i < 2; i++)
+            {
+                // 위 경첩을 축으로 기운 판 — 0 = 앞(−z, 문 바깥 쪽), 1 = 뒤(+z). 판 로컬 −z가 보이는 면
+                var leg = new GameObject(i == 0 ? "Front" : "Back").transform;
+                leg.SetParent(root, false);
+                leg.localPosition = new Vector3(0f, top, 0f);
+                leg.localRotation = Quaternion.Euler(StandTilt, i == 0 ? 0f : 180f, 0f);
+                var cy = -StandL * 0.5f;
+                var face = -StandThick * 0.5f;
+                Box(leg, "Body", Ink, new Vector3(0f, cy, 0f), new Vector3(StandW, StandL, StandThick));
+                Box(leg, "Header", accent, new Vector3(0f, -0.05f - StandHeader * 0.5f, face - 0.01f), new Vector3(StandW - 0.1f, StandHeader, 0.02f));
+                var panelTop = -0.05f - StandHeader - 0.03f;
+                var panelBottom = -StandL + 0.12f;
+                Box(leg, "Panel", Cream, new Vector3(0f, (panelTop + panelBottom) * 0.5f, face - 0.01f), new Vector3(StandW - 0.1f, panelTop - panelBottom, 0.02f));
+                var title = Text3D("Title", "휴게실", 1.9f, Cream);
+                title.alignment = TextAlignmentOptions.Center;
+                title.transform.SetParent(leg, false);
+                title.rectTransform.sizeDelta = new Vector2(StandW - 0.1f, StandHeader);
+                title.transform.localPosition = new Vector3(0f, -0.05f - StandHeader * 0.5f, face - 0.025f);
+                var icon = new GameObject("StatusIcon", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
+                icon.transform.SetParent(leg, false);
+                icon.transform.localPosition = new Vector3(0f, (panelTop + panelBottom) * 0.5f, face - 0.03f);
+                icon.sprite = sprite;
+                if (sprite != null) icon.transform.localScale = Vector3.one * (0.55f / sprite.bounds.size.y);
+                icons[i] = icon;
+            }
+
+            var stand = root.GetComponent<RestStatusStand>();
+            var so = new SerializedObject(stand);
+            var list = so.FindProperty("icons");
+            list.arraySize = icons.Length;
+            for (var i = 0; i < icons.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = icons[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static TextMeshPro Text3D(string name, string text, float size, Color color)

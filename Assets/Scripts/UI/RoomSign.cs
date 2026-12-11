@@ -13,7 +13,6 @@ namespace APC.UI
     public sealed class RoomSign : MonoBehaviour
     {
         [SerializeField, Tooltip("흔들리는 판 (피벗 = 위 가운데)")] Transform board;
-        [SerializeField, Tooltip("상태 아이콘(휴게실 쓰레기)을 붙일 자리 — 판 오른쪽 바깥")] Transform statusAnchor;
         [SerializeField, Tooltip("방 반 크기 (m, 모듈 로컬) — 이 안이면 방 안")] float roomHalf = 4.65f;
         [SerializeField, Range(0f, 1f), Tooltip("방 안일 때 투명도 `임시`")] float insideAlpha = 0.15f;
         [SerializeField, Min(0.01f), Tooltip("투명해지는 · 돌아오는 시간 (초) `임시`")] float fadeSeconds = 0.25f;
@@ -33,8 +32,6 @@ namespace APC.UI
         Material[] opaque;   // 공용 재질 (되돌릴 때)
         Material[] faded;    // 반투명 복사본 (처음 흐려질 때 만듦)
         readonly List<Color> fadedBase = new();
-
-        public Transform StatusAnchor => statusAnchor != null ? statusAnchor : transform;
 
         void Awake()
         {
@@ -83,7 +80,7 @@ namespace APC.UI
                 meshes[i].sharedMaterial = faded[i];
             }
             foreach (var t in GetComponentsInChildren<TMP_Text>()) t.alpha = alpha;
-            foreach (var s in GetComponentsInChildren<SpriteRenderer>()) // 아이콘 · 휴게실 상태 아이콘(나중에 붙음)
+            foreach (var s in GetComponentsInChildren<SpriteRenderer>()) // 방 아이콘
             {
                 var c = s.color;
                 c.a = alpha;
