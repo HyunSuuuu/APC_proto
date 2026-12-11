@@ -650,6 +650,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `FacilityPop.Play(transform)` 한 줄. 시간은 `LogisticsConfig.facilityPopDuration`.
 
+- **주의** (2026-12-11 사용자): 팝 동안(크기 0 → 1) 대상 아래 켜진 `MeshCollider`를 끄고 끝나면 다시 켠다 — 크기 0에서 켜지면 PhysX가 메시를 못 구워 `cleaning the mesh failed` 에러 · Error Pause (방 배치 때 SiteWalls가 모서리 막기를 켬).
+
 
 
 ### 4.2 Data — 설정 에셋
@@ -2040,6 +2042,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **먼 묶음 가볍게** (2026-12-05, 최적화 2차 V2 · V3, `SimplifyForFar`): 묶음을 합치기 전에 ① 모듈 바닥 타일이 전부 윗면 한 팔레트 칸이면 타일마다 윗면 판 1장(4정점)으로 `BgFloorFar_<재질>`을 만들어 멀리서만 켜고(타일 · `FloorArt_*`는 가까이서만), 아니면(도로 · 주차) 그 모듈 바닥은 늘 켠다 ② 꽃(`floor_tulip` · `daisy` · `floor_grass` 메시)은 합치기에서 빼고 가까이서만. 배경 바닥 정점 544,684 → 29,952(모듈 72 중 52). 멀리서 구운 그림자를 구우면 꽃은 다음 굽기까지 그림자 없음.
 
+#### RoomFloor
+- **역할**: 방(사무실 · 사장실 · 인사 담당실 · 휴게실) 바닥 한 층 (2026-12-11 사용자). 방 프리팹 루트 자식 `RoomFloor`.
+- **동작**: `Show(shift)` — 방(벽)이 바깥 벽 쪽으로 옮겨 간 방향(방 로컬, 축마다 −1 · 0 · +1)에 맞는 미리 구운 메시 9개 중 하나로 `MeshFilter.sharedMesh`만 바꾼다. 켜고 끄는 바닥 없음.
+- **연결**: `SiteWalls.ShowOfficeWalls`가 부른다. 메시는 `OfficeWalls.BuildRoomFloor`(메뉴 `APC/Setup/Office Walls`)가 굽는다.
+
 #### ModuleFloor
 
 [Site/ModuleFloor.cs](../Scripts/Site/ModuleFloor.cs)
@@ -3231,6 +3238,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 이름에 side_S가 있어 그 변과 같이 켜고 꺼지고 뚫림) → 문 위 `RoomLabel`(BuildKit.BillboardLabel). ~~바닥 `RoomFloorLabel`~~ 뺌(2026-12-08 사용자, 세 방 프리팹에서도 지움). 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07): 그날 만든 낮은 세트(`OfficeLow_`)는 M41-3에서 메시 · 코드 모두 삭제 — 방 벽은 `SiteWalls`가 걸린 변만 컷아웃. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
 - **그라데이션** (2026-12-07 사용자, M41-8): 벽 재질 = `M_OfficeWall`(`WallMaterial()` — 없으면 M_Prop 복사 + `_WALL_GRADIENT`로 만듦). `Merge`가 합친 메시마다 `AddGradientHeights` — uv1 = ((정점 y − FloorY) × `OuterFaceTop` 7.39 / 벽 높이, 2 + 면 여부) → APC/Flat 합친 벽 형식이라 `SiteWalls` 전역 그라데이션(0 ~ 6.8m)을 바깥 벽과 같은 비율로 씀 `임시`. 면 여부 1 = 옆을 보는 면 중 팔레트 u < 0.1(벽 면 칸 u ≈ 0.05)만, 윗면 · 문틀(u 0.17)은 원래 색. 안 · 밖 양쪽 면. 기존 메시 51개 · 세 프리팹 벽 재질은 같은 함수로 한 번 적용(메뉴 다시 실행 안 함).
 - **P4** (2026-12-10 사용자): `Rooms`의 `p4`가 참인 방(2026-12-11부터 세 방 모두 — 사무실 · 인사 담당실도 옛 `Wall_L` 대신)은 `Assets/Prefabs/P4` 벽(`Wall` · `Wall_curve` · `Wall_door`)을 바깥 면 = 반 변 − `P4Inset` 0.35(4.65m, 타일 안쪽)에 세우고, `P4FloorArt`가 `FloorArt` 타일을 `Floor_inside`(방 모서리 칸은 `Floor_inside_curve`, 둥근 쪽 바깥)로 바꾸며, `StripFloor`의 `basic_`은 `Module_Empty` 대신 `Floor_store`. 재질 `M_P4Wall` · `M_P4`(`P4Material` — 원본 복사 + 팔레트 `background_pallet`). 그라데이션 면 = 팔레트 u ≈ `P4FaceU` 0.17(문틀 0.05). 모서리 `Wall_curve`는 옛 모델과 둥근 쪽이 반대라 `cornerYaw` 180°. 방 하나만 다시 구울 땐 `BuildPrefab(경로)`(메뉴는 세 방 모두 + 씬 회전).
+- **바뀜** (2026-12-11 (13) 사용자 — 방 바닥 한 층): 옛 구역 바닥(`OfficeFloor_floor_` · `basic_`) · 반쪽 타일 묶음(`OfficeHalfFloor_`) · 방 `FloorArt` 8 × 8을 켜고 끄던 것을 지우고 `BuildRoomFloor`가 벽 옮김 방향 9가지마다 칸 144개를 한 장씩 깐 메시(`P4Room_RoomFloor_{W0E}{S0N}`)를 구워 루트 자식 `RoomFloor`에 둔다. 방 `FloorArt`는 끔(ModuleFloor가 안 합침). 합친 메시 저장은 `SaveMesh`.
 - **바뀜** (2026-12-11 (10) 사용자 — 바닥 규칙 4): 늘림 벽 밑 `OfficeHalfFloor_cap_X_Y`(변 줄 Wall_curve 밑 ~ 칸 경계, ShowOfficeWalls가 cap 벽처럼 줄임), 둥근 타일 밑 같은 방향 반쪽 타일. 타일 위치는 `MeshBounds`(메시 상자 × 변환) — `Renderer.bounds`는 막 연 프리팹에서 틀려 사장실 바닥이 떠 있었다. `Merge`는 있던 메시 에셋에 Mesh API로 다시 합침(`CopySerialized`는 GPU 메시가 안 바뀜) + 메뉴 끝 `SaveAssets`.
 - **바뀜** (2026-12-11 (9) 사용자 — 벽 밑 바닥 Floor_half): `P4FloorArt`가 벽 밑 줄(방 경계 안 1m) 타일 위에 `Floor_half`(어두운 반 = 바깥) · 모서리 칸 `Floor_half_curve`를 `CurveLift` 띄워 walls 아래에 깔고 위 벽과 같은 이름 꼬리로 합침 → `OfficeHalfFloor_side_X` · `OfficeHalfFloor_corner_XY`(Wall_curve 밑 2칸 + 모서리). 휴게실(`Module_Rest`)도 `Rooms`에 들어감. 아래 (5)의 `OfficeCurveFloor_`(Floor_inside_curve)는 이것으로 바뀜.
 - **바뀜** (2026-12-11 (5) 사용자 — `Floor_inside_curve`는 `Wall_curve`를 쓸 때만, 바깥 벽에 붙으면 안 씀): `P4FloorArt`가 `FloorArt`를 모두 `Floor_inside`로 깔고, 방 네 모서리 칸에 `Floor_inside_curve`를 `CurveLift` 0.01m 띄워 `Walls` 아래 `OfficeCurveFloor_corner_XY`(모서리 벽과 같은 꼬리)로 따로 합친다 → `ShowOfficeWalls`가 모서리 벽과 같이 켜고 끄고 같이 옮긴다(옛 '방이 옮겨 가면 둥근 바닥은 제자리' shortcut 해결). 그림자 끔.

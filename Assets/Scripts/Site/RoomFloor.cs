@@ -1,0 +1,23 @@
+using UnityEngine;
+
+namespace APC.Site
+{
+    /// <summary>
+    /// 방 바닥 한 층 (2026-12-11 사용자 — 바닥 여러 층을 켜고 끄다 꼬여 다른 바닥이 보였다). 방이 바깥 벽 쪽으로 옮겨 간 방향(shift)마다
+    /// 미리 구운 바닥 메시 9개(안 붙음 · 한 변 4 · 구석 4) 중 하나로 메시만 바꾼다. 메시는 OfficeWalls 메뉴가 굽는다(`P4Room_RoomFloor_{x}{z}`).
+    /// </summary>
+    [RequireComponent(typeof(MeshFilter))]
+    public sealed class RoomFloor : MonoBehaviour
+    {
+        [SerializeField, Tooltip("옮긴 방향별 바닥 메시: (x + 1) + (z + 1) × 3, x · z = −1 · 0 · 1 (방 로컬)")] Mesh[] meshes = new Mesh[9];
+
+        /// <summary>shift = 방(벽)이 옮겨 간 방향, 방 로컬 (축마다 −1 · 0 · +1 m).</summary>
+        public void Show(Vector3 shift)
+        {
+            var i = (Step(shift.x) + 1) + (Step(shift.z) + 1) * 3;
+            if (i < meshes.Length && meshes[i] != null) GetComponent<MeshFilter>().sharedMesh = meshes[i];
+        }
+
+        static int Step(float v) => v > 0.5f ? 1 : v < -0.5f ? -1 : 0;
+    }
+}
