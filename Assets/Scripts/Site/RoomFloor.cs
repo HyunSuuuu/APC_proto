@@ -1,3 +1,4 @@
+using R3;
 using UnityEngine;
 
 namespace APC.Site
@@ -11,11 +12,30 @@ namespace APC.Site
     {
         [SerializeField, Tooltip("옮긴 방향별 바닥 메시: (x + 1) + (z + 1) × 3, x · z = −1 · 0 · 1 (방 로컬)")] Mesh[] meshes = new Mesh[9];
 
+        Mesh near; // 지금 방향의 바닥 (가까이)
+        bool zoomedOut;
+
+        // 줌아웃이면 같은 바닥의 윗면만 (FloorTops, 최적화 3차 V1 — 1개 3,300 → 약 660정점)
+        void Start()
+        {
+            var rig = Cameras.CameraRig.Instance;
+            if (rig != null) rig.ZoomedOut.Subscribe(far => { zoomedOut = far; Apply(); }).AddTo(this);
+        }
+
         /// <summary>shift = 방(벽)이 옮겨 간 방향, 방 로컬 (축마다 −1 · 0 · +1 m).</summary>
         public void Show(Vector3 shift)
         {
             var i = (Step(shift.x) + 1) + (Step(shift.z) + 1) * 3;
-            if (i < meshes.Length && meshes[i] != null) GetComponent<MeshFilter>().sharedMesh = meshes[i];
+            if (i < meshes.Length && meshes[i] != null) near = meshes[i];
+            Apply();
+        }
+
+        void Apply()
+        {
+            var filter = GetComponent<MeshFilter>();
+            if (near == null) near = filter.sharedMesh;
+            var top = zoomedOut ? FloorTops.Of(near, transform.InverseTransformDirection(Vector3.up)) : null;
+            filter.sharedMesh = top != null ? top : near;
         }
 
         static int Step(float v) => v > 0.5f ? 1 : v < -0.5f ? -1 : 0;

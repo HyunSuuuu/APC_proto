@@ -18,7 +18,7 @@ namespace APC.Visuals
             var vertices = mesh.vertices;
             var normals = mesh.normals;
             if (normals.Length != vertices.Length) return;
-            var unique = new Dictionary<Vector3Int, List<Vector3>>();
+            var unique = new Dictionary<Vector3Int, List<Vector3>>(vertices.Length);
             var keys = new Vector3Int[vertices.Length];
             for (var i = 0; i < vertices.Length; i++)
             {
@@ -26,14 +26,16 @@ namespace APC.Visuals
                 keys[i] = new Vector3Int(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z));
                 if (!unique.TryGetValue(keys[i], out var list)) unique[keys[i]] = list = new List<Vector3>();
                 var n = normals[i];
-                if (!list.Exists(m => Vector3.Dot(m, n) > 0.999f)) list.Add(n);
+                var seen = false;
+                for (var k = 0; k < list.Count && !seen; k++) seen = Vector3.Dot(list[k], n) > 0.999f; // 람다 캡처 없이 (최적화 3차 C6)
+                if (!seen) list.Add(n);
             }
-            var smooth = new List<Vector3>(vertices.Length);
+            var smooth = new Vector3[vertices.Length];
             for (var i = 0; i < vertices.Length; i++)
             {
                 var sum = Vector3.zero;
                 foreach (var n in unique[keys[i]]) sum += n;
-                smooth.Add(sum.sqrMagnitude > 0.01f ? sum.normalized : normals[i]);
+                smooth[i] = sum.sqrMagnitude > 0.01f ? sum.normalized : normals[i];
             }
             mesh.SetUVs(3, smooth);
         }

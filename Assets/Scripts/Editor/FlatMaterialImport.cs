@@ -26,7 +26,8 @@ namespace APC.EditorTools
         // 바닥 · 벽 계열 소품은 외곽선 패스를 끈 M_PropFloor (2026-12-11 사용자: 풀밭 타일 이음매 · 벽에 선이 보임). 파일 이름 앞부분, 대소문자 무시.
         // shortcut: M_PropFloor는 M_Prop 사본이라 M_Prop 값(툰 · MatCap)을 바꾸면 같이 맞춰야 함, 자주 바뀌면 가져오기 때 값을 복사한다
         const string NoOutlineMaterial = "Assets/Art/Materials/M_PropFloor.mat";
-        static readonly string[] NoOutlinePrefixes = { "floor", "wall", "window", "pillar", "blind", "exit_seal", "truck_parking" };
+        // tulip: 메시 이름은 floor_tulip인데 파일이 tulip.fbx라 빠져 있던 바닥 꽃 — 데이지 · 잔디와 같게 (최적화 3차 2026-12-11, 배경 198개)
+        static readonly string[] NoOutlinePrefixes = { "floor", "wall", "window", "pillar", "blind", "exit_seal", "truck_parking", "tulip" };
 
         // P4 벽 · 바닥 fbx (2026-12-11 사용자 '외곽선이 띄엄띄엄'): 재질 · 정점 색은 그대로, uv3 부드러운 노멀만
         const string OutlineOnlyFolder = "Assets/Prefabs/P4/";
@@ -39,7 +40,7 @@ namespace APC.EditorTools
             ("Sofa", new[] { new Vector2Int(9, 5), new Vector2Int(13, 5) }, null, 255), // 소파 천(보라 · 분홍 칸) → 털 림. 다리(17,19 · 13,20)는 그대로 (2026-12-11)
         };
 
-        public override uint GetVersion() => 8;
+        public override uint GetVersion() => 9;
 
         string MaterialPath()
         {

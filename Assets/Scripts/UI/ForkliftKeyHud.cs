@@ -99,11 +99,22 @@ namespace APC.UI
             var view = Current;
             if (show)
             {
-                if (view.label != null) view.label.text = $"지게차({FreeKeys(staff)}/{staff.KeyCount})";
+                var free = FreeKeys(staff);
+                if (view.label != null && (view.label != shownLabel || free != shownFree || staff.KeyCount != shownKeys))
+                {
+                    // 값이 바뀔 때만 글자를 만든다 — 매 프레임 문자열 할당 · TMP 다시 그리기 없앰 (최적화 3차 C4)
+                    shownLabel = view.label;
+                    shownFree = free;
+                    shownKeys = staff.KeyCount;
+                    view.label.text = $"지게차({free}/{shownKeys})";
+                }
                 if (view.background != null) view.background.color = keyMode ? onColor : offColor;
             }
             UpdateHeads(keyMode ? staff : null);
         }
+
+        TMP_Text shownLabel;
+        int shownFree = -1, shownKeys = -1;
 
         View Current => ScreenLayout.Portrait ? portrait : landscape;
 

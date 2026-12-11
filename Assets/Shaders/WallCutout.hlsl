@@ -47,7 +47,9 @@ void WallCutoutClip(float4 positionCS)
         bool skip = whole ? (behind.x > 0 || behind.y > 0)
                   : n.y >= max(n.x, n.z) ? (behind.x > 0 && behind.y > 0) // 윗면: 대상 뒤 사분면만
                   : (n.x > n.z ? behind.x > 0 : behind.y > 0);
-        if (skip && !force) continue;
+        // 사무실 방 변(force)도 대상 서 · 북쪽 면은 건너뜀 (2026-12-12 사용자 — 서 · 북쪽 벽은 캐릭터를 안 가림). 전엔 force가 이 판정을 무시해
+        // 모서리 조각이 선분에 걸리면 그 모서리의 두 변(예: 동 + 북)이 다 뚫려 캐릭터 북쪽 벽에도 구멍이 났다
+        if (skip) continue;
         float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.
@@ -57,7 +59,7 @@ void WallCutoutClip(float4 positionCS)
         float hit = abs(facing) > 0.25 ? dot(offset, normal) / dot(axis, normal) : along;
         // 대상보다 뒤에 있는 면은 그대로. 앞뒤 경계도 w(m)만큼 디더로 이어 준다 — 끊으면 대상 옆 기둥이 경계를 넘는 순간 통째로 사라졌다 (2026-11-30)
         float depth = saturate((-_WallCutoutParams.z - hit) / max(_WallCutoutParams.w, 1e-4));
-        if (force) depth = 1; // 가린다고 이미 정한 변 (CPU 선분 판정)
+        if (force) depth = 1; // 가린다고 이미 정한 변 (CPU 선분 판정) — 남 · 동쪽 면만 여기까지 온다
         else if (whole)
         {
             // 피벗이 대상보다 카메라 쪽이면 기둥 전체가 앞. 0 ~ w/2(m) 앞까지 디더로 이음 (붙어 선 대상은 피벗이 약 0.67m 앞 · 뒤)

@@ -8,7 +8,7 @@ namespace APC.Visuals
     /// 외곽선 셰이더(APC/OutlineStencil)의 LightMode 패스 3개를 매 카메라에 넣는다 — 렌더러 에셋(Mobile · PC_Renderer)에
     /// Render Objects 피처를 추가하는 것과 같은 일을 코드로 한다 (에셋 수정 없음).
     /// 렌더러 에셋에 같은 LightMode의 Render Objects 피처를 따로 넣으면 두 번 그려지니 넣지 않는다.
-    /// Play 중에만 동작한다 (편집 화면에는 외곽선 없음).
+    /// Play 중에만 동작한다 (편집 화면에는 외곽선 없음). 게임 카메라가 줌아웃이면 Mask · Hull을 넣지 않는다 (최적화 3차).
     /// </summary>
     static class OutlinePasses
     {
@@ -31,8 +31,14 @@ namespace APC.Visuals
             if (camera.cameraType != CameraType.Game && camera.cameraType != CameraType.SceneView) return;
             var renderer = camera.GetUniversalAdditionalCameraData().scriptableRenderer;
             if (renderer == null) return;
-            renderer.EnqueuePass(Mask);
-            renderer.EnqueuePass(Hull);
+            // 줌아웃(CameraRig.ZoomedOut, 40m 넘음)이면 일반 외곽선을 그리지 않는다 — 같은 프레임 Batches 388 → 214 · 정점 59만 → 28만 (최적화 3차, 2026-12-11).
+            // 관찰 테두리(Outer, 관찰 사본 재질만 켜짐)는 남긴다.
+            var rig = camera.cameraType == CameraType.Game ? Cameras.CameraRig.Instance : null;
+            if (rig == null || !rig.ZoomedOut.CurrentValue)
+            {
+                renderer.EnqueuePass(Mask);
+                renderer.EnqueuePass(Hull);
+            }
             renderer.EnqueuePass(Outer);
         }
     }
