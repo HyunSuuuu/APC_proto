@@ -56,6 +56,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _ClipY: 100000
+    - _InnerLineDistance: 25
     - _OuterWidth: 1
     - _OutlineWidth: 2
     - _QueueControl: 0

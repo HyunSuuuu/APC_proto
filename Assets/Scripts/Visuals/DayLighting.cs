@@ -36,8 +36,8 @@ namespace APC.Visuals
         [SerializeField, Tooltip("실외 오전 · 오후 · 새벽 색 (화면 색에 곱함) `임시`")]
         Color[] exteriorTints = { Color.white, new Color(1f, 0.82f, 0.65f), new Color(0.35f, 0.42f, 0.65f) };
         [SerializeField, Min(0f), Tooltip("실외 시간대가 바뀌는 데 걸리는 시간 (초) `임시`")] float transitionSeconds = 4f;
-        [SerializeField, Tooltip("문 빛기둥: 문 반폭 · 문 높이 · 가상 광원이 문 안쪽으로 들어간 거리 · 광원 높이 (m). 광원 높이 > 문 높이여야 바닥에서 끝난다 바닥 길이 = 거리 × 문 높이 / (광원 높이 − 문 높이). 문 = 셔터 truck_exit 5.2 × 5.74m (truck_parking1.fbx, 260 × 287cm × 가져오기 2배) → 바닥 약 6.3m `임시`")]
-        Vector4 doorLightShape = new(2.6f, 5.74f, 8f, 13f);
+        [SerializeField, Tooltip("문 빛기둥: 문 반폭 · 문 높이 · 가상 광원이 문 안쪽으로 들어간 거리 · 광원 높이 (m). 광원 높이 > 문 높이여야 바닥에서 끝난다 바닥 길이 = 거리 × 문 높이 / (광원 높이 − 문 높이). 문 = P4 Exit 구멍 4 × 4.2m (2026-12-11, 옛 셔터 5.2 × 5.74) → 바닥 약 6.3m (옛 길이 유지) `임시`")]
+        Vector4 doorLightShape = new(2f, 4.2f, 8f, 9.5f);
         [SerializeField, Tooltip("하늘 색 (카메라 단색 지우기, 낮). 옛 절차 스카이박스의 아래쪽 색 (2026-12-05 캡처) `임시`")]
         Color skyColor = new(104 / 255f, 97 / 255f, 91 / 255f);
 

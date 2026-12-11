@@ -250,8 +250,8 @@ namespace APC.Staff
                 }
             }
             if (nearest == null) return transform.position;
-            // 앞 = 물건(RestSeat 뿌리)에서 자리 쪽으로 — 의자는 바깥을, 자판기는 기계를 보고 앉아서 자리 forward로는 못 정함
-            var away = nearest.position - nearest.GetComponentInParent<RestSeat>().transform.position;
+            // 줄은 자리에서 휴게실 가운데 쪽으로 (2026-12-11 사용자 — 휴게실에 벽이 생겨, 옛 '물건 → 자리' 방향이면 줄이 벽 밖 · 부지 밖으로 나가 길이 없었다)
+            var away = scope.position - nearest.position;
             away.y = 0f;
             var forward = away.sqrMagnitude > 0.01f ? away.normalized : -nearest.forward;
             var right = Vector3.Cross(Vector3.up, forward);
