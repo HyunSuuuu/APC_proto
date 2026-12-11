@@ -18446,18 +18446,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 018a7e9a0c281e441a89edb58eb46399, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.TutorialGuide
-  runOnStart: 0
+  runOnStart: 1
   flyDuration: 0.6
   holdTime: 1.8
   zoom: 0.7
-  freeHireStats:
-    moveSpeed: 1
-    carry: 3
-    accuracy: 100
-    stressMax: 100
-    personalities: 
-  finishDuration: 3
   spotlightDelay: 1
+  glowColor: {r: 1, g: 0.85, b: 0.2, a: 0.6}
   banner: {fileID: 702229590}
   bannerRoot: {fileID: 148948144}
   bannerScaler: {fileID: 796160882}
@@ -30160,6 +30154,7 @@ MonoBehaviour:
   restIcon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
   scanIcon: {fileID: 3273478376581248415, guid: 151a9c3abad8f9849809df1d07555723, type: 3}
   forkliftIcon: {fileID: -1107650700120309870, guid: cd9a73df2eada054fbcc7be24ac3db9b, type: 3}
+  officeIcon: {fileID: 0}
   buyReadyColor: {r: 0.345, g: 0.604, b: 0.282, a: 1}
   buyShortColor: {r: 0.78, g: 0.733, b: 0.682, a: 1}
   lockedBtnColor: {r: 0.835, g: 0.784, b: 0.71, a: 1}
@@ -54715,6 +54710,7 @@ MonoBehaviour:
   restIcon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
   scanIcon: {fileID: 3273478376581248415, guid: 151a9c3abad8f9849809df1d07555723, type: 3}
   forkliftIcon: {fileID: -1107650700120309870, guid: cd9a73df2eada054fbcc7be24ac3db9b, type: 3}
+  officeIcon: {fileID: 0}
   buyReadyColor: {r: 0.345, g: 0.604, b: 0.282, a: 1}
   buyShortColor: {r: 0.78, g: 0.733, b: 0.682, a: 1}
   lockedBtnColor: {r: 0.835, g: 0.784, b: 0.71, a: 1}
@@ -55255,6 +55251,10 @@ MonoBehaviour:
   revealZoom: 1.8
   revealFly: 0.8
   revealHold: 2.5
+  startOwned:
+  - In1
+  - Store1
+  - Out1
   forkliftCost: 750
   forkliftMax: 3
 --- !u!1 &813174135
@@ -95644,7 +95644,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD558\uCC28 \uD2B8\uB7ED"
+  m_text: "\uC0C1\uCC28 \uD2B8\uB7ED"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3424636d70da88e499df43646bf3ac75, type: 2}
   m_sharedMaterial: {fileID: -1601317244322480575, guid: 3424636d70da88e499df43646bf3ac75, type: 2}
@@ -129999,7 +129999,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uD558\uCC28 \uD2B8\uB7ED"
+  m_text: "\uC0C1\uCC28 \uD2B8\uB7ED"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3424636d70da88e499df43646bf3ac75, type: 2}
   m_sharedMaterial: {fileID: -1601317244322480575, guid: 3424636d70da88e499df43646bf3ac75, type: 2}

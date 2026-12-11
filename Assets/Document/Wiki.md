@@ -1809,6 +1809,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 상차 트럭 주문 (M13-4, GDD 8.1 · 8.2). 주문서 큐 · 생성 간격은 없다. 씬에 하나 (`Site/Logistics`).
 - **M46-5 (2026-12-11)**: 수량 = 고른 색의 `GetOutboundCapacity(TruckStep)`(옛 `OrderRules.RollQuantity` 3~6 안 씀, `pendingQuantity` 삭제). `TruckStep` 0이면 주문 안 만듦
+- **바뀜** (M46-11, 2026-12-11): `ShelfFree` 삭제 — `Free`는 늘 `HasShelf`면 수량 전부, 튜토리얼 첫 주문(`TutorialPhase`)은 `TutorialBoxes`(8)개로 줄임(트럭을 사면 바로 옴).
 - **바뀜** (2026-12-02): `Free(item, total)` — 튜토리얼 첫 주문만 `ShelfFree`(선반 여유), 그 밖에는 선반 재고와 상관없이 `Warehouse.HasShelf`인 색이면 주문 수량 전부 → 상차 칸이 비면 바로 트럭이 온다.
 
 - **동작**:
@@ -1858,7 +1859,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **파산** (M26-6): `Misses`가 `bankruptMisses`(3)이면 밀린 금액만큼 재화 음수 · 알바 모두 `Quit` · 불 꺼짐은 `DayLighting`이 `Bankrupt`를 보고 실내만 한 번에 (2026-11-30 옮김, `SetBankrupt`는 상태만 · 디버그 public). 파산 중엔 공과금 청구 없음. `Wallet.Cash` ≥ 0이 되면(구독) 불 복구. `Bankrupt` · `Arrears`.
 
-- **튜토리얼 파트** (2026-11-20): `BeginTutorialPart()`(파트 0 → 1, `Tutorial`, 시계 안 흐름) · `ShiftTutorial()`(1 → 2 + `OnShift`). 1파트 `EndPart()` = 교대만, 2파트 `EndPart()` = 튜토리얼 영수증(`Day` · 공과금에 안 셈) → [확인] → 1일 오전. `TutorialBoxes` 5(`임시`), 정적 `TutorialPhase`.
+- **튜토리얼 파트** (2026-11-20): `BeginTutorialPart()`(파트 0 → 1, `Tutorial`, 시계 안 흐름) · `ShiftTutorial()`(1 → 2 + `OnShift`). 1파트 `EndPart()` = 교대만, 2파트 `EndPart()` = 튜토리얼 영수증(`Day` · 공과금에 안 셈) → [확인] → 1일 오전. `TutorialBoxes` 5(`임시`) → **8**(M46-11 — 튜토리얼 하차 트럭 상자 = 첫 상차 트럭 수), 정적 `TutorialPhase`. M46-11부터 튜토리얼 파트는 안 불림(튜토리얼은 파트 0으로 진행).
 
 - **연결**: `Part` · `Remaining`(HUD 시계), `OnShift`, `CountShipment`(OutboundBay, 영수증 출고 줄), `LastSettlement` · `PiggyFullAmount`, `CurrentPartLength`(고용한 파트 시급 비율). 수치는 `EconomyConfig` '하루 · 고정지출 · 파산'.
 
@@ -2411,6 +2412,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터.
 
+- **M46-11 (2026-12-11) 다시 쓰기**: `튜토리얼_1` 20단계 (GDD 13). 켬(`runOnStart` true). `Start`에서 `SiteGrid.Park("BossRoom")` — 3단계에서 반짝이는 칸(`ShowGlow`, `BeltOverlayMaterial` 복제 깜빡임)을 누르거나(`Update`가 탭을 모아 `TapGround` = y 0 평면) 그 칸에 서면 `Unlock`. 컴퓨터 단계는 `ContractPopup.SetTutorialTab`(Module → Truck → null)으로 그 탭만, HUD `CameraModeButton` 잠금(`Finish`에서 풂). 놓기 = `Built(In1 · Store1 · Out1)` · `CountPlaced(ShelfBrown)`, 트럭 = `TruckStep` > 0, 닫으면 `OpenTrucks`. 선반 합계 ≥ `PartService.TutorialBoxes`(8), 싣기 = 정차 트럭 `Order.LoadedCount`, 돈 = `CashZone.StoredCash`. 단계 검사는 프레임마다, `Step.Begin` 추가. 튜토리얼 파트(`BeginTutorialPart` · `ShiftTutorial`) · 영수증 · 고용 · 저금통 강조 단계 삭제 — 끝(`Finish`)에서 `ReleaseTutorial` → 1파트. 컴퓨터가 열리면 배너를 화면 아래로(`ApplyBannerLayout(portrait, bottom)`). 아래 M29-1 · 튜토리얼 파트 · 동작 줄은 옛 내용.
+
 - **M29-1 (2026-12-01) 다시 쓰기**: 사무실 3방만 지은 채 시작. Awake에서 `StartSequence.HoldForTutorial`(파트 0 · 트럭 멈춤), 세이브를 이어 하면 Start에서 `ReleaseTutorial`. 단계 18개 — 하차 구역 사기(사무실 PC `구역`) → 놓기(사장실 PC `배치`) → `ZoneStep` 스캔 · 보관 · 상차(사기 전 사무실 PC, 산 뒤 사장실 PC를 가리킴) → 선반 갈 · 초 · 파 사기(`ObjectInventory.Owned`) → 놓기(`CountPlaced` 3종 · 배치 화면 닫힘 → `StartSequence.OpenTrucks`) → 상자 집기(`BeginTutorialPart`) → 작업대 → 스캔 → 선반 5개(`ShiftTutorial`) → **검수**(`Shelf.Count − CountUninspected` > 0) → 상차 → 돈 → 영수증(확인 뒤 `ReleaseTutorial`) → 무료 하차 알바 → 한 명 더 → **끌어 배치**(`StaffDragger.Assigned` 증가). 대상은 0.2초마다 다시 구해 단계 안에서 바뀔 수 있음(`Target() ?? target`). `Finish`도 `ReleaseTutorial`. 옛 시작 발판 · 사무실 발판 · Store2 단계 삭제.
 
 - **튜토리얼 파트** (2026-11-20): 트럭 꺼내기 단계에서 `PartService.BeginTutorialPart()`(시계 없는 1파트), 선반 단계 = 선반 위 상자 합계가 `PartService.TutorialBoxes`(5)가 되면 `ShiftTutorial()`(2파트 + 교대 배너). 돈 줍기 다음 단계 `2파트(상차)가 끝났어요. 정산을 확인하세요`가 `EndPart()` → 튜토리얼 정산 → [확인] 뒤 진짜 1파트면 끝.
@@ -2626,6 +2629,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPopup
 
+- **M46-11 (2026-12-11)**: `Tab` public, 튜토리얼 잠금 `TutorialTab` · `SetTutorialTab(tab)` — 정하면 사장실은 그 탭으로 열리고 다른 탭 · 닫기 버튼 `interactable` false(`ApplyTutorialLock`, `ShowView` · 열린 채 바꾸면 바로 그 탭). 씬 트럭 탭 `Row0Name` 글자 `하차 트럭` → `상차 트럭`(가로 · 세로).
 - **M46-2 (2026-12-11)**: 사는 곳 = 사장실 — 사장실 `스탯 | 구역 | 배치 | (벨트) | 오브젝트`, 사무실 `설비 | 트럭`(강화만). `구역`(`Tab.Zone`, 제목 `구역 구매`, 페이지 `ZoneShopPage`)은 `배치` 탭 버튼을 `Wire`에서 복제한 `ContractPopupView.ZoneTab`(씬엔 없음), `배치`(`Tab.Module`) = 늘 칸 지도. `placementMode` 삭제, [오브젝트 배치]는 사장실에서만.
 - **M31-4 (2026-11-30)**: 탭 8번째 `Object`(`objectTab` · `objectPage` = `ObjectShopPanel`, 제목 `오브젝트 구매`) — 사무실 컴퓨터 탭 = `설비 | 트럭 | 구역 | (벨트) | 오브젝트`(최대 5개, 가로 탭 자리 `TabY` 5칸).
 - **M30-2 (2026-11-30)**: `Open(Desk)` — 인사 담당실 `고용 | 명부`, 사무실 `설비 | 트럭 | 구역 | 벨트`, 사장실 `스탯`(옛 `Open(deskB)` A · B책상).

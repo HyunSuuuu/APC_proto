@@ -7,7 +7,7 @@ namespace APC.Data
     public sealed class EconomyConfig : ScriptableObject
     {
         [Header("시작")]
-        [SerializeField, Min(0), Tooltip("시작 보유 재화 (GDD 9.1)")] int startingCash = 60;
+        [SerializeField, Min(0), Tooltip("시작 보유 재화 (GDD 9.1)")] int startingCash;
         [SerializeField, Tooltip("시작 순서 발판 비용 [건물, 하차 1, 스캔 구역, A보관, 상차 1, 사무실] (GDD 9.6 임시). 앞 다섯 합 = 시작 보유 재화")]
         int[] startBuildCosts = { 20, 10, 10, 10, 10, 100 };
 

@@ -111,8 +111,8 @@ namespace APC.Economy
         int arrears;
         int misses;
 
-        /// <summary>튜토리얼 하차 트럭 상자 수 (`임시`, 2026-11-20). 이만큼 선반에 오르면 2파트로 교대.</summary>
-        public const int TutorialBoxes = 5;
+        /// <summary>튜토리얼 하차 트럭 상자 수 = 첫 상차 트럭 싣는 수 (튜토리얼_1 설정 8, M46-11).</summary>
+        public const int TutorialBoxes = 8;
 
         /// <summary>사무실 전 튜토리얼 구간 (파트 0 또는 튜토리얼 파트): 하차 트럭은 첫 대만 받는다.</summary>
         public static bool TutorialPhase => Instance != null && !Site.StartSequence.OfficeBuilt && (Instance.Tutorial || Instance.part.Value == 0);

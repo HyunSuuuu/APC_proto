@@ -95,7 +95,7 @@ namespace APC.Orders
                 candidates.Add(company);
                 free[company] = n;
             }
-            // 1색만 (M45-5): 그 색만으로 수량을 채울 수 있는 색 중 가중치로. 첫 상차 트럭(튜토리얼)은 고른 색 선반에 있는 만큼 (2026-11-19 · 11-20)
+            // 1색만 (M45-5): 그 색만으로 수량을 채울 수 있는 색 중 가중치로. 첫 상차 트럭(튜토리얼)은 TutorialBoxes개 (M46-11)
             if (firstOrderMade)
             {
                 for (var i = candidates.Count - 1; i >= 0; i--)
@@ -106,7 +106,7 @@ namespace APC.Orders
             if (candidates.Count == 0) return null; // 선반에 아직 모자람
             var first = StockBalancer.PickByWeight(candidates);
             var total = first.GetOutboundCapacity(stage);
-            if (!firstOrderMade) total = Economy.PartService.TutorialPhase ? free[first] : Mathf.Min(total, free[first]);
+            if (!firstOrderMade && Economy.PartService.TutorialPhase) total = Mathf.Min(total, Economy.PartService.TutorialBoxes); // 튜토리얼 첫 상차 트럭 8개 (튜토리얼_1 설정)
             var lines = new List<OrderLine> { new(first, total) };
             firstOrderMade = true;
 
@@ -165,20 +165,9 @@ namespace APC.Orders
         }
 
         /// <summary>
-        /// 새 주문에 그 색을 몇 개까지 넣을 수 있나. 튜토리얼 첫 주문만 선반 여유까지, 그 밖에는 **선반 재고와 상관없이** 선반이 있는 색이면 주문 수량 전부 (2026-12-02 —
-        /// 선반에 있을 때만 트럭이 와서 시스템이 답을 아는 것처럼 보였다).
+        /// 새 주문에 그 색을 몇 개까지 넣을 수 있나: **선반 재고와 상관없이** 선반이 있는 색이면 주문 수량 전부 (2026-12-02 —
+        /// 선반에 있을 때만 트럭이 와서 시스템이 답을 아는 것처럼 보였다). 튜토리얼 첫 주문도 같다 (M46-11 — 트럭을 사면 바로 옴).
         /// </summary>
-        int Free(ItemDefinition item, int total) => !firstOrderMade && Economy.PartService.TutorialPhase ? ShelfFree(item) : Warehouse.Instance.HasShelf(item) ? total : 0;
-
-        /// <summary>
-        /// 새 주문에 쓸 수 있는 선반 여유 = 선반(랙 포함)에 있는 수 + 이미 꺼내 상차하러 가는 수 − 출발 안 한 주문들의 남은 수량.
-        /// (옛 규칙 '하차 칸 · 트럭 어딘가에 있으면 요구 · 없으면 갈색'은 2026-11-19 삭제 — 선반에 충분할 때만 트럭이 온다.)
-        /// </summary>
-        int ShelfFree(ItemDefinition item)
-        {
-            var committed = 0;
-            foreach (var order in orders) committed += order.GetRemaining(item);
-            return Warehouse.Instance.GetShelfCount(item) + Warehouse.CountCarried(item, CargoOrigin.Shelf) - committed;
-        }
+        int Free(ItemDefinition item, int total) => Warehouse.Instance.HasShelf(item) ? total : 0;
     }
 }

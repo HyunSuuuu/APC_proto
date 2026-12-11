@@ -75,7 +75,11 @@ namespace APC.UI
         public bool IsOpen { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Instance = null;
+        static void ResetStatics()
+        {
+            Instance = null;
+            TutorialTab = null;
+        }
 
         void OnDestroy()
         {
@@ -180,7 +184,26 @@ namespace APC.UI
         public enum Desk { Hr, Office, Boss }
 
         /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭 | 구역 | 벨트 | 오브젝트`, 사장실 = `스탯 | 배치`(M33-1).</param>
-        public void Open(Desk desk) => Open(desk, desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
+        public void Open(Desk desk) => Open(desk, desk == Desk.Boss && TutorialTab is { } locked ? locked
+            : desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
+
+        /// <summary>튜토리얼(M46-11): 정해 두면 사장실은 그 탭으로 열리고 다른 탭 · 닫기를 못 누른다. null = 보통.</summary>
+        public static Tab? TutorialTab { get; private set; }
+
+        /// <summary>튜토리얼 탭 잠금을 바꾼다. 열려 있으면 바로 그 탭으로.</summary>
+        public void SetTutorialTab(Tab? tab)
+        {
+            TutorialTab = tab;
+            if (!IsOpen) return;
+            ApplyTutorialLock();
+            if (tab is { } t && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0) SelectTab(t, false);
+        }
+
+        void ApplyTutorialLock()
+        {
+            foreach (var t in tabs) t.interactable = TutorialTab == null || t == tabs[(int)TutorialTab];
+            closeButton.interactable = TutorialTab == null;
+        }
 
         void Open(Desk desk, Tab tab)
         {
@@ -227,6 +250,7 @@ namespace APC.UI
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
             if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(openDesk == Desk.Boss);
             PlaceTabs();
+            ApplyTutorialLock();
             current = -1;
             SelectTab((Tab)tab, true);
         }
@@ -268,7 +292,7 @@ namespace APC.UI
             return list.ToArray();
         }
 
-        enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, Zone }
+        public enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, Zone }
 
         // 선택 탭 크기 = 펀치 시작 크기, 펀치 최대 크기 = 시작 × (1 + TabPunch)
         const float ActiveTabScale = 1.03f;
