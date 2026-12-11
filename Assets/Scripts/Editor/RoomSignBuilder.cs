@@ -16,6 +16,7 @@ namespace APC.EditorTools
     {
         const string SignName = "RoomSign";
         const float Lift = 0.6f; // 판 아래끝 = 벽 윗면에서 이만큼 위, 방 가운데 (m) `임시`
+        const float SignScale = 1.5f; // 안내판 전체 배율 — 모바일에서 잘 보이게 (2026-12-11 사용자) `임시`. 아래 치수는 배율 1 기준
         // 치수 (m) `임시` — 샘플 비율 그대로 1px = 1cm
         const float BoardH = 1.1f, Depth = 0.18f, Border = 0.08f, Bar = 0.22f, IconBox = 0.76f, Pad = 0.22f, Gap = 0.18f;
         const float WireH = 0.7f, Wire = 0.05f, Face = 0.04f;
@@ -86,6 +87,7 @@ namespace APC.EditorTools
             var root = new GameObject(SignName, typeof(RoomSign)).transform;
             root.SetParent(module, false);
             root.localPosition = module.InverseTransformPoint(walls.TransformPoint(wallTop + Vector3.up * Lift)); // 판 아래끝
+            root.localScale = Vector3.one * SignScale; // 판 아래끝(피벗)은 그대로, 위로 커짐
             root.rotation = Quaternion.Euler(0f, BuildKit.Database.Controls.Yaw - RoomSign.FaceOffset, 0f); // 기본 시점에서 앞면이 화면 우하단. 시점을 돌려도 판은 안 돎 — 뒷면에도 같은 내용 (2026-12-11 사용자)
 
             // 글자 먼저 재서 판 폭을 정한다 (앞면 = 로컬 −z)

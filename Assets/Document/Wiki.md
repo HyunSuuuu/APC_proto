@@ -3227,6 +3227,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 방 이름 3D 안내판(4.9 RoomSign)을 모듈 바로 아래 `RoomSign`으로 만든다(옛 `RoomSign` · `Walls/RoomLabel`은 지움) — 천장 고정쇠 + 와이어 2줄 + 금색 리벳(구), 판 = 진한 몸통(두께 0.18m) + 왼쪽 방 색 띠 · 크림 앞판(0.04m 튀어나옴) · 아이콘 칸(`Art/Icons/Objects` HrDesk · OfficeComputer · BossComputer · Sofa) · 이름(TMP 3D 4.4) · 영문(2.2) — 판 내용은 `Board/Front`에 묶고 180° 돌린 복사본 `Board/Back`(복사 뒤 자식 위치를 앞면에서 다시 넣음 — TMP 위치가 (0,0)으로 풀리는 일 있음). 루트 yaw = `Controls.Yaw` − 45°(런타임 `RoomSign.Start`가 모듈 회전을 빼고 다시 맞춤). 재질 = 색마다 `Art/Materials/RoomSign/M_RoomSign_{색}.mat`(APC/Flat + `_LAMBERT` — 면마다 밝기가 달라 입체, 시간대 색 받음), 그림자 안 드리움. 방 색: 인사 담당실 #C86D44 · 사무실 #D49B35 · 사장실 #4A3728 · 휴게실 #6F825A. 판 아래끝 = 방 가운데, 벽 윗면(벽 메시 가장 높은 곳) + `Lift` 0.6m, 치수 모두 `임시`.
 - **연결**: `OfficeWalls.BuildRoom`이 방을 세울 때 부름. 메뉴 `APC/UI/Build Room Signs` = 네 방 프리팹의 안내판만 다시 만듦(벽 메시 안 건드림, 옛 TMP 글자면 그 자리에서 바꿈).
+- **바뀜 (2026-12-11 사용자, 모바일 가독성)**: 안내판 루트 배율 `SignScale` 1.5 `임시` — 판 아래끝(피벗, 벽 윗면 + `Lift`)은 그대로 위로 커짐. 판 폭(월드) 사무실 · 휴게실 4.6m · 사장실 4.6m · 인사 담당실 6.0m.
 - **바뀜 (2026-12-11 사용자, 휴게실 입간판)**: `BuildRestStand(walls)` = 합친 문 메시(`Walls/OfficeWall_side_S_door`) 오른쪽(+x 끝 + 0.75m) · 문 바깥(−z, 발이 벽에서 0.25m 띔)에 `RestStatusStand`(몸통 Ink · 머리띠 휴게실 색 · 크림 판 · 상태 아이콘 SpriteRenderer, 판 0.8 × 1.3m 14° `임시`). `OfficeWalls.BuildPrefab`(휴게실, Merge 뒤) · 메뉴 `Build Room Signs`(휴게실)이 부름. 안내판 `StatusAnchor` 만들기는 삭제.
 
 #### RestTrashToastBuilder (2026-12-11)
