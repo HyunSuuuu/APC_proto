@@ -37,7 +37,6 @@ MonoBehaviour:
   manualRefreshCostStep: 10
   hireCostPerStat: 8
   wagePerStat: 2
-  forkliftHireBonus: 300
   costumeChance: 0.1
   unloadColor: {r: 0.95, g: 0.55, b: 0.15, a: 1}
   sortColor: {r: 0.15, g: 0.75, b: 0.75, a: 1}

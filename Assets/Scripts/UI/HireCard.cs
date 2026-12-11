@@ -76,12 +76,12 @@ namespace APC.UI
             }
             if (valuesOnly)
             {
-                costLabel.text = candidate.Free ? "고용금 무료" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
+                costLabel.text = candidate.Free ? "고용금 무료" : $"고용금 {rules.GetHireCost(stats.Total):N0}";
                 wageLabel.text = $"일급 {rules.GetWage(stats.Total):N0}";
             }
             else
             {
-                costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(candidate.Role, stats.Total):N0}";
+                costLabel.text = candidate.Free ? "고용금 0 <size=70%>(무료)</size>" : $"고용금 {rules.GetHireCost(stats.Total):N0}";
                 wageLabel.text = $"시급 {rules.GetWage(stats.Total):N0}";
             }
             costLabel.color = canAfford || candidate.Hired ? costColor : costShortColor;

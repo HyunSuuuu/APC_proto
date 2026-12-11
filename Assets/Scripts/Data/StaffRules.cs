@@ -84,7 +84,6 @@ namespace APC.Data
         [Header("비용")]
         [SerializeField, Min(0)] int hireCostPerStat = 15;
         [SerializeField, Min(0), Tooltip("파트 정산마다")] int wagePerStat = 4;
-        [SerializeField, Min(0), Tooltip("지게차 알바 고용금 추가 (월급은 그대로, GDD 9.4 임시)")] int forkliftHireBonus = 300;
 
         [Header("외형 (GDD 11.1)")]
         [SerializeField, Range(0f, 1f), Tooltip("코스튬 알바가 나올 확률 (나머지는 물류 유니폼)")] float costumeChance = 0.1f;
@@ -136,8 +135,8 @@ namespace APC.Data
         /// <summary>그 직무의 최대 적재 수: 지게차는 고정, 나머지는 적재량 스탯 (GDD 11.2 · 11.3).</summary>
         public int GetCarry(StaffRole role, int carry) => GetCarryCapacity(carry) * (role == StaffRole.Forklift ? forkliftCarryMultiplier : 1);
 
-        /// <summary>고용금 = 스탯 총합 × 계수 (+ 지게차 추가금, GDD 9.4).</summary>
-        public int GetHireCost(StaffRole role, int statTotal) => statTotal * hireCostPerStat + (role == StaffRole.Forklift ? forkliftHireBonus : 0);
+        /// <summary>고용금 = 스탯 총합 × 계수 (GDD 9.4). 옛 지게차 추가금 +300은 삭제 (2026-12-11 사용자 — 지게차는 열쇠, 직무 고용 없음).</summary>
+        public int GetHireCost(int statTotal) => statTotal * hireCostPerStat;
         public int GetWage(int statTotal) => statTotal * wagePerStat;
 
         public Color GetRoleColor(StaffRole role) => role switch

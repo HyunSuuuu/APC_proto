@@ -184,7 +184,7 @@ namespace APC.Staff
             candidatesChanged.OnNext(Unit.Default);
         }
 
-        public int GetHireCost(StaffCandidate candidate) => candidate.Free ? 0 : GameManager.Instance.Database.Staff.GetHireCost(candidate.Role, candidate.Stats.Total);
+        public int GetHireCost(StaffCandidate candidate) => candidate.Free ? 0 : GameManager.Instance.Database.Staff.GetHireCost(candidate.Stats.Total);
 
         /// <summary>튜토리얼 첫 고용 (GDD 13): 첫 후보 자리를 무료 고정 알바로 바꾼다. 이미 있으면 그대로.</summary>
         public void OfferFreeCandidate(StaffRole role, StaffStats stats)
