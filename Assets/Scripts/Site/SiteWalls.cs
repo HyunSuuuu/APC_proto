@@ -405,7 +405,7 @@ namespace APC.Site
         /// 사무실 방 변이 바깥 벽(열리지 않은 칸 쪽)에 닿으면 그 변 · 양 모서리를 끄고 바깥 벽만 남긴다. 옆 변은 꺼 둔 늘림 조각 `cap_{변}_{쪽}`을 켜
         /// 바깥 벽 안쪽 면까지 잇는다 (2026-12-02 사용자). 이름 규칙(side_X · corner_XY · cap_X_Y, 막기도 같은 이름 꼬리)은 OfficeWalls 메뉴가 만든다.
         /// **바뀜** (2026-12-09 사용자 — 방 안 늘 8 × 8): 그때 방이 바깥 벽 쪽으로 1줄 늘어나는 만큼 벽 전체(막기 · 모서리 충돌체 · 방 이름 포함)를
-        /// 바깥 벽 쪽으로 OfficeShift 옮겨 반대쪽 변이 1줄 안으로 들어오게 한다. cap은 끝이 바깥 벽에 그대로 닿게 그만큼 줄인다. 바닥은 구역마다 방 안 · 밖으로 켠다.
+        /// 바깥 벽 쪽으로 OfficeShift 옮겨 반대쪽 변이 1줄 안으로 들어오게 한다. cap은 끝이 바깥 벽에 그대로 닿게 그만큼 줄인다. 바닥은 RoomFloor 한 층의 메시만 바꾼다 (2026-12-11).
         /// cut (M41-3, 비트 = OfficeSides 순서): 그 변 · cap · 닿은 모서리 조각을 `WallCutout.Force`로 플레이어 구멍을 뚫는다(나머지는 안 뚫음).
         /// </summary>
         void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls, int cut)
@@ -420,17 +420,20 @@ namespace APC.Site
                 if (outer.Contains(side) && !outer.Contains(OppositeSide(side))) shift += local * OfficeShift;
             // 방 안 오브젝트도 같이 옮겨 8 × 8 배치 그대로 (2026-12-09 사용자) — 세이브는 Content 기준이라 옮기기 전 자리로 남는다
             var content = module.transform.Find("Content");
-            if (content != null) PlaceShifted(content, content.parent.InverseTransformVector(walls.TransformVector(shift)));
+            // 회전만으로 옮긴다 — 배치 팝(FacilityPop) 동안 모듈 크기가 0이라 TransformVector로 바꾸면 0 · NaN이 돼 바닥 · 오브젝트가 화면 회전(다시 세우기) 전까지 틀렸다 (2026-12-11 사용자)
+            var worldShift = walls.rotation * shift;
+            if (content != null) PlaceShifted(content, Quaternion.Inverse(content.parent.rotation) * worldShift);
+            // 바닥은 한 층 — 옮긴 방향에 맞게 구운 메시로 바꾼다 (2026-12-11 사용자, 옛 구역 바닥 켜고 끄기 삭제)
+            var floor = module.GetComponentInChildren<RoomFloor>(true);
+            if (floor != null) floor.Show(Quaternion.Inverse(floor.transform.parent.rotation) * worldShift);
             foreach (Transform child in walls)
             {
                 var name = child.name;
                 var bits = PieceBits(name); // 이 조각이 속한 변
                 int i;
                 bool show;
-                if (!name.StartsWith("OfficeFloor_", System.StringComparison.Ordinal)) PlaceShifted(child, shift);
-                if ((i = name.IndexOf("floor_", System.StringComparison.Ordinal)) >= 0) show = InRoom(name, i + 6, outer); // 바닥 구역 (OfficeWalls.StripFloor 이름)
-                else if ((i = name.IndexOf("basic_", System.StringComparison.Ordinal)) >= 0) show = !InRoom(name, i + 6, outer); // 그 반대 = 공장 바닥 floor_basic
-                else if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]);
+                PlaceShifted(child, shift);
+                if ((i = name.IndexOf("cap_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 4]) && outer.Contains(name[i + 6]);
                 else if ((i = name.IndexOf("corner_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 7]) && !outer.Contains(name[i + 8]);
                 else if ((i = name.IndexOf("side_", System.StringComparison.Ordinal)) >= 0) show = !outer.Contains(name[i + 5]);
                 else continue;
@@ -447,23 +450,6 @@ namespace APC.Site
         readonly Dictionary<Transform, (Vector3 position, Vector3 scale)> officeBase = new(); // 옮기기 전 자리 — ShowOfficeWalls가 컷이 바뀔 때마다 불려 누적되지 않게
 
         static char OppositeSide(char side) => side switch { 'N' => 'S', 'S' => 'N', 'E' => 'W', _ => 'E' };
-
-        /// <summary>
-        /// 바닥 구역 `{x}{z}`(OfficeWalls.Zone 글자)이 방 안인가. 안쪽 '0'은 늘, 가장자리 줄(L · R · D · U = 서 · 동 · 남 · 북)은 그 변이 안으로 들어오지 않았으면,
-        /// 띠(W · E · S · N, 방 밖 1m)는 그 변이 바깥 벽이라 방이 이어질 때만.
-        /// </summary>
-        static bool InRoom(string name, int at, HashSet<char> outer)
-        {
-            for (var k = at; k < at + 2 && k < name.Length; k++)
-            {
-                var c = name[k];
-                if (c == '0') continue;
-                var edge = c switch { 'L' => 'W', 'R' => 'E', 'D' => 'S', 'U' => 'N', _ => '\0' };
-                var inside = edge == '\0' ? outer.Contains(c) : !(outer.Contains(OppositeSide(edge)) && !outer.Contains(edge));
-                if (!inside) return false;
-            }
-            return true;
-        }
 
         /// <summary>
         /// 벽 조각을 처음 자리에서 shift만큼 옮긴다. 켜질 cap(`cap_X_Y`, Y = 바깥 벽 쪽)은 바깥 벽 쪽 끝을 그대로 두고 옮긴 만큼 줄인다

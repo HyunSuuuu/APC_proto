@@ -28,7 +28,6 @@ namespace APC.EditorTools
         const float RoomSize = 10f; // 방 바깥 면 한 변 (m) — 칸(12m)에서 사방 1m 안쪽 (M42-6, 2026-12-08 사용자 — 11m에서 10m로 바뀜). 바깥 벽 쪽은 cap이 칸 경계 바깥 벽까지 잇는다
 
         const string MeshFolder = "Assets/Art/Model/OfficeWalls";
-        const string BasicFloorModule = "Assets/Prefabs/Modules/Module_Empty.prefab"; // 방 밖 띠를 채울 빈 공장 칸 바닥 (floor_basic8)
         // 조각을 변 · 모서리별로 묶어 메시 하나로 합친다 (조각마다 컷아웃이 따로 놀아 부자연스러웠음, 2026-12-02 사용자). 이름 끝 = 로컬 방향 (N=+z, E=+x, S=−z 문 쪽, W=−x)
         static readonly Dictionary<string, List<GameObject>> groups = new();
 
@@ -83,21 +82,9 @@ namespace APC.EditorTools
                     // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M41-3)
                     Merge(walls, room.p4 ? P4MeshName : root.name, "OfficeWall_", material);
                     groups.Clear();
-                    if (room.p4) P4FloorArt(root.transform, walls, half, floorMaterial);
-                    StripFloor(root.transform, walls, half, room.p4 ? Load(P4Root, "Floor_store") : null, floorMaterial);
-                    Merge(walls, room.p4 ? P4MeshName : root.name, "OfficeFloor_", floorMaterial);
                     foreach (Transform child in walls)
-                    {
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
-                        if (child.name.StartsWith("OfficeHalfFloor_")) child.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        if (child.name.StartsWith("OfficeFloor_"))
-                        {
-                            var zone = child.name.Substring(child.name.Length - 2); // 처음 = 벽이 다 선 모습: 띠(W · E · S · N)만 공장 바닥
-                            var band = zone.IndexOfAny(new[] { 'W', 'E', 'S', 'N' }) >= 0;
-                            child.gameObject.SetActive(child.name.Contains("basic_") == band);
-                            child.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        }
-                    }
+                    BuildRoomFloor(root.transform, half, floorMaterial);
                     PrefabUtility.SaveAsPrefabAsset(root, room.prefab);
                     Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}: {walls.childCount}개");
                 }
@@ -126,98 +113,89 @@ namespace APC.EditorTools
         static readonly string[] Corners = { "corner_NE", "corner_SE", "corner_SW", "corner_NW" }; // 회전 0 / 90 / 180 / 270
 
         /// <summary>
-        /// 방 바닥을 축마다 5구간으로 나눈다 (2026-12-09 사용자 — 방 안 늘 8 × 8): 띠(방 밖 1m, x = W · E, z = S · N) · 가장자리 줄(벽 밑 1m, x = L · R, z = D · U) · 안쪽(0).
-        /// 글자는 대소문자만 다르면 안 됨 — 메시 파일 이름이 겹쳐(Windows) 서로 덮어썼다. 안쪽 8 × 8(`00`)만 `FloorArt`에 남겨 합치기(ModuleFloor)에 두고,
-        /// 나머지 타일은 렌더러를 꺼 구역별 `floor_{x}{z}`(예: `floor_W0` · `floor_RU`)로 모아
-        /// `OfficeFloor_floor_..`로 합친다. 같은 구역의 빈 공장 칸(Module_Empty) 타일(floor_basic, 회전 그대로)은 `basic_{x}{z}`.
-        /// 방이 바깥 벽 쪽으로 1줄 옮겨 갈 때(SiteWalls.ShowOfficeWalls) 구역마다 방 안이면 floor_, 밖이면 basic_을 켠다. 처음 = 벽이 다 선 모습 (띠만 basic_).
+        /// 방 바닥 한 층 (2026-12-11 사용자 — 옛 구역 바닥 · 반쪽 타일 묶음을 켜고 끄다 꼬여 다른 바닥이 보였다). 방은 바깥 벽에 안 붙음 · 한 변 · 구석(두 변)뿐이라
+        /// 벽이 옮겨 가는 방향(축마다 −1 · 0 · +1 m, SiteWalls.ShowOfficeWalls) 9가지마다 칸(1m) 144개를 한 장씩 깐 메시를 구워 `RoomFloor`가 메시만 바꾼다.
+        /// 칸마다: 방 안 = Floor_inside, 벽 밑 줄 = Floor_half(어두운 반 = 바깥), 둥근 모서리 밑 = Floor_half_curve(+ 틈 가림 Floor_half 밑에), 나머지 = Floor_store.
+        /// 바깥 벽 쪽은 벽이 없어 방 안이 칸 끝까지 · 옆 변 벽 밑 줄도 끝까지 Floor_half (바닥 규칙 4). 옛 `FloorArt`(12 × 12)는 끈다 — ModuleFloor가 안 합침.
         /// </summary>
-        static void StripFloor(Transform root, Transform walls, float half, GameObject store, Material material)
+        static void BuildRoomFloor(Transform root, float half, Material material)
         {
             var art = root.Find("FloorArt");
-            var basicArt = AssetDatabase.LoadAssetAtPath<GameObject>(BasicFloorModule).transform.Find("FloorArt");
-            if (art == null) return;
-            foreach (var renderer in art.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                var local = root.InverseTransformPoint(MeshBounds(renderer).center); // 타일 피벗은 모서리라 가운데로 나눔 — 피벗으로 나누면 반 칸 밀려 빈 구역 · 빠진 줄이 생겼다 (2026-12-09)
-                var sides = Zone(local.x, half, 'W', 'L', 'R', 'E') + Zone(local.z, half, 'S', 'D', 'U', 'N');
-                renderer.enabled = sides == "00";
-                if (renderer.enabled) continue;
-                Add("floor_" + sides, Object.Instantiate(renderer.gameObject, walls, true));
-                if (store != null)
-                {
-                    // P4: 방 밖 = 매장 바닥 Floor_store (2026-12-10 사용자)
-                    Add("basic_" + sides, PlaceTile(walls, store, 0f, MeshBounds(renderer), material));
-                    continue;
-                }
-                var cell = renderer.name.Substring(renderer.name.IndexOf('_')); // "_x_z" — 같은 12 × 12 격자
-                foreach (Transform basic in basicArt)
-                {
-                    if (!basic.name.EndsWith(cell)) continue;
-                    var copy = Object.Instantiate(basic.gameObject, walls);
-                    copy.transform.SetPositionAndRotation(root.TransformPoint(basicArt.parent.InverseTransformPoint(basic.position)), root.rotation * basic.rotation);
-                    Add("basic_" + sides, copy);
-                    break;
-                }
-            }
-        }
-
-        /// <summary>
-        /// P4 바닥 (2026-12-10 사용자): FloorArt 타일(12 × 12)을 모두 방 안 Floor_inside로 바꾼다. 방 밖 띠는 StripFloor가 basic_에 Floor_store를 깐다. 이름 · 순서는 그대로 (세이브 · 합치기는 이름을 안 봄).
-        /// **바뀜** (2026-12-11 사용자 — 벽 밑 바닥은 Floor_half · Floor_half_curve): 벽 밑 줄(방 경계 안 1m) 타일 위에 반쪽 타일(어두운 반 = 바깥쪽)을 CurveLift만큼 띄워 walls 아래에 깐다.
-        /// 모서리 칸 = Floor_half_curve, 나머지 = Floor_half. 위 벽 조각과 같은 이름 꼬리(`side_X` · Wall_curve 밑 2칸 + 모서리 칸 = `corner_XY`)로 묶어
-        /// `OfficeHalfFloor_..` — SiteWalls.ShowOfficeWalls가 벽과 같이 켜고 끄고 옮긴다(바깥 벽에 붙어 벽이 없어진 변엔 안 깔림 · 옛 Floor_inside_curve 규칙과 같음).
-        /// 바깥 벽에 붙어 모서리가 없어지면 옆 변 벽이 cap_X_Y로 바깥 벽까지 늘어나므로, 그 밑에도 Floor_half를 끝(칸 경계)까지 깐 `cap_X_Y` 묶음을 둔다 —
-        /// ShowOfficeWalls가 cap 벽처럼 켜고 바깥 벽 쪽 끝을 둔 채 줄인다(반쪽 타일 무늬는 길이 방향으로 같아 줄여도 그대로). (2026-12-11 사용자 바닥 규칙 4)
-        /// 타일은 피벗(fbx 원점 = 타일 가운데)을 칸 가운데에 맞춘다 — Floor_half_curve는 폭 1.03m라 피벗으로 맞추고, 한 변 가까이 실 같은 틈이 있어(밑 Floor_inside가 밝은 줄로 비침) 밑에 같은 방향 Floor_half를 깐다.
-        /// </summary>
-        static void P4FloorArt(Transform root, Transform walls, float half, Material material)
-        {
-            var art = root.Find("FloorArt");
-            if (art == null) return;
+            var top = art != null ? art.localPosition.y : 0f; // 타일 윗면 = FloorArt 로컬 0 (BuildP4Floors와 같음)
+            if (art != null) art.gameObject.SetActive(false);
+            var old = root.Find(FloorName);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
             var inside = Load(P4Root, "Floor_inside");
             var edge = Load(P4Root, "Floor_half");
             var curve = Load(P4Root, "Floor_half_curve");
-            var tiles = new List<Transform>();
-            foreach (Transform t in art) tiles.Add(t);
-            foreach (var old in tiles)
-            {
-                var r = old.GetComponentInChildren<Renderer>(true);
-                if (r == null) continue;
-                var b = MeshBounds(r);
-                var local = root.InverseTransformPoint(b.center);
-                bool Ring(float v) => Mathf.Abs(v) > half - 1f && Mathf.Abs(v) < half; // 벽 밑 줄
-                bool NearCorner(float v) => Mathf.Abs(v) > half - 2f; // Wall_curve(1.65m) 밑
-                char ns = local.z > 0f ? 'N' : 'S', ew = local.x > 0f ? 'E' : 'W';
-                // 회전 0 = 어두운 반이 +z (fbx 측정). Floor_half_curve 회전 0 = 어두운 쪽 +z · +x
-                if (Ring(local.x) && Ring(local.z))
+            var store = Load(P4Root, "Floor_store");
+            var cells = Mathf.RoundToInt(BuildKit.Database.Site.CellSize);
+            var meshes = new Mesh[9];
+            var temp = new GameObject("RoomFloorTemp").transform;
+            temp.SetParent(root, false);
+            for (var sz = -1; sz <= 1; sz++)
+                for (var sx = -1; sx <= 1; sx++)
                 {
-                    var yaw = ew == 'E' ? (ns == 'N' ? 0f : 90f) : (ns == 'S' ? 180f : 270f);
-                    Lay(curve, yaw, "corner_" + ns + ew, CurveLift * 0.5f);
-                    Lay(edge, yaw, "corner_" + ns + ew, CurveLift * 0.25f); // Floor_half_curve 한 변 가까이 실 같은 틈(fbx)이 있어 밑에 같은 방향 반쪽 타일을 깔아 같은 색이 비치게
-                }
-                else if (Ring(local.x) && Mathf.Abs(local.z) < half) Lay(edge, ew == 'E' ? 90f : 270f, NearCorner(local.z) ? "corner_" + ns + ew : "side_" + ew);
-                else if (Ring(local.z) && Mathf.Abs(local.x) < half) Lay(edge, ns == 'N' ? 0f : 180f, NearCorner(local.x) ? "corner_" + ns + ew : "side_" + ns);
-                // 늘림 벽 밑: 변 줄에서 Wall_curve 밑부터 칸 경계까지 (모서리 칸 · 방 밖 띠 칸 포함)
-                if (Ring(local.z) && NearCorner(local.x) && Mathf.Abs(local.x) < half + 1f) Lay(edge, ns == 'N' ? 0f : 180f, "cap_" + ns + "_" + ew);
-                if (Ring(local.x) && NearCorner(local.z) && Mathf.Abs(local.z) < half + 1f) Lay(edge, ew == 'E' ? 90f : 270f, "cap_" + ew + "_" + ns);
-                var tile = PlaceTile(art, inside, 0f, b, material);
-                tile.name = old.name;
-                tile.transform.SetSiblingIndex(old.GetSiblingIndex());
-                Object.DestroyImmediate(old.gameObject);
+                    var combine = new List<CombineInstance>();
+                    for (var z = 0; z < cells; z++)
+                        for (var x = 0; x < cells; x++)
+                        {
+                            var cx = x - cells * 0.5f + 0.5f;
+                            var cz = z - cells * 0.5f + 0.5f;
+                            var ax = Axis(cx, sx, half);
+                            var az = Axis(cz, sz, half);
+                            if (ax == 2 && az == 2) Lay(inside, 0f, 0f);
+                            else if (ax != 2 && ax != 0 && az != 2 && az != 0)
+                            {
+                                var yaw = ax > 0 ? (az > 0 ? 0f : 90f) : (az < 0 ? 180f : 270f); // 회전 0 = 어두운 쪽 +x · +z
+                                Lay(curve, yaw, 0f);
+                                Lay(edge, yaw, -0.005f); // Floor_half_curve 한 변 가까이 실 같은 틈(fbx) — 같은 방향 반쪽 타일을 밑에 깔아 같은 색이 비치게
+                            }
+                            else if (ax != 2 && ax != 0 && az == 2) Lay(edge, ax > 0 ? 90f : 270f, 0f); // 회전 0 = 어두운 반 +z
+                            else if (az != 2 && az != 0 && ax == 2) Lay(edge, az > 0 ? 0f : 180f, 0f);
+                            else Lay(store, 0f, 0f);
 
-                void Lay(GameObject prefab, float yaw, string group, float lift = CurveLift)
-                {
-                    var piece = PlaceTile(walls, prefab, yaw, b, material);
-                    piece.transform.position = new Vector3(b.center.x, piece.transform.position.y + lift, b.center.z);
-                    Add("HalfFloor_" + group, piece);
+                            void Lay(GameObject prefab, float yaw, float lift)
+                            {
+                                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, temp);
+                                go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * prefab.transform.localRotation;
+                                var b = MeshBounds(go.GetComponentInChildren<Renderer>());
+                                var pivot = go.transform.position; // 피벗 = 타일 가운데 (Floor_half_curve는 폭 1.03m라 상자 가운데가 아님)
+                                go.transform.position += root.TransformPoint(new Vector3(cx, top + lift, cz)) - new Vector3(pivot.x, b.max.y, pivot.z);
+                                foreach (var filter in go.GetComponentsInChildren<MeshFilter>())
+                                    for (var sub = 0; sub < filter.sharedMesh.subMeshCount; sub++)
+                                        combine.Add(new CombineInstance { mesh = filter.sharedMesh, subMeshIndex = sub, transform = root.worldToLocalMatrix * filter.transform.localToWorldMatrix });
+                            }
+                        }
+                    meshes[(sx + 1) + (sz + 1) * 3] = SaveMesh($"{P4MeshName}_RoomFloor_{"W0E"[sx + 1]}{"S0N"[sz + 1]}", combine);
+                    for (var i = temp.childCount - 1; i >= 0; i--) Object.DestroyImmediate(temp.GetChild(i).gameObject);
                 }
-            }
-            Merge(walls, P4MeshName, "Office", material); // → OfficeHalfFloor_side_X · corner_XY · cap_X_Y (OfficeFloor_로 시작하지 않아야 방과 같이 옮겨진다)
-            groups.Clear();
+            Object.DestroyImmediate(temp.gameObject);
+
+            var floor = new GameObject(FloorName, typeof(MeshFilter), typeof(MeshRenderer), typeof(RoomFloor));
+            floor.transform.SetParent(root, false);
+            floor.GetComponent<MeshFilter>().sharedMesh = meshes[4];
+            var renderer = floor.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var so = new SerializedObject(floor.GetComponent<RoomFloor>());
+            var list = so.FindProperty("meshes");
+            list.arraySize = 9;
+            for (var i = 0; i < 9; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = meshes[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        const float CurveLift = 0.01f; // 반쪽 타일을 밑 평 타일 위로 (같은 높이면 깜빡임)
+        const string FloorName = "RoomFloor";
+
+        /// <summary>칸 가운데 v가 축에서 어디인가: 0 = 방 밖, ±1 = 벽 밑 줄(부호 = 쪽), 2 = 방 안. shift 쪽은 벽이 바깥 벽으로 바뀌어 방 안이 칸 끝까지.</summary>
+        static int Axis(float v, int shift, float half)
+        {
+            var lo = -half + 0.5f + shift; // −쪽 벽 밑 줄 칸 가운데 (옮긴 뒤). shift < 0이면 −쪽이 바깥 벽이라 방 벽 없음
+            var hi = half - 0.5f + shift;
+            if (shift >= 0 && Mathf.Abs(v - lo) < 0.01f) return -1;
+            if (shift <= 0 && Mathf.Abs(v - hi) < 0.01f) return 1;
+            return (shift < 0 || v > lo) && (shift > 0 || v < hi) ? 2 : 0;
+        }
 
         /// <summary>
         /// 부지 모듈 바닥을 P4로 (2026-12-11 사용자): 모든 모듈 `FloorArt` 타일 → `Floor_store`. 배경(`Background/`) · 벽 있는 방(`Rooms` — 사무실 3곳 · 휴게실, 방 안 Floor_inside는 Office Walls 메뉴가 깜)은 뺀다.
@@ -288,10 +266,6 @@ namespace APC.EditorTools
             return material;
         }
 
-        /// <summary>축 위치 → 구간 글자: 방 밖 띠(|v| &gt; half) · 가장자리 줄(half − 1 &lt; |v|, 벽 밑 타일 한 줄) · 안쪽 '0'.</summary>
-        static string Zone(float v, float half, char bandNeg, char edgeNeg, char edgePos, char bandPos)
-            => (v > half ? bandPos : v > half - 1f ? edgePos : v < -half ? bandNeg : v < -half + 1f ? edgeNeg : '0').ToString();
-
         static void Add(string group, GameObject piece)
         {
             if (!groups.TryGetValue(group, out var list)) groups[group] = list = new List<GameObject>();
@@ -299,9 +273,28 @@ namespace APC.EditorTools
         }
 
         /// <summary>묶음마다 조각 메시를 walls 로컬로 합쳐 `{MeshFolder}/{meshName}_{묶음}.asset`에 저장하고, 조각은 지운다. 모서리는 MeshCollider도.</summary>
-        static void Merge(Transform walls, string meshName, string prefix, Material material)
+        /// <summary>
+        /// 조각을 합쳐 `{MeshFolder}/{name}.asset`에 저장. 있으면 그 메시에 다시 합쳐 GUID 유지 — 같은 메시를 쓰는 다른 방 프리팹 참조가 안 끊기게 (P4 방들이 한 벌, 2026-12-11).
+        /// CopySerialized로 덮으면 GPU 쪽 메시가 안 바뀌어 에디터 · Play가 옛 모양을 그렸다 (2026-12-11) — Mesh API로 다시 쓴다.
+        /// </summary>
+        static Mesh SaveMesh(string name, List<CombineInstance> combine)
         {
             if (!AssetDatabase.IsValidFolder(MeshFolder)) AssetDatabase.CreateFolder("Assets/Art/Model", "OfficeWalls");
+            var path = $"{MeshFolder}/{name}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            var mesh = existing != null ? existing : new Mesh { name = name };
+            mesh.Clear();
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.CombineMeshes(combine.ToArray(), true, true);
+            mesh.RecalculateBounds();
+            AddGradientHeights(mesh);
+            if (existing != null) EditorUtility.SetDirty(mesh);
+            else AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        static void Merge(Transform walls, string meshName, string prefix, Material material)
+        {
             foreach (var (group, pieces) in groups)
             {
                 var combine = new List<CombineInstance>();
@@ -309,19 +302,7 @@ namespace APC.EditorTools
                     foreach (var filter in piece.GetComponentsInChildren<MeshFilter>())
                         for (var sub = 0; sub < filter.sharedMesh.subMeshCount; sub++)
                             combine.Add(new CombineInstance { mesh = filter.sharedMesh, subMeshIndex = sub, transform = walls.worldToLocalMatrix * filter.transform.localToWorldMatrix });
-                var name = $"{meshName}_{group}";
-                var path = $"{MeshFolder}/{name}.asset";
-                // 있으면 그 메시에 다시 합쳐 GUID 유지 — 같은 메시를 쓰는 다른 방 프리팹 참조가 안 끊기게 (P4 방들이 한 벌, 2026-12-11).
-                // CopySerialized로 덮으면 GPU 쪽 메시가 안 바뀌어 에디터 · Play가 옛 모양을 그렸다 (2026-12-11) — Mesh API로 다시 쓴다
-                var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-                var mesh = existing != null ? existing : new Mesh { name = name };
-                mesh.Clear();
-                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-                mesh.CombineMeshes(combine.ToArray(), true, true);
-                mesh.RecalculateBounds();
-                AddGradientHeights(mesh);
-                if (existing != null) EditorUtility.SetDirty(mesh);
-                else AssetDatabase.CreateAsset(mesh, path);
+                var mesh = SaveMesh($"{meshName}_{group}", combine);
 
                 var go = new GameObject(prefix + group, typeof(MeshFilter), typeof(MeshRenderer));
                 go.transform.SetParent(walls, false);
