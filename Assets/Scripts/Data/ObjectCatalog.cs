@@ -35,7 +35,9 @@ namespace APC.Data
         [Tooltip("배치에서 뺄 수 없음 (옮기기 · 돌리기는 됨). 빠져 있으면 [적용] 불가")] public bool required;
         [Min(0)] public int price;
         [Min(1)] public int unlockLevel = 1;
-        [Tooltip("종류별 최대 개수 (보관함 + 놓인 것)"), Min(1)] public int maxCount = 1;
+        [Tooltip("종류별 최대 개수 (보관함 + 놓인 것). maxPerLevel이 있으면 그쪽"), Min(1)] public int maxCount = 1;
+        [Tooltip("레벨(1 ~ 5)마다 최대 개수 (M46-10 엑셀 `오브젝트`). 비우면 maxCount")] public int[] maxPerLevel;
+        [Tooltip("같은 이름끼리 최대 개수를 합쳐 셈 (선반 4색 = Shelf, M46-10). 비우면 혼자")] public string limitGroup;
         [Tooltip("새 게임 보관함에 처음 들어 있는 수 (갈색 선반 4 — 시작 보관 구역도 빈 모듈, 2026-12-01 M33-3)"), Min(0)] public int startCount;
         [Tooltip("선반 · 팔레트가 담는 상자 수. 0 = 상자 없음")] public int capacity;
         [Tooltip("선반 색 = 받는 회사 (M30-1). 비우면 색 없음")] public CompanyDefinition company;

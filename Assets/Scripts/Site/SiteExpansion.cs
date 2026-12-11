@@ -102,8 +102,8 @@ namespace APC.Site
         /// <summary>지게차 구역 배치 id.</summary>
         public const string ForkliftZoneId = "ForkliftZone";
         [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음)")] string[] startOwned = { "In1", "Store1", "Out1" };
-        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 500;
-        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 4;
+        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 750;
+        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 3;
 
         /// <summary>가진 지게차 대수.</summary>
         public int Forklifts { get; private set; }

@@ -55255,8 +55255,8 @@ MonoBehaviour:
   revealZoom: 1.8
   revealFly: 0.8
   revealHold: 2.5
-  forkliftCost: 500
-  forkliftMax: 4
+  forkliftCost: 750
+  forkliftMax: 3
 --- !u!1 &813174135
 GameObject:
   m_ObjectHideFlags: 0
