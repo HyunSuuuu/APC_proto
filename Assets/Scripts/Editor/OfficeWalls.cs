@@ -410,9 +410,7 @@ namespace APC.EditorTools
             Add("side_S_door", doorPiece); // 문은 따로 묶음 — 이름에 side_S가 있어 변과 같이 켜고 꺼지고 뚫린다 (SiteWalls.ShowOfficeWalls)
 
             var top = BoundsOf(walls, doorPiece).max.y;
-            var text = BuildKit.BillboardLabel(walls, label, new Vector3(0f, top + 0.9f, -line), 10f);
-            text.name = "RoomLabel";
-            text.rectTransform.sizeDelta = new Vector2(8f, 2f);
+            RoomSignBuilder.Build(walls, label, new Vector3(0f, top, 0f), half); // 매달린 안내판 — 방 가운데 위 (2026-12-11 사용자, 옛 떠 있는 글자 대체)
             // 바닥 이름 글자(RoomFloorLabel)는 뺌 (2026-12-08 사용자)
         }
 

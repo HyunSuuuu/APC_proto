@@ -23,6 +23,9 @@ namespace APC.Staff
         int shownCount = -1;
         SpriteRenderer levelIcon;
         TMP_Text iconAnchor;
+        Transform signAnchor;
+        float signScale = 0.01f;
+        const float SignIconSize = 0.9f; // 안내판 옆 상태 아이콘 높이 (m) `임시` — 판 높이 1.1m
 
         protected override bool CanProgress(Interactor who) => !who.RestrictToTarget && RestTrash.Carried > 0; // 플레이어만
 
@@ -56,19 +59,28 @@ namespace APC.Staff
             ShowIcon(RestArea.LevelIcon(area.Level));
         }
 
-        // 상태 아이콘 = 휴게실 방 이름 글자(`Walls/RoomLabel`, OfficeWalls가 만듦) 왼쪽 (2026-12-11 사용자, 전엔 쓰레기통 글자 옆). 없으면 쓰레기통 글자 옆.
+        // 상태 아이콘 = 휴게실 방 이름 안내판(모듈 아래 `RoomSign`, 3D) 오른쪽 · 옛 글자면 그 왼쪽 (2026-12-11 사용자, 전엔 쓰레기통 글자 옆). 없으면 쓰레기통 글자 옆.
         // 글자(빌보드)의 자식이라 같이 돈다
         void ShowIcon(Sprite sprite)
         {
             if (sprite == null) return;
             if (levelIcon == null)
             {
-                var room = area.GetComponentInParent<Site.SiteModule>()?.transform.Find("Walls/RoomLabel");
-                iconAnchor = room != null && room.TryGetComponent<TMP_Text>(out var roomText) ? roomText : countLabel;
+                var moduleT = area.GetComponentInParent<Site.SiteModule>()?.transform;
+                var room = moduleT?.Find("Walls/RoomLabel");
+                var sign = moduleT != null ? moduleT.GetComponentInChildren<UI.RoomSign>(true) : null;
                 levelIcon = new GameObject("TrashLevelIcon").AddComponent<SpriteRenderer>();
-                levelIcon.transform.SetParent(iconAnchor.transform, false);
+                // 매달린 안내판(RoomSign, 2026-12-11)이면 판 오른쪽 자리에
+                if (sign != null) { signAnchor = sign.StatusAnchor; signScale = sign.transform.localScale.y; } // 모듈 팝(크기 0) 중에도 맞게 안내판 자체 배율만
+                else iconAnchor = room != null && room.TryGetComponent<TMP_Text>(out var roomText) ? roomText : countLabel;
+                levelIcon.transform.SetParent(signAnchor != null ? signAnchor : iconAnchor.transform, false);
             }
             levelIcon.sprite = sprite;
+            if (signAnchor != null)
+            {
+                levelIcon.transform.localScale = Vector3.one * (SignIconSize / sprite.bounds.size.y / signScale);
+                return;
+            }
             iconAnchor.ForceMeshUpdate();
             var size = iconAnchor.fontSize * IconPerFontSize;
             levelIcon.transform.localScale = Vector3.one * (size / sprite.bounds.size.y);
