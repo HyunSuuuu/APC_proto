@@ -1460,7 +1460,7 @@ namespace APC.Staff
                 Abort();
                 return;
             }
-            var rate = snackPoint != null ? snackRate : restArea.RecoverRate(restSeat);
+            var rate = restArea.RecoverRate(snackPoint != null ? snackRate : 0f, seated && hasSeat); // 소파에 앉으면 20% 빠르게 (2026-12-11 사용자)
             stress = Mathf.Max(0f, stress - rate * deltaTime);
             if (stress <= 0f)
             {

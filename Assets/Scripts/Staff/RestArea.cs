@@ -30,7 +30,8 @@ namespace APC.Staff
 
         [SerializeField, Min(1), Tooltip("정원 — 이 휴게실에서 동시에 쉬는 알바 최대 (2026-12-11 사용자 `임시`)")] int capacity = 10;
         [SerializeField, Min(1), Tooltip("쓰레기 최대 — 차면 휴게실 못 씀 (M46-2 `임시`)")] int trashCapacity = 50;
-        [SerializeField, Min(0.01f), Tooltip("의자 없이 서서 쉴 때(간식도 없으면) 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
+        [SerializeField, Min(0.01f), Tooltip("기본 회복 — 간식 없이 쉴 때 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
+        [SerializeField, Min(1f), Tooltip("소파에 앉아 있으면 회복 배율 — 기본(간식이면 간식 속도)보다 20% 빠르게 (2026-12-11 사용자)")] float sofaMultiplier = 1.2f;
 
         /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M46-2, 인스펙터).</summary>
         public int TrashCapacity => trashCapacity;
@@ -235,12 +236,9 @@ namespace APC.Staff
             if (mine != null) taken.Remove(mine);
         }
 
-        /// <summary>그 의자 자리의 초당 회복량. 의자가 없으면(서서 쉼) `standRecoverPerSecond`.</summary>
-        public float RecoverRate(Transform point)
-        {
-            var seat = point != null ? point.GetComponentInParent<RestSeat>() : null;
-            return seat != null ? seat.RecoverPerSecond : standRecoverPerSecond;
-        }
+        /// <summary>초당 회복 — 기본(간식을 먹었으면 그 속도, 아니면 `standRecoverPerSecond`) × 소파에 앉아 있으면 `sofaMultiplier`(1.2).</summary>
+        public float RecoverRate(float snackRate, bool onSofa)
+            => (snackRate > 0f ? snackRate : standRecoverPerSecond) * (onSofa ? sofaMultiplier : 1f);
 
         /// <summary>줄 서는 자리 = from에서 가장 가까운 자판기 자리 앞 (줄마다 조금씩 비켜 섬). 자리가 없으면 휴게실 가운데.</summary>
         public Vector3 QueuePosition(int number, Vector3 from)
