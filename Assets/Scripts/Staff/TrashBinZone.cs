@@ -54,7 +54,7 @@ namespace APC.Staff
             }
             if (area.TrashCount == shownCount) return;
             shownCount = area.TrashCount;
-            countLabel.text = $"쓰레기 {shownCount}/{RestArea.TrashCapacity}";
+            countLabel.text = $"쓰레기 {shownCount}/{area.TrashCapacity}";
             countLabel.color = area.Usable ? Color.white : new Color(0.9f, 0.15f, 0.15f);
             ShowIcon(RestArea.LevelIcon(area.Level));
         }
