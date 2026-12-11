@@ -231,10 +231,10 @@ namespace APC.Debugging
         {
             var areas = APC.Staff.RestArea.Open;
             if (areas.Count == 0) return;
-            Header($"Rest trash ({areas[0].TrashCount}/{APC.Staff.RestArea.TrashCapacity})");
+            Header($"Rest trash ({areas[0].TrashCount}/{areas[0].TrashCapacity})");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Fill 30", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(APC.Staff.RestArea.TrashYellowAt);
-            if (GUILayout.Button("Fill 50", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(APC.Staff.RestArea.TrashCapacity);
+            if (GUILayout.Button($"Fill {areas[0].TrashYellowAt}", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(area.TrashYellowAt);
+            if (GUILayout.Button($"Fill {areas[0].TrashCapacity}", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(area.TrashCapacity);
             GUILayout.EndHorizontal();
         }
 
