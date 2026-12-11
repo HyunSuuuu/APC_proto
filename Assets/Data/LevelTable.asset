@@ -13,135 +13,22 @@ MonoBehaviour:
   m_Name: LevelTable
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LevelTable
   importErrors: []
-  importedAt: 2026-12-10 13:55:14
-  sourceHash: fbfef756db6fed0383cade6ca2451b51
+  importedAt: 2026-12-11 11:03:34
+  sourceHash: 7974b1d36f1f72628b7f25a3bf005789
   source: {fileID: 4900000, guid: 4039741f67e8efc46b9018542cb8e447, type: 3}
   rows:
   - level: 1
-    xpToNext: 150
-    maxStaff: 2
-    unlockNote: "1\uC7A5 \uC2DC\uC791 \uC138\uD2B8: \uC0AC\uBB34\uC2E4 \xB7 \uD558\uCC28
-      1 \xB7 \uC2A4\uCE94 \xB7 \uBCF4\uAD00(\uAC08\uC0C9) \xB7 \uC0C1\uCC28 1 \xB7
-      \uAC08\uC0C9 \uD2B8\uB7ED"
+    unlockNote: "3\xD73 \xB7 \uAC08\uC0C9: \uC0AC\uC7A5\uC2E4 \xB7 \uC0AC\uBB34\uC2E4
+      \xB7 \uC778\uC0AC \uB2F4\uB2F9\uC2E4 \xB7 \uD558\uCC28 \xB7 \uBCF4\uAD00 \xB7
+      \uC0C1\uCC28 \xB7 \uD734\uAC8C\uC2E4"
   - level: 2
-    xpToNext: 200
-    maxStaff: 2
-    unlockNote: "\uCCAB \uC54C\uBC14 \uACE0\uC6A9"
+    unlockNote: "4\xD73 \xB7 \uCD08\uB85D: \uBD84\uB958 \xB7 \uBCF4\uAD00 +2 \xB7
+      \uC0C1\uCC28 +1 \xB7 \uCEE8\uBCA0\uC774\uC5B4 \uBCA8\uD2B8"
   - level: 3
-    xpToNext: 300
-    maxStaff: 3
-    unlockNote: "\uD50C\uB808\uC774\uC5B4 \uC5C5\uADF8\uB808\uC774\uB4DC"
+    unlockNote: "4\xD74 \xB7 \uD30C\uB791: \uD558\uCC28 +1 \xB7 \uBCF4\uAD00 +2 \xB7
+      \uC0C1\uCC28 +1"
   - level: 4
-    xpToNext: 350
-    maxStaff: 3
-    unlockNote: "\uAD6C\uC5ED: \uD558\uCC28 2"
+    unlockNote: "5\xD74 \xB7 \uBCF4\uB77C: \uBCF4\uAD00 +1 \xB7 \uC0C1\uCC28 +1 \xB7
+      \uD734\uAC8C\uC2E4 +1 \xB7 \uC9C0\uAC8C\uCC28 \uAD6C\uC5ED"
   - level: 5
-    xpToNext: 500
-    maxStaff: 4
-    unlockNote: "\uAD6C\uC5ED: \uC0C1\uCC28 2"
-  - level: 6
-    xpToNext: 500
-    maxStaff: 4
-    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 + \uCD08\uB85D \uC120\uBC18 \xB7 \uCD08\uB85D
-      \uD2B8\uB7ED \uD569\uB958"
-  - level: 7
-    xpToNext: 550
-    maxStaff: 5
-    unlockNote: "\uCEE8\uBCA0\uC774\uC5B4 \uBCA8\uD2B8"
-  - level: 8
-    xpToNext: 600
-    maxStaff: 5
-    unlockNote: "\uC120\uBC18 2\uB2E8\uACC4"
-  - level: 9
-    xpToNext: 600
-    maxStaff: 6
-    unlockNote: "\uAD6C\uC5ED: \uD558\uCC28 3"
-  - level: 10
-    xpToNext: 600
-    maxStaff: 6
-    unlockNote: "\uD2B8\uB7ED 2\uB2E8\uACC4"
-  - level: 11
-    xpToNext: 650
-    maxStaff: 7
-    unlockNote: "\uD314\uB808\uD2B8 2\uB2E8\uACC4"
-  - level: 12
-    xpToNext: 1100
-    maxStaff: 7
-    unlockNote: "\uAD6C\uC5ED: \uD734\uAC8C\uC2E4 (\uC54C\uBC14 \uC2A4\uD2B8\uB808\uC2A4)"
-  - level: 13
-    xpToNext: 1100
-    maxStaff: 8
-    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 + \uD30C\uB791 \uC120\uBC18 \xB7 \uD30C\uB791
-      \uD2B8\uB7ED \uD569\uB958"
-  - level: 14
-    xpToNext: 1150
-    maxStaff: 8
-    unlockNote: "\uAD6C\uC5ED: \uC2A4\uCE94 \u2461 (\uC2A4\uCE94 \uB113\uD788\uAE30)"
-  - level: 15
-    xpToNext: 1200
-    maxStaff: 9
-    unlockNote: "\uAD6C\uC5ED: \uC0C1\uCC28 3"
-  - level: 16
-    xpToNext: 1200
-    maxStaff: 9
-    unlockNote: "\uD734\uAC8C\uC2E4 \uBB3C\uAC74"
-  - level: 17
-    xpToNext: 1250
-    maxStaff: 10
-    unlockNote: "\uC120\uBC18 3\uB2E8\uACC4"
-  - level: 18
-    xpToNext: 2000
-    maxStaff: 10
-    unlockNote: "\uAD6C\uC5ED: \uC9C0\uAC8C\uCC28 \uAD6C\uC5ED + \uC9C0\uAC8C\uCC28"
-  - level: 19
-    xpToNext: 2100
-    maxStaff: 11
-    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 + \uBCF4\uB77C \uC120\uBC18 \xB7 \uBCF4\uB77C
-      \uD2B8\uB7ED \uD569\uB958"
-  - level: 20
-    xpToNext: 2150
-    maxStaff: 11
-    unlockNote: "\uD2B8\uB7ED 3\uB2E8\uACC4"
-  - level: 21
-    xpToNext: 2200
-    maxStaff: 12
-    unlockNote: "\uAD6C\uC5ED: \uD558\uCC28 4"
-  - level: 22
-    xpToNext: 2250
-    maxStaff: 12
-    unlockNote: "\uAD6C\uC5ED: \uC0C1\uCC28 4"
-  - level: 23
-    xpToNext: 2300
-    maxStaff: 13
-    unlockNote: "\uD314\uB808\uD2B8 3\uB2E8\uACC4"
-  - level: 24
-    xpToNext: 3000
-    maxStaff: 13
-    unlockNote: "\uAD6C\uC5ED: \uD734\uAC8C\uC2E4 \u2461"
-  - level: 25
-    xpToNext: 3000
-    maxStaff: 14
-    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 \uD558\uB098 \uB354 (\uAC08\uC0C9)"
-  - level: 26
-    xpToNext: 3000
-    maxStaff: 14
-    unlockNote: "\uAD6C\uC5ED: \uBCF4\uAD00 \uD558\uB098 \uB354 (\uCD08\uB85D)"
-  - level: 27
-    xpToNext: 3000
-    maxStaff: 15
-    unlockNote: "\uC120\uBC18 4\uB2E8\uACC4"
-  - level: 28
-    xpToNext: 3000
-    maxStaff: 15
-    unlockNote: "\uD2B8\uB7ED 4\uB2E8\uACC4"
-  - level: 29
-    xpToNext: 3000
-    maxStaff: 16
-    unlockNote: "\uD314\uB808\uD2B8 4\uB2E8\uACC4"
-  - level: 30
-    xpToNext: 3000
-    maxStaff: 16
-    unlockNote: "\uC9C0\uC5ED 1 \uC644\uC131"
-  overflowBaseXp: 3000
-  overflowStepXp: 0
-  overflowMaxStaff: 16
+    unlockNote: "5\xD75: \uD558\uCC28 +1 \xB7 \uBCF4\uAD00 +3 (\uCD5C\uB300 \uB808\uBCA8)"

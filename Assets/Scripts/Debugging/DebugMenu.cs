@@ -135,7 +135,7 @@ namespace APC.Debugging
             var level = gm.Level;
             GUILayout.Label(tab == Tab.Cheat ? "CHEAT" : "DEBUG", headerStyle);
             GUILayout.Label($"State  {gm.State.CurrentValue}   timeScale {Time.timeScale:0.##}", labelStyle);
-            GUILayout.Label($"Lv.{level.Level.CurrentValue}   번 돈 {level.TotalXp:N0}/{level.NextLevelXp:N0}   MaxStaff {level.MaxStaff}", labelStyle);
+            GUILayout.Label($"Lv.{level.Level.CurrentValue}   번 돈 {level.TotalXp:N0}/{level.NextLevelXp:N0}", labelStyle);
             GUILayout.Label($"Cash  {gm.Wallet.Cash.CurrentValue:N0}   Piggy  {gm.Wallet.Piggy.CurrentValue:N0}", labelStyle);
         }
 
@@ -158,7 +158,7 @@ namespace APC.Debugging
             if (GUILayout.Button("Earned +100", buttonStyle)) level.AddXp(100); // 누적 번 돈만 (지갑은 그대로)
             if (GUILayout.Button("Lv.5", buttonStyle)) // 목표 레벨 · 모든 보관 구역 건설 타일 (GDD 10.3)
             {
-                while (level.Level.CurrentValue < 5) level.LevelUpNow();
+                while (!level.IsMax) level.LevelUpNow();
             }
             GUILayout.EndHorizontal();
             if (GUILayout.Button(APC.Logistics.InboundQueue.ForceGoldenNext ? "[Golden next]" : "Golden truck", buttonStyle)) APC.Logistics.InboundQueue.ForceGoldenNext = true; // 다음 도착 = 황금 트럭 (GDD 6.4)
@@ -421,7 +421,7 @@ namespace APC.Debugging
         IEnumerator FinalForm(GameManager gm)
         {
             var level = gm.Level;
-            while (level.Level.CurrentValue < gm.Database.Levels.Count) level.LevelUpNow();
+            while (!level.IsMax) level.LevelUpNow();
             var player = gm.Database.Player;
             gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.TruckSteps.Length);
 

@@ -311,7 +311,7 @@ namespace APC.UI
                     Target = () => DeskPc(ContractPopup.Desk.Hr),
                     Done = () =>
                     {
-                        if (staff == null || staff.Workers.Count >= Mathf.Min(2, staff.MaxStaff)) return true;
+                        if (staff == null || staff.Workers.Count >= 2) return true;
                         // 돈이 모자라도 막히지 않게: 고용 팝업을 닫으면 넘어간다
                         var popup = GameManager.Instance.State.CurrentValue == GameState.Popup;
                         if (popup && !spotlighting) deskOpened = true;

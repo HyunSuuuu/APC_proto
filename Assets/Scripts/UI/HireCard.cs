@@ -114,7 +114,6 @@ namespace APC.UI
         internal void ShowBlocked(HireBlock block) => Flash(block switch
         {
             HireBlock.Hired => "이미 고용함",
-            HireBlock.MaxStaff => "최대 인원",
             HireBlock.Cash => "보유 재화 부족",
             HireBlock.NoForklift => "빈 지게차 없음",
             _ => "고용할 수 없음",

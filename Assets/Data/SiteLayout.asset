@@ -308,7 +308,7 @@ MonoBehaviour:
     column: 3
     rotation: 90
     isStartArea: 0
-    unlockLevel: 4
+    unlockLevel: 3
     cost: 200
     unlockWith: 
     content: "\uD558\uCC28 2 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
@@ -319,7 +319,7 @@ MonoBehaviour:
     column: 3
     rotation: 270
     isStartArea: 0
-    unlockLevel: 5
+    unlockLevel: 2
     cost: 250
     unlockWith: 
     content: "\uC0C1\uCC28 2 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
@@ -330,7 +330,7 @@ MonoBehaviour:
     column: 4
     rotation: 0
     isStartArea: 0
-    unlockLevel: 6
+    unlockLevel: 2
     cost: 300
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
@@ -342,7 +342,7 @@ MonoBehaviour:
     column: 4
     rotation: 90
     isStartArea: 0
-    unlockLevel: 9
+    unlockLevel: 5
     cost: 400
     unlockWith: 
     content: "\uD558\uCC28 3 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
@@ -353,7 +353,7 @@ MonoBehaviour:
     column: 1
     rotation: 0
     isStartArea: 0
-    unlockLevel: 12
+    unlockLevel: 1
     cost: 500
     unlockWith: 
     content: "\uD734\uAC8C\uC2E4 (\uC18C\uD30C \xB7 \uC790\uD310\uAE30 \xB7 \uC4F0\uB808\uAE30\uD1B5)"
@@ -364,7 +364,7 @@ MonoBehaviour:
     column: 3
     rotation: 0
     isStartArea: 0
-    unlockLevel: 13
+    unlockLevel: 2
     cost: 500
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
@@ -376,7 +376,7 @@ MonoBehaviour:
     column: 4
     rotation: 270
     isStartArea: 0
-    unlockLevel: 15
+    unlockLevel: 3
     cost: 600
     unlockWith: 
     content: "\uC0C1\uCC28 3 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
@@ -387,7 +387,7 @@ MonoBehaviour:
     column: 5
     rotation: 0
     isStartArea: 0
-    unlockLevel: 19
+    unlockLevel: 3
     cost: 800
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
@@ -399,7 +399,7 @@ MonoBehaviour:
     column: 5
     rotation: 90
     isStartArea: 0
-    unlockLevel: 21
+    unlockLevel: 5
     cost: 700
     unlockWith: 
     content: "\uD558\uCC28 4 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
@@ -410,7 +410,7 @@ MonoBehaviour:
     column: 5
     rotation: 270
     isStartArea: 0
-    unlockLevel: 22
+    unlockLevel: 4
     cost: 800
     unlockWith: 
     content: "\uC0C1\uCC28 4 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
@@ -421,7 +421,7 @@ MonoBehaviour:
     column: 1
     rotation: 0
     isStartArea: 0
-    unlockLevel: 24
+    unlockLevel: 4
     cost: 800
     unlockWith: 
     content: "\uD734\uAC8C\uC2E4 \u2461"
@@ -432,7 +432,7 @@ MonoBehaviour:
     column: 4
     rotation: 0
     isStartArea: 0
-    unlockLevel: 25
+    unlockLevel: 3
     cost: 900
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
@@ -444,7 +444,7 @@ MonoBehaviour:
     column: 2
     rotation: 0
     isStartArea: 0
-    unlockLevel: 26
+    unlockLevel: 4
     cost: 900
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC120\uBC18\uC740
@@ -456,7 +456,7 @@ MonoBehaviour:
     column: 5
     rotation: 0
     isStartArea: 0
-    unlockLevel: 18
+    unlockLevel: 4
     cost: 600
     unlockWith: 
     content: "\uC9C0\uAC8C\uCC28 \uAD6C\uC5ED (\uC8FC\uCC28 4)"
@@ -715,14 +715,14 @@ MonoBehaviour:
     earnedRequired: 0
     cost: 0
   - size: {x: 4, y: 3}
-    earnedRequired: 1500
-    cost: 500
+    earnedRequired: 3000
+    cost: 1200
   - size: {x: 4, y: 4}
-    earnedRequired: 5000
-    cost: 1500
-  - size: {x: 5, y: 4}
-    earnedRequired: 12000
+    earnedRequired: 10500
     cost: 3000
+  - size: {x: 5, y: 4}
+    earnedRequired: 31000
+    cost: 8200
   - size: {x: 5, y: 5}
-    earnedRequired: 25000
-    cost: 6000
+    earnedRequired: 75000
+    cost: 17600

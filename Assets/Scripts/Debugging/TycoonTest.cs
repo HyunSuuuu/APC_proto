@@ -28,7 +28,7 @@ namespace APC.Debugging
             PartService.AlwaysOpen = true;
             Logistics.InboundQueue.FillAtOnce = true; // 줄(칸마다 5대)을 바로 채우고 빠지면 바로 보충 (2026-11-25)
             var level = GameManager.Instance.Level;
-            while (level.Level.CurrentValue < targetLevel) level.LevelUpNow();
+            while (level.Level.CurrentValue < targetLevel && !level.IsMax) level.LevelUpNow();
             GameManager.Instance.Wallet.Add(startCash);
 
             // 알바 명단 · 부지가 생길 때까지 — 첫 생성이 A* 격자를 굽는다 (StaffNav.Ensure, 2026-11-26 NavMesh 삭제)

@@ -50,13 +50,7 @@ namespace APC.EditorTools
                 so.FindProperty("inboundArrivalInterval").floatValue = 2f; // 하차장 8칸이 놀지 않게 (원본 20초)
                 so.FindProperty("inboundQueueSize").intValue = 40; // 하차 칸 8 × 5대 — TycoonTest가 줄을 바로 채우고 빠지면 바로 보충 (InboundQueue.FillAtOnce)
             });
-            Set(levels, so =>
-            {
-                so.FindProperty("source").objectReferenceValue = null; // 복사본은 CSV에서 다시 가져오지 않게 (가져오면 999가 지워짐)
-                var list = so.FindProperty("rows"); // CsvTableAsset 행 (2026-12-09 전 "levels")
-                for (var i = 0; i < list.arraySize; i++) list.GetArrayElementAtIndex(i).FindPropertyRelative("maxStaff").intValue = 999;
-                so.FindProperty("overflowMaxStaff").intValue = 999;
-            });
+            Set(levels, so => so.FindProperty("source").objectReferenceValue = null); // 복사본은 CSV에서 다시 가져오지 않게
             Set(controls, so => so.FindProperty("maxDistance").floatValue = 120f); // 부지 전체가 보이게
             var placements = Placements();
             Set(layout, so => WriteLayout(so, placements));

@@ -19,7 +19,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 3; // 3 = 덩어리 6개 (2026-12-08). 1 = 한 층 — 읽을 때 옮긴다. 2(덩어리 4개, 에디터에서만 몇 시간)는 안 읽음
+        const int Version = 4; // 4 = 레벨 = 장 · 누적 번 돈 (M46-1, 2026-12-11) — 옛 세이브(1~3)는 안 읽고 새로 시작 (사용자)
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
 
@@ -466,16 +466,6 @@ namespace APC.Core
             {
                 var data = JsonUtility.FromJson<Data>(json);
                 if (data == null) return null;
-                if (data.version == 1) // 한 층 세이브 → 덩어리 (필드 이름이 같아 그대로 읽힘)
-                {
-                    data.layout = JsonUtility.FromJson<LayoutData>(json);
-                    data.objects = JsonUtility.FromJson<ObjectsData>(json);
-                    data.belts = JsonUtility.FromJson<BeltsData>(json);
-                    data.staff = JsonUtility.FromJson<StaffData>(json);
-                    data.progress = JsonUtility.FromJson<ProgressData>(json);
-                    data.economy = JsonUtility.FromJson<EconomyData>(json);
-                    data.version = Version;
-                }
                 return data.version == Version && data.layout != null && data.objects != null && data.belts != null && data.staff != null && data.progress != null && data.economy != null ? data : null;
             }
             catch (Exception e)

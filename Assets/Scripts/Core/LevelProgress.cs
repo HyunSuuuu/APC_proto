@@ -5,78 +5,56 @@ using R3;
 namespace APC.Core
 {
     /// <summary>
-    /// 레벨 (GDD 10.1, 10.2). **M23-4 (2026-11-28)**: XP 대신 **누적으로 번 돈**(`Wallet.Earned`, GameManager가 연결)이 쌓여 단계가 오른다 —
-    /// 이름(Xp · XpToNext)은 그대로 두고 단위만 ₩. 해금(발판 · 회사 · B책상 · 업그레이드 · 최대 알바)은 이 단계를 그대로 본다 (M28에서 다시 정리).
+    /// 레벨 (GDD 10). **M46-1 (2026-12-11, 레벨 디자인 엑셀)**: 레벨 = 장(Lv.1~5 = 3×3 → 5×5). 누적으로 번 돈(`Wallet.Earned`, GameManager가 연결)은
+    /// 장 확장 저금통을 켜는 조건일 뿐이고, 레벨은 장이 넓어질 때(SiteExpansion.Expand → ReachLevel) 오른다. 마지막 장 = 최대 레벨.
+    /// 이름(Xp · TotalXp)은 그대로 두고 단위만 ₩ — Xp = 처음부터 번 돈.
     /// </summary>
     public sealed class LevelProgress : IDisposable
     {
-        readonly LevelTable table;
+        readonly SiteLayout site;
         readonly ReactiveProperty<int> level = new(1);
         readonly ReactiveProperty<int> xp = new(0);
         readonly Subject<int> leveledUp = new();
 
-        public LevelProgress(LevelTable table)
+        public LevelProgress(SiteLayout site)
         {
-            this.table = table ? table : throw new ArgumentNullException(nameof(table));
+            this.site = site ? site : throw new ArgumentNullException(nameof(site));
         }
 
         public ReadOnlyReactiveProperty<int> Level => level;
 
-        /// <summary>현재 레벨 안에서 모은 XP (레벨업하면 남은 만큼만 이월).</summary>
+        /// <summary>처음부터 번 돈 (₩).</summary>
         public ReadOnlyReactiveProperty<int> Xp => xp;
 
         /// <summary>새 레벨 값을 보낸다. 여러 레벨을 한 번에 올리면 레벨마다 한 번씩 보낸다.</summary>
         public Observable<int> LeveledUp => leveledUp;
 
-        public int XpToNext => table.GetXpToNext(level.Value);
+        /// <summary>최대 레벨 = 마지막 장.</summary>
+        public int MaxLevel => Math.Max(1, site.Stages.Count);
+        public bool IsMax => level.Value >= MaxLevel;
 
-        /// <summary>지금 레벨이 시작된 누적 XP (Lv.1 = 0, Lv.2 = Lv.1 필요량, …).</summary>
-        public int LevelStartXp
-        {
-            get
-            {
-                var sum = 0;
-                for (var l = 1; l < level.Value; l++) sum += table.GetXpToNext(l);
-                return sum;
-            }
-        }
+        /// <summary>그 레벨(장)이 되는 누적 번 돈 조건.</summary>
+        int EarnedFor(int lv) => lv >= 1 && lv <= site.Stages.Count ? site.Stages[lv - 1].earnedRequired : 0;
 
-        /// <summary>처음부터 모은 누적 XP (HUD `누적 / 다음 레벨 누적`, GDD 10.1).</summary>
-        public int TotalXp => LevelStartXp + xp.Value;
+        /// <summary>지금 레벨이 시작된 누적 조건.</summary>
+        public int LevelStartXp => EarnedFor(level.Value);
 
-        /// <summary>누적 total이면 몇 레벨인가 (장 확장 누적 금액 → 저금통 필요 레벨 표시, M43-4).</summary>
-        public int LevelAtTotal(int total)
-        {
-            var l = 1;
-            for (var sum = 0; l < 1000; l++)
-            {
-                var step = table.GetXpToNext(l);
-                if (step <= 0 || sum + step > total) break;
-                sum += step;
-            }
-            return l;
-        }
+        /// <summary>처음부터 번 돈 (HUD `누적 / 다음 레벨 조건`).</summary>
+        public int TotalXp => xp.Value;
 
-        /// <summary>다음 레벨이 되는 누적 XP.</summary>
-        public int NextLevelXp => LevelStartXp + XpToNext;
-        public int MaxStaff => table.GetMaxStaff(level.Value);
+        /// <summary>다음 레벨 저금통이 켜지는 누적 조건 (최대 레벨이면 지금 누적).</summary>
+        public int NextLevelXp => IsMax ? TotalXp : EarnedFor(level.Value + 1);
+        public int XpToNext => NextLevelXp - LevelStartXp;
 
         public void AddXp(int amount)
         {
-            if (amount <= 0) return;
+            if (amount > 0) xp.Value += amount;
+        }
 
-            var from = level.Value;
-            var to = from;
-            var remaining = xp.Value + amount;
-            while (remaining >= table.GetXpToNext(to))
-            {
-                remaining -= table.GetXpToNext(to);
-                to++;
-            }
-
-            // 값을 먼저 확정한 뒤 이벤트를 보낸다 (구독자가 최신 값을 읽도록).
-            xp.Value = remaining;
-            for (var l = from + 1; l <= to; l++)
+        /// <summary>장이 넓어졌다: 그 레벨까지 올린다 (낮거나 같으면 무시 — 세이브 불러오기 때 이벤트 안 보냄).</summary>
+        public void ReachLevel(int to)
+        {
+            for (var l = level.Value + 1; l <= Math.Min(to, MaxLevel); l++)
             {
                 level.Value = l;
                 leveledUp.OnNext(l);
@@ -84,15 +62,22 @@ namespace APC.Core
             }
         }
 
-        /// <summary>세이브 불러오기 (M31-9): 레벨 · 이번 레벨 XP를 바로 넣는다. 레벨업 이벤트(배너)는 보내지 않는다 — Level을 구독한 해금은 그대로 따라온다.</summary>
+        /// <summary>세이브 불러오기 (M31-9): 레벨 · 누적 번 돈을 바로 넣는다. 레벨업 이벤트(배너)는 보내지 않는다.</summary>
         public void Restore(int savedLevel, int savedXp)
         {
             xp.Value = Math.Max(0, savedXp);
-            level.Value = Math.Max(1, savedLevel);
+            level.Value = Math.Clamp(savedLevel, 1, MaxLevel);
         }
 
-        /// <summary>디버그용: 다음 레벨까지 남은 XP를 채운다.</summary>
-        public void LevelUpNow() => AddXp(XpToNext - xp.Value);
+        /// <summary>디버그용: 다음 장 조건만큼 벌고 넓힌다 (부지가 없으면 레벨만).</summary>
+        public void LevelUpNow()
+        {
+            if (IsMax) return;
+            AddXp(NextLevelXp - TotalXp);
+            var expansion = Site.SiteExpansion.Instance;
+            if (expansion != null) expansion.Expand();
+            else ReachLevel(level.Value + 1);
+        }
 
         public void Dispose()
         {

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace APC.UI
 {
-    /// <summary>HUD 좌상단 레벨 + 진행 바 (GDD 12.1, M5-1). 진행 = 누적으로 번 돈 `₩누적/₩다음 단계` (M23-4, XP 대신). 레벨이 오르면 튄다.</summary>
+    /// <summary>HUD 좌상단 레벨 + 진행 바 (GDD 12.1, M5-1). 진행 = 누적으로 번 돈 `₩누적/₩다음 장 조건` (M46-1: 레벨 = 장, 최대 레벨이면 `MAX`). 레벨이 오르면 튄다.</summary>
     public sealed class LevelView : MonoBehaviour
     {
         [SerializeField] TMP_Text levelLabel;
@@ -43,9 +43,9 @@ namespace APC.UI
         /// <summary>글자는 누적 번 돈 (`₩1,240/₩2,000`), 바는 이번 레벨 안에서 찬 비율.</summary>
         void RefreshXp()
         {
-            var xp = progress.Xp.CurrentValue;
+            var xp = progress.TotalXp - progress.LevelStartXp;
             var toNext = progress.XpToNext;
-            xpLabel.text = $"₩{progress.TotalXp:N0}/₩{progress.NextLevelXp:N0}";
+            xpLabel.text = progress.IsMax ? "MAX" : $"₩{progress.TotalXp:N0}/₩{progress.NextLevelXp:N0}";
 
             // 오를 때만 별이 튄다 (처음 표시 · 같은 값은 제외)
             var total = progress.TotalXp;
@@ -56,7 +56,7 @@ namespace APC.UI
             }
             lastTotalXp = total;
             xpFill.DOKill();
-            xpFill.DOFillAmount(toNext > 0 ? (float)xp / toNext : 0f, fillDuration).SetEase(Ease.OutCubic).SetLink(gameObject);
+            xpFill.DOFillAmount(progress.IsMax ? 1f : toNext > 0 ? Mathf.Clamp01((float)xp / toNext) : 0f, fillDuration).SetEase(Ease.OutCubic).SetLink(gameObject);
         }
     }
 }

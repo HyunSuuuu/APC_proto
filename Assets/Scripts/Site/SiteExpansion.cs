@@ -12,7 +12,8 @@ namespace APC.Site
     /// <summary>
     /// 장 확장 (M28-1, 기획 발표 PPT 지역 1): 1장 3×3에서 시작해 장마다 한 줄씩 넓어진다 (SiteLayout.Stages).
     /// 다음 장 = ① 누적 번 돈(LevelProgress.TotalXp) ≥ 그 장의 earnedRequired + ② 사장실 저금통(발판)에 확장 비용을 다 넣음.
-    /// 돈은 나눠서 · 미리 넣어도 된다 — 다 넣었는데 누적 금액이 모자라면 발판이 99%에서 기다린다 (ExpansionPad.FinishGate).
+    /// 돈은 나눠서 넣어도 되지만 누적 금액 조건이 되기 전엔 발판이 잠긴다 (ExpansionPad.FinishGate, M46-1 엑셀 — 옛 '미리 넣고 99% 대기' 삭제).
+    /// 넓어지면 레벨도 오른다 (레벨 = 장, LevelProgress.ReachLevel).
     /// 넓어지면: 그 장의 빈 공간 칸(SiteLayout `stage`)이 열리고, 넓어진 쪽 가장자리에서 바깥을 보던 하차 · 상차 구역은 새 가장자리로 한 칸 밀린다
     /// (PPT '상차 구역은 이 줄로 내려간다'), 배경(도로 · 주차장)을 다시 깐다.
     /// 저금통 발판은 사무실(사장실) 저금통 옆에 놓는다. SiteGrid 오브젝트에 붙는다.
@@ -228,6 +229,7 @@ namespace APC.Site
 
             var before = layout.Stages[stage.Value - 1].size;
             stage.Value++;
+            GameManager.Instance.Level.ReachLevel(stage.Value);
             var after = layout.Stages[stage.Value - 1].size;
 
             foreach (var placement in layout.Modules)

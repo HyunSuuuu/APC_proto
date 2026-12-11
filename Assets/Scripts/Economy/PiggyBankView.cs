@@ -107,12 +107,12 @@ namespace APC.Economy
             if (cam != null) hint.transform.rotation = cam.transform.rotation;
         }
 
-        /// <summary>말풍선 마지막 줄 '다음 확장 Lv.N' (장 조건 누적 금액 = 그 레벨 시작 누적, M43-4). 달성하면 초록. 바뀔 때만 글자를 다시 짠다.</summary>
+        /// <summary>말풍선 마지막 줄 '다음 확장 Lv.N' (M43-4 — M46-1부터 레벨 = 장이라 지금 레벨 + 1). 누적 조건이 되면 초록. 바뀔 때만 글자를 다시 짠다.</summary>
         void UpdateHintLevel()
         {
             var expansion = Site.SiteExpansion.Instance;
             if (expansion == null || expansion.IsMaxStage) return;
-            var need = GameManager.Instance.Level.LevelAtTotal(expansion.NextStage.earnedRequired);
+            var need = GameManager.Instance.Level.Level.CurrentValue + 1;
             var ready = expansion.EarnedReady;
             if (need == shownNeed && ready == shownReady) return;
             shownNeed = need;

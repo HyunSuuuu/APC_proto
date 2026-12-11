@@ -27,19 +27,19 @@ MonoBehaviour:
     cost: 100
   - name: "2\uB2E8\uACC4"
     value: 9
-    unlockLevel: 3
+    unlockLevel: 1
     cost: 200
   - name: "3\uB2E8\uACC4"
     value: 12
-    unlockLevel: 6
+    unlockLevel: 1
     cost: 400
   - name: "4\uB2E8\uACC4"
     value: 15
-    unlockLevel: 10
+    unlockLevel: 1
     cost: 700
   - name: "5\uB2E8\uACC4"
     value: 18
-    unlockLevel: 15
+    unlockLevel: 1
     cost: 1100
   speedSteps:
   - name: "1\uB2E8\uACC4"
@@ -48,26 +48,26 @@ MonoBehaviour:
     cost: 100
   - name: "2\uB2E8\uACC4"
     value: 4.8
-    unlockLevel: 3
+    unlockLevel: 1
     cost: 200
   - name: "3\uB2E8\uACC4"
     value: 5.2
-    unlockLevel: 6
+    unlockLevel: 1
     cost: 400
   - name: "4\uB2E8\uACC4"
     value: 5.6
-    unlockLevel: 10
+    unlockLevel: 1
     cost: 700
   - name: "5\uB2E8\uACC4"
     value: 6
-    unlockLevel: 15
+    unlockLevel: 1
     cost: 1100
   truckSteps:
   - name: "2\uB2E8\uACC4"
     value: 15
-    unlockLevel: 4
+    unlockLevel: 2
     cost: 400
   - name: "3\uB2E8\uACC4"
     value: 20
-    unlockLevel: 5
+    unlockLevel: 3
     cost: 800
