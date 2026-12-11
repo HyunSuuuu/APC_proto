@@ -132,7 +132,8 @@ namespace APC.UI
             }
             var y0 = Rect(hireTab).anchoredPosition.y;
             var step = Rect(rosterTab).anchoredPosition.y - y0;
-            view.TabY = new[] { y0, y0 + step, y0 + step * 2f, y0 + step * 3f, y0 + step * 4f }; // 4번째 = `벨트`, 5번째 = `오브젝트` (사무실 컴퓨터, M31-4)
+            view.TabY = new float[tabs.Length]; // 사장실 Lv.2 = 탭 6개 (스탯 · 구역 · 배치 · 벨트 · 오브젝트 · 트럭)
+            for (var i = 0; i < view.TabY.Length; i++) view.TabY[i] = y0 + step * i;
             view.TabX = Rect(hireTab).anchoredPosition.x;
             modulePage.Build(); // 모듈 탭이 만드는 버튼 · 세로 UI
             Rect(closeButton).localScale *= closeButtonScale;
