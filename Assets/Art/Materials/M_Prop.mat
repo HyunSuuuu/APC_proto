@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Prop
-  m_Shader: {fileID: 4800000, guid: 79c2bc5ac3f7af84c9df8dcb42fab9c3, type: 3}
+  m_Shader: {fileID: 4800000, guid: bcd7039e5351e604d805d5b85b539967, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -117,7 +117,8 @@ Material:
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _OuterWidth: 1
-    - _OutlineWidth: 3
+    - _OutlineCenterNormal: 0
+    - _OutlineWidth: 2.5
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
