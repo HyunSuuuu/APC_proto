@@ -39,7 +39,7 @@ namespace APC.Interaction
             var stack = who.Stack;
             if (stack == null) return false;
 
-            if (who.CanTransfer(drop: true))
+            if (ReadyToReceive && who.CanTransfer(drop: true))
             {
                 // 이 존에서 집은 종류는 이번에 집었으면 되돌려 놓지 않는다 (나갔다 오면 됨)
                 var dropped = stack.TakeTopMatching(cargo => CanReceive(cargo, who) && !(who.PickedHere && cargo.Origin == GiveOrigin));
@@ -74,6 +74,9 @@ namespace APC.Interaction
 
         /// <summary>지금 집으면 줄 화물이 있는가 (꺼내지는 않는다, 알바 작업 대상 찾기). 주는 존은 TryGive와 같은 조건으로 덮어쓴다.</summary>
         public virtual bool HasCargoFor(Interactor who) => false;
+
+        /// <summary>false면 이번엔 내려놓지 않고 기다린다 (상차 트럭 싣는 속도, M46-6). 받을 품목 판단(CanReceive)과 따로 — 알바 목적지 찾기는 그대로.</summary>
+        protected virtual bool ReadyToReceive => true;
 
         /// <summary>true면 적재 수(손 3 · 구루마 8 …)와 상관없이 준다 — 상한은 TryGive가 정한다 (쓰레기 5개, GDD 7.9).</summary>
         protected virtual bool IgnoresCarryCapacity => false;

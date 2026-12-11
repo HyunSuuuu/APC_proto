@@ -23,10 +23,16 @@ namespace APC.Logistics
 
         public Order Order { get; private set; }
 
+        float nextLoadAt; // 싣는 속도 (M46-6): 누가 넣든 이 시각 전엔 안 받는다
+
+        /// <summary>지금 상자 1개를 더 받을 수 있나 = 지난 상자 뒤 단계별 싣는 간격이 지났나 (M46-6).</summary>
+        public bool ReadyToLoad => Time.time >= nextLoadAt;
+
         public void Assign(Order order)
         {
             orderSubscription?.Dispose();
             Order = order;
+            nextLoadAt = 0f;
             orderSubscription = order.Changed.Subscribe(_ => Refresh());
             Refresh();
             var gm = GameManager.Instance;
@@ -50,6 +56,8 @@ namespace APC.Logistics
         /// <summary>상자 1개를 싣는다: 주문에 기록하고, 상자는 뒷문으로 날아 들어가 풀로 돌아간다.</summary>
         public void Receive(Cargo cargo)
         {
+            var gm = GameManager.Instance;
+            nextLoadAt = Time.time + gm.Database.Logistics.GetOutboundLoadSeconds(gm.Upgrades.TruckStep.CurrentValue);
             if (!Order.TryLoad(cargo.Item))
             {
                 Debug.LogWarning($"[OutboundTruck] 주문 #{Order.Number}에 필요 없는 {cargo.Item.Id}가 들어왔습니다.", this);

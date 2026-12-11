@@ -26,6 +26,8 @@ namespace APC.Logistics
 
         protected override void Receive(Cargo cargo, Interactor who) => bay.DockedTruck.Receive(cargo);
 
+        protected override bool ReadyToReceive => bay.DockedTruck == null || bay.DockedTruck.ReadyToLoad;
+
         /// <summary>
         /// 하나도 못 실었을 때 (플레이어만): '넣을 수 없음' 표시. 트럭은 선반에서 꺼낸 상자 · 플레이어가 하차 칸에서 바로 가져온 상자 · 중간 공간 상자 중 주문에 남은 것만 받는다 —
         /// 분류대에서 집은 상자는 선반에 먼저 올려야 한다 (2026-12-02, 조용히 안 받아 상차가 안 되는 것처럼 보였다).

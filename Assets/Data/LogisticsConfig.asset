@@ -67,6 +67,11 @@ MonoBehaviour:
   sortPalletCapacity: 25
   loadingSpaceCapacity: 100
   normalTruckCapacity: 1e000000
+  outboundLoadSeconds:
+  - 1
+  - 0.8
+  - 0.6
+  - 0.4
   normalTruckModels:
   - {fileID: 919132149155446097, guid: 650b7fbab2a787346b0cef23fceed8d0, type: 3}
   - {fileID: 919132149155446097, guid: 4c7b2f28fd84d6847939adb1e09f9764, type: 3}

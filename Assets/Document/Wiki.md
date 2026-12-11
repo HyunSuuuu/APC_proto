@@ -1467,6 +1467,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
 - **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
+- **M46-6**: 싣는 속도 — `OutboundTruck.ReadyToLoad`(받은 뒤 `LogisticsConfig.GetOutboundLoadSeconds(단계)` 지나야 다음), `TruckLoadZone`이 `CargoZone.ReadyToReceive`로 내려놓기를 기다리게 함
 
 - **M26-1 (2026-11-29)**: 옛 하루 끝 회차 삭제 — 파트 · 하루가 바뀌어도 정차한 트럭은 다 실을 때까지 남는다. 새 트럭은 파트 진행 중이면 언제나(튜토리얼만 상차 파트).
 
