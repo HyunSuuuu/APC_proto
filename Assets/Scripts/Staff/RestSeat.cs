@@ -15,7 +15,7 @@ namespace APC.Staff
         const float LabelHeight = 2.4f;
 
         [SerializeField, Tooltip("앉는(서는) 자리. 앞(forward)이 보는 방향")] Transform[] points;
-        [SerializeField, Min(0.01f), Tooltip("초당 줄어드는 스트레스 — 간식은 먹은 알바의 회복 속도, 의자는 간식 없이 쉴 때 `임시`")] float recoverPerSecond = 3f;
+        [SerializeField, Min(0.01f), Tooltip("간식: 먹은 알바의 초당 회복 `임시`. 의자(소파)는 안 씀 — RestArea 기본 × 소파 배율 (2026-12-11 사용자)")] float recoverPerSecond = 3f;
         [SerializeField, Tooltip("간식 (자판기 · 간식 바구니): 쉬러 오면 먼저 들러 하나 꺼낸다")] bool vending;
         [SerializeField, Min(1), Tooltip("간식 재고 최대 (M44-4 임시)")] int stockMax = 10;
 

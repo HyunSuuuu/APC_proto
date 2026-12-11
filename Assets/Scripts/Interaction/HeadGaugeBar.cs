@@ -14,10 +14,18 @@ namespace APC.Interaction
         [SerializeField, Tooltip("Filled · Horizontal Image")] Image fill;
 
         Camera cam;
+        static Material onTop;
 
         void Start()
         {
             cam = Camera.main;
+            // 맨 앞에 그림 — 손에 든 쓰레기 · 상자에 가리지 않게 (2026-12-11 사용자). UI/Default의 ZTest를 Always로
+            if (onTop == null)
+            {
+                onTop = new Material(Graphic.defaultGraphicMaterial) { name = "HeadGaugeOnTop" };
+                onTop.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+            }
+            foreach (var image in bar.GetComponentsInChildren<Image>(true)) image.material = onTop;
             bar.gameObject.SetActive(false);
         }
 

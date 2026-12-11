@@ -499,6 +499,7 @@ namespace APC.Core
             if (expansion != null && data.stage > 0) expansion.Restore(data.stage, data.owned, data.forklifts, padPaid);
             if (grid == null || data.modules == null) return;
             foreach (var m in data.modules) grid.RestoreModule(m.id, new Vector2Int(m.col, m.row), m.yaw, m.active);
+            grid.FixRoomDoors();
 
             if (objects != null)
             {
@@ -523,6 +524,7 @@ namespace APC.Core
                     var go = Instantiate(definition.prefab, content);
                     go.transform.localPosition = o.position;
                     go.transform.localRotation = Quaternion.Euler(0f, o.yaw, 0f);
+                    KeepRestSeatInRoom(go.transform, module, o.module, o.id);
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
                     if (o.stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = o.stage; // M46-8
                 }
@@ -530,6 +532,35 @@ namespace APC.Core
             LoadBelts(belts.belts, belts.junctions);
             if (expansion != null) expansion.MovePadToPiggy();
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시
+        }
+
+        const float RoomInner = 3.6f; // 방 벽 안쪽 면(3.95m)에서 알바 반지름만큼 안 — 휴게 자리가 이 안이어야 들어가 앉는다
+
+        /// <summary>
+        /// 휴게실에 벽이 생기기 전 세이브(2026-12-11 사용자)는 의자 · 자판기 자리가 벽 밖(방 경계 쪽)에 있어 알바가 휴게실 밖에서 쉬었다 —
+        /// 방 모듈의 휴게 오브젝트 자리가 하나라도 벽 안이 아니면 그 모듈 프리팹의 기본 자리(같은 id 오브젝트)로 옮긴다. 다음 저장부터 그대로 남는다.
+        /// </summary>
+        static void KeepRestSeatInRoom(Transform placed, SiteModule module, string moduleId, string objectId)
+        {
+            if (!placed.TryGetComponent<Staff.RestSeat>(out var seat) || !SiteWalls.IsRoom(module)) return;
+            var inside = true;
+            foreach (var point in seat.Points)
+            {
+                if (point == null) continue;
+                var local = placed.parent.InverseTransformPoint(point.position);
+                if (Mathf.Abs(local.x) > RoomInner || Mathf.Abs(local.z) > RoomInner) inside = false;
+            }
+            if (inside || !GameManager.Instance.Database.Site.TryGetPlacement(moduleId, out var placement) || placement.module == null) return;
+            var defaults = placement.module.transform.Find("Content");
+            if (defaults == null) return;
+            foreach (var original in defaults.GetComponentsInChildren<PlacedObject>(true))
+            {
+                if (original.Id != objectId) continue;
+                placed.localPosition = defaults.InverseTransformPoint(original.transform.position);
+                placed.localRotation = Quaternion.Inverse(defaults.rotation) * original.transform.rotation;
+                Debug.Log($"[GameSave] {moduleId} {objectId} 휴게 자리가 벽 밖이라 기본 자리로");
+                return;
+            }
         }
 
         /// <summary>
