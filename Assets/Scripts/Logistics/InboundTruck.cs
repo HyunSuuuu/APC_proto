@@ -160,10 +160,10 @@ namespace APC.Logistics
             load.AddRange(items);
             remaining.Value = load.Count;
             truckStep = 0; // 하차 트럭 단계 없음 (M46-4 — TruckStep은 상차 트럭)
-            SetModel(company.GetTruckModel(truckStep));
+            SetModel(Core.GameManager.Instance.Database.Logistics.GetNormalTruckModel(0)); // 하차 트럭 = 흰색 (M47-5, 옛: 회사 색)
         }
 
-        /// <summary>일반 트럭 (GDD 6.3 · 7.2a): 색 없는 미분류 상자 count개, 모델 = 회사 트럭 색 중 무작위 (M36-2, 옛 Brown_* 고정).</summary>
+        /// <summary>일반 트럭 (GDD 6.3 · 7.2a): 색 없는 미분류 상자 count개, 모델 = 흰색 하차 트럭 (M47-5, 옛 M36-2: 회사 트럭 색 중 무작위).</summary>
         public void LoadNormal(int count)
         {
             Company = null;
@@ -171,7 +171,7 @@ namespace APC.Logistics
             for (var i = 0; i < count; i++) load.Add(null);
             remaining.Value = load.Count;
             truckStep = 0;
-            SetModel(Core.GameManager.Instance.Database.GetRandomTruckModel(truckStep)); // 일반 트럭 = 무작위 색 (M36-2, 옛 갈색 고정)
+            SetModel(Core.GameManager.Instance.Database.Logistics.GetNormalTruckModel(0));
         }
 
         void SetModel(GameObject prefab) => rig.SetModel(prefab);

@@ -16,9 +16,12 @@ MonoBehaviour:
   truckDumpInterval: 0.15
   shelfCapacity: 100
   shelfStageStepPerModel: 2
+  shelfStageCapacities: 1e0000002d0000003c0000005a000000
   overflowWarnRatio: 0.9
   overflowBurstDelay: 5
   overflowSmoke: {fileID: 7068648811416796621, guid: 8020156b7ffbf2f449a3633eb7d14575, type: 3}
+  repairCost: 300
+  repairSeconds: 5
   truckReverseDuration: 2
   truckLeaveDuration: 3
   inboundArrivalInterval: 2
@@ -63,17 +66,18 @@ MonoBehaviour:
   beltOverlayMaterial: {fileID: 2100000, guid: dd04889c7e3026e4d93ffa9210d9c68c, type: 2}
   scanPalletCapacity: 100
   sortPalletCapacity: 100
-  loadingSpaceCapacity: 100
   normalTruckCapacity: 0a0000000f00000014000000
+  outboundLoadSeconds:
+  - 1
+  - 0.8
+  - 0.6
+  - 0.4
   normalTruckModels:
-  - {fileID: 919132149155446097, guid: 650b7fbab2a787346b0cef23fceed8d0, type: 3}
-  - {fileID: 919132149155446097, guid: 4c7b2f28fd84d6847939adb1e09f9764, type: 3}
-  - {fileID: 919132149155446097, guid: 26cde5d88685e1e4ab9b121ad26a62b8, type: 3}
+  - {fileID: 919132149155446097, guid: 438fc2f22b07aa54da52abcb24d077be, type: 3}
   largeTruckChance: 0.1
   scanStartDelay: 0.25
   scanSecondsPerBox: 1
   maxScanners: 3
-  inspectSecondsPerBox: 1
   scanRevealInterval: 0.05
   unsortedBoxModel: {fileID: 919132149155446097, guid: b3b374d766ad5214481470ff555f3d56, type: 3}
   unsortedBoxScale: 1.667

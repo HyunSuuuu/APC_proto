@@ -67,7 +67,7 @@ namespace APC.Data
         [SerializeField, Min(1), Tooltip("색 칸 1칸 용량 — 차면 그 색 분류만 멈춤 (M45-4, 25 임시)")] int sortPalletCapacity = 25;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
         [SerializeField, Min(0.05f), Tooltip("상차 트럭 상자 1개 싣는 시간 (초) [0] 1단계 ~ [3] 4단계 — 누가 넣든 트럭이 이 간격마다 1개만 받음 (M46-6 엑셀)")] float[] outboundLoadSeconds = { 1f, 0.8f, 0.6f, 0.4f };
-        [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
+        [SerializeField, Tooltip("하차 트럭 모델 [0] (M47-5: 흰색 `Prop_2/Truck_White_Level2`, 하차 트럭은 단계 없음). [1] · [2]는 안 씀")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
         [SerializeField, Min(0.05f), Tooltip("분류 1개 시간 (초). 1개씩 분류 (M45-2). 플레이어 · 알바 같음, 같이 하면 사람 수만큼 빨라짐 (GDD 7.2a 임시)")] float scanSecondsPerBox = 1f;

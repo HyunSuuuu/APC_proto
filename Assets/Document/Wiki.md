@@ -1497,6 +1497,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 출고 트럭 1대. 주문 1건을 맡고 위에 **주문 게이지**를 띄운다 (GDD 12.2): 색마다 한 줄 `색 이름 실은/필요 ■■□` (■ 실음 · □ 남음, 그 색 글자, 다 실은 줄은 초록).
 
 - **모델** (M36-2): `Assign` 때 `TruckRig.SetModel(GameDatabase.GetRandomTruckModel(트럭 단계))` = 회사 트럭 색(갈 · 초 · 파 · 보) 중 무작위 × 단계 (옛 `Prop_old/Truck.fbx` 대신, 뒷면 z −2.2 = 옛 모델 뒷면). 일반 하차 트럭(`InboundTruck.LoadNormal`)도 같은 함수.
+- **바뀜 (2026-12-11, M47-5)**: 모델 = 주문 회사 `CompanyDefinition.GetTruckModel(상차 트럭 단계 − 1)` — 회사마다 4칸(1 · 2단계 = `Prop_2/Truck_<색>_Level1 · 2`, 3 · 4단계 = 새 모델이 올 때까지 옛 Prop_1 중간 · 큰). 하차 트럭(`InboundTruck.Load` · `LoadNormal`)은 모두 흰색 `LogisticsConfig.normalTruckModels[0]` = `Truck_White_Level2`. `GameDatabase.GetRandomTruckModel` 삭제.
 
 #### TruckRig
 
@@ -1505,6 +1506,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 트럭 모델 갈아 끼우기 · 뒷문 · 바퀴 (M36-2). `InboundTruck` · `OutboundTruck` 프리팹 루트에 붙는다.
 - **동작**: `SetModel(prefab)` = `modelRoot`(`Model`) 아래 모델을 켜고 끔(풀 트럭이라 한 번 만든 모델은 유지), 크기 `modelScale` 0.85, 재질 `modelMaterial`(M_Prop · 옛 모델은 옛 팔레트), 뒷면(로컬 −z 끝)을 `backZ` −2.2에 맞춤, 충돌체 삭제 → `Bind`. **바뀜** (2026-12-05, 사용자): 모델 렌더러 `shadowCastingMode` = Off(구운 그림자에 찍히면 떠난 자리에 그림자가 남았다), 모델마다 트럭 로컬 바닥 크기 · 중심을 한 번 재 두고 `SetModel` 때 루트에 타원 블롭 그림자(차체 × 1.1 `임시`). `Bind`는 이름으로 `Left_Door` · `Right_Door` · `Wheel`을 찾아 닫힌 회전을 저장. `SetDoorsOpen(bool)` → 문을 수직축 ±`doorAngle`(95°)로 `doorDuration`(0.5초) 동안 SmoothStep. 바퀴는 `LateUpdate`에서 트럭이 모델 앞쪽으로 움직인 거리 ÷ `wheelRadius`(0.35 × 모델 크기)만큼 로컬 x축으로 굴림.
 - **연결**: `InboundBay` · `OutboundBay`: 주차 끝 → `SetDoorsOpen(true)` → `DoorsOpen`(다 열림)까지 기다린 뒤 `DockedTruck` = 트럭(쏟기 · 지게차 하차 · 싣기 시작) → 다 비면(주문 완료) `DockedTruck` = null → `SetDoorsOpen(false)` → `DoorsClosed`까지 기다린 뒤 출발 (사용자 2026-12-02).
+- **바뀜 (2026-12-11, M47-5)**: `modelScale` 0.85 → 1(원본 크기). 문 = `Door` 목록(닫힌 위치 · 회전 · 경첩 · 축 · 방향, `MakeDoor`). 세로 문(Prop_1 뒷문)은 옛 그대로(제 피벗, 세로축, 왼 + · 오른 −). **납작한 문 = Prop_2 지붕 뚜껑**: 모델 공간 메시 경계로 판단(높이 < 0.3 × 가로 · 세로 중 큰 값), 경첩 = 바깥 x 모서리, 축 = 트럭 길이축(모델 +z), 안쪽 모서리가 위로 젖혀짐 — Level2는 두 문 이름이 다 `Right_Door` · 피벗이 판 가운데라 이름 · 피벗 대신 모양 · 위치로 정함. 경계는 로컬 TRS를 곱해 계산(풀 트럭 크기 0이어도 됨). Prop_2 트럭은 바퀴가 따로 없어 안 굴림.
 - **주의**: 금색 `*_Truck_Door_Wheel` 클립은 부품 이름 번호가 색 트럭과 달라(`Door001` · `Door002`) 쓰지 않고 각도만 참고. 2m 넘게 뛴 프레임(풀 · 줄 자리 순간이동)은 바퀴를 굴리지 않는다. 트럭 크기가 0이어도 `CreateModel`은 잠깐 크기 1로 재고 되돌린다.
 - **측정용 모드** (2026-12-04): static `DebugView` (기본 `Normal`, `RenderingProbe`만 바꿈). `NoRig` = 바퀴 안 돌리고 문은 목표 각도로 즉시 · Animator 삭제, `Plain` = 모델 대신 큐브 1개(꺼 둔 템플릿 복제, M_Prop), `Hidden` = 모델 렌더러 `forceRenderingOff`(트럭 번호 글자는 남음). 트럭 fbx는 Generic이지만 Play 중 모델에 Animator가 없다(0개 확인) → 트럭 움직임은 Animator 애니가 아니라 이 코드뿐.
 

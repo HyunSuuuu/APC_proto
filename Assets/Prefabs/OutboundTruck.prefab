@@ -290,7 +290,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.TruckRig
   modelRoot: {fileID: 7036184583718946313}
   modelMaterial: {fileID: 2100000, guid: c5e9eb1737ca8ec4186905aeab7a8c0c, type: 2}
-  modelScale: 0.85
+  modelScale: 1
   backZ: -2.200344
   doorAngle: 95
   doorDuration: 0.5

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 트럭 문 · 바퀴 (M36-2 B1): 모델 안에서 이름으로 뒷문(`Left_Door` · `Right_Door`)과 바퀴(`Wheel`)를 찾아 코드로 돌린다.
+    /// 트럭 문 · 바퀴 (M36-2 B1): 모델 안에서 이름으로 문(`Left_Door` · `Right_Door` — 뒷문 또는 Prop_2 지붕 뚜껑, M47-5)과 바퀴(`Wheel`)를 찾아 코드로 돌린다.
     /// 색 트럭 15개는 부품 이름 번호가 금색 `*_Truck_Door_Wheel` 클립과 달라 클립을 같이 못 쓴다 → 각도만 그 클립 끝 값에서 가져옴.
     /// 바퀴 = 트럭이 앞뒤로 움직인 거리만큼 로컬 x축으로 굴림. 문 = 주차하면 열고 떠날 때 닫음 (Bay가 `SetDoorsOpen`).
     /// 모델 갈아 끼우기(`SetModel`)도 여기 — 하차 트럭(회사 색 × 단계) · 상차 트럭(일반 갈색 × 단계)이 같이 쓴다 (옛 InboundTruck.SetModel).
@@ -26,11 +26,17 @@ namespace APC.Logistics
         [SerializeField, Min(0.01f), Tooltip("문 여닫는 시간 (초)")] float doorDuration = 0.5f;
         [SerializeField, Min(0.05f), Tooltip("바퀴 반지름 (m, 모델 크기 1 기준)")] float wheelRadius = 0.35f;
 
-        readonly List<Transform> leftDoors = new();
-        readonly List<Transform> rightDoors = new();
+        /// <summary>문 하나: 닫힌 자리 · 경첩(부모 로컬) · 축 · 여는 방향.</summary>
+        struct Door
+        {
+            public Transform t;
+            public Vector3 closedPos, hinge, axis;
+            public Quaternion closedRot;
+            public float sign;
+        }
+
+        readonly List<Door> doors = new();
         readonly List<Transform> wheels = new();
-        readonly List<Quaternion> leftClosed = new();
-        readonly List<Quaternion> rightClosed = new();
         readonly List<Quaternion> wheelBase = new();
 
         Transform model;
@@ -42,15 +48,13 @@ namespace APC.Logistics
         /// <summary>모델을 바꿨을 때 (InboundTruck.SetModel · 프리팹 기본 모델). 문은 닫힌 채로.</summary>
         public void Bind(GameObject target)
         {
-            leftDoors.Clear(); rightDoors.Clear(); wheels.Clear();
-            leftClosed.Clear(); rightClosed.Clear(); wheelBase.Clear();
+            doors.Clear(); wheels.Clear(); wheelBase.Clear();
             model = target != null ? target.transform : null;
             if (model == null) return;
             foreach (var t in model.GetComponentsInChildren<Transform>(true))
             {
                 var n = t.name;
-                if (n.Contains("Left_Door")) { leftDoors.Add(t); leftClosed.Add(t.localRotation); }
-                else if (n.Contains("Right_Door")) { rightDoors.Add(t); rightClosed.Add(t.localRotation); }
+                if (n.Contains("Left_Door") || n.Contains("Right_Door")) doors.Add(MakeDoor(t, n.Contains("Left_Door")));
                 else if (n.Contains("Wheel")) { wheels.Add(t); wheelBase.Add(t.localRotation); }
             }
             door = doorTarget = 0f;
@@ -60,6 +64,36 @@ namespace APC.Logistics
         }
 
         public void SetDoorsOpen(bool open) => doorTarget = open ? 1f : 0f;
+
+        /// <summary>
+        /// 뒷문(Prop_1): 제 피벗에서 세로축, 왼 +, 오른 −. 지붕 뚜껑(Prop_2, 납작한 문, M47-5): 바깥 모서리가 경첩, 트럭 길이축으로 위로 젖힘 —
+        /// Level2는 두 문 이름이 다 `Right_Door`이고 피벗이 판 가운데라 이름 · 피벗 대신 모양 · 위치로 정한다. 크기 0인 트럭이어도 되게 로컬 TRS로 계산.
+        /// </summary>
+        Door MakeDoor(Transform t, bool left)
+        {
+            var door = new Door { t = t, closedPos = t.localPosition, closedRot = t.localRotation, hinge = t.localPosition, axis = Vector3.up, sign = left ? 1f : -1f };
+            if (!t.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null || t.parent == null) return door;
+            var parentToModel = Matrix4x4.identity; // 문 부모 → 모델 뿌리
+            for (var p = t.parent; p != null && p != model; p = p.parent) parentToModel = Matrix4x4.TRS(p.localPosition, p.localRotation, p.localScale) * parentToModel;
+            var toModel = parentToModel * Matrix4x4.TRS(t.localPosition, t.localRotation, t.localScale);
+            var mb = mf.sharedMesh.bounds;
+            Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+            for (var i = 0; i < 8; i++)
+            {
+                var c = toModel.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                min = Vector3.Min(min, c);
+                max = Vector3.Max(max, c);
+            }
+            var size = max - min;
+            if (size.y > 0.3f * Mathf.Max(size.x, size.z)) return door; // 세로 문
+            var center = (min + max) * 0.5f;
+            var outer = center.x >= 0f ? max.x : min.x;
+            var modelToParent = parentToModel.inverse;
+            door.hinge = modelToParent.MultiplyPoint3x4(new Vector3(outer, center.y, center.z));
+            door.axis = modelToParent.MultiplyVector(Vector3.forward).normalized;
+            door.sign = center.x >= 0f ? -1f : 1f; // 안쪽 모서리가 위로
+            return door;
+        }
 
         /// <summary>문이 다 열렸다 (Bay가 기다렸다가 하차 · 상차를 시작).</summary>
         public bool DoorsOpen => doorTarget >= 1f && door >= 1f;
@@ -186,8 +220,12 @@ namespace APC.Logistics
         void ApplyDoors()
         {
             var a = Mathf.SmoothStep(0f, 1f, door) * doorAngle;
-            for (var i = 0; i < leftDoors.Count; i++) leftDoors[i].localRotation = Quaternion.AngleAxis(a, Vector3.up) * leftClosed[i];
-            for (var i = 0; i < rightDoors.Count; i++) rightDoors[i].localRotation = Quaternion.AngleAxis(-a, Vector3.up) * rightClosed[i];
+            foreach (var d in doors)
+            {
+                var turn = Quaternion.AngleAxis(a * d.sign, d.axis);
+                d.t.localPosition = d.hinge + turn * (d.closedPos - d.hinge);
+                d.t.localRotation = turn * d.closedRot;
+            }
         }
     }
 }

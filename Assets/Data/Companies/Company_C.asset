@@ -23,7 +23,8 @@ MonoBehaviour:
   inboundTruckCapacityStage2: 30
   inboundTruckCapacityStage3: 30
   truckModels:
-  - {fileID: 919132149155446097, guid: 3c18c7203749c5644b4dd042063ccb8e, type: 3}
+  - {fileID: 919132149155446097, guid: 1e09c4364f99a094a8cf0b2f2252e295, type: 3}
+  - {fileID: 919132149155446097, guid: 7354097e9f8c06b47ab973ab3331c8d3, type: 3}
   - {fileID: 919132149155446097, guid: e2d06bec44d7d854b9690fe77ba0cb71, type: 3}
   - {fileID: 919132149155446097, guid: f3ed08bb4e6843745b478179fa4aae32, type: 3}
   contractUnitPrice: 25
