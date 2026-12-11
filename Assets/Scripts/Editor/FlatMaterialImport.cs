@@ -27,6 +27,9 @@ namespace APC.EditorTools
         const string NoOutlineMaterial = "Assets/Art/Materials/M_PropFloor.mat";
         static readonly string[] NoOutlinePrefixes = { "floor", "wall", "window", "pillar", "blind", "exit_seal", "truck_parking" };
 
+        // P4 벽 · 바닥 fbx (2026-12-11 사용자 '외곽선이 띄엄띄엄'): 재질 · 정점 색은 그대로, uv3 부드러운 노멀만
+        const string OutlineOnlyFolder = "Assets/Prefabs/P4/";
+
         const int PaletteCells = 32; // Color_Pallet.png 1024px = 32 × 32칸, 칸 좌표는 왼쪽 위가 (0, 0)
 
         /// <summary>메시 이름이 같고 UV0가 칸 안이면 그 채널을 덮는다 (null = 기본값 그대로). 규칙을 바꾸면 GetVersion을 올린다.</summary>
@@ -35,7 +38,7 @@ namespace APC.EditorTools
             ("Sofa", new[] { new Vector2Int(9, 5), new Vector2Int(13, 5) }, null, 255), // 소파 천(보라 · 분홍 칸) → 털 림. 다리(17,19 · 13,20)는 그대로 (2026-12-11)
         };
 
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         string MaterialPath()
         {
@@ -54,6 +57,12 @@ namespace APC.EditorTools
         // shortcut: 재질에 가져오기 의존을 걸지 않음(걸면 재질을 고칠 때마다 fbx 184개 재가져오기), 새 프로젝트에서 재질이 늦게 가져와지면 기본 재질로 남음 — 그때 그 폴더 Reimport
         void OnPostprocessModel(GameObject root)
         {
+            if (assetPath.StartsWith(OutlineOnlyFolder))
+            {
+                foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+                    if (filter.sharedMesh != null) Visuals.SmoothNormals.Bake(filter.sharedMesh);
+                return;
+            }
             var path = MaterialPath();
             if (path == null) return;
             foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
@@ -61,7 +70,7 @@ namespace APC.EditorTools
                 var mesh = filter.sharedMesh;
                 if (mesh == null) continue;
                 if (mesh.colors32.Length == 0 || IsLeftoverColor(mesh)) PaintMask(mesh);
-                BakeSmoothNormals(mesh);
+                Visuals.SmoothNormals.Bake(mesh);
             }
             var palette = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (palette == null) return;
@@ -109,34 +118,5 @@ namespace APC.EditorTools
 
         static Vector2Int PaletteCell(Vector2 uv)
             => new(Mathf.FloorToInt(Mathf.Repeat(uv.x, 1f) * PaletteCells), Mathf.FloorToInt((1f - Mathf.Repeat(uv.y, 1f)) * PaletteCells));
-
-        /// <summary>
-        /// 같은 위치(0.1mm로 반올림) 정점들이 가진 서로 다른 노멀의 평균을 uv3에 넣는다. 한 면이 UV 이음매로 정점이 여럿이어도 한 번만 센다.
-        /// 맞선 노멀(얇은 판 앞뒤)처럼 합이 거의 0이면 원래 노멀.
-        /// </summary>
-        // shortcut: uv3를 float3(12바이트/정점)로 둔다, 소품 정점이 많아 메모리가 걸리면 SetVertexBufferParams로 Float16 x4로 줄인다
-        static void BakeSmoothNormals(Mesh mesh)
-        {
-            var vertices = mesh.vertices;
-            var normals = mesh.normals;
-            if (normals.Length != vertices.Length) return;
-            var unique = new Dictionary<Vector3Int, List<Vector3>>();
-            var keys = new Vector3Int[vertices.Length];
-            for (var i = 0; i < vertices.Length; i++)
-            {
-                var v = vertices[i] * 10000f;
-                keys[i] = new Vector3Int(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z));
-                if (!unique.TryGetValue(keys[i], out var list)) unique[keys[i]] = list = new List<Vector3>();
-                if (!list.Exists(n => Vector3.Dot(n, normals[i]) > 0.999f)) list.Add(normals[i]);
-            }
-            var smooth = new List<Vector3>(vertices.Length);
-            for (var i = 0; i < vertices.Length; i++)
-            {
-                var sum = Vector3.zero;
-                foreach (var n in unique[keys[i]]) sum += n;
-                smooth.Add(sum.sqrMagnitude > 0.01f ? sum.normalized : normals[i]);
-            }
-            mesh.SetUVs(3, smooth);
-        }
     }
 }

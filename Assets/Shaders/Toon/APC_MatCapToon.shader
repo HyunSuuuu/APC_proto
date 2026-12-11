@@ -41,6 +41,7 @@ Shader "APC/MatCapToon"
         _OuterColor("Outer Color (관찰 전용)", Color) = (0, 0, 0, 1)
         _OuterWidth("Outer Width (관찰 전용, 픽셀)", Float) = 1
         _InnerLineDistance("Inner Line Distance (카메라가 이보다 가까우면 안쪽 선, m)", Float) = 25
+        [Toggle] _OutlineCenterNormal("Outline From Pivot (uv3 없는 가운데 피벗 메시 = 기본 큐브)", Float) = 0
 
         [Header(World)]
         [Toggle(_WALL_GRADIENT)] _WallGradient("Wall Gradient (M_Wall)", Float) = 0
@@ -75,6 +76,7 @@ Shader "APC/MatCapToon"
             float _OuterWidth;
             float _InnerLineDistance;
             float _StencilGroup;
+            float _OutlineCenterNormal;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -84,6 +86,11 @@ Shader "APC/MatCapToon"
 
         #include "../WallCutout.hlsl"
         #define APC_OUTLINE_INNER_LINE
+        // uv3가 없고 _OutlineCenterNormal이면 피벗 → 정점 방향(물체 행렬로 돌림)으로 헐을 민다 — Unity 기본 큐브(피벗 가운데)는 이게 모서리 부드러운 노멀이고,
+        // 납작하게 늘린 벨트 큐브도 바깥을 향한다 (2026-12-11 사용자 '모든 오브젝트에도 동일하게'). 런타임 CreatePrimitive 큐브에는 uv3를 구울 수 없다.
+        // shortcut: 피벗이 가운데가 아닌 메시에 켜면 헐이 한쪽으로 쏠림, 그런 메시는 uv3를 굽는다(SmoothNormals)
+        #define APC_OUTLINE_NORMAL_WS(input) (dot((input).smoothNormalOS, (input).smoothNormalOS) > 0.25 ? TransformObjectToWorldNormal((input).smoothNormalOS) \
+            : _OutlineCenterNormal > 0.5 ? SafeNormalize(TransformObjectToWorldDir((input).positionOS, false)) : TransformObjectToWorldNormal((input).normalOS))
         #include "../Outline/APC_Outline.hlsl"
 
         struct DepthAttributes

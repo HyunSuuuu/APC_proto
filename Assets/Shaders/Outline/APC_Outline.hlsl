@@ -13,6 +13,11 @@
 #define APC_OUTLINE_WS(p) (p)
 #endif
 
+// 헐을 미는 월드 방향. 기본 = uv3 부드러운 노멀, 없으면 원래 노멀. 넣는 셰이더가 include 전에 바꿀 수 있다 (APC/MatCapToon = 피벗 기준 방향 옵션).
+#ifndef APC_OUTLINE_NORMAL_WS
+#define APC_OUTLINE_NORMAL_WS(input) TransformObjectToWorldNormal(dot((input).smoothNormalOS, (input).smoothNormalOS) > 0.25 ? (input).smoothNormalOS : (input).normalOS)
+#endif
+
 struct OutlineAttributes
 {
     float3 positionOS : POSITION;
@@ -59,9 +64,8 @@ OutlineVaryings OutlineHullVertWidth(OutlineAttributes input, float width)
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-    float3 normalOS = dot(input.smoothNormalOS, input.smoothNormalOS) > 0.25 ? input.smoothNormalOS : input.normalOS;
     float3 positionVS = TransformWorldToView(APC_OUTLINE_WS(TransformObjectToWorld(input.positionOS)));
-    float3 normalVS = TransformWorldToViewDir(TransformObjectToWorldNormal(normalOS));
+    float3 normalVS = TransformWorldToViewDir(APC_OUTLINE_NORMAL_WS(input));
     normalVS.z = 0;
     float clipW = mul(UNITY_MATRIX_P, float4(positionVS, 1)).w;
     positionVS.xy += SafeNormalize(normalVS).xy * width / 540.0 * clipW / abs(UNITY_MATRIX_P[1][1]);

@@ -288,6 +288,7 @@ namespace APC.EditorTools
             mesh.CombineMeshes(combine.ToArray(), true, true);
             mesh.RecalculateBounds();
             AddGradientHeights(mesh);
+            APC.Visuals.SmoothNormals.Bake(mesh); // CombineMeshes는 uv3를 조각 회전에 맞춰 안 돌린다 — 합친 뒤 다시 (외곽선, 2026-12-11)
             if (existing != null) EditorUtility.SetDirty(mesh);
             else AssetDatabase.CreateAsset(mesh, path);
             return mesh;
