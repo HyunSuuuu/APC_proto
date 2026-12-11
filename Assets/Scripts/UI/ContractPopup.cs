@@ -214,6 +214,7 @@ namespace APC.UI
         void Open(Desk desk, Tab tab)
         {
             if (IsOpen) return;
+            transition?.Complete(); // 닫는 연출 중이면 마저 닫음 — 그냥 Kill하면 ClosePopup이 빠져 게임이 멈춘 채로 남음
             IsOpen = true;
             SetView(IsPortrait());
             openDesk = desk;

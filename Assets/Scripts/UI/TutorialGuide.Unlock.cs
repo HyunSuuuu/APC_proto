@@ -56,7 +56,11 @@ namespace APC.UI
             while (true)
             {
                 yield return wait;
-                if (startStage == int.MaxValue && SiteExpansion.Instance != null) startStage = SiteExpansion.Instance.Stage.CurrentValue; // 세이브를 불러온 뒤
+                if (startStage == int.MaxValue && SiteExpansion.Instance != null)
+                {
+                    startStage = SiteExpansion.Instance.Stage.CurrentValue; // 세이브를 불러온 뒤
+                    startLevel = Level();
+                }
                 if (Disabled || GameManager.Instance.State.CurrentValue != GameState.Playing) continue; // 팝업 · 연출 중엔 시작 안 함
                 Unlock next = null;
                 string nextKey = null;
@@ -279,7 +283,7 @@ namespace APC.UI
                     Owned = () => RegionReady(1),
                     Steps = () => new List<Step>
                     {
-                        TapStep($"새 지역 '{Region(1).DisplayName}'이 열렸어요 (화면을 누르세요)", null),
+                        TapStep($"새 지역 '{Region(1).DisplayName}'{Josa(Region(1).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
                         TapStep("이제 색이 섞여 와요 (화면을 누르세요)", () => StorageOf(Logistics.StorageKind.Pallet, _ => true)),
                         TapStep("색을 나누려면 분류가 필요해요 (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Boss)),
                     },
@@ -316,8 +320,8 @@ namespace APC.UI
                     Owned = () => RegionReady(1),
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep($"{Region(1).DisplayName} 트럭이 오는 곳 — [구역]에서 상차 {Region(1).DisplayName}을 사요", OutboundId(1)),
-                        PlaceModuleStep($"반짝이는 칸에 상차 {Region(1).DisplayName}을 놓고 [적용]", OutboundId(1)),
+                        BuyModuleStep($"{Region(1).DisplayName} 트럭이 오는 곳 — [구역]에서 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 사요", OutboundId(1)),
+                        PlaceModuleStep($"반짝이는 칸에 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 놓고 [적용]", OutboundId(1)),
                         ShelfStep($"{Region(1).DisplayName} 선반을 놓아요 — [오브젝트]에서 사서 보관 안에", 1),
                         new()
                         {
@@ -379,10 +383,142 @@ namespace APC.UI
                         },
                     },
                 },
+                NewRegion(2),
+                NewRegion(3),
+                MoreInbound("In2"),
+                MoreInbound("In3"),
+                new()
+                {
+                    Id = "E21", // 지게차 구역 · 지게차 (자세히)
+                    Opened = () => Level() >= UnlockOf(SiteExpansion.ForkliftZoneId) && CashAtLeast(ModuleCost(SiteExpansion.ForkliftZoneId) + SiteExpansion.Instance.ForkliftCost),
+                    Owned = () => SiteExpansion.Instance.Forklifts > 0,
+                    Steps = () => new List<Step>
+                    {
+                        BuyModuleStep("지게차가 서는 곳이에요 — [구역]에서 지게차 구역을 사요", SiteExpansion.ForkliftZoneId),
+                        PlaceModuleStep("반짝이는 칸에 지게차 구역을 놓고 [적용]", SiteExpansion.ForkliftZoneId),
+                        new()
+                        {
+                            Message = "지게차를 사요 — 사장실 [구역]",
+                            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Zone),
+                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+                            Done = () => SiteExpansion.Instance.Forklifts > 0,
+                        },
+                        DeskStep("지게차는 알바만 몰아요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Roster),
+                        new()
+                        {
+                            Message = "[명부]에서 알바를 지게차 칸으로 끌어요 (알바가 없으면 [고용]부터)",
+                            Begin = () => ContractPopup.Instance.SetTutorialTab(null), // 알바 0명이면 고용 탭으로 갈 수 있게
+                            Done = ForkliftAssigned,
+                        },
+                        TapStep("같은 색을 한꺼번에 옮겨요 (화면을 누르세요)", () => Find<Staff.ForkliftYard>(_ => true)),
+                    },
+                },
+                new()
+                {
+                    Id = "E22", // 최대 개수 · 단계만 늘어난 것 (짧게) — 목록 맨 끝 = 그 레벨 안내가 다 끝난 뒤
+                    Key = () => "E22@" + Level(),
+                    Opened = () => Level() >= 2 && Gains(Level()) != null,
+                    Owned = () => Level() <= startLevel,
+                    Steps = () => new List<Step> { TapStep($"더 놓을 수 있는 게 생겼어요 — {Gains(Level())} (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Boss)) },
+                },
             };
         }
 
+        /// <summary>E19 새 지역 (파랑 · 보라, 짧게) — 그 색 상차 + 그 색 선반. 두 번째 지역부터 알림 없이.</summary>
+        Unlock NewRegion(int i) => new()
+        {
+            Id = "E19",
+            Key = () => "E19@" + i,
+            Opened = () => Level() >= Region(i).UnlockLevel && CashAtLeast(ModuleCost(OutboundId(i)) + ShelfPrice(i)),
+            Owned = () => RegionReady(i),
+            Steps = () => new List<Step>
+            {
+                TapStep($"새 지역 '{Region(i).DisplayName}'{Josa(Region(i).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
+                BuyModuleStep($"[구역]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사요", OutboundId(i)),
+                PlaceModuleStep($"반짝이는 칸에 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 놓고 [적용]", OutboundId(i)),
+                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 보관 안에", i),
+            },
+            Short = () => new List<Step>
+            {
+                BuyModuleStep($"새 지역 '{Region(i).DisplayName}' — [구역]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사요", OutboundId(i)),
+                PlaceModuleStep($"반짝이는 칸에 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 놓고 [적용]", OutboundId(i)),
+                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 보관 안에", i),
+            },
+        };
+
+        /// <summary>E20 하차 하나 더 (짧게, 하차 트럭은 사지 않음).</summary>
+        Unlock MoreInbound(string id) => new()
+        {
+            Id = "E20",
+            Key = () => "E20@" + id,
+            Opened = () => Level() >= UnlockOf(id) && CashAtLeast(ModuleCost(id)),
+            Owned = () => Owns(id) || Built(id),
+            Steps = () => new List<Step>
+            {
+                BuyModuleStep("하차를 하나 더 — [구역]에서 하차를 사요", id),
+                PlaceModuleStep("반짝이는 칸에 하차를 놓고 [적용]", id),
+                TapStep("트럭 줄이 하나 더 생겨요 (화면을 누르세요)", () => Find<SiteModule>(m => m.name == "Module_" + id)),
+            },
+            Short = () => new List<Step>
+            {
+                BuyModuleStep("하차를 하나 더 — [구역]에서 하차를 사요", id),
+                PlaceModuleStep("반짝이는 칸에 하차를 놓고 [적용]", id),
+            },
+        };
+
+        /// <summary>받침 있으면 a(을 · 이), 없으면 b(를 · 가) — 지역 이름(초록 · 파랑 · 보라)이 바뀌어도 맞게.</summary>
+        static string Josa(string word, string a, string b)
+        {
+            var c = string.IsNullOrEmpty(word) ? ' ' : word[^1];
+            return c >= '가' && c <= '힣' && (c - 0xAC00) % 28 != 0 ? a : b;
+        }
+
+        static int UnlockOf(string id) => GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? p.unlockLevel : int.MaxValue;
+
+        static bool ForkliftAssigned()
+        {
+            foreach (var w in Staff.StaffService.Instance.Workers)
+            {
+                if (w != null && w.Role == Data.StaffRole.Forklift) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// E22 말풍선: 그 레벨에서 최대 개수 · 단계만 늘어난 것 (예 `보관 +2 · 휴게실 +1 · 선반 +2 · 상차 트럭 3단계`). 없으면 null.
+        /// 따로 안내가 있는 것(상차 · 하차 · 지게차 구역 · 분류, 트럭 2단계)은 뺀다.
+        /// </summary>
+        static string Gains(int level)
+        {
+            var db = GameManager.Instance.Database;
+            var parts = new List<string>();
+            int store = 0, rest = 0;
+            foreach (var m in db.Site.Modules)
+            {
+                if (m.unlockLevel != level) continue;
+                if (m.id.StartsWith("Store")) store++;
+                else if (m.id.StartsWith("Rest")) rest++;
+            }
+            if (store > 0) parts.Add($"보관 +{store}");
+            if (rest > 0) parts.Add($"휴게실 +{rest}");
+            var groups = new HashSet<string>();
+            foreach (var o in db.Objects.Objects)
+            {
+                if (o.maxPerLevel == null || o.maxPerLevel.Length < level || level < 2) continue;
+                var more = o.maxPerLevel[level - 1] - o.maxPerLevel[level - 2];
+                if (more <= 0 || (!string.IsNullOrEmpty(o.limitGroup) && !groups.Add(o.limitGroup))) continue;
+                parts.Add($"{(o.limitGroup == "Shelf" ? "선반" : o.displayName)} +{more}"); // 선반 4색은 합계 하나 (M46-10)
+            }
+            var steps = db.Player.TruckSteps;
+            for (var k = 2; k < steps.Length; k++)
+            {
+                if (steps[k].unlockLevel == level) parts.Add($"상차 트럭 {k + 1}단계");
+            }
+            return parts.Count > 0 ? string.Join(" · ", parts) : null;
+        }
+
         int startStage = int.MaxValue; // 열림 안내를 시작할 때의 장 (그 전 넓히기는 해 본 것)
+        int startLevel = int.MaxValue; // 열림 안내를 시작할 때의 레벨 (그 전 E22 알림은 해 본 것)
 
         const int BeltPrice = 200; // 레벨디자인 `가격` 컨베이어 벨트 ₩200 — 실제는 1m 단가(`beltCostPerMeter`)라 대략 `임시`
 
