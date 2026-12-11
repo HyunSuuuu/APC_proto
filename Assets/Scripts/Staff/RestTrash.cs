@@ -34,7 +34,8 @@ namespace APC.Staff
 
         internal static RestTrash Spawn(RestArea area, GameObject model, Vector3 position, float scale)
         {
-            var go = Instantiate(model, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * model.transform.rotation);
+            // 휴게실(모듈) 자식 — 모듈 배치를 옮기거나 돌리면 바닥 쓰레기도 같이 간다 (2026-12-11 사용자, 전엔 씬 루트라 옛 자리에 남음)
+            var go = Instantiate(model, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * model.transform.rotation, area.transform);
             go.name = "RestTrash";
             go.transform.localScale = model.transform.localScale * scale;
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
