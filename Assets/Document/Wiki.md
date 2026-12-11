@@ -1474,6 +1474,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
 - **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
+- **M48-0 (2026-12-11)**: 칸 색 `Company` = 모듈 이름 `Module_Out{n}` → `Database.Companies[n-1]`(Start에서 — 이름은 Instantiate 뒤에 붙음), `CreateForTruck(Company)`로 그 색 트럭만. `HasBayFor(company)` = 그 색(또는 색 없는 테스트 칸)이 있나 — `OrderService.CanCreateForTruck` · `SharedStorage.PickInboundItem`(새 지역 상자 조건)이 씀
 - **M46-6**: 싣는 속도 — `OutboundTruck.ReadyToLoad`(받은 뒤 `LogisticsConfig.GetOutboundLoadSeconds(단계)` 지나야 다음), `TruckLoadZone`이 `CargoZone.ReadyToReceive`로 내려놓기를 기다리게 함
 
 - **M26-1 (2026-11-29)**: 옛 하루 끝 회차 삭제 — 파트 · 하루가 바뀌어도 정차한 트럭은 다 실을 때까지 남는다. 새 트럭은 파트 진행 중이면 언제나(튜토리얼만 상차 파트).
@@ -1814,7 +1815,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Orders/OrderService.cs](../Scripts/Orders/OrderService.cs)
 
 - **역할**: 상차 트럭 주문 (M13-4, GDD 8.1 · 8.2). 주문서 큐 · 생성 간격은 없다. 씬에 하나 (`Site/Logistics`).
-- **M46-5 (2026-12-11)**: 수량 = 고른 색의 `GetOutboundCapacity(TruckStep)`(옛 `OrderRules.RollQuantity` 3~6 안 씀, `pendingQuantity` 삭제). `TruckStep` 0이면 주문 안 만듦
+- **M46-5 (2026-12-11)**: 수량 = 고른 색의 `GetOutboundCapacity(TruckStep)`(옛 `OrderRules.RollQuantity` 3~6 안 씀, `pendingQuantity` 삭제). `TruckStep` 0이면 주문 안 만듦. M48-0: `CreateForTruck(only)` = 그 상차 칸 색만(null = 아무 색)
 - **바뀜** (M46-11, 2026-12-11): `ShelfFree` 삭제 — `Free`는 늘 `HasShelf`면 수량 전부, 튜토리얼 첫 주문(`TutorialPhase`)은 `TutorialBoxes`(8)개로 줄임(트럭을 사면 바로 옴).
 - **바뀜** (2026-12-02): `Free(item, total)` — 튜토리얼 첫 주문만 `ShelfFree`(선반 여유), 그 밖에는 선반 재고와 상관없이 `Warehouse.HasShelf`인 색이면 주문 수량 전부 → 상차 칸이 비면 바로 트럭이 온다.
 

@@ -366,7 +366,7 @@ namespace APC.Logistics
 
         /// <summary>
         /// 하차 때 상자 색 (M45-2 — 옛: 스캔할 때). 들어올 수 있는 색 중 색 가중치(6.2)로 무작위.
-        /// 새 지역 조건 (M45-5): 지역이 열렸고(회사 해금 레벨 — 그 색 상차 트럭이 옴) · 그 색 선반이 있고 · 분류 모듈이 있어야. 첫 지역(갈색, 해금 Lv.1)만 분류 모듈 없이.
+        /// 새 지역 조건 (M45-5): 지역이 열렸고(회사 해금 레벨) · 그 색 선반 · 그 색 상차 칸(`OutboundBay.HasBayFor`, 2026-12-11)이 있고 · 분류 모듈이 있어야. 첫 지역(갈색, 해금 Lv.1)만 분류 모듈 없이.
         /// 들어올 색이 하나도 없으면 첫 회사 색.
         /// </summary>
         public static ItemDefinition PickInboundItem()
@@ -374,7 +374,7 @@ namespace APC.Logistics
             CollectScanColors(ScanColors);
             var level = GameManager.Instance.Level.Level.CurrentValue;
             var sorting = HasSortTable;
-            ScanColors.RemoveAll(c => c.UnlockLevel > level || (!sorting && c.UnlockLevel > 1));
+            ScanColors.RemoveAll(c => c.UnlockLevel > level || (!sorting && c.UnlockLevel > 1) || !OutboundBay.HasBayFor(c)); // 그 색 상차 칸도 있어야 (2026-12-11)
             if (ScanColors.Count > 0) return PickColor(ScanColors, null).Items[0];
             var companies = GameManager.Instance.Database.Companies;
             return companies.Count > 0 && companies[0].Items.Count > 0 ? companies[0].Items[0] : null;

@@ -64,6 +64,7 @@ namespace APC.Orders
             var contracted = contracts.Contracted;
             for (var i = 0; i < contracted.Count; i++) // 1색만 (M45-5) — 한 색 여유가 그 색 싣는 수만큼
             {
+                if (!OutboundBay.HasBayFor(contracted[i])) continue; // 그 색 상차 칸이 없으면 트럭이 못 옴
                 var cap = contracted[i].GetOutboundCapacity(stage);
                 var n = Free(contracted[i].Items[0], cap);
                 if (firstOrderMade ? n >= cap : n > 0) return true;
@@ -76,7 +77,8 @@ namespace APC.Orders
         /// 없으면 null(트럭이 아직 안 옴, OutboundBay가 매 프레임 다시 부름). 수량은 한 번 뽑아 두고 주문이 생길 때까지 그대로 (작은 수가 유리해지지 않게).
         /// 색 = 선반 여유(선반 수 − 다른 주문에 잡힌 수)가 주문 수량만큼 있는 색 중 가중치로, **1색만** (M45-5 — 트럭은 그 색 상자만 받음, 옛 최대 2색).
         /// </summary>
-        public Order CreateForTruck()
+        /// <param name="only">그 상차 칸의 색 (`OutboundBay.Company`) — 그 색만. null = 아무 색 (테스트 모듈).</param>
+        public Order CreateForTruck(CompanyDefinition only = null)
         {
             var contracts = ContractService.Instance;
             if (contracts == null || !contracts.HasAnyContract || Warehouse.Instance == null) return null;
@@ -90,6 +92,7 @@ namespace APC.Orders
             for (var i = 0; i < contracted.Count; i++) // foreach는 IReadOnlyList 열거자 박싱 (매 프레임 호출)
             {
                 var company = contracted[i];
+                if (only != null && company != only) continue; // 상차 칸 = 지역 1색 (2026-12-11)
                 var n = Free(company.Items[0], company.GetOutboundCapacity(stage)); // 수량 = 그 색 · 단계 싣는 수 (M46-5, 옛 3~6 뽑기)
                 if (n <= 0) continue;
                 candidates.Add(company);

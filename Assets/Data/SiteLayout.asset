@@ -68,7 +68,7 @@ MonoBehaviour:
     unlockLevel: 2
     cost: 600
     unlockWith: 
-    content: "분류 구역"
+    content: "\uBD84\uB958 \uAD6C\uC5ED"
     stage: 0
   - id: Store1
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
@@ -91,7 +91,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 1 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uAC08\uC0C9 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 1
   - id: Empty_R1C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -124,7 +124,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R1C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -135,7 +135,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R2C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -146,7 +146,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R3C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -157,7 +157,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R1C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -168,7 +168,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R2C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -179,7 +179,7 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "빈 공간"
+    content: "\uBE48 \uACF5\uAC04"
     stage: 1
   - id: Empty_R1C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
@@ -377,7 +377,7 @@ MonoBehaviour:
     unlockLevel: 2
     cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 2 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uCD08\uB85D (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
   - id: Store2
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
@@ -434,7 +434,7 @@ MonoBehaviour:
     unlockLevel: 3
     cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 3 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uD30C\uB791 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
   - id: Store4
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
@@ -457,7 +457,7 @@ MonoBehaviour:
     unlockLevel: 4
     cost: 450
     unlockWith: 
-    content: "\uC0C1\uCC28 4 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
+    content: "\uC0C1\uCC28 \uBCF4\uB77C (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 0
   - id: Rest2
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}

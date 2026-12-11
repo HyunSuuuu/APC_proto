@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using APC.Core;
+using APC.Data;
 using APC.Orders;
 using DG.Tweening;
 using R3;
@@ -34,6 +35,31 @@ namespace APC.Logistics
         /// <summary>주차 위치 · 방향 (앞 = 바깥쪽). 밤 문 빛(DayLighting)이 문 자리를 잰다.</summary>
         public Transform ParkPoint => parkPoint;
 
+        /// <summary>
+        /// 이 상차 칸의 색 (2026-12-11 사용자, 레벨디자인 `상차는 지역마다 1개`): 모듈 `Out{n}` = 회사 목록 n번째(갈색 · 초록 · 파랑 · 보라).
+        /// null = 배치 id가 `Out{n}`이 아닌 테스트 모듈 — 아무 색이나 (옛 동작).
+        /// </summary>
+        public CompanyDefinition Company { get; private set; }
+
+        /// <summary>그 색 트럭이 올 상차 칸이 있나 (새 지역 상자가 섞여 오는 조건).</summary>
+        public static bool HasBayFor(CompanyDefinition company)
+        {
+            foreach (var bay in Registered)
+            {
+                if (bay.Company == null || bay.Company == company) return true;
+            }
+            return false;
+        }
+
+        static CompanyDefinition ColorOf(Transform t)
+        {
+            var module = t.GetComponentInParent<Site.SiteModule>();
+            const string prefix = "Module_Out";
+            if (module == null || !module.name.StartsWith(prefix) || !int.TryParse(module.name.Substring(prefix.Length), out var n)) return null;
+            var companies = GameManager.Instance.Database.Companies;
+            return n >= 1 && n <= companies.Count ? companies[n - 1] : null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
@@ -46,6 +72,7 @@ namespace APC.Logistics
         {
             var gm = GameManager.Instance;
             var config = gm.Database.Logistics;
+            Company = ColorOf(transform); // 모듈 이름(Module_{id})은 Instantiate 뒤에 붙으므로 OnEnable이 아니라 여기서
             if (truckPrefab != null) TruckPool.Prewarm(truckPrefab, 2); // 임시: 트럭 TMP Awake 비용을 시작 때
 
             while (true)
@@ -53,7 +80,7 @@ namespace APC.Logistics
                 Order order = null;
                 current = null;
                 // 파트 진행 중이면 언제나 새 트럭 (M26-1 — 모든 파트에 상차, 튜토리얼만 상차 파트에서)
-                yield return new WaitUntil(() => Economy.PartService.OutboundOpen && OrderService.Instance != null && (order = OrderService.Instance.CreateForTruck()) != null);
+                yield return new WaitUntil(() => Economy.PartService.OutboundOpen && OrderService.Instance != null && (order = OrderService.Instance.CreateForTruck(Company)) != null);
                 var orders = OrderService.Instance;
 
                 // 로컬 좌표로 움직인다 (확장 모듈이 커지는 중에 나와도 제자리로, InboundBay와 같음)
