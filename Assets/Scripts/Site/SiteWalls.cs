@@ -134,7 +134,7 @@ namespace APC.Site
                     var along = new Vector3(-outward.z, 0f, outward.x);
                     var view = ViewDir(grid, d); // 시점 회전 기준 방향 (M38-1)
                     var back = view != Vector2Int.up && view != Vector2Int.right; // 카메라 반대쪽(북 · 서)을 보는 변
-                    var cutout = view != Vector2Int.down; // 북쪽(화면 위) 벽은 컷아웃 안 함 (2026-12-02 사용자)
+                    var cutout = !back; // 북 · 서쪽 벽은 컷아웃 안 함 (북 2026-12-02, 서 2026-12-12 사용자 — 서쪽 벽 윗면이 뚫렸다)
                     var yaw = Quaternion.LookRotation(outward);
 
                     // 양 끝: 옆 칸이 닫혔으면 볼록 모서리 — 곡선 벽 자리만큼 줄인다. 옆 칸이 열렸으면 일직선 · 오목(두 직선이 맞물림) 그대로
@@ -453,7 +453,8 @@ namespace APC.Site
                 if (show && name.StartsWith("OfficeWall_", System.StringComparison.Ordinal))
                 {
                     var hole = (cut & bits) != 0;
-                    foreach (var r in child.GetComponentsInChildren<Renderer>()) Visuals.WallCutout.Force(r, hole);
+                    var corner = name.Contains("corner_");
+                    foreach (var r in child.GetComponentsInChildren<Renderer>()) Visuals.WallCutout.Force(r, hole, corner);
                 }
             }
         }

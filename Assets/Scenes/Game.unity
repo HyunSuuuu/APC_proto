@@ -50957,7 +50957,7 @@ MonoBehaviour:
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 1
+  m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -78765,7 +78765,6 @@ MonoBehaviour:
   - parking
   - truck_parking
   - street_lamp
-  - tree_
   - sign_
   - background
   - ConstructionFence
@@ -134056,6 +134055,10 @@ PrefabInstance:
       propertyPath: m_TextStyleHashCode
       value: -1183493901
       objectReference: {fileID: 0}
+    - target: {fileID: 2065419838537061080, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
+      objectReference: {fileID: 0}
     - target: {fileID: 2413402701483159117, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
@@ -134067,6 +134070,10 @@ PrefabInstance:
     - target: {fileID: 2712882421353456507, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 3208784462434581291, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
       objectReference: {fileID: 0}
     - target: {fileID: 3334333359822861790, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
       propertyPath: m_fontColor32.rgba
@@ -134108,6 +134115,10 @@ PrefabInstance:
       propertyPath: m_TextStyleHashCode
       value: -1183493901
       objectReference: {fileID: 0}
+    - target: {fileID: 4962928871199272850, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
     - target: {fileID: 5246435688734237102, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 2365587455
@@ -134123,6 +134134,10 @@ PrefabInstance:
     - target: {fileID: 5495008615315380300, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 5619555487050492253, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
       objectReference: {fileID: 0}
     - target: {fileID: 5757831170248361011, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
       propertyPath: m_fontColor32.rgba
