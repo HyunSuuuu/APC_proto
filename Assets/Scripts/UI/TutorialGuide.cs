@@ -24,8 +24,9 @@ namespace APC.UI
     /// 잠금: 사장실 컴퓨터는 그 단계 탭만(`ContractPopup.SetTutorialTab`, 닫기도 막음), HUD 카메라 버튼. 걷기는 자유.
     /// 단계가 시작할 때 게임을 멈추고 카메라가 대상으로 날아가 확대 → `holdTime`초(또는 탭) 뒤 돌아와 재개, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
     /// 안내 글은 화면 위 한 줄 배너 (단계가 끝날 때까지). 저장이 없으므로 새 게임마다 처음부터. 씬 `Site/Logistics`에 하나. UI는 실행 중 만든다.
+    /// 끝나면(또는 세이브를 이어 하면) 열림 안내(M48, `TutorialGuide.Unlock.cs`)를 돌린다 — 같은 배너 · 화살표 · 탭 잠금.
     /// </summary>
-    public sealed class TutorialGuide : MonoBehaviour
+    public sealed partial class TutorialGuide : MonoBehaviour
     {
         sealed class Step
         {
@@ -73,7 +74,11 @@ namespace APC.UI
         public int StepIndex => stepIndex;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Instance = null;
+        static void ResetStatics()
+        {
+            Instance = null;
+            doneGuides.Clear();
+        }
 
         void Awake()
         {
@@ -105,13 +110,8 @@ namespace APC.UI
 
         IEnumerator Start()
         {
-            if (!runOnStart || Disabled) yield break;
+            if (!runOnStart) yield break;
             yield return null; // 모듈 · 선반 · 알바 서비스가 Start를 마칠 때까지
-            if (Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded)
-            {
-                StartSequence.ReleaseTutorial(); // 세이브를 이어 하면 튜토리얼 없음 (M31-9)
-                yield break;
-            }
             if (bannerRoot != null)
             {
                 ApplyBannerLayout(IsPortrait(), false);
@@ -121,7 +121,21 @@ namespace APC.UI
             {
                 if (who.GetComponent<StaffWorker>() == null) player = who;
             }
+            var loaded = Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded;
+            if (loaded || Disabled)
+            {
+                if (loaded) StartSequence.ReleaseTutorial(); // 세이브를 이어 하면 튜토리얼 없음 (M31-9)
+                yield return RunUnlocks(); // Disabled(디버그) 동안은 열림 안내도 쉰다 — 풀면 시작
+                yield break;
+            }
             SiteGrid.Instance?.Park(BossId); // 사장실은 3단계에서 플레이어가 놓는다 (칸은 열린 채)
+            LockCameraButtons();
+            yield return Run();
+            yield return RunUnlocks();
+        }
+
+        void LockCameraButtons()
+        {
             foreach (var cameraButton in FindObjectsByType<CameraModeButton>(FindObjectsSortMode.None))
             {
                 var button = cameraButton.GetComponent<Button>();
@@ -129,22 +143,39 @@ namespace APC.UI
                 button.interactable = false;
                 lockedButtons.Add(button);
             }
-            yield return Run();
+        }
+
+        void UnlockCameraButtons()
+        {
+            foreach (var button in lockedButtons)
+            {
+                if (button != null) button.interactable = true;
+            }
+            lockedButtons.Clear();
         }
 
         /// <summary>디버그: 지금 단계를 끝난 것으로 친다.</summary>
         public void SkipStep() => skipStep = true;
 
-        /// <summary>디버그: 튜토리얼을 끝낸다.</summary>
+        /// <summary>디버그: 튜토리얼(또는 지금 열림 안내)을 끝낸다. 열림 안내는 계속 돈다.</summary>
         public void Stop()
         {
             StopAllCoroutines();
-            Finish();
+            if (currentUnlock != null) EndUnlock();
+            else Finish();
+            StartCoroutine(RunUnlocks());
         }
 
         IEnumerator Run()
         {
             var steps = CreateSteps();
+            yield return RunSteps(steps, true, (i, n) => Server.Metrics.Log(Server.MetricEvents.TutorialStep, ("step", i), ("total", n))); // 끝낸 단계 — step == total이면 튜토리얼 완료
+            Finish();
+        }
+
+        /// <summary>단계들을 차례로 (배너 · 화살표 · 강조). spotlightEach = 단계마다 강조, 아니면 첫 단계만 (열림 안내 — 게임을 덜 멈춤).</summary>
+        IEnumerator RunSteps(List<Step> steps, bool spotlightEach, Action<int, int> stepDone)
+        {
             for (stepIndex = 0; stepIndex < steps.Count; stepIndex++)
             {
                 var step = steps[stepIndex];
@@ -155,7 +186,7 @@ namespace APC.UI
 
                 // 대상이 생길 때까지 기다렸다가, 화면이 비어 있을 때(팝업 · 연출 없음) 한 번 강조한다
                 Transform target = null;
-                spotlit = step.Target == null;
+                spotlit = step.Target == null || (!spotlightEach && stepIndex > 0);
                 var stepStart = Time.unscaledTime;
                 while (!skipStep && !step.Done())
                 {
@@ -171,9 +202,9 @@ namespace APC.UI
                     }
                     yield return null;
                 }
-                Server.Metrics.Log(Server.MetricEvents.TutorialStep, ("step", stepIndex + 1), ("total", steps.Count)); // 끝낸 단계 — step == total이면 튜토리얼 완료
+                stepDone?.Invoke(stepIndex + 1, steps.Count);
             }
-            Finish();
+            stepIndex = -1;
         }
 
         void Finish()
@@ -183,11 +214,7 @@ namespace APC.UI
             if (grid != null && !grid.IsUnlocked(BossId)) grid.Unlock(BossId); // 디버그로 멈춰도 사장실은 있게
             ShowGlow(null);
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
-            foreach (var button in lockedButtons)
-            {
-                if (button != null) button.interactable = true;
-            }
-            lockedButtons.Clear();
+            UnlockCameraButtons();
             StartSequence.ReleaseTutorial(); // 이제 보통 게임 (파트 시계 · 하차 트럭)
             GuideArrow.TutorialTarget = null;
             bannerOn = false;

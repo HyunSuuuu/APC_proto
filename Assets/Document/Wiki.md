@@ -616,6 +616,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### GameSave
 
+- **M48-1 (2026-12-11)**: `ProgressData.guides` = 끝낸 열림 안내 키(`TutorialGuide.ExportGuides` · `RestoreGuides`). `SaveColumns`엔 안 넣음(뒤끝 테이블 컬럼이 없음 — 서버에서 불러오면 빈 목록, 가진 것 = 해 본 것으로 대부분 건너뜀). `workStep`도 서버 컬럼 없음(M46-7부터).
 - **M45-6 (2026-12-10)**: `MigrateShelves` — 옛 세이브에서 구역마다 선반 1개만(가장 많이 놓인 색 하나를 정가운데로), 나머지는 단계 그대로 보관함(`ObjectInventory.Add`).
 
 [Core/GameSave.cs](../Scripts/Core/GameSave.cs)
@@ -2417,7 +2418,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
-- **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터.
+- **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터. + 열림 안내(M48, `TutorialGuide.Unlock.cs` partial).
+
+- **M48-1 (2026-12-11) 열림 안내 틀**: [UI/TutorialGuide.Unlock.cs](../Scripts/UI/TutorialGuide.Unlock.cs). 첫 튜토리얼 끝(`Run` → `Finish`) · 세이브 이어 하기 · `Disabled`(디버그 — 풀릴 때까지 쉼) 뒤 `RunUnlocks` — 0.5초(실제 시간)마다 `Unlock` 목록을 순서대로(= 같이 열릴 때 순서) 보고 `Opened`(레벨 + 돈) 첫 것을 돌림, `Playing`(팝업 · 강조 없음)일 때만 시작. `Owned`면 해 본 것으로 저장만(옛 세이브). 같은 `Id`를 해 봤으면 `Short`, 다시 열리는 안내는 `Key`(예 `E10@2`). 단계 실행은 `RunSteps(steps, spotlightEach, stepDone)`로 첫 튜토리얼과 공용 — 열림 안내는 첫 단계만 강조(게임 덜 멈춤), 파트 시계는 안 멈춤. 잠금 = 카메라 버튼(`LockCameraButtons`) + `ContractPopup.SetTutorialTab`. 끝 = `EndUnlock`(키 저장 · 잠금 · 배너 · 화살표 풂). 조각: `BuyModuleStep`(사장실 [구역], `Owns`), `PlaceModuleStep`([배치], 레이아웃 자리에서 가장 가까운 빈 칸 반짝임 `TryFindEmptyCell`), `DeskStep`(그 방 컴퓨터를 열면). 저장 = 정적 `doneGuides` ↔ `ExportGuides` · `RestoreGuides`(세이브 `progress.guides`, **서버 컬럼 없음 — 로컬만**). 디버그 `Stop` = 지금 안내만 끝내고 목록은 계속. 지금 목록 = E02 사무실(예시, M48-2에서 나머지)
 
 - **M46-11 (2026-12-11) 다시 쓰기**: `튜토리얼_1` 20단계 (GDD 13). 켬(`runOnStart` true). `Start`에서 `SiteGrid.Park("BossRoom")` — 3단계에서 반짝이는 칸(`ShowGlow`, `BeltOverlayMaterial` 복제 깜빡임)을 누르거나(`Update`가 탭을 모아 `TapGround` = y 0 평면) 그 칸에 서면 `Unlock`. 컴퓨터 단계는 `ContractPopup.SetTutorialTab`(Module → Truck → null)으로 그 탭만, HUD `CameraModeButton` 잠금(`Finish`에서 풂). 놓기 = `Built(In1 · Store1 · Out1)` · `CountPlaced(ShelfBrown)`, 트럭 = `TruckStep` > 0, 닫으면 `OpenTrucks`. 선반 합계 ≥ `PartService.TutorialBoxes`(8), 싣기 = 정차 트럭 `Order.LoadedCount`, 돈 = `CashZone.StoredCash`. 단계 검사는 프레임마다, `Step.Begin` 추가. 튜토리얼 파트(`BeginTutorialPart` · `ShiftTutorial`) · 영수증 · 고용 · 저금통 강조 단계 삭제 — 끝(`Finish`)에서 `ReleaseTutorial` → 1파트. 컴퓨터가 열리면 배너를 화면 아래로(`ApplyBannerLayout(portrait, bottom)`). 아래 M29-1 · 튜토리얼 파트 · 동작 줄은 옛 내용.
 
@@ -2636,6 +2639,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPopup
 
+- **M48-1 (2026-12-11)**: 잠금 탭이 **있는 컴퓨터면 어느 방이든** 그 탭으로 열고 잠금(`LockedHere`, 옛: 사장실만), 그 탭이 없는 컴퓨터는 안 잠금(갇히지 않게). `OpenedDesk` 공개.
 - **M46-11 (2026-12-11)**: `Tab` public, 튜토리얼 잠금 `TutorialTab` · `SetTutorialTab(tab)` — 정하면 사장실은 그 탭으로 열리고 다른 탭 · 닫기 버튼 `interactable` false(`ApplyTutorialLock`, `ShowView` · 열린 채 바꾸면 바로 그 탭). 씬 트럭 탭 `Row0Name` 글자 `하차 트럭` → `상차 트럭`(가로 · 세로).
 - **M46-2 (2026-12-11)**: 사는 곳 = 사장실 — 사장실 `스탯 | 구역 | 배치 | (벨트) | 오브젝트`, 사무실 `설비 | 트럭`(강화만). `구역`(`Tab.Zone`, 제목 `구역 구매`, 페이지 `ZoneShopPage`)은 `배치` 탭 버튼을 `Wire`에서 복제한 `ContractPopupView.ZoneTab`(씬엔 없음), `배치`(`Tab.Module`) = 늘 칸 지도. `placementMode` 삭제, [오브젝트 배치]는 사장실에서만.
 - **M31-4 (2026-11-30)**: 탭 8번째 `Object`(`objectTab` · `objectPage` = `ObjectShopPanel`, 제목 `오브젝트 구매`) — 사무실 컴퓨터 탭 = `설비 | 트럭 | 구역 | (벨트) | 오브젝트`(최대 5개, 가로 탭 자리 `TabY` 5칸).

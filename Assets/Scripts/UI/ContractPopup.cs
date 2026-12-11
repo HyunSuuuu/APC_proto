@@ -184,10 +184,12 @@ namespace APC.UI
         public enum Desk { Hr, Office, Boss }
 
         /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭 | 구역 | 벨트 | 오브젝트`, 사장실 = `스탯 | 배치`(M33-1).</param>
-        public void Open(Desk desk) => Open(desk, desk == Desk.Boss && TutorialTab is { } locked ? locked
-            : desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
+        public void Open(Desk desk) => Open(desk, desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
 
-        /// <summary>튜토리얼(M46-11): 정해 두면 사장실은 그 탭으로 열리고 다른 탭 · 닫기를 못 누른다. null = 보통.</summary>
+        /// <summary>
+        /// 튜토리얼(M46-11) · 열림 안내(M48): 정해 두면 그 탭이 있는 컴퓨터는 그 탭으로 열리고 다른 탭 · 닫기를 못 누른다.
+        /// 그 탭이 없는 컴퓨터는 잠그지 않는다 (잘못 연 컴퓨터에 갇히지 않게). null = 보통.
+        /// </summary>
         public static Tab? TutorialTab { get; private set; }
 
         /// <summary>튜토리얼 탭 잠금을 바꾼다. 열려 있으면 바로 그 탭으로.</summary>
@@ -199,10 +201,13 @@ namespace APC.UI
             if (tab is { } t && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0) SelectTab(t, false);
         }
 
+        bool LockedHere() => TutorialTab is { } t && shownTabs != null && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0;
+
         void ApplyTutorialLock()
         {
-            foreach (var t in tabs) t.interactable = TutorialTab == null || t == tabs[(int)TutorialTab];
-            closeButton.interactable = TutorialTab == null;
+            var locked = LockedHere();
+            foreach (var t in tabs) t.interactable = !locked || t == tabs[(int)TutorialTab];
+            closeButton.interactable = !locked;
         }
 
         void Open(Desk desk, Tab tab)
@@ -225,6 +230,9 @@ namespace APC.UI
         }
 
         Desk openDesk;
+
+        /// <summary>열려 있는 컴퓨터 (닫혀 있으면 마지막으로 연 것).</summary>
+        public Desk OpenedDesk => openDesk;
 
         /// <summary>
         /// 사장실 컴퓨터 `배치` 탭으로 연다 (M33-1, 옛 HUD [배치] 버튼 M28-2): 칸 지도(모듈 배치) — 보관함 구역 놓기 · 옮기기 · 돌리기 · [적용],
@@ -251,6 +259,7 @@ namespace APC.UI
             if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(openDesk == Desk.Boss);
             PlaceTabs();
             ApplyTutorialLock();
+            if (LockedHere()) tab = (int)TutorialTab.Value; // 튜토리얼 · 열림 안내가 고른 탭으로 연다
             current = -1;
             SelectTab((Tab)tab, true);
         }

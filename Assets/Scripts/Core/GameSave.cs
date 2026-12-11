@@ -125,6 +125,7 @@ namespace APC.Core
             public int level;
             public int xp;
             public int carryStep, speedStep, truckStep, workStep;
+            public List<string> guides; // 끝낸 열림 안내 키 (M48, TutorialGuide)
         }
 
         /// <summary>경제: 돈 · 파트 · 오브젝트 보관함 · 발판에 낸 돈.</summary>
@@ -272,6 +273,7 @@ namespace APC.Core
             speedStep = gm.Upgrades.SpeedStep.CurrentValue,
             workStep = gm.Upgrades.WorkStep.CurrentValue,
             truckStep = gm.Upgrades.TruckStep.CurrentValue,
+            guides = UI.TutorialGuide.ExportGuides(),
         };
 
         /// <summary>구조 덩어리 셋(layout · objects · belts)을 채운다.</summary>
@@ -349,6 +351,7 @@ namespace APC.Core
         static void LoadStaff(StaffData data, ProgressData progress)
         {
             GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep, progress.workStep);
+            UI.TutorialGuide.RestoreGuides(progress.guides);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
             if (data.candidates != null && data.candidates.Count > 0)
