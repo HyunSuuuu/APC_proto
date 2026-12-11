@@ -62,12 +62,4 @@ MonoBehaviour:
     value: 6
     unlockLevel: 1
     cost: 1100
-  truckSteps:
-  - name: "2\uB2E8\uACC4"
-    value: 15
-    unlockLevel: 2
-    cost: 400
-  - name: "3\uB2E8\uACC4"
-    value: 20
-    unlockLevel: 3
-    cost: 800
+  truckSteps: []

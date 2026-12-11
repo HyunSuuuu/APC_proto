@@ -404,7 +404,7 @@ OrderService.Update: 이후 레벨 구간 간격(Lv.1~3 15초)마다 주문 1건
 
 
 
-1. `InboundQueue`: 시작 때 1대, 그 뒤 **하차 칸마다 따로** 약 `inboundArrivalInterval`(20초, × 0.7 ~ 1.3)마다 그 칸으로 트럭 1대 도착(2026-12-10) (색 = 선반 있는 입고 색 중 `StockBalancer`). 기다리는 하차 칸이 있으면 바로 넘기고, 없으면 도로 대기 자리에 줄 (최대 `inboundQueueSize` 3대, 차면 도착 멈춤)
+1. `InboundQueue`: 시작 때 1대, 그 뒤 **하차 칸마다 따로** `inboundArrivalInterval`(30초 정확히, M46-4)마다 그 칸으로 트럭 1대 도착(2026-12-10) (색 = 선반 있는 입고 색 중 `StockBalancer`). 기다리는 하차 칸이 있으면 바로 넘기고, 없으면 도로 대기 자리에 줄 (최대 `inboundQueueSize` 3대, 차면 도착 멈춤)
 
 2. `InboundBay`: 빈 칸이 되면 `Request` → 줄 맨 앞이 작아지며 사라지고 줄이 한 칸씩 당겨짐 (줄이 비면 다음 도착을 기다림)
 

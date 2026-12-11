@@ -50,7 +50,7 @@ namespace APC.Data
             new("1단계", 4.4f, 1, 100), new("2단계", 4.8f, 3, 200), new("3단계", 5.2f, 6, 400), new("4단계", 5.6f, 10, 700), new("5단계", 6f, 15, 1100),
         };
         [SerializeField, Tooltip("하차 트럭 단계 (B책상 `트럭` 탭, GDD 7.1). value = 표시용 상자 수 — 실제 수는 색마다 CompanyDefinition")]
-        PlayerUpgradeStep[] truckSteps = { new("2단계", 15, 4, 400), new("3단계", 20, 5, 800) };
+        PlayerUpgradeStep[] truckSteps = { }; // M46-4: 하차 강화 삭제 (하차 트럭 30상자 고정)
 
         public PlayerUpgradeStep[] TruckSteps => truckSteps;
         public float MoveSpeed => moveSpeed;

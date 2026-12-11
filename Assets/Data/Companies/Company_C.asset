@@ -19,12 +19,12 @@ MonoBehaviour:
   isLarge: 0
   items:
   - {fileID: 11400000, guid: ee05991652f7dac4e9fdcedf47461252, type: 2}
-  inboundTruckCapacity: 10
-  inboundTruckCapacityStage2: 15
-  inboundTruckCapacityStage3: 20
+  inboundTruckCapacity: 30
+  inboundTruckCapacityStage2: 30
+  inboundTruckCapacityStage3: 30
   truckModels:
   - {fileID: 919132149155446097, guid: 3c18c7203749c5644b4dd042063ccb8e, type: 3}
   - {fileID: 919132149155446097, guid: e2d06bec44d7d854b9690fe77ba0cb71, type: 3}
   - {fileID: 919132149155446097, guid: f3ed08bb4e6843745b478179fa4aae32, type: 3}
-  contractUnitPrice: 14
+  contractUnitPrice: 25
   shelfAreaId: StoreC

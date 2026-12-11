@@ -19,9 +19,9 @@ MonoBehaviour:
   isLarge: 1
   items:
   - {fileID: 11400000, guid: dead8f60eb668074498a6a352e3a3862, type: 2}
-  inboundTruckCapacity: 4
-  inboundTruckCapacityStage2: 4
-  inboundTruckCapacityStage3: 4
+  inboundTruckCapacity: 30
+  inboundTruckCapacityStage2: 30
+  inboundTruckCapacityStage3: 30
   truckModels:
   - {fileID: 919132149155446097, guid: 72be17ad3904523498fc1153d7554637, type: 3}
   - {fileID: 919132149155446097, guid: f485f80ad4a1c5141ad698f1a54ce350, type: 3}
