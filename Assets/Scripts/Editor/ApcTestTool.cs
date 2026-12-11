@@ -320,7 +320,11 @@ namespace APC.EditorTools
                 if (flatSources[i] == null) continue;
                 var name = $"{prefabName}_{i}_Flat"; // 이름이 같으면 다시 써서 프리팹 참조 유지
                 if (!existing.Remove(name, out var flat)) AssetDatabase.AddObjectToAsset(flat = new Mesh { name = name }, path);
-                if (built[i] != null) CopyMesh(built[i], flat); // 새로 나누고 합친 것 (지난번 사본이 그대로면 null)
+                if (built[i] != null) // 새로 나누고 합친 것 (지난번 사본이 그대로면 null)
+                {
+                    CopyMesh(built[i], flat);
+                    APC.Visuals.SmoothNormals.Bake(flat); // 외곽선 헐용 uv3 — CopyMesh가 안 옮김 (2026-12-11)
+                }
                 EditorUtility.SetDirty(flat);
                 flats[i] = flat;
             }

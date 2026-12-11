@@ -239,6 +239,7 @@ namespace APC.Site
                 if (vertices > 65000) combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 combined.CombineMeshes(instances, true, true);
                 if (gradient) combined.SetUVs(1, heights);
+                Visuals.SmoothNormals.Bake(combined); // CombineMeshes는 uv3를 조각 회전에 맞춰 안 돌린다 — 외곽선 헐용으로 합친 뒤 다시 (2026-12-11)
                 combined.UploadMeshData(true);
                 made.Add(combined);
 
