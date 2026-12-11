@@ -115,7 +115,7 @@ namespace APC.EditorTools
         /// <summary>열린 칸 바깥 테두리 벽 (M14-2). 조각은 `Art/Model/Prop` fbx.</summary>
         static void AddWalls(GameObject gridGo)
         {
-            const string prop = "Assets/Art/Model/Prop/";
+            const string prop = "Assets/Art/Model/Prop_1/";
             var walls = gridGo.AddComponent<SiteWalls>();
             SetRef(walls, "lowWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "wall_s.fbx"));
             SetRef(walls, "highWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "wall_l.fbx"));

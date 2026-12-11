@@ -16,7 +16,7 @@ namespace APC.EditorTools
     [CustomEditor(typeof(ModuleFloor))]
     public sealed class ModuleFloorEditor : Editor
     {
-        const string PropFolder = "Assets/Art/Model/Prop";
+        const string PropFolder = "Assets/Art/Model/Prop_1";
         const string PropMaterialPath = "Assets/Art/Materials/M_Prop.mat";
         const float TileScaleFactor = 1f; // 1m 타일 12×12 (2026-11-28 모듈 12m)
         const float CellPixels = 44f;

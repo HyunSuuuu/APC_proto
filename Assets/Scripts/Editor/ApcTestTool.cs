@@ -21,7 +21,7 @@ namespace APC.EditorTools
     /// </summary>
     public sealed class ApcTestTool : EditorWindow
     {
-        const string PalettePath = "Assets/Art/Model/Prop/Color_Pallet.png";
+        const string PalettePath = "Assets/Art/Model/Prop_1/Color_Pallet.png";
         const string LitPath = "Assets/Art/Materials/M_Prop.mat";
         const string UnlitPath = "Assets/Art/Materials/M_PropUnlit.mat";
         const string StreamFolder = "Assets/Art/PaletteShade";
