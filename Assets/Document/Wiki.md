@@ -603,6 +603,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Core/PlayerUpgrades.cs](../Scripts/Core/PlayerUpgrades.cs)
 
+- **M46-5 (2026-12-11)**: `Truck` = **상차 트럭** 단계 0 ~ 4 (0 = 아직 안 삼 → 상차 트럭 안 옴, 이름 `없음`). `PlayerConfig.truckSteps` 1단계 ₩0 Lv.1 · 2단계 ₩450 Lv.2 · 3단계 ₩2,200 Lv.3 · 4단계 ₩3,800 Lv.4. 하차 트럭 단계는 없다(M46-4, 30상자 고정)
+
 - **역할**: 플레이어 업그레이드 단계 (GDD 5.1): `Carry` = **적재량 1~5단계**(손으로 드는 상자 수) · `MoveSpeed` = **이동 속도 1~5단계** (M33-2 — M32-1에서 하나로 합쳤다가 다시 나눔, 카트는 없음) + **`Truck`**(하차 트럭 단계, B책상 · M16-4 — 같은 구매 규칙을 빌려 씀). 단계 0 = `PlayerConfig` 기본값, 그 뒤는 `PlayerConfig.CarrySteps` · `SpeedSteps` · `TruckSteps`(2단계 Lv.4 ₩400 · 3단계 Lv.5 ₩800, value = 표시용). `GameManager.Upgrades`.
 
 - **동작**: `TryBuy(kind)` — 다음 단계가 있고 레벨 ≥ `unlockLevel`이고 **보유 재화**(`Wallet.TrySpend`)가 되면 단계 +1, XP `XpPurchase`(+3). `Capacity` · `MoveSpeed`가 지금 값. `CarryStep` · `SpeedStep`은 R3.
@@ -1464,6 +1466,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
+- **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
+
 - **M26-1 (2026-11-29)**: 옛 하루 끝 회차 삭제 — 파트 · 하루가 바뀌어도 정차한 트럭은 다 실을 때까지 남는다. 새 트럭은 파트 진행 중이면 언제나(튜토리얼만 상차 파트).
 
 - **역할**: 상차 베이 1곳. 상차 주차장 모듈 안에 있다. [3.6](#36-주문-한-건)의 트럭 부분을 코루틴으로 반복한다.
@@ -1798,6 +1802,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Orders/OrderService.cs](../Scripts/Orders/OrderService.cs)
 
 - **역할**: 상차 트럭 주문 (M13-4, GDD 8.1 · 8.2). 주문서 큐 · 생성 간격은 없다. 씬에 하나 (`Site/Logistics`).
+- **M46-5 (2026-12-11)**: 수량 = 고른 색의 `GetOutboundCapacity(TruckStep)`(옛 `OrderRules.RollQuantity` 3~6 안 씀, `pendingQuantity` 삭제). `TruckStep` 0이면 주문 안 만듦
 - **바뀜** (2026-12-02): `Free(item, total)` — 튜토리얼 첫 주문만 `ShelfFree`(선반 여유), 그 밖에는 선반 재고와 상관없이 `Warehouse.HasShelf`인 색이면 주문 수량 전부 → 상차 칸이 비면 바로 트럭이 온다.
 
 - **동작**:
@@ -2551,6 +2556,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### UpgradePanel
 
 [UI/UpgradePanel.cs](../Scripts/UI/UpgradePanel.cs)
+
+- **M46-5 (2026-12-11)**: `truckPage` 줄 = 상차 트럭 단계(값 = 갈색 싣는 수). [트럭] 탭은 사무실 PC + **상차 트럭을 사기 전엔 사장실 PC에도**(`ContractPopup.BossTabs`)
 
 - **역할**: A책상 `스탯` 탭 페이지 (GDD 5.1, M11-3). 줄 2개 **적재량 · 이동 속도** (M33-2, 씬 줄 이름 `적재 도구` → `적재량`. M32-1의 한 줄 `FillPlayer`는 삭제). `truckPage`를 켜면 B책상 `트럭` 탭 — 첫 줄만 하차 트럭 단계(값 = 갈색 기준 상자 수), 둘째 줄 숨김 (씬 `TruckPage` = `UpgradePage` 복제, M16-4): `지금 이름 값 → 다음 이름 값` + 버튼(`₩비용` / `Lv.N 해금` / `최대`). 돈 · 레벨이 바뀌거나 탭이 켜지면 다시 그린다.
 

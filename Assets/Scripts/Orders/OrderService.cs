@@ -10,7 +10,7 @@ namespace APC.Orders
 {
     /// <summary>
     /// 상차 트럭 주문 (GDD 8.1~8.4, 변경사항 2). 주문서 큐 · 생성 간격은 없다: **상차 칸이 비면** 그 칸이 `CreateForTruck`으로 새 주문을 바로 만든다.
-    /// 주문 = 색(회사)별 필요 개수, 합계 3~6 · 색 최대 2. 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
+    /// 주문 = 1색 × 그 색 · 상차 트럭 단계 싣는 수 (M46-5, 옛 합계 3~6). 상차 트럭을 사기 전(TruckStep 0)엔 안 생긴다. 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
     /// 다 실으면 Complete로 보상을 받는다. 씬에 하나 둔다 (Site/Logistics).
     /// </summary>
     public sealed class OrderService : MonoBehaviour
@@ -24,7 +24,6 @@ namespace APC.Orders
         readonly Dictionary<CompanyDefinition, int> free = new(); // 재사용: 빈 상차 칸마다 매 프레임 부른다 (새로 만들면 8칸 × 프레임당 8.6KB GC, 2026-11-25)
 
         int nextNumber = 1;
-        int pendingQuantity; // 다음 주문 수량 (선반이 찰 때까지 그대로, 0 = 아직 안 뽑음)
         bool firstOrderMade; // 첫 상차 트럭은 선반에 있는 만큼만 (튜토리얼)
 
         /// <summary>출발하지 않은 주문 (상차 칸마다 1건).</summary>
@@ -60,11 +59,16 @@ namespace APC.Orders
         {
             var contracts = ContractService.Instance;
             if (contracts == null || !contracts.HasAnyContract || Warehouse.Instance == null) return false;
-            if (pendingQuantity <= 0) pendingQuantity = GameManager.Instance.Database.Orders.RollQuantity();
-            var best = 0; // 1색만 (M45-5) — 한 색 여유가 수량만큼
+            var stage = GameManager.Instance.Upgrades.TruckStep.CurrentValue;
+            if (stage <= 0) return false; // 상차 트럭을 아직 안 삼 (M46-5)
             var contracted = contracts.Contracted;
-            for (var i = 0; i < contracted.Count; i++) best = Mathf.Max(best, Free(contracted[i].Items[0], pendingQuantity));
-            return firstOrderMade ? best >= pendingQuantity : best > 0;
+            for (var i = 0; i < contracted.Count; i++) // 1색만 (M45-5) — 한 색 여유가 그 색 싣는 수만큼
+            {
+                var cap = contracted[i].GetOutboundCapacity(stage);
+                var n = Free(contracted[i].Items[0], cap);
+                if (firstOrderMade ? n >= cap : n > 0) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -77,9 +81,8 @@ namespace APC.Orders
             var contracts = ContractService.Instance;
             if (contracts == null || !contracts.HasAnyContract || Warehouse.Instance == null) return null;
 
-            var rules = GameManager.Instance.Database.Orders;
-            if (pendingQuantity <= 0) pendingQuantity = rules.RollQuantity();
-            var total = pendingQuantity;
+            var stage = GameManager.Instance.Upgrades.TruckStep.CurrentValue;
+            if (stage <= 0) return null; // 상차 트럭을 아직 안 삼 (M46-5)
 
             candidates.Clear();
             free.Clear();
@@ -87,7 +90,7 @@ namespace APC.Orders
             for (var i = 0; i < contracted.Count; i++) // foreach는 IReadOnlyList 열거자 박싱 (매 프레임 호출)
             {
                 var company = contracted[i];
-                var n = Free(company.Items[0], total);
+                var n = Free(company.Items[0], company.GetOutboundCapacity(stage)); // 수량 = 그 색 · 단계 싣는 수 (M46-5, 옛 3~6 뽑기)
                 if (n <= 0) continue;
                 candidates.Add(company);
                 free[company] = n;
@@ -97,14 +100,14 @@ namespace APC.Orders
             {
                 for (var i = candidates.Count - 1; i >= 0; i--)
                 {
-                    if (free[candidates[i]] < total) candidates.RemoveAt(i);
+                    if (free[candidates[i]] < candidates[i].GetOutboundCapacity(stage)) candidates.RemoveAt(i);
                 }
             }
             if (candidates.Count == 0) return null; // 선반에 아직 모자람
             var first = StockBalancer.PickByWeight(candidates);
+            var total = first.GetOutboundCapacity(stage);
             if (!firstOrderMade) total = Economy.PartService.TutorialPhase ? free[first] : Mathf.Min(total, free[first]);
             var lines = new List<OrderLine> { new(first, total) };
-            pendingQuantity = 0;
             firstOrderMade = true;
 
             var order = new Order(nextNumber++, lines);

@@ -54,7 +54,7 @@ namespace APC.Core
         {
             var step = Step(kind).Value;
             if (step > 0) return Steps(kind)[step - 1].name;
-            return kind switch { PlayerUpgradeKind.Carry => "기본", PlayerUpgradeKind.Truck => "1단계", _ => "기본 속도" };
+            return kind switch { PlayerUpgradeKind.Carry => "기본", PlayerUpgradeKind.Truck => "없음", _ => "기본 속도" };
         }
 
         /// <summary>다음 단계. 없으면(최대) false.</summary>

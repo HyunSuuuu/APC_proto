@@ -62,4 +62,20 @@ MonoBehaviour:
     value: 6
     unlockLevel: 1
     cost: 1100
-  truckSteps: []
+  truckSteps:
+  - name: "1단계"
+    value: 20
+    unlockLevel: 1
+    cost: 0
+  - name: "2단계"
+    value: 25
+    unlockLevel: 2
+    cost: 450
+  - name: "3단계"
+    value: 30
+    unlockLevel: 3
+    cost: 2200
+  - name: "4단계"
+    value: 40
+    unlockLevel: 4
+    cost: 3800

@@ -222,7 +222,7 @@ namespace APC.UI
             modulePage.Begin();
             var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.2부터 (M45-4, 옛 M28-3 Lv.7)
             shownTabs = openDesk == Desk.Office ? new[] { facilityTab, truckTab }
-                : openDesk == Desk.Boss ? (beltOpen ? new[] { upgradeTab, zoneTab, moduleTab, beltTab, objectTab } : new[] { upgradeTab, zoneTab, moduleTab, objectTab })
+                : openDesk == Desk.Boss ? BossTabs(beltOpen, GameManager.Instance.Upgrades.TruckStep.CurrentValue == 0)
                 : new[] { hireTab, rosterTab };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
             if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(openDesk == Desk.Boss);
@@ -256,6 +256,16 @@ namespace APC.UI
                     body.SetActive(false);
                     GameManager.Instance.ClosePopup();
                 });
+        }
+
+        /// <summary>사장실 탭. 상차 트럭을 사기 전엔 [트럭] 탭도 (M46-5 — 첫 구매 ₩0은 사장실, 2단계부터 사무실).</summary>
+        Button[] BossTabs(bool belt, bool truck)
+        {
+            var list = new System.Collections.Generic.List<Button> { upgradeTab, zoneTab, moduleTab };
+            if (belt) list.Add(beltTab);
+            list.Add(objectTab);
+            if (truck) list.Add(truckTab);
+            return list.ToArray();
         }
 
         enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, Zone }

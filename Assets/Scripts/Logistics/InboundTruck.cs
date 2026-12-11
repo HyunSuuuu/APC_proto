@@ -159,7 +159,7 @@ namespace APC.Logistics
             load.Clear();
             load.AddRange(items);
             remaining.Value = load.Count;
-            truckStep = Core.GameManager.Instance.Upgrades.TruckStep.CurrentValue; // 상자 수와 같은 순간의 단계 (StockBalancer)
+            truckStep = 0; // 하차 트럭 단계 없음 (M46-4 — TruckStep은 상차 트럭)
             SetModel(company.GetTruckModel(truckStep));
         }
 
@@ -170,7 +170,7 @@ namespace APC.Logistics
             load.Clear();
             for (var i = 0; i < count; i++) load.Add(null);
             remaining.Value = load.Count;
-            truckStep = Core.GameManager.Instance.Upgrades.TruckStep.CurrentValue;
+            truckStep = 0;
             SetModel(Core.GameManager.Instance.Database.GetRandomTruckModel(truckStep)); // 일반 트럭 = 무작위 색 (M36-2, 옛 갈색 고정)
         }
 

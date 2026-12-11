@@ -30,7 +30,7 @@ namespace APC.Logistics
             orderSubscription = order.Changed.Subscribe(_ => Refresh());
             Refresh();
             var gm = GameManager.Instance;
-            if (rig != null) rig.SetModel(gm.Database.GetRandomTruckModel(gm.Upgrades.TruckStep.CurrentValue)); // 무작위 색 (M36-2)
+            if (rig != null) rig.SetModel(order.Lines[0].Company.GetTruckModel(Mathf.Clamp(gm.Upgrades.TruckStep.CurrentValue - 2, 0, 2))); // 주문 색 트럭 (M46-5), 1 · 2단계 작은 · 3 중간 · 4 큰
         }
 
         /// <summary>TruckPool에 돌려줄 때: 주문 구독 · 카드를 지운다.</summary>

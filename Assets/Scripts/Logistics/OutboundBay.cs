@@ -97,7 +97,7 @@ namespace APC.Logistics
                     .Append(t.DOScale(0f, AppearDuration).SetEase(Ease.InBack))
                     .SetLink(truck.gameObject)
                     .OnComplete(() => TruckPool.Release(truck));
-                yield return new WaitForSeconds(config.OutboundRespawnDelay);
+                yield return new WaitForSeconds(order.Lines[0].Company.GetOutboundReturn(gm.Upgrades.TruckStep.CurrentValue)); // 돌아오는 시간 (M46-5, 옛 OutboundRespawnDelay)
             }
         }
 

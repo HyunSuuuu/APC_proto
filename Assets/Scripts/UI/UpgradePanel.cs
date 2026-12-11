@@ -24,7 +24,7 @@ namespace APC.UI
 
         [SerializeField, Tooltip("적재 도구 줄")] Row carryRow;
         [SerializeField, Tooltip("이동 속도 줄")] Row speedRow;
-        [SerializeField, Tooltip("켜면 B책상 `트럭` 탭: carryRow 하나만 하차 트럭 단계 줄로 쓰고 speedRow는 숨김 (GDD 7.1, M16-4)")] bool truckPage;
+        [SerializeField, Tooltip("켜면 `트럭` 탭: carryRow 하나만 상차 트럭 단계 줄로 쓰고 speedRow는 숨김 (M46-5, 옛 하차 트럭 M16-4)")] bool truckPage;
 
         PlayerUpgradeKind FirstKind => truckPage ? PlayerUpgradeKind.Truck : PlayerUpgradeKind.Carry;
 
@@ -58,8 +58,9 @@ namespace APC.UI
             if (gm == null || gm.Upgrades == null) return;
             if (truckPage)
             {
-                // 표시 값 = 갈색 기준 상자 수 (색마다 실제 수는 CompanyDefinition)
-                Fill(carryRow, PlayerUpgradeKind.Truck, gm, gm.Database.Companies[0].GetInboundCapacity(gm.Upgrades.TruckStep.CurrentValue).ToString(), "개");
+                // 상차 트럭 (M46-5): 표시 값 = 갈색 기준 싣는 수 (색마다 실제 수 · 돌아오는 시간은 CompanyDefinition). 0단계 = 아직 안 삼
+                var stage = gm.Upgrades.TruckStep.CurrentValue;
+                Fill(carryRow, PlayerUpgradeKind.Truck, gm, stage == 0 ? "" : gm.Database.Companies[0].GetOutboundCapacity(stage).ToString(), stage == 0 ? "" : "상자");
                 return;
             }
             // 적재량 · 이동 속도 따로 (M33-2, 2026-12-01 — M32-1의 한 줄 합침을 되돌림)
