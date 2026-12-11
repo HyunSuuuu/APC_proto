@@ -1503,6 +1503,8 @@ M5 성장·확장 ─▶ (M7 배치 개편 v0.3 ✓) ─▶ M5b 저금통·파�
 - [x] **M46-3 빨강 = 쉬던 알바 내보냄** — 50이 되면 그 휴게실에서 쉬던 · 간식 뽑던 · 기다리던 알바가 모두 남은 스트레스를 가진 채 일하러 복귀, 50 아래면 다시 쉬러 옴
   - `StaffWorker.RestBlocked`(가는 중 · 쉬는 중 · `GoRest`). MCP: 쉬던 2명 → 50 되자 바로 나옴, 1명 일하러(`restGaveUp`) · 1명은 자리 있는 다른 휴게실로
 - [x] **M46-4 상태 아이콘** — 30 미만 `GreenCheck` · 30~49 `YellowCausion` · 50 `RedCausion`(`Resources/Breakroom/`), 쓰레기통 위 글자 옆
+  - **바뀜** (2026-12-11 사용자): 아이콘을 휴게실 방 이름 글자(`Walls/RoomLabel`) 왼쪽으로, 쓰레기 수 글자는 쓰레기통에 그대로 (`TrashBinZone.ShowIcon`). Play(MCP): 휴게실 2곳 아이콘이 `RoomLabel` 자식 (GDD 19b 확정). 화면 모양 확인 아직
+  - **바뀜** (2026-12-11 사용자): 쓰레기는 방 벽 안쪽에만(`RestArea.RoomInner` ±3.4m, Play 50개 최대 3.38m), 토스트 빨강 제목 `휴게실 쓰레기 가득 참`. 표시 배치 개선 샘플 `Document/휴게실표시샘플UI.html` 3안(A 문 위 통합 명판 · B 바닥 표기 · C 화면 고정 핀) — 선택 기다림
   - `RestArea.Level` · `LevelIcon`, `TrashBinZone`이 글자 자식 `TrashLevelIcon`(SpriteRenderer). 노랑 meta 이름도 맞춤(GUID 유지). MCP: 35 노랑 · 50 빨강 아이콘
 - [x] **M46-5 캡슐 토스트** — 노랑 · 빨강 + 휴게실이 화면 밖이면 왼쪽에. 접힘 = 아이콘, 누르면 펼침 = `휴게실 쓰레기 n/50` + 오른쪽 끝 원형 X(캡슐 반원보다 조금 작게). X로 끄면 상태가 바뀔 때 다시
   - **바뀜** (사용자, 같은 날): 모양 = 기획 `토스트메세지 샘플UI.html` Ver 1(그라데이션 캡슐 · 흰 테두리 · 글로우 · 고리 · 광택 · 4초 자동 접힘, 별 반짝임 뺌) + `UI/UIVerticalGradient`. MCP 스크린샷으로 노랑 · 빨강 접힘 · 펼침 확인

@@ -236,7 +236,7 @@ namespace APC.UI
                 shownCount = worst.TrashCount;
                 foreach (var view in Views)
                 {
-                    if (view.root != null) view.title.text = $"휴게실 쓰레기 {shownCount}/{RestArea.TrashCapacity}";
+                    if (view.root != null) view.title.text = shownCount >= RestArea.TrashCapacity ? "휴게실 쓰레기 가득 참" : $"휴게실 쓰레기 {shownCount}/{RestArea.TrashCapacity}";
                 }
             }
             if (expanded && Time.unscaledTime >= collapseAt) SetExpanded(false, false);

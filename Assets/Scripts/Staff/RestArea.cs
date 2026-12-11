@@ -30,6 +30,7 @@ namespace APC.Staff
         /// <summary>이 수부터 노랑 (M46-4 `임시`).</summary>
         public const int TrashYellowAt = 30;
         const float FloorMargin = 1.5f; // 바닥 무작위 자리를 모듈 가장자리(벽)에서 띄움 `임시`
+        const float RoomInner = 3.4f; // 방 벽 안쪽 면(3.95m)에서 쓰레기 모델 반 크기(약 0.5m)만큼 안 `임시`
 
         public enum TrashLevel { Green, Yellow, Red }
 
@@ -108,6 +109,7 @@ namespace APC.Staff
             var half = module != null
                 ? new Vector2(module.Size.x, module.Size.y) * (module.CellSize * 0.5f) - Vector2.one * FloorMargin
                 : Vector2.one * 3f;
+            if (module != null && Site.SiteWalls.IsRoom(module)) half = Vector2.Min(half, Vector2.one * RoomInner); // 방 벽 안쪽에만 (2026-12-11 사용자)
             half = Vector2.Max(half, Vector2.zero);
             return scope.TransformPoint(new Vector3(Random.Range(-half.x, half.x), 0f, Random.Range(-half.y, half.y)));
         }
