@@ -154,7 +154,7 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 - 원인 후보(효과 큰 순): ① 에디터가 `PC_RPAsset`(SSAO · 깊이 프리패스)로 그림 — 폰 빌드는 `Mobile_RPAsset`이라 기기와 무관 ② Play 중 Scene 뷰도 같이 그림(창 2개 GPU) ③ 에디터 D3D12의 셰이더 · 자원 첫 생성 끊김 ④ 컴파일 · 에셋 가져오기 · MCP 같은 에디터 작업(주기적이면 자동 새로고침 · 외부 도구 확인).
 - 해 볼 것(사용자 결정, 적용 안 함): 에디터 Quality를 `Mobile`로 / Play 중 Scene 뷰 닫기 / Player Settings 에디터 그래픽 API를 D3D11로. 기기 성능 판단은 에디터가 아니라 기기 측정(0절)으로.
 
-#### 1.2i 최적화 3차 — 외곽선 (2026-12-11, 브랜치 `optimize`, 커밋 안 함)
+#### 1.2i 최적화 3차 — 외곽선 · CPU · 줌아웃 바닥 (2026-12-11 ~ 12, 브랜치 `optimize`, 커밋 `ef21843` · `d35537b` · `c564f44`, V1은 커밋 아직)
 - 계획 [docs/superpowers/plans/2026-12-11-optimization-3.md](../../docs/superpowers/plans/2026-12-11-optimization-3.md). main에서 소품 · 벽 재질 37개가 `APC/MatCapToon` + 외곽선 Mask · Hull로 바뀌어 **바닥 뺀 물체가 3패스**.
 - 측정 조건: 에디터 Play, 빌드 대상이 Windows라 품질 `Mobile`이 목록에 없음(Standalone 제외) → Play 중 `QualitySettings.renderPipeline = Mobile_RPAsset`, 30fps, 사용자 세이브(알바 51명) · 저장 막음, `OptimizationProbe`.
 
@@ -174,6 +174,8 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 - **CPU C1 · C2 (2026-12-12)**: ① `ConveyorBelt` — 상자마다 `DOTween.IsTweening`(활성 트윈 전체 훑기) 대신 `Cargo.BeltLandTime < Time.time`, `FeedAll` 목록 정적 재사용. 측정 세이브는 벨트 0개라 수치 없음. ② `SiteWalls.UpdateOfficeWalls` — 계산 배열 필드 재사용 · `FindIndex` 람다 → for · 카메라 · 발 위치가 그대로면 건너뜀: 방 5 · 조각 85, 1회 35µs → 서 있을 때 0.8µs (움직이는 중은 그대로 35µs — 줄이려면 방 단위 경계 상자 먼저 보기).
 - **CPU C3 · C4 · C5 (2026-12-12)**: ③ `CarryStack` 기울기가 멈추면 상자마다 `Visual` 쓰기 건너뜀(`settled`, 넣고 빼면 풀림) — Play 21초 스택 36개 중 22개 건너뜀 ④ `ForkliftKeyHud` 글자는 값이 바뀔 때만(매 프레임 문자열 할당 없앰) ⑤ `RestTrash` 거리 검사 먼저 · `RestStatusStand` 못 찾으면 30프레임마다.
 - **CPU C6 · C7 · C8 (2026-12-12)**: ⑥ `SmoothNormals.Bake` 람다 · 결과 List 없앰(정점 19,760개 1회 5.3ms, 가져오기 · 외벽 합칠 때만) ⑦ `RestTrash` 모델별 풀 — 쓰레기통에 버리면 꺼서 넣고 다시 씀(전엔 Instantiate · Destroy) ⑧ `SiteExpansion.MovePadToPiggy` 자리가 같으면 안 씀(매 프레임 Update에서 불림).
+- **줌아웃 정점 연구 (2026-12-12, 측정만)**: 지금 세이브 · Mobile · 최대 줌아웃 · 시간 멈춤 = 메인 카메라 Batches 351 · 정점 49만(외곽선은 이미 꺼짐). 바닥 45%(약 21.8만) · 선반 17% · 캐릭터 13% · 나무 7%. 바닥 타일 옆면이 대부분이라 윗면만 남기면 화면 안 바닥 18.6만 → 3.4만. 도로 · 주차장은 차선 타일 때문에 2차 V2 판 묶음에서 빠져 있었음. 작업 후보 V1~V4 = 계획 문서 3장 V.
+- **V1 줌아웃 바닥 윗면만 (2026-12-12)**: `FloorTops` 새로 · `SiteBackground` 차선 타일 받기 · `ModuleFloor` 사이트 모듈 멀리용 `FloorFar_*` · `RoomFloor` 윗면 메시. 같은 조건(최대 줌아웃 · 시간 멈춤) 정점 49.4만 → 36.4만(−26%) · Batches 352 → 337 · 바닥 21.8만 → 7.9만 · 메시 메모리 151.4 → 154.6MB. 남은 바닥 대부분은 배경 묶음 6.4만(도로 차선 삼각형) — 더 줄이려면 같은 UV 판 합치기.
 
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 

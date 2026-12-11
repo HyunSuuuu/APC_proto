@@ -2037,6 +2037,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Site/SiteBackground.cs](../Scripts/Site/SiteBackground.cs)
 
 - **역할**: 배경 모듈 (M14-7). `SiteLayout.background` 표(프리팹 · 행 · 열 · 회전)대로 부지 밖 칸에 장식을 `Start`에서 놓는다 (`Background` 자식).
+- **바뀜 (2026-12-12, 최적화 3차 V1)**: `SimplifyForFar` 바닥 — 윗면이 한 팔레트 칸이 아닌 타일(차선 · 연석 `floor_road2~6`)은 판 1장 대신 `FloorTops.Of` 윗면 삼각형을 묶음에 넣는다. 전엔 이런 타일이 하나라도 있으면 도로 · 주차장 모듈이 통째로 원본(모듈 1개 6,096 · 7,814정점)이었다. 처리한 모듈은 `ModuleFloor.FarByBackground` = true.
 
 - **연결**: Build Site가 `SiteGrid` 오브젝트에 붙인다. 지금 표 30칸 = 주차장 바닥 `Module_BgParking` × 3 — (4,1) 회전 0 · (2,5) 180 · (2,6) 90 (그 칸을 쓰는 하차 · 상차 모듈과 같은 회전) + 도로 `Module_BgRoad` × 17 + 잔디 `Module_BgGrass` × 10 (6 × 4 바깥 한 줄 + 안의 빈 칸 (1,4~6)). 프리팹은 `Prefabs/Modules/Background/`, 모두 `SiteModule` + `ModuleFloor`(인스펙터로 칠함). 행 · 열은 0 · 7까지 쓴다(부지 밖). 장식(2026-11-19): 잔디 `Decor`에 화분 2 · `tree_L` · `tree_s` ×2 · `tulip` ×3, 도로 `Decor`에 `street_lamp` — 잔디 칸은 표에서 칸마다 회전이 달라 반복이 덜 보임. 장식에 충돌체 없음.
 
@@ -2051,6 +2052,16 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 방(사무실 · 사장실 · 인사 담당실 · 휴게실) 바닥 한 층 (2026-12-11 사용자). 방 프리팹 루트 자식 `RoomFloor`.
 - **동작**: `Show(shift)` — 방(벽)이 바깥 벽 쪽으로 옮겨 간 방향(방 로컬, 축마다 −1 · 0 · +1)에 맞는 미리 구운 메시 9개 중 하나로 `MeshFilter.sharedMesh`만 바꾼다. 켜고 끄는 바닥 없음.
 - **연결**: `SiteWalls.ShowOfficeWalls`가 부른다. 메시는 `OfficeWalls.BuildRoomFloor`(메뉴 `APC/Setup/Office Walls`)가 굽는다.
+- **바뀜 (2026-12-12, 최적화 3차 V1)**: 줌아웃(`CameraRig.ZoomedOut`)이면 지금 방향 메시의 윗면만(`FloorTops.Of`)으로 바꾼다 — 1개 3,300 → 약 700정점. `Show`가 고른 메시는 `near`에 두고 `Apply`가 고른다.
+
+#### FloorTops (2026-12-12)
+
+[Site/FloorTops.cs](../Scripts/Site/FloorTops.cs)
+
+- **역할**: 바닥 타일 메시에서 위를 보는 삼각형만 남긴 사본 (최적화 3차 V1) — 줌아웃 바닥용. 타일이 두께 있는 상자라 이어 깔면 옆면 · 밑면은 안 보이는데 정점의 약 80%.
+- **동작**: `Of(mesh, up)` — 면 노멀 · up > 0.99인 삼각형만, UV · 정점 색 그대로, 노멀 = up. (메시, 위 축)마다 한 번 만들어 정적 캐시(Play 시작 때 비움). 못 읽거나 남는 게 없으면 null. 사본은 읽기 가능(SiteBackground가 정점을 읽음).
+- **연결**: `SiteBackground.SimplifyForFar`(차선 타일) · `ModuleFloor`(사이트 모듈 멀리용) · `RoomFloor`.
+- **주의**: 타일 윗면이 칸을 빈틈 없이 덮는다는 전제(지금 타일 9종 모두 윗면 넓이 = 1칸). 옆면이 보이던 곳(주차장 인도 줄무늬)은 줌아웃에서 안 보인다.
 
 #### ModuleFloor
 
@@ -2059,6 +2070,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 모듈 바닥 타일 데이터 (M14-2): 2m 칸마다 타일 fbx + 회전. 모듈 루트에 붙는다. 실행 중엔 `Awake`에서 `FloorArt` 타일 그림자(Cast Shadows)만 끈다 — 평평해서 안 보이는데 그림자 패스 드로우만 수천 개라서 (2026-11-24).
 
 - **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다. **바뀜** (2026-12-05, 최적화 2차 M1): 합친 메시는 `UploadMeshData(true)`로 CPU 사본을 버린다 — 합친 것을 다시 읽거나 합칠 수 없다(`BakedShadows`는 `DrawRenderer`라 괜찮음).
+- **바뀜 (2026-12-12, 최적화 3차 V1)**: `Start`에서 원본 타일마다 `FloorTops.Of` 윗면을 재질별로 합친 `FloorFar_*`(꺼진 채, `FloorArt` 자식)를 만들고 `CameraRig.ZoomedOut`에 따라 합친 바닥(`near`) ↔ 멀리용(`far`)을 바꾼다 — 사이트 모듈 1개 2,880 → 576정점. 배경 모듈은 `FarByBackground`(SiteBackground가 켬)라 안 만든다. 못 바꾸는 타일이 하나라도 있거나 `FloorArt`가 꺼진 모듈(방)은 그대로.
 - **주의** (2026-12-02, 사용자): 모듈 프리팹 24개(배경 포함) `FloorArt` 로컬 y = `ModuleFloorEditor.ArtY`(**−0.02**) · 가장 많은 타일 윗면 = FloorArt 로컬 0 → 바닥 윗면 −0.02(도로 연석 +0.04). **바뀜**: 옛 −0.1 + 타일 두께 상수 오류(0.6, 실제 0.3)로 윗면이 −0.4라 오브젝트가 떠 보였음. `Rebuild`가 깔고 나서 `LevelMostCommonTop`으로 윗면을 맞춘다(사무실 `Floor`는 0.2m라 바닥면 기준이면 0.1 낮았음). `SiteWalls.FloorTop` · `OfficeWalls.FloorY` = −0.04.
 
   - 재배치(M12-2, GDD 4.4): `ApplyArrangement(모듈 → 칸)` — 보관 · 반품 · 빈 공간 모듈의 자리 맞바꿈이라 열린 칸은 그대로. 모듈 **통째로** 옮기므로 선반 · 상자 · 작업 지점이 같이 간다. 옮긴 모듈은 팝 연출, `OnMoved`(네비메시 · 알바 · 발판이 구독).

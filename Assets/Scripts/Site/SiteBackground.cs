@@ -175,30 +175,46 @@ namespace APC.Site
             }
             foreach (var floor in chunk.GetComponentsInChildren<ModuleFloor>())
             {
+                floor.FarByBackground = true; // 멀리용 바닥은 여기서 묶음으로 — ModuleFloor가 따로 안 만든다 (최적화 3차 V1)
                 var art = floor.transform.Find(ModuleFloor.ArtName);
                 if (art == null) continue;
-                var tiles = new List<(MeshRenderer renderer, (Vector3[] corners, Vector2 uv) top, Matrix4x4 toChunk)>();
+                var tiles = new List<(MeshRenderer renderer, (Vector3[] corners, Vector2 uv)? quad, Mesh tris, Matrix4x4 toChunk)>();
                 var all = true;
                 foreach (var filter in art.GetComponentsInChildren<MeshFilter>())
                 {
                     var mesh = filter.sharedMesh;
                     if (mesh == null || mesh.name.StartsWith(ModuleFloor.ArtName + "_") || !filter.TryGetComponent<MeshRenderer>(out var renderer)) continue; // 합친 것은 아래에서
-                    if (!mesh.isReadable || renderer.sharedMaterial == null || TopOf(filter) is not { } top) { all = false; break; }
-                    tiles.Add((renderer, top, toRoot * filter.transform.localToWorldMatrix));
+                    if (!mesh.isReadable || renderer.sharedMaterial == null) { all = false; break; }
+                    // 윗면이 한 팔레트 칸이면 판 1장, 아니면(차선 · 연석 타일) 위를 보는 삼각형만 (최적화 3차 V1 — 전엔 도로 · 주차장 모듈이 통째로 원본이었다)
+                    var quad = TopOf(filter);
+                    var tris = quad == null ? FloorTops.Of(mesh, filter.transform.InverseTransformDirection(Vector3.up)) : null;
+                    if (quad == null && tris == null) { all = false; break; }
+                    tiles.Add((renderer, quad, tris, toRoot * filter.transform.localToWorldMatrix));
                 }
                 if (!all || tiles.Count == 0) continue; // 판으로 못 바꾸는 타일이 있으면 이 모듈 바닥은 그대로
-                foreach (var (renderer, top, toChunk) in tiles)
+                foreach (var (renderer, quad, tris, toChunk) in tiles)
                 {
                     var material = renderer.sharedMaterial;
                     if (!quads.TryGetValue(material, out var q)) quads[material] = q = (new List<Vector3>(), new List<Vector2>(), new List<int>(), renderer);
                     var start = q.v.Count;
-                    foreach (var c in top.corners)
+                    if (quad is { } top)
                     {
-                        q.v.Add(toChunk.MultiplyPoint3x4(c));
-                        q.uv.Add(top.uv);
+                        foreach (var c in top.corners)
+                        {
+                            q.v.Add(toChunk.MultiplyPoint3x4(c));
+                            q.uv.Add(top.uv);
+                        }
+                        var up = Vector3.Cross(q.v[start + 1] - q.v[start], q.v[start + 2] - q.v[start]).y > 0f;
+                        q.i.AddRange(up ? new[] { start, start + 1, start + 2, start, start + 2, start + 3 } : new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
                     }
-                    var up = Vector3.Cross(q.v[start + 1] - q.v[start], q.v[start + 2] - q.v[start]).y > 0f;
-                    q.i.AddRange(up ? new[] { start, start + 1, start + 2, start, start + 2, start + 3 } : new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
+                    else
+                    {
+                        var tv = tris.vertices;
+                        var tuv = tris.uv;
+                        foreach (var p in tv) q.v.Add(toChunk.MultiplyPoint3x4(p));
+                        for (var k = 0; k < tv.Length; k++) q.uv.Add(tuv.Length == tv.Length ? tuv[k] : Vector2.zero);
+                        foreach (var index in tris.triangles) q.i.Add(start + index); // 회전 · 이동뿐이라 감는 방향 그대로
+                    }
                     if (renderer.enabled) // ModuleFloor가 못 합친 타일
                     {
                         renderer.enabled = false;
