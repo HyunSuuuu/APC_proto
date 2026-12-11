@@ -2984,6 +2984,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/OutlinePasses.cs](../Scripts/Visuals/OutlinePasses.cs)
 
 - **역할**: 외곽선 셰이더(`APC/OutlineStencil` · `APC/Toon`)의 LightMode 패스 3개(Mask · Hull · Outer)를 카메라마다 넣는다 — 렌더러 에셋 수정 없음. Play 중에만(편집 화면엔 외곽선 없음).
+- **바뀜 (2026-12-11, 최적화 3차)**: 게임 카메라가 줌아웃(`CameraRig.ZoomedOut`, 40m 넘음)이면 Mask · Hull을 넣지 않는다 — 일반 외곽선이 모두(캐릭터 포함) 꺼지고 관찰 테두리(Outer)만 남음. 줌아웃 Batches 342 → 186 (Optimization.md 1.2i).
 
 - **주의**: 렌더러 에셋에 같은 LightMode Render Objects 피처를 넣으면 두 번 그려진다. 에디터 `OutlineValidator`가 확인.
 
@@ -3246,6 +3247,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **정점 색 지우기** (2026-12-09, 버전 5): Prop · Prop_old 메시의 정점 색이 (0,0,0,0) · 흰색(255) 두 값뿐이면 지운다(`IsLeftoverColor`) — 3ds Max가 딸려 보낸 값이라 `APC/MatCap` 마스크로 읽히면 메탈 0(평면 색)이 됨. 다른 값이 섞인 진짜 마스크는 남긴다.
 - **바뀜 (2026-12-07, M41-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
 - **바뀜 (2026-12-07, M41-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
+- **바뀜 (2026-12-11, 버전 9, 최적화 3차)**: 외곽선 없는 `M_PropFloor` 대상(파일 이름 앞부분 `NoOutlinePrefixes`)에 `tulip` 추가 — 메시는 `floor_tulip`인데 파일이 `tulip.fbx`라 빠져 있던 배경 꽃.
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
 
 #### ModelRotationFix (2026-12-07)

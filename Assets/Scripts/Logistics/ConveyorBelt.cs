@@ -430,7 +430,7 @@ namespace APC.Logistics
             var limit = length;
             for (var i = 0; i < cargos.Count; i++)
             {
-                if (DOTween.IsTweening(cargos[i].transform)) // 올라가는 점프 중: 첫 칸을 차지한 채 기다림
+                if (Time.time < cargos[i].BeltLandTime) // 올라가는 점프 중: 첫 칸을 차지한 채 기다림
                 {
                     limit = distances[i] - spacing;
                     continue;
@@ -465,9 +465,11 @@ namespace APC.Logistics
         }
 
         /// <summary>한 프레임에 한 번: 첫 칸이 빈 벨트마다 Start에서 하나 올린다. 오래 못 받은 벨트부터 → 같은 Start의 벨트끼리 번갈아.</summary>
+        static readonly List<ConveyorBelt> ready = new(); // 매 프레임 새로 만들지 않음 (최적화 3차 C1)
+
         static void FeedAll()
         {
-            var ready = new List<ConveyorBelt>();
+            ready.Clear();
             foreach (var belt in Registered)
             {
                 if (belt.ReadyToFeed && (belt.start as Object) != null && (belt.end as Object) != null) ready.Add(belt);
@@ -486,6 +488,7 @@ namespace APC.Logistics
                 var carry = GameManager.Instance.Database.Carry;
                 belt.Pose(0f, out var position, out var rotation);
                 cargo.transform.DOJump(position, carry.JumpPower, 1, carry.FlyDuration);
+                cargo.BeltLandTime = Time.time + carry.FlyDuration;
                 cargo.transform.DORotateQuaternion(rotation, carry.FlyDuration);
             }
         }

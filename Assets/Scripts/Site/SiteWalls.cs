@@ -287,6 +287,8 @@ namespace APC.Site
                 officeRooms.Add((module, walls, grid.WorldToCell(module.transform.position), pieces));
             }
             officeCuts = new int[officeRooms.Count];
+            officeWork = new int[officeRooms.Count];
+            officeLinked = new int[officeRooms.Count];
             UpdateOfficeWalls(true);
         }
 
@@ -294,6 +296,8 @@ namespace APC.Site
 
         readonly List<(SiteModule module, Transform walls, Vector2Int cell, List<(Renderer r, Collider curve, int bits)> pieces)> officeRooms = new();
         int[] officeCuts = System.Array.Empty<int>(); // 마지막으로 적용한 컷 비트 — 바뀐 방만 다시 켠다
+        int[] officeWork = System.Array.Empty<int>(), officeLinked = System.Array.Empty<int>(); // 매 프레임 쓰는 계산용 (최적화 3차 C2: 프레임마다 new 안 함)
+        Vector3 lastOfficeFrom, lastOfficeFeet; // 카메라 · 발 위치가 그대로면 판정도 그대로라 건너뜀 (최적화 3차 C2)
         CharacterController playerBody;
         const int OfficeBodySamples = 4; // 몸을 발 ~ 머리로 나눈 점 수 — 이 중 반 이상(2점) 가리면 뚫음 (2026-12-07 사용자 '반 이상 가리면') `임시`
 
@@ -311,13 +315,17 @@ namespace APC.Site
                 var mover = FindFirstObjectByType<Characters.PlayerMover>();
                 if (mover != null) { player = mover.transform; playerBody = mover.GetComponent<CharacterController>(); }
             }
-            var cuts = new int[officeRooms.Count];
             var cam = Camera.main;
+            var cuts = officeWork;
+            System.Array.Clear(cuts, 0, cuts.Length);
             // 플레이어가 없어도 바깥 벽 규칙(ShowOfficeWalls)은 세울 때 적용해야 한다 — 컷 없이 진행
             if (player != null && cam != null)
             {
                 var from = cam.transform.position;
                 var feet = playerBody != null ? player.TransformPoint(playerBody.center) - Vector3.up * (playerBody.height * 0.5f) : player.position;
+                if (!force && from == lastOfficeFrom && feet == lastOfficeFeet) return; // 조각 켜짐 · 방 목록은 force로만 바뀜
+                lastOfficeFrom = from;
+                lastOfficeFeet = feet;
                 var height = playerBody != null ? playerBody.height : 2f;
                 var hidden = 0;
                 for (var k = 0; k < OfficeBodySamples; k++)
@@ -344,6 +352,7 @@ namespace APC.Site
                 if (hidden * 2 < OfficeBodySamples) System.Array.Clear(cuts, 0, cuts.Length); // 반 못 미치게 가리면 안 뚫음
                 else LinkTouchingSides(cuts);
             }
+            else lastOfficeFrom = Vector3.positiveInfinity; // 다시 보이면 같은 자리여도 판정
             for (var i = 0; i < officeRooms.Count; i++)
             {
                 if (officeRooms[i].walls == null || (!force && officeCuts[i] == cuts[i])) continue;
@@ -358,14 +367,16 @@ namespace APC.Site
             var grid = SiteGrid.Instance;
             if (grid == null) return;
             var cellSize = GameManager.Instance.Database.Site.CellSize;
-            var linked = (int[])cuts.Clone(); // 원래 컷만 보고 옮김 — 옮긴 것이 다시 번지지 않게
+            var linked = officeLinked; // 원래 컷만 보고 옮김 — 옮긴 것이 다시 번지지 않게
+            System.Array.Copy(cuts, linked, cuts.Length);
             for (var i = 0; i < officeRooms.Count; i++)
                 for (var s = 0; s < OfficeSides.Length; s++)
                 {
                     if ((cuts[i] & (1 << s)) == 0) continue;
                     var d = officeRooms[i].module.transform.TransformDirection(OfficeSides[s].local);
                     var next = grid.WorldToCell(grid.CellCenter(officeRooms[i].cell) + d * cellSize);
-                    var j = officeRooms.FindIndex(r => r.walls != null && r.cell == next);
+                    var j = -1;
+                    for (var k = 0; k < officeRooms.Count && j < 0; k++) if (officeRooms[k].walls != null && officeRooms[k].cell == next) j = k; // 람다 캡처 할당 없이
                     if (j < 0) continue;
                     for (var t = 0; t < OfficeSides.Length; t++)
                         if (Vector3.Dot(officeRooms[j].module.transform.TransformDirection(OfficeSides[t].local), -d) > 0.5f) linked[j] |= 1 << t;

@@ -154,6 +154,25 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 - 원인 후보(효과 큰 순): ① 에디터가 `PC_RPAsset`(SSAO · 깊이 프리패스)로 그림 — 폰 빌드는 `Mobile_RPAsset`이라 기기와 무관 ② Play 중 Scene 뷰도 같이 그림(창 2개 GPU) ③ 에디터 D3D12의 셰이더 · 자원 첫 생성 끊김 ④ 컴파일 · 에셋 가져오기 · MCP 같은 에디터 작업(주기적이면 자동 새로고침 · 외부 도구 확인).
 - 해 볼 것(사용자 결정, 적용 안 함): 에디터 Quality를 `Mobile`로 / Play 중 Scene 뷰 닫기 / Player Settings 에디터 그래픽 API를 D3D11로. 기기 성능 판단은 에디터가 아니라 기기 측정(0절)으로.
 
+#### 1.2i 최적화 3차 — 외곽선 (2026-12-11, 브랜치 `optimize`, 커밋 안 함)
+- 계획 [docs/superpowers/plans/2026-12-11-optimization-3.md](../../docs/superpowers/plans/2026-12-11-optimization-3.md). main에서 소품 · 벽 재질 37개가 `APC/MatCapToon` + 외곽선 Mask · Hull로 바뀌어 **바닥 뺀 물체가 3패스**.
+- 측정 조건: 에디터 Play, 빌드 대상이 Windows라 품질 `Mobile`이 목록에 없음(Standalone 제외) → Play 중 `QualitySettings.renderPipeline = Mobile_RPAsset`, 30fps, 사용자 세이브(알바 51명) · 저장 막음, `OptimizationProbe`.
+
+| 측정 | 시점 | Batches | SetPass | 정점 |
+|---|---|---|---|---|
+| 전, 게임 진행 | 따라가기 / 줌아웃 | 198 / 342 | 60 / 100 | 187,417 / 529,492 |
+| 전, 시간 멈춤 같은 프레임 | 줌아웃 기본 → 외곽선 패스 뺌 | 388 → 214 | 107 → 81 | 590,619 → 277,714 |
+| 전, 시간 멈춤 같은 프레임 | 따라가기 기본 → 외곽선 패스 뺌 | 224 → 121 | 64 → 46 | 218,408 → 101,997 |
+| **후**, 게임 진행 | 따라가기 / 줌아웃 | 200 / **186** | 61 / **81** | 170,920 / **246,502** |
+
+- 외곽선 렌더러(따라가기 화면 안 225개 · 정점 11.9만): 선반 73개 · 5.9만, 나무 1.4만, 상자 96개 · 0.7만. 씬 전체로는 배경 잔디 모듈 396개 · 24.9만(튤립 198 · 나무 · 가로등).
+- 고친 것: ① `OutlinePasses` — 게임 카메라가 줌아웃(`CameraRig.ZoomedOut`, `labelHideDistance` 40m)이면 Mask · Hull을 넣지 않음, 관찰 테두리(Outer)는 남김 ② `FlatMaterialImport` v9 `tulip` → `M_PropFloor`(파일 이름이 `floor`로 시작 안 해 빠져 있었음) + `Module_BgGrass` 튤립 덮어쓰기 3개 ③ `M_Cash` · `M_Coins` · `M_CashBand` · `M_Tape` 외곽선 끔.
+- 기각: 존 바닥 `MaterialPropertyBlock` 가설 — 이 씬 `InteractionZone.floor` 0개, 블록 있는 렌더러 6개뿐.
+- 따라가기 외곽선 비용(Batches 약 100)은 선반 · 상자 몫이라 그대로 — 더 줄이려면 Mask를 Forward 패스에 합치기(가까이 안쪽 선 포기) 또는 선반 정점 줄이기.
+- 측정 함정: `PerformanceHUD`를 처음 켜면 Awake에서 목표 프레임을 120으로 바꾼다(저장값 없을 때). 에디터 PlayerPrefs `APC.FrameLimit` = 120.
+
+- **CPU C1 · C2 (2026-12-12)**: ① `ConveyorBelt` — 상자마다 `DOTween.IsTweening`(활성 트윈 전체 훑기) 대신 `Cargo.BeltLandTime < Time.time`, `FeedAll` 목록 정적 재사용. 측정 세이브는 벨트 0개라 수치 없음. ② `SiteWalls.UpdateOfficeWalls` — 계산 배열 필드 재사용 · `FindIndex` 람다 → for · 카메라 · 발 위치가 그대로면 건너뜀: 방 5 · 조각 85, 1회 35µs → 서 있을 때 0.8µs (움직이는 중은 그대로 35µs — 줄이려면 방 단위 경계 상자 먼저 보기).
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
 1. ~~알바 링 · 블롭 그림자 · 먼지 합치기~~ 링 · 블롭은 2차 D3(`DecalBatch`)로 끝 (2026-12-05). 먼지 파티클은 아직 — 측정 뒤 결정.
