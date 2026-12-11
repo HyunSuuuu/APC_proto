@@ -117,7 +117,9 @@ namespace APC.Staff
         Transform snackPoint; // 들를 간식 자리 (없으면 간식 없이 쉼, M44-4)
         float snackRate;    // 꺼낸 간식의 초당 회복
         RestArea restArea;
-        Transform restSeat; // 잡은 휴게실 자리 (M31-2: 자리 = 오브젝트의 점)
+        Transform restSeat; // 잡은 휴게실 자리 (M31-2: 자리 = 오브젝트의 점). 빈 의자가 없어 서서 쉬면 null
+        bool hasSeat;       // 의자를 잡았다 (의자가 치워지면 다시 찾음)
+        Vector3 restSpot;   // 쉬는 자리 = 의자 점 또는 방 안 바닥 (2026-12-11 사용자)
         bool goingToRest; // 자리로 가는 중
         bool queueing;    // 자리가 없어 휴게실 앞에서 기다리는 중
 
@@ -506,7 +508,7 @@ namespace APC.Staff
                        : Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest);
 
         /// <summary>쉬러 갈 차례 (가득 참 — 기다리다 돌아왔으면 빈 자리가 날 때만, M44-3).</summary>
-        bool WantsRest => NeedsRest && (!restGaveUp || RestArea.AnyFreeSeat);
+        bool WantsRest => NeedsRest && (!restGaveUp || RestArea.AnyRoom);
 
         /// <summary>
         /// 해고 (GDD 11.3). 바로 명단에서 빠진다 (빈자리는 다시 고용 가능).
@@ -767,7 +769,7 @@ namespace APC.Staff
                 Leave();
                 return;
             }
-            if (NeedsRest && stack.Count.CurrentValue == 0 && (!restGaveUp || RestArea.AnyFreeSeat)) // 배달을 끝낸 뒤 휴게실로 (M27-2). 기다리다 돌아왔으면 빈 자리가 날 때만 (M44-3)
+            if (NeedsRest && stack.Count.CurrentValue == 0 && (!restGaveUp || RestArea.AnyRoom)) // 배달을 끝낸 뒤 휴게실로 (M27-2). 기다리다 돌아왔으면 빈 자리가 날 때만 (M44-3)
             {
                 GoRest();
                 return;
@@ -1385,7 +1387,7 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 휴게실로 (M44-3, 규칙 1210): 빈 의자 자리를 잡고 → 재고 있는 간식에 들렀다가 → 자리로. 자리가 없으면 휴게실 앞에서
+        /// 휴게실로 (M44-3, 규칙 1210): 정원(10)에 들어 빈 의자(없으면 방 안 바닥 자리)를 잡고 → 재고 있는 간식에 들렀다가 → 자리로. 정원이 차면 휴게실 앞에서
         /// `restWaitSeconds` 기다리고, 그래도 없으면 가득 찬 채 일하러 돌아간다(빈 자리가 나면 다시, Think). 휴게실이 없으면 그 자리에서 기다린다.
         /// </summary>
         void GoRest()
@@ -1404,8 +1406,7 @@ namespace APC.Staff
                 restArea = area;
             }
             if (RestBlocked()) return; // 쓰레기 가득 — 기다리지 않고 바로 일하러 (M46-3)
-            var seat = area.TakeSeat(this);
-            if (seat == null)
+            if (!area.Join(this, out var seat, out var spot)) // 정원(10)이 찼다
             {
                 if (!queueing)
                 {
@@ -1425,9 +1426,11 @@ namespace APC.Staff
             queueing = false;
             restGaveUp = false;
             restSeat = seat;
+            hasSeat = seat != null;
+            restSpot = spot;
             snackPoint = area.TakeSnack(out snackRate);
             goingToRest = true;
-            SetPath((snackPoint != null ? snackPoint : seat).position);
+            SetPath(snackPoint != null ? snackPoint.position : spot);
             State = Phase.Moving;
         }
 
@@ -1447,13 +1450,21 @@ namespace APC.Staff
         bool seated;
 
         /// <summary>
-        /// 쉬는 중 (M44): 간식 앞에서 `VendSeconds` → 잡은 의자 자리로 가서 앉아 회복(간식 속도, 간식이 없으면 의자 속도) →
-        /// 0이면 간식을 먹었을 때만 그 자리에 쓰레기 1개를 남기고 일하러.
+        /// 쉬는 중 (M44): 간식 앞에서 `VendSeconds` → 잡은 의자 자리(없으면 방 안 바닥 자리)로 가서 회복(간식 속도, 간식이 없으면 의자 · 서기 속도) →
+        /// 0이면 간식을 먹었을 때만 쓰레기 1개를 남기고 일하러. **바뀜 (2026-12-11 사용자)**: 휴게실에 도착한 순간부터(간식 꺼내는 · 자리로 걷는 동안도) 회복.
         /// </summary>
         void TickRest(float deltaTime)
         {
-            if (restArea == null || restSeat == null) // 휴게실 · 의자가 치워졌으면 다시 찾는다
+            if (restArea == null || (hasSeat && restSeat == null)) // 휴게실 · 의자가 치워졌으면 다시 찾는다
             {
+                Abort();
+                return;
+            }
+            var rate = snackPoint != null ? snackRate : restArea.RecoverRate(restSeat);
+            stress = Mathf.Max(0f, stress - rate * deltaTime);
+            if (stress <= 0f)
+            {
+                if (snackPoint != null) restArea.DropTrash(); // 확률로 휴게실 바닥에 쓰레기 (M46-1 · 2)
                 Abort();
                 return;
             }
@@ -1462,7 +1473,7 @@ namespace APC.Staff
                 vendTimer -= deltaTime;
                 if (vendTimer > 0f) return;
                 vended = true;
-                SetPath(restSeat.position);
+                SetPath(restSpot);
                 return;
             }
             if (!seated)
@@ -1471,13 +1482,8 @@ namespace APC.Staff
                 if (OnNav && !pathFailed && StaffNav.Shared.Remaining(crowdId) > ArriveDistance) return;
                 seated = true;
                 StopPath();
-                transform.rotation = restSeat.rotation;
+                if (hasSeat) transform.rotation = restSeat.rotation;
             }
-            var rate = snackPoint != null ? snackRate : RestArea.RecoverRate(restSeat);
-            stress = Mathf.Max(0f, stress - rate * deltaTime);
-            if (stress > 0f) return;
-            if (snackPoint != null) restArea.DropTrash(); // 확률로 휴게실 바닥에 쓰레기 (M46-1 · 2)
-            Abort();
         }
 
         /// <summary>
@@ -1499,6 +1505,7 @@ namespace APC.Staff
             if (restArea != null) restArea.ReleaseSeat(this);
             restArea = null;
             restSeat = null;
+            hasSeat = false;
             snackPoint = null;
             goingToRest = false;
             queueing = false;
