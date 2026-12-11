@@ -216,12 +216,12 @@ namespace APC.UI
             if (changes == 0) return;
             if (BlockedDoor() is { } blocked)
             {
-                Fail(cells[blocked], "사무실 문 앞이 막혀 있어요 (부지 밖 · 잠긴 칸 · 다른 사무실)");
+                Fail(cells[blocked], "방 문 앞이 막혀 있어요 (부지 밖 · 잠긴 칸 · 다른 방)");
                 return;
             }
             if (EnclosedCell() is { } enclosed)
             {
-                Fail(cells[enclosed], "사무실 벽에 막혀 갈 수 없는 칸이 생겨요");
+                Fail(cells[enclosed], "방 벽에 막혀 갈 수 없는 칸이 생겨요");
                 return;
             }
             Apply();
@@ -347,7 +347,7 @@ namespace APC.UI
                 var newId = source.InventoryId;
                 if (placing.ContainsKey(target.Cell)) Fail(source, "놓을 구역이 이미 있는 칸이에요");
                 else if (!IsEmptyAt(target.Cell)) Fail(source, "빈 공간에만 놓을 수 있어요");
-                else if (!TryFitNew(newId, target.Cell, out var newYaw)) Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                else if (!TryFitNew(newId, target.Cell, out var newYaw)) Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
                 else
                 {
                     placing[target.Cell] = (newId, newYaw);
@@ -386,7 +386,7 @@ namespace APC.UI
                 if (!TryFitPlacing(fromPending.id, fromPending.yaw, to, out var newFromYaw)
                     || !TryFitPlacing(toPending.id, toPending.yaw, from, out var newToYaw))
                 {
-                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                    Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
                     return;
                 }
                 placing[to] = (fromPending.id, newFromYaw);
@@ -401,7 +401,7 @@ namespace APC.UI
                 {
                     if (!TryFitPlacing(fromPending.id, fromPending.yaw, to, out var newFromYaw))
                     {
-                        Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                        Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
                         return;
                     }
                     placing.Remove(from);
@@ -417,7 +417,7 @@ namespace APC.UI
                 if (!TryFitPlacing(fromPending.id, fromPending.yaw, to, out var newPlacingYaw)
                     || !TryFitInbound(toStaged, from, out var newOtherYaw))
                 {
-                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                    Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
                     return;
                 }
                 placing.Remove(from);
@@ -440,7 +440,7 @@ namespace APC.UI
                 if (!TryFitInbound(fromStaged, to, out var newMovingYaw)
                     || !TryFitPlacing(toPending.id, toPending.yaw, from, out var newPlacingYaw))
                 {
-                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                    Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
                     return;
                 }
                 placing.Remove(to);
@@ -455,7 +455,7 @@ namespace APC.UI
             if (toStaged == null) // 회수로 비워진 열린 빈 칸으로 이동
             {
                 if (!TryFitInbound(fromStaged, to, out var movingYaw))
-                    Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                    Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
                 else
                 {
                     staged[to] = fromStaged;
@@ -468,7 +468,7 @@ namespace APC.UI
 
             if (!CanMove(toStaged)) Fail(source, "고정 시설에는 놓을 수 없어요");
             else if (!TryFitInbound(fromStaged, to, out var swapMovingYaw) || !TryFitInbound(toStaged, from, out var swapOtherYaw))
-                Fail(source, "트럭 출입구 · 사무실 문이 막히는 자리예요");
+                Fail(source, "트럭 출입구 · 방 문이 막히는 자리예요");
             else
             {
                 staged[to] = fromStaged; // 빈 공간이면 이동, 옮길 수 있는 모듈이면 교체 (둘 다 자리 맞바꿈)
@@ -567,7 +567,7 @@ namespace APC.UI
                     SpinCell(cell, clockwise, TurnQuarters(pending.yaw, next));
                     return;
                 }
-                Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
+                Fail(cells[cell], "트럭 출입구 · 방 문이 막히지 않는 방향이 없어요");
                 return;
             }
             if (!SelectedMovable) return;
@@ -581,7 +581,7 @@ namespace APC.UI
                 SpinCell(cell, cw, TurnQuarters(yawBefore, nextYaw));
                 return;
             }
-            Fail(cells[cell], "트럭 출입구 · 사무실 문이 막히지 않는 방향이 없어요");
+            Fail(cells[cell], "트럭 출입구 · 방 문이 막히지 않는 방향이 없어요");
         }
 
         /// <summary>회전 방향 고르기: 시계 90°(+90) → 시계 180°(+180) → 반시계 90°(+270). 하차 · 상차는 트럭 쪽이 바깥, 사무실은 문 앞이 열린 방향만 (Fits).</summary>
@@ -717,8 +717,8 @@ namespace APC.UI
             return HasShop ? !SiteGrid.Instance.IsCellOpen(next) : !siteCells.Contains(next);
         }
 
-        /// <summary>사무실 방(계약 PC가 있는 모듈 — OPS · DEV · HR)인가.</summary>
-        static bool IsRoom(SiteModule module) => module != null && module.GetComponentInChildren<Contracts.ContractPC>(true) != null;
+        /// <summary>벽으로 둘러싼 방(사장실 · 사무실 · 인사 담당실 · 휴게실)인가 — 판정은 SiteWalls.IsRoom 하나.</summary>
+        static bool IsRoom(SiteModule module) => SiteWalls.IsRoom(module);
 
         readonly Dictionary<Vector2Int, bool> roomAfterDrop = new(); // Drop 중에만: 맞바꾼 뒤 그 칸이 사무실인가
 

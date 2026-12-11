@@ -20,7 +20,7 @@ namespace APC.Staff
         [SerializeField, Min(1), Tooltip("바닥 쓰레기가 이만큼이면 휴게실을 못 씀 `임시`")] int trashCapacity = 30;
         [SerializeField, Tooltip("바닥 쓰레기 모델 (Prop/Trash)")] GameObject trashModel;
         [SerializeField, Min(0.1f), Tooltip("바닥 쓰레기 크기 배율 (모델이 0.2m라 작음) `임시`")] float trashScale = 2.5f;
-        [SerializeField, Min(1f), Tooltip("서성이는 범위 = 휴게실 가운데에서 반경 (m) `임시`")] float wanderRadius = 4f;
+        [SerializeField, Min(1f), Tooltip("서성이는 범위 = 휴게실 가운데에서 반경 (m) `임시` — 방 벽 안쪽 면(3.95m) 안 (2026-12-11 4 → 3)")] float wanderRadius = 3f;
         [SerializeField, Min(0f), Tooltip("자판기 앞에서 뽑는 시간 (초) `임시`")] float vendSeconds = 1.5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -148,8 +148,8 @@ namespace APC.Staff
                 }
             }
             if (nearest == null) return transform.position;
-            // 앞 = 물건(RestSeat 뿌리)에서 자리 쪽으로 — 의자는 바깥을, 자판기는 기계를 보고 앉아서 자리 forward로는 못 정함
-            var away = nearest.position - nearest.GetComponentInParent<RestSeat>().transform.position;
+            // 줄은 자리에서 휴게실 가운데 쪽으로 (2026-12-11 사용자 — 휴게실에 벽이 생겨, 옛 '물건 → 자리' 방향이면 줄이 벽 밖 · 부지 밖으로 나가 길이 없었다)
+            var away = scope.position - nearest.position;
             away.y = 0f;
             var forward = away.sqrMagnitude > 0.01f ? away.normalized : -nearest.forward;
             var right = Vector3.Cross(Vector3.up, forward);

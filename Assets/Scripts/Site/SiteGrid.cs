@@ -360,6 +360,37 @@ namespace APC.Site
             if (moved) movedSubject.OnNext(Unit.Default);
         }
 
+        // 방 문(모듈 로컬 −z)이 회전 0/90/180/270에서 가리키는 칸 방향 — ModulePanel.DoorSide와 같다
+        static readonly Vector2Int[] DoorSide = { Vector2Int.up, Vector2Int.left, Vector2Int.down, Vector2Int.right };
+
+        /// <summary>
+        /// 문이 막힌 방(문 앞이 닫힌 칸 · 다른 방)을 문이 열리는 첫 방향(시계 90° 차례)으로 돌린다 (2026-12-11 사용자 — 휴게실에 벽이 생겨 옛 세이브의 휴게실 문이 막혀 있었음).
+        /// 세이브 불러오기 뒤 NotifyMoved 전에 부른다. 오브젝트는 모듈 Content 기준이라 같이 돈다. 맞는 방향이 없으면 그대로.
+        /// </summary>
+        public void FixRoomDoors()
+        {
+            foreach (var entry in entries)
+            {
+                var module = entry.instance;
+                if (module == null || !module.gameObject.activeSelf || !SiteWalls.IsRoom(module)) continue;
+                var cell = WorldToCell(module.transform.position);
+                var yaw = YawOf(module);
+                for (var step = 0; step < 4; step++)
+                {
+                    var candidate = (yaw + step * 90) % 360;
+                    var front = cell + DoorSide[candidate / 90];
+                    var next = IsCellOpen(front) ? ModuleAt(front) : null;
+                    if (!IsCellOpen(front) || next != null && next.gameObject.activeSelf && SiteWalls.IsRoom(next)) continue;
+                    if (step > 0)
+                    {
+                        module.transform.rotation = Quaternion.Euler(0f, candidate, 0f);
+                        Debug.Log($"[SiteGrid] {module.name} 문이 막혀 회전 {yaw} → {candidate}");
+                    }
+                    break;
+                }
+            }
+        }
+
         /// <summary>모듈의 Y 회전을 90° 단위로 (0 / 90 / 180 / 270).</summary>
         public static int YawOf(SiteModule module) => ((Mathf.RoundToInt(module.transform.eulerAngles.y / 90f) % 4 + 4) % 4) * 90;
 

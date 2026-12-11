@@ -115,15 +115,12 @@ namespace APC.EditorTools
         /// <summary>열린 칸 바깥 테두리 벽 (M14-2). 조각은 `Art/Model/Prop` fbx.</summary>
         static void AddWalls(GameObject gridGo)
         {
-            const string prop = "Assets/Art/Model/Prop/";
             var walls = gridGo.AddComponent<SiteWalls>();
-            // 외벽 모두 Wall_L, 칸 변 끝마다 기둥 Pillar — 낮은 · 높은 벽 이음새에도 (2026-12-11 사용자)
-            SetRef(walls, "lowWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Wall_L.fbx"));
-            SetRef(walls, "highWall", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Wall_L.fbx"));
-            SetRef(walls, "lowPillar", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Pillar.fbx"));
-            SetRef(walls, "highPillar", AssetDatabase.LoadAssetAtPath<GameObject>(prop + "Pillar.fbx"));
+            // 외벽 모두 P4 Wall · 볼록 모서리 Wall_curve, 기둥 없음 (2026-12-11 사용자)
+            SetRef(walls, "wall", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/P4/Wall.fbx"));
+            SetRef(walls, "corner", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/P4/Wall_curve.fbx"));
             SetRef(walls, "material", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat"));
-            SetRef(walls, "wallMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Wall.mat"));
+            SetRef(walls, "wallMaterial", AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_P4Wall.mat"));
         }
 
         static SiteGrid BakeGrid(Transform site, SiteLayout layout)

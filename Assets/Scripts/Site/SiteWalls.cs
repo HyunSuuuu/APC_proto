@@ -7,8 +7,8 @@ using UnityEngine;
 namespace APC.Site
 {
     /// <summary>
-    /// 부지 바깥 벽 (M14-2). 열린 칸과 열리지 않은 칸 · 부지 밖 사이 변에만 1m 조각을 이어 붙여 세우고, 꼭짓점에 기둥을 둔다.
-    /// 카메라 쪽(화면 왼쪽 아래 · 오른쪽 아래) 맨 바깥 변은 낮은 벽, 나머지는 높은 벽. 하차 · 상차장 모듈의 주차장 쪽(모듈 로컬 −x) 변은 비운다 (트럭 출입) — 양 끝 조각 1개씩만 높은 벽 (2026-12-01).
+    /// 부지 바깥 벽 (M14-2). 열린 칸과 열리지 않은 칸 · 부지 밖 사이 변에만 세운다. 하차 · 상차장 모듈의 주차장 쪽(모듈 로컬 −x) 변은 가운데 Exit 폭만 비운다 (트럭 출입).
+    /// **바뀜** (2026-12-11 사용자): 모든 변이 같은 P4 Wall (낮은 벽 · 기둥 없음), 변 구간마다 직선 조각 하나를 길이만큼 늘인다. 볼록 모서리는 P4 Wall_curve, 오목 모서리는 두 직선이 맞물린다.
     /// 해금(SiteGrid.OnUnlocked)마다 다시 세운다 — 칸 사이 벽이 사라지고 새 바깥 테두리에 생긴다. 허물어지는 연출은 나중에.
     /// 충돌체는 없다 (걷는 범위는 SiteGrid.IsWalkable · 네비메시가 정함).
     /// </summary>
@@ -16,20 +16,14 @@ namespace APC.Site
     {
         static readonly Vector2Int[] Directions = { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
 
-        [SerializeField, Tooltip("앞(카메라 쪽) 벽 조각 1m (wall_s)")] GameObject lowWall;
-        [SerializeField, Tooltip("뒤 벽 조각 1m (wall_l)")] GameObject highWall;
-        [SerializeField, Tooltip("앞 꼭짓점 기둥 (pillar_s)")] GameObject lowPillar;
-        [SerializeField, Tooltip("뒤 꼭짓점 기둥 (pillar_L)")] GameObject highPillar;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("highWall"), Tooltip("직선 벽 조각 (P4 Wall, 길이 1m — 구간 길이만큼 늘림)")] GameObject wall;
+        [SerializeField, Tooltip("볼록 모서리 벽 (P4 Wall_curve)")] GameObject corner;
         [SerializeField, Tooltip("조각 재질 (M_Prop). 비우면 fbx 재질")] Material material;
-        [SerializeField, Tooltip("벽 조각(wall_s · wall_l)만 쓰는 재질 (M_Wall, APC/Flat + _WALL_CUTOUT · _WALL_GRADIENT). 비우면 material")] Material wallMaterial;
+        [SerializeField, Tooltip("벽 조각 재질 (P4는 M_P4Wall). 비우면 material")] Material wallMaterial;
         [SerializeField, Tooltip("벽 안쪽 면 아래 색 (2026-12-07 사용자: 옛 그라데이션 벽 가운데 높이 색 — 옛 아래 234 · 198 · 154)")] Color gradientBottom = new(238 / 255f, 219 / 255f, 183 / 255f);
         [SerializeField, Tooltip("벽 안쪽 면 위 색 (위쪽 갈색 띠는 항상 원래 색)")] Color gradientTop = new(242 / 255f, 235 / 255f, 204 / 255f);
         [SerializeField, Min(0f), Tooltip("이 높이(m, 조각 바닥부터) 아래는 전부 아래 색")] float gradientStart = 0f;
         [SerializeField, Min(0f), Tooltip("이 높이(m) 위는 전부 위 색, Start ~ End 사이는 높이에 비례해 섞음 (벽 면은 3.6955m까지)")] float gradientEnd = 3.4f;
-        [SerializeField, Min(0.1f), Tooltip("벽 조각 길이 (m)")] float pieceLength = 1f;
-        [SerializeField, Range(0.2f, 1f), Tooltip("앞(남 · 동) 낮은 벽 · 기둥 높이 배율 — 벽에 붙은 캐릭터 얼굴이 보이게 (wall_s 3.6m → 약 2m, 2026-12-01 `임시`)")] float lowHeightScale = 0.55f;
-        [SerializeField, Tooltip("사무실 바깥 벽 창문 (window_outside, 폭 2m = 조각 2개). 비우면 창문 없음")] GameObject windowPrefab;
-        [SerializeField, Tooltip("사무실 벽 한 변에서 창문이 시작하는 조각 번호 (0부터, 창문은 그 조각과 다음 조각 자리)")] int[] windowStarts = { 2, 6 };
         /// <summary>반투명 대상 하나 (벽 조각 렌더러 · WallFadeTarget 렌더러).</summary>
         sealed class Fade
         {
@@ -69,17 +63,17 @@ namespace APC.Site
         void Start()
         {
             var grid = SiteGrid.Instance;
-            if (grid == null || lowWall == null || highWall == null) return;
+            if (grid == null || wall == null) return;
             ApplyGradient();
             Build();
             grid.OnUnlocked.Subscribe(_ => Build()).AddTo(this);
             grid.OnMoved.Subscribe(_ => Build()).AddTo(this); // 하차 모듈 이동 · 회전 → 트럭 쪽 벽 틈이 바뀜 (M20-3)
-            Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => Build()).AddTo(this); // 시점 회전 → 화면 아래 두 변이 낮은 벽 (M38-1)
+            Cameras.CameraRig.Quarter.Skip(1).Subscribe(_ => Build()).AddTo(this); // 시점 회전 → 컷아웃 제외 변이 바뀜 (M38-1)
         }
 
         /// <summary>
         /// 그 변이 처음 시점(회전 0)으로 치면 어느 쪽인가 (M38-1). 카메라를 돌린 만큼 바깥 방향을 되돌려 가장 가까운 칸 방향을 고른다 —
-        /// 이 값으로 앞(낮은 벽) · 뒤(컷아웃 제외)를 정하면 늘 화면 아래 두 변이 낮은 벽이다.
+        /// 이 값으로 뒤(컷아웃 제외)를 정한다.
         /// </summary>
         static Vector2Int ViewDir(SiteGrid grid, Vector2Int d)
         {
@@ -125,9 +119,9 @@ namespace APC.Site
 
             var grid = SiteGrid.Instance;
             var cellSize = GameManager.Instance.Database.Site.CellSize;
-            var pieces = Mathf.Max(1, Mathf.RoundToInt(cellSize / pieceLength));
-            var pillars = new Dictionary<Vector2Int, (Vector3 position, bool high)>();
-            var backCorners = new HashSet<Vector2Int>(); // 북 · 서쪽 변(트럭 쪽 빈 변 포함)의 양 끝 — 이 자리 기둥은 컷아웃 제외
+            var half = cellSize * 0.5f;
+            var corners = new Dictionary<Vector2Int, (Vector3 position, Quaternion yaw)>(); // 볼록 모서리 (두 변이 같은 자리를 줌)
+            var backCorners = new HashSet<Vector2Int>(); // 북 · 서쪽 변(트럭 쪽 빈 변 포함)의 양 끝 — 이 자리 모서리는 컷아웃 제외
 
             foreach (var cell in grid.OpenedCells)
             {
@@ -136,49 +130,42 @@ namespace APC.Site
                 {
                     if (grid.IsCellOpen(cell + d)) continue;
                     var outward = (grid.CellCenter(cell + d) - center).normalized;
-                    var middle = center + outward * (cellSize * 0.5f);
+                    var middle = center + outward * half;
                     var along = new Vector3(-outward.z, 0f, outward.x);
-                    var ends = new[] { middle - along * (cellSize * 0.5f), middle + along * (cellSize * 0.5f) };
                     var view = ViewDir(grid, d); // 시점 회전 기준 방향 (M38-1)
-                    if (view != Vector2Int.up && view != Vector2Int.right) // 카메라 반대쪽(북 · 서)을 보는 변
-                        foreach (var end in ends) backCorners.Add(PillarKey(end));
-                    // 트럭 쪽 변: 가운데 P4 Exit(폭 ExitWidth) 자리만 비우고 높은 벽 (2026-12-11 사용자 — 옛 주차장 모델 10m · 기둥 대신)
-                    var truck = IsTruckSide(grid.ModuleAt(cell), outward);
-
-                    var high = truck || !IsFrontSide(view); // 화면 왼쪽 아래(남) · 오른쪽 아래(동) 바깥 벽은 낮은 벽 (2026-12-01, 모든 단계)
-                    var prefab = high ? highWall : lowWall;
+                    var back = view != Vector2Int.up && view != Vector2Int.right; // 카메라 반대쪽(북 · 서)을 보는 변
+                    var cutout = view != Vector2Int.down; // 북쪽(화면 위) 벽은 컷아웃 안 함 (2026-12-02 사용자)
                     var yaw = Quaternion.LookRotation(outward);
-                    // 창문(window_outside)은 8m짜리라 낮은 벽(남 · 동)에는 넣지 않는다 — wall_outside_S 조각으로 (2026-12-01 사용자)
-                    var office = !truck && high && windowPrefab != null && IsOffice(grid.ModuleAt(cell));
-                    var cutout = view != Vector2Int.down; // 북쪽(화면 위) 벽 · 창문은 컷아웃 안 함 (2026-12-02 사용자)
-                    for (var i = 0; i < pieces; i++)
+
+                    // 양 끝: 옆 칸이 닫혔으면 볼록 모서리 — 곡선 벽 자리만큼 줄인다. 옆 칸이 열렸으면 일직선 · 오목(두 직선이 맞물림) 그대로
+                    var from = -half;
+                    var to = half;
+                    foreach (var side in Directions)
                     {
-                        if (truck && Mathf.Abs((i + 0.5f) * pieceLength - cellSize * 0.5f) < ExitWidth * 0.5f) continue;
-                        // 사무실 바깥 벽: 조각 2개 자리마다 창문 하나 (windowStarts, 2026-11-19)
-                        if (office && i + 1 < pieces && System.Array.IndexOf(windowStarts, i) >= 0)
-                        {
-                            Place(windowPrefab, middle + along * ((i + 1f) * pieceLength - cellSize * 0.5f), yaw, material, cutout);
-                            i++;
-                            continue;
-                        }
-                        var position = middle + along * ((i + 0.5f) * pieceLength - cellSize * 0.5f);
-                        Place(prefab, position, yaw, wallMaterial != null ? wallMaterial : material, cutout, !high);
+                        var s = Vector3.Dot((grid.CellCenter(cell + side) - center).normalized, along);
+                        if (Mathf.Abs(s) < 0.7f) continue;
+                        var end = middle + along * (Mathf.Sign(s) * half);
+                        if (back) backCorners.Add(PillarKey(end));
+                        if (corner == null || grid.IsCellOpen(cell + side)) continue;
+                        if (s > 0f) to -= CornerReach;
+                        else from += CornerReach;
+                        var diagonal = outward + along * Mathf.Sign(s);
+                        // P4 Wall_curve: 회전 0이면 둥근 쪽이 −x−z → 바깥 대각(+x+z = LookRotation 45°)이 180°가 되게 135° 더함 (OfficeWalls cornerYaw와 같음)
+                        corners[PillarKey(end)] = (end - diagonal * (CornerReach - WallHalf) * 0.5f, Quaternion.LookRotation(diagonal) * Quaternion.Euler(0f, 135f, 0f));
                     }
 
-                    foreach (var end in ends)
+                    // 트럭 쪽 변: 가운데 P4 Exit(폭 ExitWidth) 자리만 비운다 (2026-12-11 사용자 — 옛 주차장 모델 10m · 기둥 대신)
+                    if (IsTruckSide(grid.ModuleAt(cell), outward))
                     {
-                        var key = PillarKey(end);
-                        pillars[key] = (end, high || (pillars.TryGetValue(key, out var old) && old.high));
+                        Segment(middle, along, yaw, from, -ExitWidth * 0.5f, cutout);
+                        Segment(middle, along, yaw, ExitWidth * 0.5f, to, cutout);
                     }
+                    else Segment(middle, along, yaw, from, to, cutout);
                 }
             }
 
-            foreach (var (key, pillar) in pillars)
-            {
-                var prefab = pillar.high ? highPillar : lowPillar;
-                // 북 · 서쪽 변에 붙은 기둥(남서 · 북동 모서리 포함)은 플레이어를 안 가림 → 컷아웃 제외 (2026-12-01 사용자)
-                if (prefab != null) Place(prefab, pillar.position, Quaternion.identity, material, !backCorners.Contains(key), !pillar.high);
-            }
+            // 북 · 서쪽 변에 붙은 모서리(남서 · 북동 포함)는 플레이어를 안 가림 → 컷아웃 제외 (2026-12-01 사용자)
+            foreach (var (key, c) in corners) Place(corner, c.position, c.yaw, !backCorners.Contains(key));
 
             // 북쪽을 보는 하차 · 상차장 주차장(WallFadeTarget — truck_parking · 기둥)도 컷아웃 제외. 모듈 이동 · 회전 때 다시 정한다 (2026-12-02 사용자)
             var north = Quaternion.Euler(0f, Cameras.CameraRig.QuarterYaw, 0f) * (grid.CellCenter(Vector2Int.down) - grid.CellCenter(Vector2Int.zero)).normalized; // 화면 위쪽 (M38-1)
@@ -286,7 +273,7 @@ namespace APC.Site
             foreach (var cell in grid.OpenedCells)
             {
                 var module = grid.ModuleAt(cell);
-                var walls = IsOffice(module) ? module.transform.Find("Walls") : null;
+                var walls = IsRoom(module) ? module.transform.Find("Walls") : null;
                 if (walls == null || officeRooms.FindIndex(r => r.module == module) >= 0) continue;
                 var pieces = new List<(Renderer, Collider, int)>();
                 foreach (Transform child in walls)
@@ -522,14 +509,10 @@ namespace APC.Site
         static Vector2Int PillarKey(Vector3 end) => new(Mathf.RoundToInt(end.x * 10f), Mathf.RoundToInt(end.z * 10f));
 
         /// <summary>
-        /// 카메라 쪽 변인가 (카메라 yaw −45° → 화면 왼쪽 아래 = 남쪽 행 +1, 오른쪽 아래 = 동쪽 열 +1. 칸 좌표 y = 행, x = 열).
-        /// **바뀜** (2026-12-01 사용자): 지금 열린 구역의 남 · 동쪽 바깥 벽은 단계와 상관없이 낮은 벽 — 옛 규칙(더 나가면 잠긴 부지 칸이 없을 때만)은
-        /// 1단계부터 캐릭터를 가렸다 (옛 2026-11-26 피드백 '하차장 열기 전 사무실 아래 벽은 높게'를 대체).
+        /// 벽으로 둘러싼 방 모듈인가 — OfficeWalls 메뉴가 세운 방 벽이 있다 (사장실 · 사무실 · 인사 담당실 · 휴게실). 프리팹 에셋에도 쓴다 (ModulePanel).
+        /// **바뀜** (2026-12-11 사용자 — 휴게실도 사무실 벽 규칙): 옛 판정 = 계약 PC가 있는 모듈.
         /// </summary>
-        static bool IsFrontSide(Vector2Int d) => d == Vector2Int.up || d == Vector2Int.right;
-
-        /// <summary>사무실 모듈인가 (계약 PC = 책상이 있는 모듈).</summary>
-        static bool IsOffice(SiteModule module) => module != null && module.GetComponentInChildren<Contracts.ContractPC>(true) != null;
+        public static bool IsRoom(SiteModule module) => module != null && module.transform.Find("Walls/OfficeWall_side_N") != null;
 
         /// <summary>하차 · 상차장 모듈의 주차장 쪽 (모듈 로컬 −x, SiteLayout 회전 규칙).</summary>
         static bool IsTruckSide(SiteModule module, Vector3 outward)
@@ -539,26 +522,21 @@ namespace APC.Site
             return isLot && Vector3.Dot(module.transform.rotation * Vector3.left, outward) > 0.7f;
         }
 
-        void Place(GameObject prefab, Vector3 position, Quaternion yaw) => Place(prefab, position, yaw, material);
+        /// <summary>변 위 from ~ to(변 가운데 기준 m) 구간을 직선 조각 하나로 (OfficeWalls.Row처럼 — 1m 조각을 이으면 컷아웃 구멍 안에 이음매 줄이 보였다).</summary>
+        void Segment(Vector3 middle, Vector3 along, Quaternion yaw, float from, float to, bool cutout)
+        {
+            if (to - from <= 0.01f) return;
+            Place(wall, middle + along * ((from + to) * 0.5f), yaw, cutout, (to - from) / WallLength);
+        }
 
-        void Place(GameObject prefab, Vector3 position, Quaternion yaw, Material pieceMaterial, bool cutout = true, bool low = false)
+        /// <summary>조각을 놓고 경계 상자 가운데(xz)를 position에 맞춘다 (P4 피벗이 조각 가운데가 아님). stretch = 벽 길이 방향 배율.</summary>
+        void Place(GameObject prefab, Vector3 position, Quaternion yaw, bool cutout, float stretch = 1f)
         {
             var piece = Instantiate(prefab, position, yaw * prefab.transform.rotation, root);
-            if (prefab == lowWall || prefab == highWall) CenterOn(piece.transform, position); // Wall_L 피벗이 조각 가운데가 아님 (길이 −0.384 ~ 0.616, 2026-12-11)
-            if (low) ScaleAlong(piece.transform, Vector3.up, lowHeightScale); // low = 변 기준 — 낮은 · 높은 벽(기둥)이 같은 Wall_L(Pillar)이라 프리팹으로 못 가름 (2026-12-11)
-            // 기둥 옆면(반 폭 0.6)이 바깥 벽까지 이은 사무실 벽(Wall 두께 0.6) 옆면과 같은 평면 → z-fighting. 가로 · 세로만 조금 키워 뗀다 (2026-12-02 사용자)
-            if (prefab == lowPillar || prefab == highPillar)
-            {
-                ScaleAlong(piece.transform, Vector3.right, PillarGrow);
-                ScaleAlong(piece.transform, Vector3.forward, PillarGrow);
-            }
-            // 창문 몸통 두께 0.6m < 벽(wall_l) 0.7m → 벽 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. 두께를 벽에 맞춘다 (2026-12-02 사용자)
-            if (prefab == windowPrefab)
-            {
-                ScaleAlong(piece.transform, yaw * Vector3.forward, WallDepth / WindowDepth);
-                piece.transform.position += yaw * Vector3.forward * WindowInset; // 몸통 중심을 벽 선에 (안 맞으면 안쪽 이음매에 벽 끝면이 1~2mm 보임)
-            }
+            if (!Mathf.Approximately(stretch, 1f)) ScaleAlong(piece.transform, yaw * Vector3.right, stretch);
+            CenterOn(piece.transform, position);
             SinkBelowFloor(piece.transform);
+            var pieceMaterial = wallMaterial != null ? wallMaterial : material;
             foreach (var r in piece.GetComponentsInChildren<Renderer>())
             {
                 if (pieceMaterial != null)
@@ -574,6 +552,8 @@ namespace APC.Site
         }
 
         const float ExitWidth = 6f; // 하차 · 상차장 P4 Exit 폭 (MCP 측정 2026-12-11)
+        // P4 Wall 길이 1 · 두께 0.7(칸 경계에 가운데), Wall_curve 1.65 × 1.65 (MCP 측정 2026-12-11) — 모서리는 바깥 면이 직선 바깥 면과 맞게 칸 경계 안으로 1.3m 들어온다
+        const float WallLength = 1f, WallHalf = 0.35f, CornerReach = 1.65f - WallHalf;
 
         /// <summary>조각 경계 상자 가운데(xz)를 position에.</summary>
         static void CenterOn(Transform t, Vector3 position)
@@ -582,9 +562,6 @@ namespace APC.Site
             t.position += new Vector3(position.x - b.center.x, 0f, position.z - b.center.z);
         }
 
-        const float WallDepth = 0.7f, WindowDepth = 0.6f; // wall_l · window_outside 메시 두께 (MCP 측정 2026-12-02)
-        const float WindowInset = 0.0018f; // 늘린 창문 몸통 중심이 벽 선보다 안쪽으로 1.8mm 치우침 → 바깥으로 옮기면 몸통 면 ±0.35 = 벽 (MCP 측정 2026-12-02)
-        const float PillarGrow = 1.01f; // 기둥 가로 · 세로 배율 (1.2m → 1.212m)
         const float FloorTop = -0.04f; // 바닥 타일 윗면 −0.02 (ModuleFloorEditor.ArtY, 2026-12-02) 조금 아래
 
         /// <summary>
