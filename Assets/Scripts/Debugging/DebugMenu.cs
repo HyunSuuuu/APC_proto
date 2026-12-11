@@ -222,7 +222,20 @@ namespace APC.Debugging
 
             DrawOffline();
             DrawStaff();
+            DrawRestTrash();
             DrawSite();
+        }
+
+        /// <summary>휴게실 쓰레기 (M46, 2026-12-11): 모든 휴게실 바닥 쓰레기를 30(노랑) · 50(빨강)개까지 채움 — 확률 무시.</summary>
+        void DrawRestTrash()
+        {
+            var areas = APC.Staff.RestArea.Open;
+            if (areas.Count == 0) return;
+            Header($"Rest trash ({areas[0].TrashCount}/{APC.Staff.RestArea.TrashCapacity})");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Fill 30", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(APC.Staff.RestArea.TrashYellowAt);
+            if (GUILayout.Button("Fill 50", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(APC.Staff.RestArea.TrashCapacity);
+            GUILayout.EndHorizontal();
         }
 
         static readonly int[] OfflineMinutes = { 10, 60, 360 };

@@ -686,7 +686,7 @@ namespace APC.Staff
             switch (State)
             {
                 case Phase.Moving when goingToRest:
-                    if (Arrived()) StartResting();
+                    if (!RestBlocked() && Arrived()) StartResting();
                     break;
                 case Phase.Moving when toYard:
                     if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance)
@@ -697,7 +697,7 @@ namespace APC.Staff
                     if (State == Phase.Moving && queueing && Arrived()) State = Phase.Waiting;
                     break;
                 case Phase.Resting:
-                    TickRest(deltaTime);
+                    if (!RestBlocked()) TickRest(deltaTime);
                     break;
                 case Phase.Moving when leaving:
                     // 출구까지 길이 없거나(벽에 갇힘) 너무 오래 걸리면 그 자리에서 사라진다 — 길 없음 → Hold → 다시 Leave를 끝없이 돌았다 (2026-12-02)
@@ -1403,6 +1403,7 @@ namespace APC.Staff
                 ReleaseAll();
                 restArea = area;
             }
+            if (RestBlocked()) return; // 쓰레기 가득 — 기다리지 않고 바로 일하러 (M46-3)
             var seat = area.TakeSeat(this);
             if (seat == null)
             {
@@ -1475,8 +1476,21 @@ namespace APC.Staff
             var rate = snackPoint != null ? snackRate : RestArea.RecoverRate(restSeat);
             stress = Mathf.Max(0f, stress - rate * deltaTime);
             if (stress > 0f) return;
-            if (snackPoint != null) restArea.DropTrash(restSeat); // 그 자리에 쓰레기 — 치울 때까지 못 씀 (M44-5)
+            if (snackPoint != null) restArea.DropTrash(); // 확률로 휴게실 바닥에 쓰레기 (M46-1 · 2)
             Abort();
+        }
+
+        /// <summary>
+        /// 잡은 휴게실이 쓰레기 가득(빨강)이면 쉬던 · 가던 · 기다리던 알바를 내보낸다 (M46-3) — 자리 없이 기다리다 돌아갈 때처럼
+        /// 남은 스트레스를 가진 채 일하러, 빈 자리가 나면(쓰레기 50 아래) 다시 쉬러 온다 (WantsRest).
+        /// </summary>
+        bool RestBlocked()
+        {
+            if (restArea == null || restArea.Usable) return false;
+            restGaveUp = true;
+            ReleaseAll();
+            Hold();
+            return true;
         }
 
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>

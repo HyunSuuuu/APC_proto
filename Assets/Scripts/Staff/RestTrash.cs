@@ -1,26 +1,26 @@
 using APC.Logistics;
 using DG.Tweening;
-using TMPro;
 using UnityEngine;
 
 namespace APC.Staff
 {
     /// <summary>
-    /// 휴게실 쓰레기 1개 (2026-12-10 사용자): 다 쉰 알바가 앉았던 자리에 남긴다 (RestArea.DropTrash, 그 자리는 치울 때까지 못 씀).
+    /// 휴게실 쓰레기 1개 (2026-12-10 사용자): 다 쉰 알바가 확률로 휴게실 바닥 무작위 자리에 남긴다 (RestArea.DropTrash, M46).
     /// 플레이어가 `PickupRadius` 안을 지나가면 저절로 주워 `Carried`에 더한다 → 쓰레기통(TrashBinZone)에 버린다.
     /// **M44-5 (규칙 1210)**: 상자를 들고 있으면 줍지 않고, 한 번에 `MaxCarried`(임시)까지. 쓰레기를 들고 있으면 상자를 못 든다 (Interactor.CanPickOrigin).
-    /// 든 쓰레기 수는 플레이어 머리 위 글자.
+    /// 주운 쓰레기는 택배처럼 손(운반 스택 바닥)에 쌓인다 (2026-12-11, 머리 위 개수 글자 삭제).
     /// </summary>
     public sealed class RestTrash : MonoBehaviour
     {
         const float PickupRadius = 1.2f; // `임시`
         public const int MaxCarried = 10; // 플레이어가 한 번에 드는 쓰레기 `임시` (M44-5)
-        const float LabelHeight = 3.2f;
 
-        static TextMeshPro carriedLabel;
+        static readonly System.Collections.Generic.List<RestTrash> Held = new(); // 0 = 맨 아래
 
         RestArea area;
         bool picked;
+        float height;            // 쌓을 때 한 칸 높이 (모델 크기)
+        Quaternion baseRotation; // 모델 기본 자세 (눕힌 각도)
 
         /// <summary>플레이어가 들고 있는 쓰레기 수 (플레이어 한 명).</summary>
         public static int Carried { get; private set; }
@@ -29,7 +29,7 @@ namespace APC.Staff
         static void ResetStatics()
         {
             Carried = 0;
-            carriedLabel = null;
+            Held.Clear();
         }
 
         internal static RestTrash Spawn(RestArea area, GameObject model, Vector3 position, float scale)
@@ -41,6 +41,10 @@ namespace APC.Staff
             foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var piece = go.AddComponent<RestTrash>();
             piece.area = area;
+            piece.baseRotation = model.transform.rotation;
+            var bounds = new Bounds(go.transform.position, Vector3.zero);
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
+            piece.height = Mathf.Max(0.05f, bounds.size.y);
             go.transform.DOPunchScale(Vector3.one * 0.3f, 0.3f, 6, 0.5f).SetLink(go);
             return piece;
         }
@@ -58,45 +62,38 @@ namespace APC.Staff
 
             picked = true;
             if (area != null) area.Remove(this);
-            SetCarried(Carried + 1);
+            // 택배처럼 손(운반 스택 바닥) 위에 쌓는다 (2026-12-11 사용자)
+            var anchor = stack != null ? stack.Anchor : player.transform;
+            var y = 0f;
+            foreach (var piece in Held) y += piece.height;
+            Held.Add(this);
+            SetCarried(Held.Count);
             transform.DOKill();
-            transform.DOJump(player.CatchPoint, 1f, 1, 0.3f).SetLink(gameObject);
-            transform.DOScale(0f, 0.3f).SetEase(Ease.InQuad).SetLink(gameObject).OnComplete(() => Destroy(gameObject));
+            transform.SetParent(anchor, true);
+            transform.DOLocalJump(new Vector3(0f, y, 0f), 1f, 1, 0.3f).SetLink(gameObject);
+            var localBase = Quaternion.Inverse(anchor.rotation) * baseRotation;
+            transform.DOLocalRotateQuaternion(Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f) * localBase, 0.3f).SetLink(gameObject);
         }
 
-        /// <summary>든 쓰레기를 모두 버렸다 (쓰레기통).</summary>
-        public static void ClearCarried() => SetCarried(0);
-
-        static void SetCarried(int value)
+        /// <summary>든 쓰레기를 모두 버렸다 (쓰레기통) — 위에서부터 하나씩 target으로 날아가 사라진다.</summary>
+        public static void ClearCarried(Vector3 target)
         {
-            Carried = value;
-            if (CashCollector.All.Count == 0) return;
-            if (carriedLabel == null) carriedLabel = BuildLabel(CashCollector.All[0].transform);
-            carriedLabel.text = $"쓰레기 {value}";
-            carriedLabel.gameObject.SetActive(value > 0);
-            if (value > 0)
+            for (var i = Held.Count - 1; i >= 0; i--)
             {
-                carriedLabel.transform.DOKill(true);
-                carriedLabel.transform.DOPunchScale(Vector3.one * 0.25f, 0.2f, 6, 0.5f).SetLink(carriedLabel.gameObject);
+                var piece = Held[i];
+                if (piece == null) continue;
+                var t = piece.transform;
+                t.DOKill();
+                t.SetParent(null, true);
+                var delay = (Held.Count - 1 - i) * 0.04f;
+                t.DOJump(target, 1f, 1, 0.3f).SetDelay(delay).SetLink(piece.gameObject);
+                t.DOScale(0f, 0.3f).SetDelay(delay).SetEase(Ease.InQuad).SetLink(piece.gameObject).OnComplete(() => Destroy(piece.gameObject));
             }
+            Held.Clear();
+            SetCarried(0);
         }
 
-        static TextMeshPro BuildLabel(Transform player)
-        {
-            var label = new GameObject("CarriedTrash").AddComponent<TextMeshPro>();
-            label.transform.SetParent(player, false);
-            label.transform.localPosition = Vector3.up * LabelHeight;
-            var font = Core.GameManager.Instance.Database.Logistics.ScanFont;
-            if (font != null) label.font = font;
-            label.fontSize = 5f;
-            label.fontStyle = FontStyles.Bold;
-            label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.color = new Color(0.55f, 0.85f, 0.35f);
-            label.outlineWidth = 0.2f;
-            label.outlineColor = Color.black;
-            label.gameObject.AddComponent<UI.Billboard>();
-            return label;
-        }
+        // 머리 위 개수 글자는 뺌 — 손에 쌓인 쓰레기로 보임 (2026-12-11 사용자)
+        static void SetCarried(int value) => Carried = value;
     }
 }

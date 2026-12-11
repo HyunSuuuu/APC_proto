@@ -10,38 +10,59 @@ namespace APC.Staff
     /// 다 쉬면 **그 자리에** 쓰레기(`RestTrash`, 간식을 먹었을 때만). 쓰레기가 놓인 자리는 못 쓴다 → 최대 = 의자 자리 수, 모두 차면 휴게실 못 씀 (`Usable`).
     /// 자리가 없으면 줄 자리에서 기다리다 일하러 돌아간다 (StaffWorker). 플레이어가 지나가며 주워 쓰레기통(`TrashBinZone`, 용량 무제한)에 버린다.
     /// 휴게실이 하나라도 켜져 있어야 스트레스가 오른다 (`AnyOpen`).
+    /// **M46 (2026-12-11 사용자)**: 위 '그 자리에 쓰레기'를 대체 — 쓰레기는 `trashChance` 확률로 **휴게실 바닥 무작위 자리**에(의자를 막지 않음), 최대 `TrashCapacity` 50.
+    /// 50이면 못 씀 + 쉬던 알바 모두 일하러 (StaffWorker.RestBlocked). 상태 = 초록 · 노랑(30~) · 빨강(50) — 쓰레기통 아이콘(TrashBinZone) · 화면 밖이면 캡슐 토스트(RestTrashToast).
     /// </summary>
     public sealed class RestArea : MonoBehaviour
     {
         static readonly List<RestArea> All = new();
         readonly Dictionary<Transform, StaffWorker> taken = new();
-        readonly Dictionary<Transform, RestTrash> trash = new(); // 의자 자리 → 그 자리 쓰레기
+        readonly List<RestTrash> trash = new();
         Transform scope;
 
         [SerializeField, Tooltip("바닥 쓰레기 모델 (Prop/Trash)")] GameObject trashModel;
         [SerializeField, Min(0.1f), Tooltip("바닥 쓰레기 크기 배율 (모델이 0.2m라 작음) `임시`")] float trashScale = 5f;
         [SerializeField, Min(0f), Tooltip("간식을 꺼내는 시간 (초) `임시`")] float vendSeconds = 1.5f;
+        [SerializeField, Range(0f, 100f), Tooltip("다 쉰 알바가 쓰레기를 남길 확률 (%) — 시뮬레이션용 `임시` (M46-1)")] float trashChance = 100f;
+
+        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M46-2 `임시`).</summary>
+        public const int TrashCapacity = 50;
+        /// <summary>이 수부터 노랑 (M46-4 `임시`).</summary>
+        public const int TrashYellowAt = 30;
+        const float FloorMargin = 1.5f; // 바닥 무작위 자리를 모듈 가장자리(벽)에서 띄움 `임시`
+
+        public enum TrashLevel { Green, Yellow, Red }
+
+        static Sprite[] levelIcons;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => All.Clear();
+        static void ResetStatics()
+        {
+            All.Clear();
+            levelIcons = null;
+        }
 
         /// <summary>휴게실이 하나라도 있다 (없으면 스트레스가 오르지 않음, M27-2).</summary>
         public static bool AnyOpen => All.Count > 0;
 
+        /// <summary>켜진 휴게실 전부 (토스트가 가장 나쁜 곳을 고름).</summary>
+        public static IReadOnlyList<RestArea> Open => All;
+
         public int TrashCount => trash.Count;
 
-        /// <summary>쓰레기 최대 = 의자 자리 수 (M44-5).</summary>
-        public int TrashCapacity
+        public TrashLevel Level => trash.Count >= TrashCapacity ? TrashLevel.Red : trash.Count >= TrashYellowAt ? TrashLevel.Yellow : TrashLevel.Green;
+
+        /// <summary>상태 아이콘 (`Resources/Breakroom`). 그림이 없으면 null.</summary>
+        public static Sprite LevelIcon(TrashLevel level)
         {
-            get
+            // 그림이 Multiple로 들어와 있어 LoadAll의 첫 조각을 쓴다
+            static Sprite Load(string name)
             {
-                var count = 0;
-                foreach (var seat in Seats)
-                {
-                    if (!seat.Vending) count += seat.Points.Length;
-                }
-                return count;
+                var sprites = Resources.LoadAll<Sprite>("Breakroom/" + name);
+                return sprites.Length > 0 ? sprites[0] : null;
             }
+            levelIcons ??= new[] { Load("GreenCheck"), Load("YellowCausion"), Load("RedCausion") };
+            return levelIcons[(int)level];
         }
         public float VendSeconds => vendSeconds;
 
@@ -61,7 +82,7 @@ namespace APC.Staff
 
         void OnDestroy()
         {
-            foreach (var piece in trash.Values)
+            foreach (var piece in trash)
             {
                 if (piece != null) Destroy(piece.gameObject);
             }
@@ -69,41 +90,55 @@ namespace APC.Staff
 
         RestSeat[] Seats => scope.GetComponentsInChildren<RestSeat>();
 
-        /// <summary>쓰레기가 모든 의자 자리를 채우지 않아 쉴 수 있다.</summary>
+        /// <summary>쓰레기가 최대(50) 아래라 쉴 수 있다 (M46-2).</summary>
         public bool Usable => trash.Count < TrashCapacity;
 
-        /// <summary>다 쉰 알바가 앉았던 자리에 쓰레기 1개를 남긴다 — 치울 때까지 그 자리는 못 씀.</summary>
-        public void DropTrash(Transform seatPoint)
+        /// <summary>다 쉰 알바가 `trashChance` 확률로 휴게실 바닥 무작위 자리에 쓰레기 1개를 남긴다 (M46-1 · 2).</summary>
+        public void DropTrash()
         {
-            if (trashModel == null || seatPoint == null || trash.ContainsKey(seatPoint)) return;
-            // 자리 점은 소파 뒤라 쓰레기가 가려졌다 — 소파 기준 앞뒤를 뒤집어 앞(카메라 쪽)에 둔다 (2026-12-10 사용자)
-            var at = seatPoint.position;
-            var owner = seatPoint.GetComponentInParent<RestSeat>();
-            if (owner != null)
-            {
-                var local = owner.transform.InverseTransformPoint(at);
-                local.z = -local.z;
-                at = owner.transform.TransformPoint(local);
-            }
-            trash[seatPoint] = RestTrash.Spawn(this, trashModel, at, trashScale);
+            if (trashModel == null || !Usable) return;
+            if (trashChance <= 0f || Random.value * 100f > trashChance) return; // 100이면 늘 남김
+            trash.Add(RestTrash.Spawn(this, trashModel, RandomFloorPoint(), trashScale));
         }
 
-        internal void Remove(RestTrash piece)
+        // shortcut: 모듈 바닥 네모 안 무작위 — 물건 몸체 · 다른 쓰레기와 겹칠 수 있음 (GDD 18장 99 ④), 겹침이 문제면 길 위 점으로 바꾼다
+        Vector3 RandomFloorPoint()
         {
-            Transform key = null;
-            foreach (var pair in trash)
-            {
-                if (pair.Value == piece) key = pair.Key;
-            }
-            if (key != null) trash.Remove(key);
+            var module = scope.GetComponent<Site.SiteModule>();
+            var half = module != null
+                ? new Vector2(module.Size.x, module.Size.y) * (module.CellSize * 0.5f) - Vector2.one * FloorMargin
+                : Vector2.one * 3f;
+            half = Vector2.Max(half, Vector2.zero);
+            return scope.TransformPoint(new Vector3(Random.Range(-half.x, half.x), 0f, Random.Range(-half.y, half.y)));
         }
 
-        // 의자 자리가 비었다 (다른 알바 · 쓰레기 없음). worker가 이미 잡은 자리면 true
+        /// <summary>디버그: 확률 없이 바닥 쓰레기를 count개까지 채움 (DebugMenu, M46).</summary>
+        public void DebugFillTrash(int count)
+        {
+            if (trashModel == null) return;
+            count = Mathf.Min(count, TrashCapacity);
+            while (trash.Count < count) trash.Add(RestTrash.Spawn(this, trashModel, RandomFloorPoint(), trashScale));
+        }
+
+        /// <summary>그 점이 이 휴게실 모듈 바닥 네모 안이다 (토스트: 플레이어가 휴게실 안이면 안 띄움).</summary>
+        public bool Contains(Vector3 point)
+        {
+            var module = scope.GetComponent<Site.SiteModule>();
+            if (module == null) return false;
+            var local = scope.InverseTransformPoint(point);
+            var half = new Vector2(module.Size.x, module.Size.y) * (module.CellSize * 0.5f);
+            return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.z) <= half.y;
+        }
+
+        internal void Remove(RestTrash piece) => trash.Remove(piece);
+
+        // 의자 자리가 비었다 (다른 알바가 안 잡음). worker가 이미 잡은 자리면 true
         bool Free(Transform point, StaffWorker worker)
-            => point != null && !trash.ContainsKey(point) && (!taken.TryGetValue(point, out var who) || who == null || who == worker);
+            => point != null && (!taken.TryGetValue(point, out var who) || who == null || who == worker);
 
         bool HasFreeSeat(StaffWorker worker)
         {
+            if (!Usable) return false; // 쓰레기 50 = 못 씀 (M46-2)
             foreach (var seat in Seats)
             {
                 if (seat.Vending) continue;
@@ -147,9 +182,10 @@ namespace APC.Staff
             return best;
         }
 
-        /// <summary>빈 의자 자리를 잡는다 (쓰레기 있는 자리 제외). 이미 잡은 자리면 그대로. 없으면 null.</summary>
+        /// <summary>빈 의자 자리를 잡는다. 이미 잡은 자리면 그대로. 없거나 쓰레기가 가득이면 null.</summary>
         public Transform TakeSeat(StaffWorker worker)
         {
+            if (!Usable) return null;
             foreach (var seat in Seats)
             {
                 if (seat.Vending) continue;

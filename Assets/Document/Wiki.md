@@ -1019,6 +1019,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 머리 위 가로 게이지 막대 (2026-11-17). 씬 Player에 붙고 자식 `HeadGauge`(월드 캔버스, y 1.9, 1.2 × 0.18m, `Fill` = Filled · Horizontal)를 쓴다.
 
 - **동작**: `Interactor.CurrentZone`이 `GaugeZone`(구매 패드 제외)이고 진행도가 0~1 사이일 때만 켜고, 매 프레임 카메라 쪽을 본다. 대상 = 고용 · 업그레이드 책상, 재포장 테이블.
+- **바뀜 (2026-12-11 사용자)**: 맨 앞에 그림 — `Start`에서 막대 아래 모든 `Image`에 공용 재질 `HeadGaugeOnTop`(`UI/Default` 복사, `unity_GUIZTestMode` = Always)을 씀. 손에 든 쓰레기 · 상자 · 벽에 가리지 않음.
 
 - **주의**: 알바 머리 위에는 없다 (플레이어만).
 
@@ -1577,6 +1578,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 정적 `AnyOpen`(켜진 휴게실이 있어야 스트레스가 오름) · `Nearest(위치)`(쓸 수 있는 = 쓰레기통이 하나라도 가득이 아닌 것 중 가장 가까운). `TakeSeat(알바)` = 빈 자리(Transform) 중 회복이 빠른 곳(자판기 먼저), 없으면 null. `ReleaseSeat`. static `RecoverRate(자리)` = 자리의 `RestSeat` 회복량(치워졌으면 0). `AddTrash()` = 가득 차지 않은 첫 쓰레기통에 1개. `QueuePosition(번호, 위치)` = 그 위치에서 **가장 가까운 자리 앞**(물건 반대쪽 1.2m)에서 0.7m씩 비켜 섬.
 - **바뀜 (2026-12-10, 쓰레기 개편)**: 쓰레기통 대신 **바닥 쓰레기**(`RestTrash` 목록) — `DropTrash(위치)`(`trashModel` = `Prop/Trash.fbx` × `trashScale` 5 — 2026-12-10 사용자 2배), `TrashCount` · `TrashCapacity`(30) · `Usable` = 바닥 쓰레기 < 30. `TakeSeat(알바, vending)` = 자판기 자리만 / 소파 자리만. `VendSeconds`(1.5) · `WanderPoint()`(휴게실 가운데 ± `wanderRadius` 4m). `QueuePosition`은 자판기 자리 기준. `AddTrash` 삭제. 사라지면 바닥 쓰레기도 지움.
 - **바뀜 (M44-3 · 4 · 5, 2026-12-10 규칙 1210)**: 쓰레기 = **의자 자리별**(`Dictionary<자리, RestTrash>`) — `DropTrash(자리)`, 쓰레기 있는 자리는 `TakeSeat`가 건너뜀, `TrashCapacity` = 의자(`!Vending`) 자리 수(30 · `trashCapacity` 삭제), `Usable` = 쓰레기 < 자리 수. `TakeSeat(알바)` = 의자 자리만(옛 `vending` 인자 삭제). 새 `TakeSnack(out 회복)` = 재고 있는 간식(`RestSeat.Vending`) 중 무작위 1개 `TakeOne` → 서는 자리, 다 비면 null. `Nearest` = 빈 의자 자리 있는 곳 먼저, 없으면 가장 가까운 곳(앞에서 기다림). static `AnyFreeSeat`. `WanderPoint` · `wanderRadius` 삭제.
+- **바뀜 (M46, 2026-12-11)**: 쓰레기 = `List<RestTrash>`, 의자를 막지 않음. `DropTrash()`(인자 없음) = `trashChance`(인스펙터 0~100%, 100 `임시`) 확률로 모듈 바닥 네모(`SiteModule` 크기 − 가장자리 1.5m) 안 무작위 자리. `TrashCapacity` = const 50, `TrashYellowAt` 30, `Level`(Green · Yellow · Red), `Usable` = 50 미만 — 못 쓰면 `HasFreeSeat` · `TakeSeat`가 막음. static `LevelIcon(level)` = `Resources/Breakroom/GreenCheck · YellowCausion · RedCausion`(Multiple이라 `LoadAll` 첫 조각), static `Open`(토스트용). `OnEnable`에서 `RestTrashToast.Ensure`.
 
 - **연결**: `StaffWorker.GoRest`(자리를 Transform `restSeat`로 기억), `RestSeat`, `TrashBinZone`. 오브젝트 프리팹 `Assets/Prefabs/Objects/RestSofa`(자리 2 · 초당 3) · `RestVending`(자리 1 · 초당 6) · `RestSnackBasket`(M44-4, 자판기 복사 · 모델 = `Prop_old/Brown_Open_Box` ×1.667 임시 · id `SnackBasket` ₩100) · `RestTrashBin`(존이 앞 −z) — `Module_Rest`에 하나씩 깔림. **바뀜 (2026-12-10 사용자)**: 간식 바구니 = 테이블(`Table`, `Prop/Sofa_Table`) + 위에 바구니(높이 0.7), 카탈로그 크기 1 × 1 → 3 × 2, 휴게실 가운데(0, 0). 쓰레기는 자리 점(소파 뒤)을 소파 기준 앞뒤로 뒤집은 곳(카메라 쪽)에 — 소파에 가려졌음 (`DropTrash`).
 
@@ -1591,8 +1593,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/RestTrash.cs](../Scripts/Staff/RestTrash.cs) (2026-12-10)
 
-- **역할**: 휴게실 쓰레기 1개 (GDD 19b). ~~휴게실 안 무작위 자리~~ → **바뀜 (M44-5)**: 간식을 먹고 다 쉰 알바가 `RestArea.DropTrash(앉았던 자리)`로 남긴다.
+- **역할**: 휴게실 쓰레기 1개 (GDD 19b). ~~휴게실 안 무작위 자리~~ → **바뀜 (M44-5)**: 간식을 먹고 다 쉰 알바가 `RestArea.DropTrash(앉았던 자리)`로 남긴다. → **바뀜 (M46)**: 확률로 휴게실 바닥 무작위 자리 (`RestArea.DropTrash()`).
 - **동작**: 매 프레임 플레이어(`CashCollector.All[0]`)가 1.2m `임시` 안이면 주움 → `RestArea.Remove` · static `Carried` +1 · 손으로 날아가 사라짐. 플레이어 머리 위 TMP 라벨 "쓰레기 N"(`Billboard`, 처음 주울 때 만듦, 0이면 숨김). `ClearCarried()` = 쓰레기통이 부름. **M44-5**: `MaxCarried` 10 `임시`까지, 플레이어가 상자를 들고 있으면 안 주움. 쓰레기를 들고 있으면 `Interactor.CanPickOrigin`이 상자 집기를 막음(플레이어만).
+- **바뀜 (2026-12-11 사용자)**: 주운 쓰레기는 사라지지 않고 **택배처럼 손에 쌓임** — 플레이어 `CarryStack.Anchor` 자식으로 날아가 위로 쌓임(한 칸 = 모델 렌더러 높이, Y 무작위 ±25°, static `Held` 목록). `ClearCarried(target)` = 위에서부터 0.04초 간격으로 쓰레기통 모델로 날아가 작아지며 사라짐(`TrashBinZone`이 부름). 머리 위 `쓰레기 N` 글자(`BuildLabel`) 삭제.
 - **주의**: `Carried`는 플레이어 한 명 기준 · 저장 안 함. 콜라이더 · 그림자 없음.
 
 
@@ -1603,6 +1606,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 휴게실 쓰레기통 둘레 존 (M27-3). 쉬고 나온 알바가 `TryAdd`로 1개씩, `capacity` 6 `임시`가 차면 `Full` → 그 휴게실 못 씀. 플레이어가 존에 멈추면(`Tick`, 알바는 무시) 한 번에 비우고 모델 펀치. 수량 `countLabel`(`3/6`, 가득이면 빨강).
 - **바뀜 (2026-12-10)**: `GaugeZone`으로 — 용량 없음, 플레이어가 주운 쓰레기(`RestTrash.Carried`)가 있을 때만 머리 위 게이지(`HeadGaugeBar`)가 차고(`Advance` = 1개당 `secondsPerTrash` 0.3초), 다 차면 `ClearCarried` · 모델 펀치. 글자 = 같은 모듈 `RestArea`의 바닥 쓰레기 `N/30`(못 쓰면 빨강) → M44-5: `쓰레기 N/의자 자리 수`(의자를 놓고 빼면 다시 씀). `capacity` · `TryAdd` · `Full` 삭제. 존은 쓰레기통 앞(−1.4, 2×2)이 아니라 **쓰레기통 둘레**(0,0 · 3.2×3.2 `임시`, `RestTrashBin` 프리팹).
+- **바뀜 (M46-4, 2026-12-11)**: 글자 `쓰레기 N/50` + 글자 왼쪽에 상태 아이콘 — 처음 바뀔 때 `countLabel` 자식 `TrashLevelIcon`(SpriteRenderer, 크기 = 글자 크기 × 0.15 `임시`)을 만들어 빌보드와 같이 돈다.
 
 
 
@@ -1628,7 +1632,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 알바 1명. 플레이어와 같은 `Interactor` · `CarryStack`을 쓰고, 이동은 부지 A* 격자(`StaffNav` · `NavCrowd`)로 한다 — 2026-11-26 NavMeshAgent 삭제 ([GDD 11](GDD.md#11-알바생)).
 
 - **M27 (2026-11-29) 스트레스 · 휴게**: `Stress` · `StressMax`(스탯, 0이면 100) · `NeedsRest`. ~~`interactor.Worked` → `AddStress`~~ → **바뀜 (M44-1, 2026-12-10)**: `TickStress` — `StaffRules.stressTickSeconds`(5초)마다 `stressPerTick`(2) `임시`, 해고 · 퇴근 · 대기실(`InReserve`) · 쉬는 중 · 휴게실 없음이면 멈춤. `Think`: 배달을 끝낸 뒤 가득이면 `GoRest` — 자리 잡으면 `goingToRest` → 도착 `Phase.Resting`(`TickRest`, 자리 회복 속도로 줄고 0이면 쓰레기통 +1 → `Abort`), 자리 없으면 `queueing`(줄 자리 → `Waiting`, 판단마다 다시 자리 잡기), 쓸 휴게실 없으면 그 자리에서 기다림. ~~`TickRunaway`(60초 도망)~~ 삭제 (M44-3). `ReleaseAll`이 자리를 푼다. ~~퇴근하면 0~~ → 퇴근해도 그대로 (M44-1).
-- **2026-12-10 휴게 · 수리**: `GoRest`는 자판기 자리(`TakeSeat(this, vending: true)`)만 잡음. `TickRest`: 뽑기 `VendSeconds` → 자판기 회복 속도(`recoverRate`) 기억 · 자판기 자리 풀고 빈 소파로(도착하면 `seated`, 자리 방향) 또는 `Wander`(휴게실 안 무작위 점, 도착하면 1~2.5초 뒤 다음 점) → 0이면 `RestArea.DropTrash(휴게실 안 무작위 점, TrySnapWalkable)` → `Abort`. **지게차 세워 두기**: `GoRest`에서 지게차 직무면 `ParkForklift`(지게차 모델만 월드로 떼어 그 자리에 둠 · 상자 자리 머리 위 · riding 끔 · 그림자 1.1) → 맨몸으로 휴게 → 다 쉬면 `Think` 맨 앞에서 `GoBackToForklift`(`returningToForklift`로 걸어감) → 도착 · 길 실패면 `Reboard`(세운 자리로 Warp · 방향 · `SetRole`). `SetRole`이 먼저 다시 붙임. 꺼질 때(퇴근)는 붙일 수 없어(활성 바뀌는 중 `SetParent` 금지) `OnDisable`이 세운 지게차를 숨기기만 하고, 다시 켜진 뒤 `Update` 맨 앞에서 `SetRole`로 붙임. 삭제(해고)면 `OnDestroy`가 세운 지게차도 지움. 끌 때 지게차 알바는 `UseHandling` 안 켬. **바뀜 (M44-3 · 4 · 5, 규칙 1210)**: `GoRest` = `RestArea.Nearest` → `TakeSeat`(의자 자리) → 있으면 `TakeSnack`(간식 자리 · `snackRate`) → 간식 자리(없으면 바로 의자)로 `goingToRest`. 자리 없으면 `queueing` + `queueUntil`(`StaffRules.restWaitSeconds` 10 `임시`) → 지나면 `restGaveUp` · `ReleaseAll` · `Hold` → 가득 찬 채 일함, `Think`는 `restGaveUp`이면 `RestArea.AnyFreeSeat`일 때만 다시 `GoRest`. 지게차는 자리를 잡은 뒤에만 세워 둠. `TickRest`: 간식 `VendSeconds` → 의자로 → 도착해 앉으면 회복(간식 속도, 간식 없으면 의자 `RecoverRate`) → 0이면 간식 먹었을 때만 `DropTrash(restSeat)` → `Abort`. `Wander` · `TickRunaway` · `fullTime` · `RunawayProgress` 삭제. 수리: `Think`가 `TryScan` 앞에 `TryRepair`(고장 · 고치는 사람 없음 · `RepairTaken` 아님 · 가장 가까운 `DropZones`) → `repairing` 작업(집기 · 내려놓기 끔), 고쳐지거나 남이 고치면 `FinishWork`.
+- **2026-12-10 휴게 · 수리**: `GoRest`는 자판기 자리(`TakeSeat(this, vending: true)`)만 잡음. `TickRest`: 뽑기 `VendSeconds` → 자판기 회복 속도(`recoverRate`) 기억 · 자판기 자리 풀고 빈 소파로(도착하면 `seated`, 자리 방향) 또는 `Wander`(휴게실 안 무작위 점, 도착하면 1~2.5초 뒤 다음 점) → 0이면 `RestArea.DropTrash(휴게실 안 무작위 점, TrySnapWalkable)` → `Abort`. **지게차 세워 두기**: `GoRest`에서 지게차 직무면 `ParkForklift`(지게차 모델만 월드로 떼어 그 자리에 둠 · 상자 자리 머리 위 · riding 끔 · 그림자 1.1) → 맨몸으로 휴게 → 다 쉬면 `Think` 맨 앞에서 `GoBackToForklift`(`returningToForklift`로 걸어감) → 도착 · 길 실패면 `Reboard`(세운 자리로 Warp · 방향 · `SetRole`). `SetRole`이 먼저 다시 붙임. 꺼질 때(퇴근)는 붙일 수 없어(활성 바뀌는 중 `SetParent` 금지) `OnDisable`이 세운 지게차를 숨기기만 하고, 다시 켜진 뒤 `Update` 맨 앞에서 `SetRole`로 붙임. 삭제(해고)면 `OnDestroy`가 세운 지게차도 지움. 끌 때 지게차 알바는 `UseHandling` 안 켬. **바뀜 (M44-3 · 4 · 5, 규칙 1210)**: `GoRest` = `RestArea.Nearest` → `TakeSeat`(의자 자리) → 있으면 `TakeSnack`(간식 자리 · `snackRate`) → 간식 자리(없으면 바로 의자)로 `goingToRest`. 자리 없으면 `queueing` + `queueUntil`(`StaffRules.restWaitSeconds` 10 `임시`) → 지나면 `restGaveUp` · `ReleaseAll` · `Hold` → 가득 찬 채 일함, `Think`는 `restGaveUp`이면 `RestArea.AnyFreeSeat`일 때만 다시 `GoRest`. 지게차는 자리를 잡은 뒤에만 세워 둠. `TickRest`: 간식 `VendSeconds` → 의자로 → 도착해 앉으면 회복(간식 속도, 간식 없으면 의자 `RecoverRate`) → 0이면 간식 먹었을 때만 `DropTrash(restSeat)` → `Abort`. `Wander` · `TickRunaway` · `fullTime` · `RunawayProgress` 삭제. **바뀜 (M46-3, 2026-12-11)**: `DropTrash()`(확률 · 바닥 무작위). `RestBlocked()` — 잡은 휴게실이 `!Usable`(쓰레기 50)이면 `restGaveUp` · `ReleaseAll` · `Hold`(기다림 없이 일하러), `goingToRest` 이동 · `Resting` · `GoRest`(고른 휴게실이 가득이면) 세 곳에서 확인. 수리: `Think`가 `TryScan` 앞에 `TryRepair`(고장 · 고치는 사람 없음 · `RepairTaken` 아님 · 가장 가까운 `DropZones`) → `repairing` 작업(집기 · 내려놓기 끔), 고쳐지거나 남이 고치면 `FinishWork`.
 
 - **M25 (2026-11-29)**: 검수(`Inspect` 6) = `TryScan` 흐름으로 검수할 상자가 있는 `ShelfZone`(=`IScanStation`)에 가서 멈춰 섬 — 스캔 알바는 선반을 안 고르고 검수 알바는 선반만, 한 선반에 여럿 가능(`CountSameRoleAt` × 몰림 벌점). 운반은 오분류 상자가 있는 선반도 일감(`CountMisplaced`, 집는 수 ≤ 중간 공간 빈자리 + 오분류 수). `RoleZones` 7칸. **M45-3 (2026-12-10)**: 분류 테이블이 없으면(`SharedStorage.HasSortTable` false) 운반 알바 일감에 하차 칸 → 선반이 들어가고, 하차 알바는 하차 칸에서 집지 않음(트럭 → 하차 칸만). **삭제** (M45-2, 2026-12-10): 검수 직무 · 오분류 옮기기 — `StaffRole` 6은 비워 두고 옛 세이브의 6은 운반으로 읽음(`GameSave.RoleOf`).
 
@@ -2737,6 +2741,22 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 씬 `HUD Canvas/ForkliftKeyPanel`(전체 펼침 · `CanvasGroup` · 이 컴포넌트) 아래 **가로 `Landscape` · 세로 `Portrait` 패널**(각각 `Image` · `Button` · 자식 `KeyIcon` · `Label`)을 따로 둠 (2026-12-10 사용자 — 각각 손으로 고치게). `ScreenLayout.Portrait`에 맞는 쪽만 켜고, 글자 · 바탕색 · 날아가는 열쇠 출발점 · 머리 박스 스프라이트는 켜진 쪽(`Current`)을 씀. 숨길 때는 부모 `CanvasGroup`(알파 0 · 입력 막음) — 지게차 0대 · 배치 화면 · GameState가 Playing이 아닐 때, 열쇠 모드도 끝남. 머리 박스 · 날아가는 열쇠는 실행 중 만드는 `ForkliftKeyHeads` 캔버스(순서 1 = HUD 위, 1080 × 1920 · match 0.5), 박스는 풀로 재사용. 날아가는 중인 알바는 `flying`에 넣어 두 번 누르기 · 남은 열쇠 넘기기를 막음.
 - **주의**: 가로 · 세로 패널은 `OrientationRect`를 쓰지 않음(오브젝트를 나눔). 박스 크기 · 높이(`boxSize` 72 · `headHeight` 3.2m — 스트레스 막대 위) `임시`. 열쇠 그림은 샘플(정식 아이콘이 오면 `KeyIcon`을 Image로 바꾸고 날아가는 열쇠도 같은 스프라이트로).
 
+#### RestTrashToast
+
+[UI/RestTrashToast.cs](../Scripts/UI/RestTrashToast.cs) (2026-12-11, M46-5)
+
+- **역할**: 휴게실 쓰레기 캡슐 토스트 — 쓰레기가 가장 많은 휴게실이 노랑 · 빨강이고 화면 밖(`Camera.main` 뷰포트 밖)이면 화면 왼쪽 가운데에 띄운다.
+- **바뀜 — 씬 프리팹** (2026-12-11 사용자): 코드 생성(`Ensure`) 삭제. 프리팹 `Assets/Prefabs/UI/RestTrashToast.prefab`(메뉴 **APC/UI/Build Rest Trash Toast** = `RestTrashToastBuilder`)을 씬 `HUD Canvas/RestTrashToast`(늘 켜짐 · 판단)에 둠. 자식 **`Landscape`(높이 96) · `Portrait`(높이 120)** 를 따로 두고 `ScreenLayout.Portrait`에 맞는 쪽만 SetActive — 위치 · 크기는 씬에서 손으로(코드는 폭 늘이기 · 나타날 때 씬 자리 왼쪽에서 미끄러짐만). 접힌 크기 = 그 View 높이 정사각, 펼친 폭 = 테두리 · 글자 시작 · 글자 폭 · X 자리에서 잼. 직렬화 `View`(root · group · body · shadow · fill · gradient · glow · ring · glint · icon · textBox · textGroup · title · sub · close), `autoCollapseSeconds` 4.
+- **동작**: 각 View 아래 하이어라키 — 모양 = 기획 `토스트메세지 샘플UI.html` Ver 1 '원형 → 캡슐 확장형'(별 반짝임 뺌, 2026-12-11 사용자): `Glow`(`HUD_Glow` Sliced, 숨 쉬기 2.2초) · `Ring`(`UIShape` 고리, 접힘만 퍼짐) · `Shadow`(아래 단단한 그림자) · `Border`(흰 캡슐 = 누르는 곳) · `Fill`(`UIVerticalGradient` 노랑 #FBBF24 → #EA580C / 빨강 #FF5252 → #BE123C, `Mask`) 안에 `Glint`(3초마다 지나가는 광택) · `Icon` · `Text`(제목 `휴게실 쓰레기 n/50` + 부제) · `Close`(오른쪽 반원과 같은 중심 원 + `HUD_IconClose`). 누르면 폭이 0.5초 `OutQuint`로 늘며 글자가 페이드 · 슬라이드, 펼친 캡슐을 누르거나 4초 `임시` 지나면 접힘. 나타날 때 왼쪽에서 미끄러지며 페이드, 숨길 때 페이드. X = 숨김, 상태(노랑 ↔ 빨강 · 초록)가 바뀌면 다시 뜨고 접힌 상태. 애니메이션은 `unscaledTime`(팝업으로 멈춰도 돎). 글꼴은 처음 보일 때 `Logistics.ScanFont`.
+- **숨김 조건 추가** (2026-12-11 사용자): 플레이어(`CashCollector.All[0]`)가 휴게실 어느 곳이든 모듈 바닥 안(`RestArea.Contains`)이면 안 띄움. X는 접기 시작하자마자 숨김.
+- **주의**: 빌더를 다시 돌리면 씬의 `RestTrashToast`를 지우고 새로 만들어 손으로 바꾼 위치 · 크기가 사라짐(프리팹도 덮어씀). 빌더는 씬을 저장하지 않음.
+
+#### UIVerticalGradient
+
+[UI/UIVerticalGradient.cs](../Scripts/UI/UIVerticalGradient.cs) (2026-12-11)
+
+- **역할**: `BaseMeshEffect` — Graphic 정점 색을 위 · 아래 두 색으로 바꿈(`SetColors`). Graphic `color`는 무시하고 알파만 곱함. 쓰는 곳: `RestTrashToast` 캡슐 바탕.
+
 #### CameraModeButton
 
 [UI/CameraModeButton.cs](../Scripts/UI/CameraModeButton.cs)
@@ -3042,6 +3062,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **탭 둘** (2026-11-29): `[CHEAT]`(`DEBUG` 바로 위) = 진행을 바꾸는 것 — 현금 · 현금 존 · 레벨 · 황금 트럭 · 파트 종료 · 오프라인 지급(+N분 · Claim) · 무료 알바(`+직무` 한 줄 3개, 100명 섞어 생성) · 해금(`Unlock`). `[DEBUG]`(F1) = 진행은 그대로인 도구 — 배속 · 일시정지 · 튜토리얼 넘기기 · 끄기 · 오프라인 모드 · 비교 · 서버 시간 · 종료 저장 · 코스튬 100% · Think x4 · 알바 목록 · 시작 건너뛰기 · 제자리 복귀. 한 번에 한 탭만 (`Tab`). 아래 항목 목록은 탭 나누기 전 순서.
 - **Overflow** (2026-12-10, `[CHEAT]` 황금 트럭 아래, `DrawOverflowCheats`): 플레이어에게 가장 가까운 고장 안 난 팔레트 · 선반(`StorageOverflow.DebugNearest`)을 — `Pallet fill` · `Shelf fill` = 가득 채움(경고 → 5초 뒤 무너짐 / 터짐, 그사이 알바가 빼 가면 처음부터), `Pallet topple` · `Shelf burst` = 채우고 바로(`DebugOverfill(true)`). 채우는 상자 = 그 보관함에 원래 오는 것: 하차 · 스캔 작업대 = 미분류(`MarkUnsorted`, 트럭처럼), 분류대 = 제 색, 선반 = 제 품목, 상차 = 있는 상자 색(없으면 첫 품목) — 예전엔 더미 첫 상자 색을 베껴 미분류 더미에 색 없는 '분류된' 상자가 생겨 `PlanForShelves` null 키 에러(2026-12-10 고침). `Fix all broken` = 고장 전부 바로 고침(돈 안 씀, `StorageRepair.DebugFixAll`). 머리에 고장 수.
+- **Rest trash** (2026-12-11, `[DEBUG]` Staff 아래, `DrawRestTrash`): 휴게실이 있을 때만. `Fill 30` · `Fill 50` = 모든 휴게실 바닥 쓰레기를 그 수까지 채움(확률 무시, `RestArea.DebugFillTrash`, 이미 많으면 그대로). 머리에 첫 휴게실 `n/50`.
 
 - **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / **현금 존**: `Zone +200`(첫 현금 존에 쌓기) · `Collect n`(모든 현금 존 돈을 반경 무시하고 플레이어가 줍기 — 다발 · 달러 아이콘 연출 그대로, `CashZone.CollectBy`) / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
 
@@ -3168,6 +3189,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 메뉴 `APC/UI/Build Settings Popup` — 열린 씬 `HUD Canvas`에 설정 창(4.9 설정 창)을 가로 `Body` · 세로 `BodyPortrait` 두 벌 하이어라키로, 설정 버튼 `SettingsButton`(시계 패널 옆, 세로 값 `OrientationRect`)을 만들고 씬 저장. 틀(`BuildFrame`) · 헤더(`BuildHeader`)는 설정 창과 게임 종료 확인창(`BuildQuitConfirm`)이 같이 쓴다. 치수 = 시안 px × 배율(가로 2.3 · 세로 2.8), 폰트 TmoneyRoundWind ExtraBold.
 - **주의**: 이미 있으면 멈춘다. `APC/UI/Rebuild Settings Popup`은 지우고 다시 만든다 — **손으로 고친 값이 사라짐**.
+
+#### RestTrashToastBuilder (2026-12-11)
+
+[Editor/RestTrashToastBuilder.cs](../Scripts/Editor/RestTrashToastBuilder.cs)
+
+- **역할**: 메뉴 `APC/UI/Build Rest Trash Toast` — 열린 씬 `HUD Canvas`에 휴게실 쓰레기 토스트(4.9 RestTrashToast)를 가로 `Landscape`(높이 96) · 세로 `Portrait`(높이 120) 두 벌로 만들고 프리팹 `Assets/Prefabs/UI/RestTrashToast.prefab`으로 저장 · 연결. 치수 = 샘플 54px × (높이 / 54), 왼쪽 가운데 x 24, 폰트 = HUD 첫 TMP 글꼴.
+- **주의**: 이미 있으면 지우고 다시 만든다 — **손으로 고친 값이 사라짐**. 씬 저장은 하지 않음(직접 저장).
 
 #### FlatMaterialImport (2026-12-05)
 
