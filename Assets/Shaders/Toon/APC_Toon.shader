@@ -57,6 +57,7 @@ Shader "APC/Toon"
 
         // 지게차 탄 알바 (2026-12-10): 지붕 위로 솟은 머리 · 코스튬을 지붕 높이로 눌러 지붕 안에 숨긴다 (CharacterAnimator가 MPB로 넣음, 평소 100000)
         #define APC_OUTLINE_WS(p) float3((p).x, min((p).y, _ClipY), (p).z)
+        #define APC_OUTLINE_INNER_LINE
         #include "../Outline/APC_Outline.hlsl"
 
         struct Attributes
@@ -202,18 +203,8 @@ Shader "APC/Toon"
             Stencil { Ref [_StencilGroup] Comp Always Pass Replace }
 
             HLSLPROGRAM
-            #pragma vertex InnerLineMaskVert
+            #pragma vertex OutlineInnerLineMaskVert // 안쪽 선 LOD (APC_Outline.hlsl)
             #pragma fragment OutlineFrag
-
-            // 가까우면 마스크 삼각형을 클립 밖(x = 2w)으로 보내 스텐실을 안 남긴다 → 헐이 자기 몸 위 안쪽 실루엣에도 그려진다
-            OutlineVaryings InnerLineMaskVert(OutlineAttributes input)
-            {
-                OutlineVaryings output = OutlineMaskVert(input);
-                float3 originWS = GetObjectToWorldMatrix()._m03_m13_m23;
-                if (_StencilGroup < 128 && distance(originWS, _WorldSpaceCameraPos) < _InnerLineDistance)
-                    output.positionCS = float4(2, 2, 2, 1);
-                return output;
-            }
             ENDHLSL
         }
 

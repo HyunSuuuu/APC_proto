@@ -18,6 +18,7 @@ namespace APC.Visuals
     public sealed class WallCutout : MonoBehaviour
     {
         const string CutoutKeyword = "_WALL_CUTOUT";
+        const string MatCapToonShader = "APC/MatCapToon"; // _WALL_CUTOUT이 multi_compile이라 빌드 변형은 재질 참조 없이도 들어간다
         const int MaxTargets = 8; // WallCutout.hlsl WALL_CUTOUT_MAX와 같아야 한다
         // 기둥 표시 (WallCutout.hlsl WALL_CUTOUT_WHOLE_BIT). 재질을 나누지 않아 SRP Batcher 그대로, 이름 있는 레이어(0~3)와 안 겹침 (2026-12-01)
         const uint WholeLayerBit = 1u << 7;
@@ -210,10 +211,12 @@ namespace APC.Visuals
         /// <summary>
         /// cutoutMaterial과 같은 셰이더(APC/MatCap) 재질은 사본을 만들어 컷아웃 키워드를 켠다 — 반투명(APC/Flat)은 안 뚫음 (옛 URP Lit · fbx 내장 3ds Max 재질도 이제 APC/Flat — FlatMaterialImport).
         /// 이미 켜진 재질(M_Wall)과 다른 셰이더(TMP 등)는 그대로 둔다.
+        /// APC/MatCapToon(P4 벽 M_P4Wall · 소품 M_Prop, 2026-12-11)도 뚫는다 — 컷아웃이 외곽선 패스에도 적용된다.
         /// </summary>
         Material CutoutCopy(Material original)
         {
-            if (original == null || original.shader != cutoutMaterial.shader || original.IsKeywordEnabled(CutoutKeyword)) return original;
+            if (original == null || original.IsKeywordEnabled(CutoutKeyword)) return original;
+            if (original.shader != cutoutMaterial.shader && original.shader.name != MatCapToonShader) return original;
             if (copies.TryGetValue(original, out var copy)) return copy;
             copy = new Material(original) { name = original.name + " (Cutout)" };
             copy.EnableKeyword(CutoutKeyword);
