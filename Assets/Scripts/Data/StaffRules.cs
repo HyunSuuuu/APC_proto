@@ -5,7 +5,10 @@ namespace APC.Data
 {
     /// <summary>알바 직무 5개 (GDD 11.3). 하차 = 트럭 → 하차 칸 공간, 보관(Sort) = 공간 → 선반, 상차(Pick) = 선반 → 상차 트럭, 반품 = 반품 구역 (M13-12), 지게차 = D 가구만 (M11-8). 숫자 고정 — 끝에만 더한다.</summary>
     // Sort = 운반 · Pick = 상차 (이름은 옛 그대로, M24-4). 3 = 옛 반품 (M23-1 삭제) — 저장된 숫자를 지키려고 비워 둠
-    public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5, Inspect = 6, Idle = 7 } // 6 = 검수 (M25-2), 7 = 대기실 (M35-1: 일 안 함, 인사실 근처에서 쉼)
+    public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5, Idle = 7 } // 6 = 옛 검수 (M25-2, M45-2에서 없앰 — 세이브는 운반으로 바꿔 읽음), 7 = 대기실 (M35-1: 일 안 함, 인사실 근처에서 쉼)
+
+    /// <summary>알바 성격 (기획 CSV `Plan/Enums/Personality.csv` 값 그대로). 2026-12-10 자리만 — 효과 없음. 숫자 고정 — 끝에만 더한다.</summary>
+    public enum Personality { MachineInept = 0, Hasty = 1, Relaxed = 2, Nocturnal = 3, Kleptomaniac = 4 } // 기계치 · 성급함 · 느긋함 · 야행성 · 도벽
 
     /// <summary>
     /// 알바 스탯 4종 (M24-6, 콘텐츠 기획 엑셀): 이동속도 · 힘(필드 이름은 옛 `carry`, 1~10 = 한 번에 드는 상자 수) · 정확도(80~100%, 스캔 오분류 M25) · 스트레스 최대치(M27).
@@ -18,6 +21,7 @@ namespace APC.Data
         public int carry;
         public int accuracy;
         public int stressMax;
+        public Personality[] personalities; // 2026-12-10 자리만 (비어 있음, 효과 없음). 옛 세이브는 null
 
         public StaffStats(int moveSpeed, int carry, int accuracy = 100, int stressMax = 100)
         {
@@ -25,6 +29,7 @@ namespace APC.Data
             this.carry = carry;
             this.accuracy = accuracy;
             this.stressMax = stressMax;
+            personalities = System.Array.Empty<Personality>();
         }
 
         /// <summary>고용금 · 시급 계산용 = 이동속도 + 힘 (정확도 · 스트레스는 넣지 않음 `임시`).</summary>
@@ -63,8 +68,12 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("대기하는 알바끼리 옆으로 벌려 서는 간격 (m) (임시)")] float waitSpacing = 0.6f;
 
         [Header("스트레스 · 휴게실 (M27, 수치 임시)")]
-        [SerializeField, Min(0f), Tooltip("상자 1개 옮길 때(집기 · 내려놓기 · 스캔 · 검수 1번) 오르는 스트레스")] float stressPerBox = 1f;
-        [SerializeField, Min(1f), Tooltip("스트레스가 가득 찬 뒤 이만큼(초) 못 쉬면 도망")] float runawaySeconds = 60f;
+        [SerializeField, Min(0.1f), Tooltip("근무 중 스트레스가 오르는 간격 (초, M44-1 규칙 1210) — 일을 안 해도 오른다")] float stressTickSeconds = 5f;
+        [SerializeField, Min(0f), Tooltip("간격마다 오르는 스트레스 (M44-1, 이번 빌드는 모든 직무 같음)")] float stressPerTick = 2f;
+        [SerializeField, Min(0f), Tooltip("휴게실에 빈 자리가 없을 때 앞에서 기다리는 시간 (초) — 지나면 가득 찬 채 일하러 (M44-3 임시, 옛 60초 도망 대체)")] float restWaitSeconds = 10f;
+        [SerializeField, Range(0f, 1f), Tooltip("알바비 미납 때 한 번에 오르는 스트레스 = 최대치 × 이 비율 (M44-2 임시)")] float unpaidStressRatio = 0.5f;
+        [SerializeField, Range(0f, 1f), Tooltip("스트레스 최대치로 파트를 끝낸 날마다 오르는 퇴사 확률 (연속 n일 = n × 이 값, M44-6 임시)")] float quitChancePerDay = 0.2f;
+        [SerializeField, Min(1), Tooltip("최대치로 끝낸 날이 이만큼 연속이면 확정 퇴사 (M44-6 임시)")] int quitStreakDays = 4;
 
         [Header("고용 (계약 PC 고용 탭)")]
         [SerializeField, Min(1), Tooltip("고용 탭 후보 수. 자동 교체 · [새로고침]으로 다시 뽑는다")] int candidateCount = 3;
@@ -86,11 +95,14 @@ namespace APC.Data
         [SerializeField] Color pickColor = new(0.55f, 0.35f, 0.8f);
         [SerializeField] Color forkliftColor = new(0.95f, 0.8f, 0.15f);
         [SerializeField] Color scanColor = new(0.3f, 0.6f, 0.95f);
-        [SerializeField] Color inspectColor = new(0.3f, 0.8f, 0.35f);
         [SerializeField, Tooltip("대기실 알바 (M35-1)")] Color idleColor = new(0.6f, 0.6f, 0.6f);
 
-        public float StressPerBox => stressPerBox;
-        public float RunawaySeconds => runawaySeconds;
+        public float StressTickSeconds => stressTickSeconds;
+        public float StressPerTick => stressPerTick;
+        public float RestWaitSeconds => restWaitSeconds;
+        public float UnpaidStressRatio => unpaidStressRatio;
+        public float QuitChancePerDay => quitChancePerDay;
+        public int QuitStreakDays => quitStreakDays;
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;
 
@@ -134,7 +146,6 @@ namespace APC.Data
             StaffRole.Sort => sortColor,
             StaffRole.Pick => pickColor,
             StaffRole.Scan => scanColor,
-            StaffRole.Inspect => inspectColor,
             StaffRole.Idle => idleColor,
             _ => forkliftColor,
         };

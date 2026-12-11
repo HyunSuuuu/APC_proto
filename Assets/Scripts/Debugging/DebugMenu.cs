@@ -347,8 +347,8 @@ namespace APC.Debugging
         }
 
         const int RowSize = 3;
-        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
-        readonly bool[] stressPick = { true, true, true, true, true, false }; // StressRoles와 같은 길이. 기본 = 하차 · 스캔 · 운반 · 검수 · 상차 (지게차는 D보관을 지어야 일함)
+        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+        readonly bool[] stressPick = { true, true, true, true, false }; // StressRoles와 같은 길이. 기본 = 하차 · 분류 · 운반 · 상차 (지게차는 D보관을 지어야 일함)
 
         /// <summary>파트 테스트: 일차 · 남은 시간 · 밀린 공과금, 파트 즉시 종료 (새벽이면 영수증).</summary>
         void DrawPart()
@@ -474,7 +474,7 @@ namespace APC.Debugging
 
         const int CrewPerPart = 20; // 40은 S20에서 너무 무겁다 (2026-12-03)
         // 파트마다 직무 인원 `임시` — 하차 4곳 · 스캔 작업대 · 상차 4곳 기준. 남는 인원(20 − 지게차 − 이 합)은 운반(분류)
-        static readonly (StaffRole role, int count)[] CrewPerRole = { (StaffRole.Unload, 4), (StaffRole.Scan, 3), (StaffRole.Inspect, 2), (StaffRole.Pick, 4) };
+        static readonly (StaffRole role, int count)[] CrewPerRole = { (StaffRole.Unload, 4), (StaffRole.Scan, 3), (StaffRole.Pick, 4) };
 
         /// <summary>
         /// [최종 형태] 알바: 지금 알바를 모두 내보내고 파트(교대)마다 20명. 지게차 알바는 지게차 대수만큼 세 파트 모두 근무

@@ -16,7 +16,7 @@ MonoBehaviour:
   - id: ShelfBrown
     displayName: "\uAC08\uC0C9 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 100
@@ -30,7 +30,7 @@ MonoBehaviour:
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 150
@@ -44,7 +44,7 @@ MonoBehaviour:
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 200
@@ -58,7 +58,7 @@ MonoBehaviour:
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
-    size: {x: 3, y: 2}
+    size: {x: 8, y: 8}
     zones: 8
     required: 0
     price: 250
@@ -69,76 +69,6 @@ MonoBehaviour:
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
     prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
     icon: {fileID: -2712967502130293957, guid: fa4080f412e24d14295b4944ee4f2a2d, type: 3}
-  - id: SortPalletBrown
-    displayName: "\uAC08\uC0C9 \uBD84\uB958 \uD314\uB808\uD2B8"
-    kind: 0
-    size: {x: 2, y: 2}
-    zones: 4
-    required: 0
-    price: 80
-    unlockLevel: 1
-    maxCount: 4
-    startCount: 0
-    capacity: 0
-    company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
-    prefab: {fileID: 4598437283133247791, guid: ca932c34df9a1b44ca592e85e091be6f, type: 3}
-    icon: {fileID: 4993907283464580222, guid: 413664b1a4f06cc429f2eefc817733cc, type: 3}
-  - id: SortPalletGreen
-    displayName: "\uCD08\uB85D \uBD84\uB958 \uD314\uB808\uD2B8"
-    kind: 0
-    size: {x: 2, y: 2}
-    zones: 4
-    required: 0
-    price: 100
-    unlockLevel: 1
-    maxCount: 4
-    startCount: 0
-    capacity: 0
-    company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
-    prefab: {fileID: 9199435001332217440, guid: 483476a75c6ac0048b855eb3ccfc1f09, type: 3}
-    icon: {fileID: -4186959072255958314, guid: fe2e23371ed7bef44b9900e4fa2db95d, type: 3}
-  - id: SortPalletBlue
-    displayName: "\uD30C\uB791 \uBD84\uB958 \uD314\uB808\uD2B8"
-    kind: 0
-    size: {x: 2, y: 2}
-    zones: 4
-    required: 0
-    price: 120
-    unlockLevel: 1
-    maxCount: 4
-    startCount: 0
-    capacity: 0
-    company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
-    prefab: {fileID: 1591154744820433001, guid: 3ede0a3926b6edc439fc0e02e4d35f09, type: 3}
-    icon: {fileID: -5418844145015934259, guid: f3bcf02c7b7c2e14db3486c403da45e7, type: 3}
-  - id: SortPalletPurple
-    displayName: "\uBCF4\uB77C \uBD84\uB958 \uD314\uB808\uD2B8"
-    kind: 0
-    size: {x: 2, y: 2}
-    zones: 4
-    required: 0
-    price: 140
-    unlockLevel: 19
-    maxCount: 4
-    startCount: 0
-    capacity: 0
-    company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
-    prefab: {fileID: 4555021342009302365, guid: c6a81d3e119ab444d8d114e92799892e, type: 3}
-    icon: {fileID: 3536659622030674567, guid: 7d00d63e03f8a1949ac2efd472ab51a7, type: 3}
-  - id: ScanTable
-    displayName: "\uC2A4\uCE94 \uC791\uC5C5\uB300"
-    kind: 0
-    size: {x: 3, y: 3}
-    zones: 4
-    required: 0
-    price: 120
-    unlockLevel: 1
-    maxCount: 4
-    startCount: 0
-    capacity: 0
-    company: {fileID: 0}
-    prefab: {fileID: 3213553751522689369, guid: 0247fba2a120feb4ea0e39f1543cf1bf, type: 3}
-    icon: {fileID: 3273478376581248415, guid: 151a9c3abad8f9849809df1d07555723, type: 3}
   - id: BossComputer
     displayName: "\uC0AC\uC7A5\uC2E4 \uCEF4\uD4E8\uD130"
     kind: 0
@@ -210,7 +140,7 @@ MonoBehaviour:
     prefab: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
     icon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
   - id: VendingMachine
-    displayName: "\uC790\uD310\uAE30 (1\uC790\uB9AC)"
+    displayName: "\uC790\uD310\uAE30"
     kind: 0
     size: {x: 1, y: 1}
     zones: 32
@@ -222,6 +152,20 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3655284690399256910, guid: ce570fd3e14cbdc4aa251b437dd7fbd3, type: 3}
+    icon: {fileID: 8265045834036228682, guid: 0bae41b2e921e684596d024ad4bda930, type: 3}
+  - id: SnackBasket
+    displayName: "\uAC04\uC2DD \uBC14\uAD6C\uB2C8"
+    kind: 0
+    size: {x: 3, y: 2}
+    zones: 32
+    required: 0
+    price: 100
+    unlockLevel: 12
+    maxCount: 4
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 3655284690399256910, guid: 7ea00f11b2e1e2d42989c4da1d08ff48, type: 3}
     icon: {fileID: 8265045834036228682, guid: 0bae41b2e921e684596d024ad4bda930, type: 3}
   - id: TrashBin
     displayName: "\uC4F0\uB808\uAE30\uD1B5"

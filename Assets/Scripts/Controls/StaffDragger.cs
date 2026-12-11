@@ -323,9 +323,8 @@ namespace APC.Controls
                         StorageKind.Loading => StaffRole.Pick,
                         _ => null,
                     };
-                case ShelfZone shelf:
-                    if (!Warehouse.IsLarge(shelf.Shelf.Item)) return StaffRole.Inspect; // 선반 = 검수 (M25-2). 운반은 분류대에 놓는다
-                    return StaffService.Instance != null && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) && (StaffService.Instance.HasFreeForklift || (worker != null && worker.Role == StaffRole.Forklift)) ? StaffRole.Forklift : null; // 빈 지게차가 있어야 (M28-5)
+                case ShelfZone:
+                    return StaffRole.Sort; // 선반 = 운반 (M45-2), D 선반도 (2026-12-10 — 지게차는 주차 지게차에 놓아서)
                 case TruckLoadZone:
                     return StaffRole.Pick;
                 case TruckPickupZone:

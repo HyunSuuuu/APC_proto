@@ -795,8 +795,8 @@ namespace APC.EditorTools
             var header = UIText("Header", page, new Vector2(0f, 1f), new Vector2(380f, -150f), new Vector2(700f, 60f), "알바 0/1", 36f, BodyFont, dark);
             header.alignment = TMPro.TextAlignmentOptions.Left;
 
-            var roles = new[] { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Inspect, StaffRole.Pick, StaffRole.Forklift };
-            var names = new[] { "하차", "스캔", "운반", "검수", "상차", "지게차" }; // 직무 6열 (M24-4: 반품 삭제 · 스캔 추가 · 보관 → 운반, M25-2: 검수)
+            var roles = new[] { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+            var names = new[] { "하차", "분류", "운반", "상차", "지게차" }; // 직무 5열 (M24-4: 반품 삭제 · 스캔 추가 · 보관 → 운반, M45-2: 검수 삭제)
             var columns = new List<Object>();
             for (var i = 0; i < roles.Length; i++)
             {

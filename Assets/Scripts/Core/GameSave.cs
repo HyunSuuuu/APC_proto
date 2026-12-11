@@ -69,6 +69,8 @@ namespace APC.Core
             public int shifts;
             public float dayShare;
             public float stress;
+            public int quitStreak;    // M44-6 스트레스 퇴사 연속 일
+            public int quitDay = -1;
             public int[] partRoles; // 오전 · 오후 · 새벽 직무 (−1 = 없음, M37). 옛 세이브는 비어 있음 → role + shifts로 채움
         }
 
@@ -207,30 +209,34 @@ namespace APC.Core
                 LoadStaff(data.staff, data.progress); // 구역 · 길찾기 다음 (알바는 인사 담당실에서 나옴)
             }
             ready = true;
+            Metrics.Log(MetricEvents.SessionStart, ("level", GameManager.Instance.Level.Level.CurrentValue), ("day", PartService.Instance != null ? PartService.Instance.Day : 0));
             if (PartService.Instance != null)
                 PartService.Instance.Part.Skip(1).Subscribe(_ => Save(reconnect: true)).AddTo(this); // 파트가 바뀔 때마다 (교대 · 다음 날). 오프라인이면 다시 연결도 시도
         }
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) Save();
+            if (paused) Save(sync: true);
         }
 
-        void OnApplicationQuit() => Save();
+        void OnApplicationQuit() => Save(sync: true);
 
         /// <summary>
         /// 배치를 저장했을 때 부른다 (모듈 · 오브젝트 · 벨트 · 게이트 · 구역 확장). 구조 덩어리(layout · objects · belts)는 이때 서버에 올라간다.
         /// 서버에는 바뀐 칼럼만 가므로 정기 저장(파트 변경 · 백그라운드 · 종료)엔 구조 칼럼이 보통 안 실린다.
         /// 배치 비용으로 바뀐 cash도 같이 올라간다 — 따로 보내면 재설치 때 돈 안 낸 배치가 서버에 남을 수 있음.
         /// </summary>
-        public static void PlacementSaved()
+        /// kind = 지표 이벤트 `place`의 종류 (object · module · belt · belt_remove · gate · gate_remove · expand).
+        public static void PlacementSaved(string kind)
         {
+            Metrics.Log(MetricEvents.Place, ("kind", kind));
             if (Instance != null) Instance.Save();
         }
 
         /// <summary>지금 상태를 저장한다 (로컬은 바로, 서버는 연결돼 있으면 Task가 끝날 때). 게임 종료 버튼만 Task를 기다린다.</summary>
         /// reconnect = 오프라인이면 서버에 다시 연결을 시도 (파트가 바뀔 때만. 백그라운드 · 종료 직전엔 하지 않음)
-        public System.Threading.Tasks.Task Save(bool reconnect = false)
+        /// sync = 서버 쓰기가 끝날 때까지 멈춘다 (백그라운드 · 종료 직전만. 나머지는 비동기라 끊김 없음)
+        public System.Threading.Tasks.Task Save(bool reconnect = false, bool sync = false)
         {
             var gm = GameManager.Instance;
             if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return System.Threading.Tasks.Task.CompletedTask; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
@@ -243,7 +249,7 @@ namespace APC.Core
                 economy = CaptureEconomy(gm),
             };
             CaptureStructure(data);
-            return ServerService.WriteSave(JsonUtility.ToJson(data), reconnect); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
+            return ServerService.WriteSave(JsonUtility.ToJson(data), reconnect, sync); // 로컬 먼저 → 서버 (실패는 ServerService가 로그)
         }
 
         static EconomyData CaptureEconomy(GameManager gm)
@@ -299,7 +305,7 @@ namespace APC.Core
                 {
                     id = placed.Id,
                     module = moduleId,
-                    position = content.InverseTransformPoint(placed.transform.position),
+                    position = Round3(content.InverseTransformPoint(placed.transform.position)), // 다시 계산한 float 오차가 저장마다 쌓여 서버에 objects가 매번 다시 가던 것 (2026-12-10)
                     yaw = Mathf.Round((placed.transform.eulerAngles.y - content.eulerAngles.y) / 90f) * 90f,
                     stage = placed.Stage,
                 });
@@ -330,7 +336,7 @@ namespace APC.Core
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles() });
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), quitStreak = w.QuitStreak, quitDay = w.QuitDay });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -348,19 +354,26 @@ namespace APC.Core
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)
-                    list.Add(new Staff.StaffCandidate((APC.Data.StaffRole)c.role, c.stats, c.costume, c.free) { Hired = c.hired });
+                    list.Add(new Staff.StaffCandidate(RoleOf(c.role), c.stats, c.costume, c.free) { Hired = c.hired });
                 service.RestoreCandidates(list);
             }
             if (data.staff == null) return;
             var part = PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0;
             foreach (var s in data.staff)
             {
-                var worker = service.Spawn((APC.Data.StaffRole)s.role, s.stats, s.costume);
+                if (s.partRoles != null)
+                {
+                    for (var i = 0; i < s.partRoles.Length; i++) s.partRoles[i] = s.partRoles[i] == 6 ? (int)APC.Data.StaffRole.Sort : s.partRoles[i];
+                }
+                var worker = service.Spawn(RoleOf(s.role), s.stats, s.costume);
                 if (worker == null) continue;
-                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles);
+                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }
         }
+
+        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제).</summary>
+        static APC.Data.StaffRole RoleOf(int role) => role == 6 ? APC.Data.StaffRole.Sort : (APC.Data.StaffRole)role;
 
         /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
         static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)
@@ -418,6 +431,9 @@ namespace APC.Core
             GameManager.Instance.Wallet.Add(refund);
             Debug.LogWarning($"[GameSave] 끊긴 벨트 {cut.Count}개 · 지점 {loose.Count}개를 정리하고 ₩{refund:N0}을 돌려줬습니다.");
         }
+
+        /// <summary>소수 3자리 반올림 (배치는 0.5 칸에 맞춰지므로 잃는 값 없음).</summary>
+        static Vector3 Round3(Vector3 v) => new(Mathf.Round(v.x * 1000f) / 1000f, Mathf.Round(v.y * 1000f) / 1000f, Mathf.Round(v.z * 1000f) / 1000f);
 
         static Transform ContentOf(SiteModule module)
         {
@@ -504,6 +520,7 @@ namespace APC.Core
                     placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                     Destroy(placed.gameObject);
                 }
+                MigrateShelves(objects, catalog);
                 foreach (var o in objects)
                 {
                     var definition = catalog != null ? catalog.Get(o.id) : null;
@@ -548,6 +565,40 @@ namespace APC.Core
                 placed.localRotation = Quaternion.Inverse(defaults.rotation) * original.transform.rotation;
                 Debug.Log($"[GameSave] {moduleId} {objectId} 휴게 자리가 벽 밖이라 기본 자리로");
                 return;
+            }
+        }
+
+        /// <summary>
+        /// 옛 세이브 (M45-6 ㄷ자 선반): 보관 구역마다 선반 1개만 — 가장 많이 놓인 색 하나를 정가운데로, 나머지는 보관함으로 (선반 상자는 원래 저장 안 됨).
+        /// </summary>
+        static void MigrateShelves(List<ObjectSave> objects, APC.Data.ObjectCatalog catalog)
+        {
+            if (catalog == null) return;
+            var byModule = new Dictionary<string, List<ObjectSave>>();
+            foreach (var o in objects)
+            {
+                var definition = catalog.Get(o.id);
+                if (definition == null || definition.prefab == null || !definition.prefab.TryGetComponent<Logistics.Shelf>(out _)) continue;
+                if (!byModule.TryGetValue(o.module ?? "", out var list)) byModule[o.module ?? ""] = list = new List<ObjectSave>();
+                list.Add(o);
+            }
+            foreach (var list in byModule.Values)
+            {
+                ObjectSave keep = null;
+                var best = 0;
+                foreach (var a in list)
+                {
+                    var n = 0;
+                    foreach (var b in list) if (b.id == a.id) n++;
+                    if (n > best) { best = n; keep = a; }
+                }
+                keep.position = Vector3.zero;
+                foreach (var o in list)
+                {
+                    if (o == keep) continue;
+                    objects.Remove(o);
+                    GameManager.Instance.Objects?.Add(o.id, o.stage);
+                }
             }
         }
 

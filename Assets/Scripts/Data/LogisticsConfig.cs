@@ -52,7 +52,7 @@ namespace APC.Data
         [SerializeField, Tooltip("합류 · 분리 지점 (M40-8, Middle) — 들어오는 첫 줄 방향으로 돌림")] BeltPiece beltJunction;
         [SerializeField, Min(0), Tooltip("벨트 길이 1m당 설치비, 길이는 올림 (GDD 7.10 M20-4, 단가 임시 10)")] int beltCostPerMeter = 10;
         [SerializeField, Min(0.1f), Tooltip("설치 때 꺾임 점 맞춤 간격 (m). M28-3 = 1 — 바닥 1m 타일 칸 가운데(n + 0.5)에 맞춤")] float beltSnap = 1f;
-        [SerializeField, Min(1), Tooltip("벨트(`벨트` 탭)를 쓸 수 있는 레벨 (M28-3, PPT Lv.7)")] int beltUnlockLevel = 7;
+        [SerializeField, Min(1), Tooltip("벨트(`벨트` 탭)를 쓸 수 있는 레벨 (M45-4: Lv.2 — 분류 모듈과 같이, 옛 M28-3 Lv.7)")] int beltUnlockLevel = 2;
         [SerializeField, Min(0.1f), Tooltip("벨트가 막는 높이 (m) — 사람이 못 넘게, 판 두께와 별개")] float beltBlockHeight = 1f;
         [SerializeField, Min(0f), Tooltip("길 막힘 검사 · 밀어내기에서 사람 반지름 (m)")] float beltWalkerRadius = 0.4f;
         [SerializeField, Min(0), Tooltip("컨베이어 게이트 설치비 — 누르면 바로 냄, 철거 환불은 벨트와 같은 비율 (M28-4 임시 30)")] int beltGateCost = 30;
@@ -62,18 +62,15 @@ namespace APC.Data
         [SerializeField, Tooltip("설치 상태 격자 · 미리보기 재질 (정점 색 · 반투명, Sprites/Default)")] Material beltOverlayMaterial;
 
         [Header("하차 스캔 (GDD 6.3 · 7.2a, M17-4)")]
-        [SerializeField, Min(1), Tooltip("스캔 작업대(스캔 모듈 가운데) 용량 — 스캔 전 미분류 상자 (2026-11-24, 임시)")] int scanPalletCapacity = 10;
-        [SerializeField, Min(1), Tooltip("스캔 구역 모서리 색별 분류대 하나 용량 (M24-2 임시)")] int sortPalletCapacity = 8;
+        [SerializeField, Min(1), Tooltip("분류 대기 칸(분류 테이블) 용량 — 차면 못 놓고 벨트도 멈춤 (M45-4, 50 임시)")] int scanPalletCapacity = 50;
+        [SerializeField, Min(1), Tooltip("색 칸 1칸 용량 — 차면 그 색 분류만 멈춤 (M45-4, 25 임시)")] int sortPalletCapacity = 25;
         [SerializeField, Min(1), Tooltip("상차 구역 '상자를 갖고 가는 공간' 용량 (M24-3, 엑셀 10)")] int loadingSpaceCapacity = 10;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
         [SerializeField, Tooltip("일반 트럭 모델 [0] Small · [1] Middle · [2] Big (Brown_*_Truck_Open, GDD 7.1)")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
-        [SerializeField, Min(0.05f), Tooltip("미분류 상자 1개당 스캔 시간 (초). 게이지 = 미분류 수 × 이 값, 스캔 중 들어오면 1개당 더함. 플레이어 · 알바 같음 (GDD 7.2a, M20-1 임시)")] float scanSecondsPerBox = 1f;
-        [SerializeField, Min(1), Tooltip("한 번 스캔에 색을 정하는 최대 상자 수. 남은 상자는 다음 스캔 (2026-12-09 임시)")] int scanMaxBoxes = 10;
-        [SerializeField, Min(0.05f), Tooltip("한 번 스캔 시간 상한 (초, 1명 기준 — 2026-12-09 임시)")] float scanMaxSeconds = 10f;
+        [SerializeField, Min(0.05f), Tooltip("분류 1개 시간 (초). 1개씩 분류 (M45-2). 플레이어 · 알바 같음, 같이 하면 사람 수만큼 빨라짐 (GDD 7.2a 임시)")] float scanSecondsPerBox = 1f;
         [SerializeField, Min(1), Tooltip("스캔 작업대 한 칸에 같이 스캔하는 최대 인원. 사람 수만큼 빨라짐 (2명 = 2배, 2026-12-02 임시)")] int maxScanners = 3;
-        [SerializeField, Min(0.05f), Tooltip("선반 상자 1개 검수 시간 (초). 검수하는 사람마다 따로 (M25-2 임시)")] float inspectSecondsPerBox = 1f;
         [SerializeField, Min(0f), Tooltip("스캔 완료 때 상자마다 색 테이프가 붙는 연출 간격 (초, GDD 7.2a 임시)")] float scanRevealInterval = 0.05f;
         [SerializeField, Tooltip("미분류 상자 모델 (무지 골판지, Prop/Box 임시)")] GameObject unsortedBoxModel;
         [SerializeField, Min(0.1f), Tooltip("미분류 상자 모델 크기 배율")] float unsortedBoxScale = 1.667f;
@@ -88,10 +85,7 @@ namespace APC.Data
         public float LargeTruckChance => largeTruckChance;
         public float ScanStartDelay => scanStartDelay;
         public float ScanSecondsPerBox => scanSecondsPerBox;
-        public int ScanMaxBoxes => scanMaxBoxes;
-        public float ScanMaxSeconds => scanMaxSeconds;
         public int MaxScanners => maxScanners;
-        public float InspectSecondsPerBox => inspectSecondsPerBox;
         public float ScanRevealInterval => scanRevealInterval;
         public GameObject UnsortedBoxModel => unsortedBoxModel;
 

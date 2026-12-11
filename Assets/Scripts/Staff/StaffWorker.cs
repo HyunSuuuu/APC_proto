@@ -112,13 +112,16 @@ namespace APC.Staff
 
         // 스트레스 · 휴게 (M27)
         float stress;
-        float fullTime; // 가득 찬 채 못 쉰 시간
+        float queueUntil;   // 자리가 없어 기다리는 끝 시각 (M44-3)
+        bool restGaveUp;    // 기다리다 돌아왔다 — 빈 자리가 날 때까지 가득 찬 채 일한다
+        Transform snackPoint; // 들를 간식 자리 (없으면 간식 없이 쉼, M44-4)
+        float snackRate;    // 꺼낸 간식의 초당 회복
         RestArea restArea;
         Transform restSeat; // 잡은 휴게실 자리 (M31-2: 자리 = 오브젝트의 점)
         bool goingToRest; // 자리로 가는 중
-        bool queueing;    // 자리가 없어 줄 서는 중
+        bool queueing;    // 자리가 없어 휴게실 앞에서 기다리는 중
 
-        /// <summary>스트레스 (M27-2). 상자 1개 옮길 때마다 오르고(휴게실이 있을 때만), 휴게실에서 쉬면 줄고, 퇴근하면 0.</summary>
+        /// <summary>스트레스 (M44-1). 근무 중 `StressTickSeconds`마다 오르고(일을 안 해도, 휴게실이 있을 때만), 휴게실에서만 준다. 퇴근해도 그대로.</summary>
         public float Stress => stress;
 
         /// <summary>스트레스 최대치 = 스탯 (옛 저장 0이면 100).</summary>
@@ -127,13 +130,49 @@ namespace APC.Staff
         /// <summary>가득 차서 쉬어야 한다.</summary>
         public bool NeedsRest => stress >= StressMax;
 
-        /// <summary>가득 찬 채 못 쉰 시간 비율 0~1 (1이면 도망, 머리 위 경고).</summary>
-        public float RunawayProgress => rules != null ? Mathf.Clamp01(fullTime / rules.RunawaySeconds) : 0f;
+        float stressTimer;
 
-        void AddStress(int boxes)
+        /// <summary>스트레스 최대치로 파트를 끝낸 연속 일수 (M44-6). 최대치가 아닌 채 파트를 끝내면 0.</summary>
+        public int QuitStreak { get; private set; }
+        int lastFullDay = -1; // 연속 일수를 마지막으로 센 날 (하루에 한 번만)
+
+        /// <summary>불만 단계 0~3 = 연속 일수 (3 이상은 3). 머리 위 · 명부 카드 · 영수증 (M44-6 `임시` 기준).</summary>
+        public int Discontent => Mathf.Min(3, QuitStreak);
+
+        /// <summary>
+        /// 이 알바가 일한 파트가 끝날 때 퇴사 판정 (M44-6, 규칙 1210): 최대치면 그날 처음일 때만 연속 +1 → 확률(연속 × `quitChancePerDay`)로 퇴사,
+        /// 연속 `quitStreakDays`면 확정. 최대치가 아니면 연속 0. 퇴사하면 true (부르는 쪽이 `Quit`).
+        /// </summary>
+        internal bool JudgeQuit(int day)
         {
-            if (Fired || OffDuty || !RestArea.AnyOpen || rules == null) return;
-            stress = Mathf.Min(StressMax, stress + boxes * rules.StressPerBox);
+            if (Fired || rules == null) return false;
+            if (!NeedsRest)
+            {
+                QuitStreak = 0;
+                lastFullDay = -1;
+                return false;
+            }
+            if (lastFullDay == day) return false;
+            lastFullDay = day;
+            QuitStreak++;
+            return QuitStreak >= rules.QuitStreakDays || Random.value < QuitStreak * rules.QuitChancePerDay;
+        }
+
+        /// <summary>알바비 미납 사건: 최대치 × `unpaidStressRatio`만큼 한 번에 오름 (M44-2, 옛 탈주 대체).</summary>
+        internal void AddUnpaidStress()
+        {
+            if (Fired || rules == null) return;
+            stress = Mathf.Min(StressMax, stress + StressMax * rules.UnpaidStressRatio);
+        }
+
+        // 근무 중 시간마다 오름 (M44-1 — 옛 '상자 1개당 +1' 대체). 쉬는 중 · 퇴근 · 대기실이면 멈춤
+        void TickStress(float deltaTime)
+        {
+            if (Fired || OffDuty || InReserve || State == Phase.Resting || !RestArea.AnyOpen) return;
+            stressTimer += deltaTime;
+            if (stressTimer < rules.StressTickSeconds) return;
+            stressTimer -= rules.StressTickSeconds;
+            stress = Mathf.Min(StressMax, stress + rules.StressPerTick);
         }
 
         /// <summary>
@@ -183,8 +222,7 @@ namespace APC.Staff
             strandedSince = -1f;
             if (off)
             {
-                stress = 0f; // 퇴근하면 스트레스 0 (M27)
-                fullTime = 0f;
+                // 스트레스는 퇴근해도 그대로 (M44-1)
                 if (!gameObject.activeSelf) return;
                 if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort(); // 배달 중이면 끝내고 퇴근
                 return;
@@ -308,7 +346,6 @@ namespace APC.Staff
             interactor.RestrictToTarget = true; // 목표 존에서만 상호작용
             interactor.OwnReservation = OwnReserved;
             interactor.AllowScan = false; // 하차 알바가 스캔하러 갔을 때만 켠다 (GDD 7.2a)
-            interactor.Worked += AddStress; // M27-2
             StressGauge.Attach(this);
             // 역할 원판은 DecalBatch가 모든 알바 것을 메시 하나로 그린다 (최적화 2차 D3) — 원판 렌더러는 자리 표시로만
             ring = body != null ? Visuals.DecalBatch.AddRing(body.transform) : null;
@@ -370,77 +407,106 @@ namespace APC.Staff
         /// <summary>직무를 정한다 (고용 때 · 끌어다 놓기로 다시 배치 — M24-5, 엑셀 '배치').</summary>
         void SetRole(StaffRole role)
         {
-            AttachForklift();
             Role = role;
-            stack.SetCapacity(rules.GetCarry(role, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`)
-            var isForklift = role == StaffRole.Forklift;
-            interactor.Forklift = isForklift; // 모든 색 · D는 지게차만 (Warehouse.CanHandle)
-            if (forklift != null) forklift.SetActive(isForklift);
-            if (isForklift && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
-            else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
-            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = isForklift; // riding 애니
             SetColor(rules.GetRoleColor(role));
-            Visuals.BlobShadow.Attach(gameObject, isForklift ? 2.4f : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
+            ApplyRide();
         }
 
-        // 휴게실 갈 때 세워 둔 지게차 (2026-12-10 사용자): 맨몸으로 쉬고, 다 쉬면 걸어 돌아와 다시 탄다
-        Transform parkedForklift;
-        Vector3 forkliftLocalPosition;
-        Quaternion forkliftLocalRotation;
-        Vector3 parkedPosition;
-        Quaternion parkedRotation;
-        bool returningToForklift;
+        // ── 지게차 열쇠 (2026-12-10 사용자, 기획 `알바 규칙 1210` · GDD 18장 98) ──
+        // 지게차 직무(Role Forklift) = 그 파트 열쇠. 타고 있는지(riding)는 따로: 열쇠를 받으면 지게차 구역까지 걸어가 타고,
+        // 열쇠를 잃거나(다른 직무 · 빼기) 쉬러 · 퇴근 · 해고면 든 상자를 배달한 뒤 구역에 세우고 내린다.
+        bool riding;
+        bool toYard; // 지게차 구역으로 가는 중 (타러 · 세우러)
 
-        /// <summary>지게차를 지금 자리에 세워 두고 내린다 (모델만 월드로 떼어 둠, 직무는 그대로).</summary>
-        void ParkForklift()
+        /// <summary>열쇠를 받기 전 직무 — HUD 열쇠 모드에서 열쇠를 거두면 여기로 (StaffService.ToggleKey). 저장 안 함.</summary>
+        public StaffRole? KeyReturnRole { get; internal set; }
+
+        /// <summary>지게차를 타고 있다 (ForkliftYard가 서 있는 지게차 수를 셀 때).</summary>
+        public bool Riding => riding;
+
+        /// <summary>지금 지게차를 탄 알바 수.</summary>
+        public static int CountRiding()
         {
-            if (parkedForklift != null || forklift == null || !forklift.activeSelf) return;
-            parkedForklift = forklift.transform;
-            forkliftLocalPosition = parkedForklift.localPosition;
-            forkliftLocalRotation = parkedForklift.localRotation;
-            parkedPosition = transform.position;
-            parkedRotation = transform.rotation;
-            parkedForklift.SetParent(null, true);
-            stack.UseAnchor(null);
-            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = false;
-            Visuals.BlobShadow.Attach(gameObject, 1.1f);
+            var n = 0;
+            foreach (var worker in AllWorkers) if (worker.riding) n++;
+            return n;
         }
 
-        /// <summary>다 쉬었으면 세워 둔 지게차로 걸어간다 (길이 없으면 바로 탄다).</summary>
-        void GoBackToForklift()
+        /// <summary>탄 모습 · 적재량 · 상자 자리 · 그림자를 riding에 맞춘다.</summary>
+        void ApplyRide()
+        {
+            stack.SetCapacity(rules.GetCarry(riding ? StaffRole.Forklift : StaffRole.Idle, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`) — 열쇠만 있고 안 탔으면 맨손
+            interactor.Forklift = riding;
+            if (forklift != null) forklift.SetActive(riding);
+            if (riding && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
+            else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
+            if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = riding; // riding 애니
+            Visuals.BlobShadow.Attach(gameObject, riding ? 2.4f : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
+        }
+
+        /// <summary>지게차 구역으로 간다: 타고 있으면 빈 주차 자리에 세우러, 아니면 서 있는 지게차를 타러. 구역이 없으면 그 자리에서 바로.</summary>
+        void GoYard()
         {
             ReleaseAll();
-            returningToForklift = true;
-            if (!SetPath(parkedPosition))
+            if (!ForkliftYard.TryGetSpot(!riding, transform.position, out var spot) || !SetPath(spot.position))
             {
-                Reboard();
+                ArriveYard();
                 return;
             }
+            toYard = true;
             State = Phase.Moving;
         }
 
-        /// <summary>세워 둔 지게차 자리에 서서 다시 탄다.</summary>
-        void Reboard()
+        void ArriveYard()
         {
-            returningToForklift = false;
-            if (parkedForklift == null) return;
+            toYard = false;
             StopPath();
             State = Phase.Idle;
-            Warp(parkedPosition);
-            transform.rotation = parkedRotation;
-            SetRole(Role); // AttachForklift + riding · 상자 자리 · 그림자
+            ScatterNextThink();
+            if (riding)
+            {
+                riding = false; // 세움 — 구역에 지게차가 하나 더 선다
+                ApplyRide();
+                return;
+            }
+            if (ForkliftYard.FreeCount <= 0) // 옛 운전자가 아직 세우러 오는 중 — 구역 앞에서 기다린다 (Q12)
+            {
+                waitingAtYard = true; // 말풍선은 구역 앞에 선 뒤부터 (2026-12-10 사용자)
+                Hold();
+                IdleBackoff();
+                return;
+            }
+            var spot = ForkliftYard.ClaimForBoard(transform.position); // 가장 가까이 서 있는 지게차 (2026-12-10 사용자 — 옛: 늘 마지막 자리)
+            if (spot != null)
+            {
+                Warp(spot.position);
+                transform.rotation = spot.rotation;
+            }
+            riding = true;
+            ApplyRide();
         }
 
-        /// <summary>세워 둔 지게차를 몸에 다시 붙인다 (그 자리에서 — 직무 바뀜 · 꺼짐은 순간 이동).</summary>
-        void AttachForklift()
+        ForkliftWaitBubble waitBubble;
+        bool waitingAtYard; // 구역에 와서 빈 지게차를 기다리는 중 (ArriveYard가 켬, 기다릴 일이 없어지면 끔)
+
+        /// <summary>지게차 대기 말풍선 (Q12): 열쇠가 있고 안 탔는데 구역에 서 있는 지게차가 없어 구역 앞에서 기다릴 때 (쉬러 · 퇴근 · 끌기 중은 빼고).</summary>
+        void UpdateWaitBubble()
         {
-            if (parkedForklift == null) return;
-            parkedForklift.SetParent(transform, false);
-            parkedForklift.localPosition = forkliftLocalPosition;
-            parkedForklift.localRotation = forkliftLocalRotation;
-            parkedForklift = null;
-            returningToForklift = false;
+            var wait = !riding && !Dragged && Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest && State != Phase.Resting
+                       && ForkliftYard.Open && ForkliftYard.FreeCount <= 0;
+            if (!wait) waitingAtYard = false;
+            wait &= waitingAtYard;
+            if (wait && waitBubble == null && GameManager.Instance != null) waitBubble = ForkliftWaitBubble.Create(transform);
+            if (waitBubble != null) waitBubble.Show(wait);
         }
+
+        /// <summary>지게차에 대해 할 일: 열쇠가 있는데 안 탔으면 타러, 탔는데 열쇠가 없거나 쉬러 · 퇴근 · 해고면 세우러 (빈손일 때만).</summary>
+        bool NeedsYard() => stack.Count.CurrentValue == 0
+            && (riding ? Role != StaffRole.Forklift || Fired || OffDuty || WantsRest
+                       : Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest);
+
+        /// <summary>쉬러 갈 차례 (가득 참 — 기다리다 돌아왔으면 빈 자리가 날 때만, M44-3).</summary>
+        bool WantsRest => NeedsRest && (!restGaveUp || RestArea.AnyFreeSeat);
 
         /// <summary>
         /// 해고 (GDD 11.3). 바로 명단에서 빠진다 (빈자리는 다시 고용 가능).
@@ -484,6 +550,11 @@ namespace APC.Staff
             if (reference != null && reference.isActiveAndEnabled && !IsSettled(reference)) return; // 팝 연출이 끝난 뒤에
             repathPending = false;
             if (leaving || !OnNav) return;
+            if (toYard)
+            {
+                GoYard(); // 지게차 구역이 옮겨졌을 수 있다
+                return;
+            }
             if (State == Phase.Parked || (State == Phase.Moving && parking))
             {
                 Park();
@@ -507,8 +578,7 @@ namespace APC.Staff
 
         void OnDisable()
         {
-            // 세워 둔 지게차: 꺼지는 중엔 붙일 수 없어(SetParent 금지) 숨기기만 하고 다시 켜진 뒤 첫 Update에서 붙인다 (퇴근 · 해고)
-            if (parkedForklift != null) parkedForklift.gameObject.SetActive(false);
+            riding = false; // 꺼지면 지게차는 구역으로 (모습은 다시 켜진 뒤 Update에서 맞춘다 — 꺼지는 중엔 자식을 못 건드림)
             if (OnNav && StaffNav.Shared != null) StaffNav.Shared.Release(crowdId);
             crowdId = -1;
             ReleaseAll();
@@ -516,16 +586,11 @@ namespace APC.Staff
             if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
         }
 
-        void OnDestroy()
-        {
-            if (parkedForklift != null) Destroy(parkedForklift.gameObject); // 세워 둔 지게차는 월드에 떼어 둬서 같이 지워지지 않는다
-        }
-
         /// <summary>
         /// 세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트 출근 · 퇴근은 StaffService.ApplyPart가.
         /// 파트별 직무가 없는 옛 세이브(M37 전)는 '그때 직무 + 근무 파트 비트'로 채운다.
         /// </summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles)
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int quitStreak = 0, int quitDay = -1)
         {
             for (var i = 0; i < partRoles.Length; i++)
             {
@@ -536,7 +601,12 @@ namespace APC.Staff
             }
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
+            QuitStreak = Mathf.Max(0, quitStreak);
+            lastFullDay = quitDay;
         }
+
+        /// <summary>세이브용 퇴사 연속 일 · 마지막으로 센 날 (M44-6).</summary>
+        internal int QuitDay => lastFullDay;
 
         /// <summary>세이브용 파트별 직무 (−1 = 없음).</summary>
         internal int[] SavePartRoles()
@@ -594,11 +664,12 @@ namespace APC.Staff
 
         void Update()
         {
-            if (parkedForklift != null && !parkedForklift.gameObject.activeSelf) SetRole(Role); // 꺼졌다 켜짐(OnDisable이 숨김) → 지게차 다시 탐
+            if (!riding && forklift != null && forklift.activeSelf && rules != null) ApplyRide(); // 탄 채 꺼졌다 켜짐 → 내린 모습으로
+            UpdateWaitBubble();
             var deltaTime = Time.deltaTime;
             if (rules == null || deltaTime <= 0f || Dragged) return;
 
-            TickRunaway(deltaTime);
+            TickStress(deltaTime);
 
             thinkTimer -= deltaTime;
             var think = thinkTimer <= 0f && !leaving; // 퇴근 중엔 길만 따라간다 — 판단 예산을 일하는 알바 몫으로 (최적화 2차 4.5)
@@ -617,8 +688,9 @@ namespace APC.Staff
                 case Phase.Moving when goingToRest:
                     if (Arrived()) StartResting();
                     break;
-                case Phase.Moving when returningToForklift:
-                    if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance) Reboard();
+                case Phase.Moving when toYard:
+                    if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance)
+                        ArriveYard();
                     break;
                 case Phase.Moving when queueing:
                     if (think) Think(); // 자리가 났나
@@ -685,9 +757,9 @@ namespace APC.Staff
             }
             maxThinksPerFrame = Mathf.Max(maxThinksPerFrame, ++thinksThisFrame);
 
-            if (parkedForklift != null && !NeedsRest) // 다 쉬었으면 세워 둔 지게차부터 (퇴근도 타고 나간다)
+            if (NeedsYard()) // 지게차 타러 · 세우러 (열쇠, 2026-12-10)
             {
-                GoBackToForklift();
+                GoYard();
                 return;
             }
             if ((Fired || OffDuty) && stack.Count.CurrentValue == 0)
@@ -695,7 +767,7 @@ namespace APC.Staff
                 Leave();
                 return;
             }
-            if (NeedsRest && stack.Count.CurrentValue == 0) // 배달을 끝낸 뒤 휴게실로 (M27-2)
+            if (NeedsRest && stack.Count.CurrentValue == 0 && (!restGaveUp || RestArea.AnyFreeSeat)) // 배달을 끝낸 뒤 휴게실로 (M27-2). 기다리다 돌아왔으면 빈 자리가 날 때만 (M44-3)
             {
                 GoRest();
                 return;
@@ -724,7 +796,7 @@ namespace APC.Staff
             }
 
             if (TryRepair()) return; // 고장 난 보관함은 아무 직무나 한 명이 고친다 (2026-12-10)
-            if ((Role == StaffRole.Scan || Role == StaffRole.Inspect) && TryScan()) return; // 스캔은 스캔 알바 (M24-4, 엑셀 — 옛: 하차 알바), 선반 검수는 검수 알바 (M25-2)
+            if (Role == StaffRole.Scan && TryScan()) return; // 분류는 분류 알바 (M24-4, 엑셀 — 옛: 하차 알바)
 
             if (Find(drop: false, out var pickZone))
             {
@@ -819,7 +891,7 @@ namespace APC.Staff
         static bool CouldBeRoleZone(StaffRole role, CargoZone zone) => role switch
         {
             StaffRole.Unload => zone is TruckPickupZone || (zone is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
-            StaffRole.Sort => (zone is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 분류대 → 선반 (M24-2) · 선반 → 중간 공간 (M24-3)
+            StaffRole.Sort => (zone is StorageZone storage && storage.Storage.Kind is StorageKind.Sorted or StorageKind.Pallet) || zone is ShelfZone, // 분류대 → 선반 (M24-2) · 하차 칸 → 선반 (M45-3) · 선반 → 중간 공간 (M24-3)
             StaffRole.Pick => zone is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3)
             StaffRole.Forklift => (zone is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 보라 분류대 → D 선반 → 상차 트럭 (M31-8)
             _ => false,
@@ -850,9 +922,10 @@ namespace APC.Staff
         bool IsRoleZone(CargoZone candidate) => Role switch
         {
             // 하차 알바 = 트럭 → 하차 칸 공간 + 공간의 미분류 → 스캔 팔레트 (+ 스캔), 보관 알바 = 스캔 팔레트 → 선반 (2026-11-24)
-            StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
+            StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet && SharedStorage.HasSortTable), // 분류 테이블이 없으면 하차 칸 → 선반은 운반 몫 (M45-3)
             StaffRole.Sort => (candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반 (M24-2)
-                              || (candidate is ShelfZone shelf && !Warehouse.IsLarge(shelf.Shelf.Item) && (SharedStorage.LoadingRoom() > 0 || shelf.Shelf.CountMisplaced > 0)), // 선반 → 중간 공간 (M24-3) · 틀린 색 → 맞는 선반 (M25-3)
+                              || (candidate is StorageZone pallet && pallet.Storage.Kind == StorageKind.Pallet && !SharedStorage.HasSortTable) // 분류 테이블이 없으면 하차 칸 → 선반 (M45-3)
+                              || (candidate is ShelfZone && SharedStorage.LoadingRoom() > 0), // 선반 → 중간 공간 (M24-3)
             StaffRole.Pick => candidate is StorageZone loading && loading.Storage.Kind == StorageKind.Loading, // 중간 공간 → 트럭 (M24-3, 엑셀)
             StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반, 모든 색 (2026-12-09, 옛 보라만)
                                   || candidate is ShelfZone, // 선반 → 상차 트럭 바로 (모든 색)
@@ -925,10 +998,8 @@ namespace APC.Staff
             foreach (var candidate in InteractionZone.Active)
             {
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
-                var inspect = candidate is ShelfZone; // 선반 = 검수 알바만, 여럿이 같이 (M25-2)
-                if (inspect != (Role == StaffRole.Inspect)) continue;
-                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || (!inspect && ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners)) continue;
-                var distance = NearestSlotDistance(candidate, from) + (inspect ? CountSameRoleAt(candidate) * rules.CrowdPenalty : 0f);
+                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners) continue;
+                var distance = NearestSlotDistance(candidate, from);
                 if (distance >= bestDistance) continue;
                 best = candidate;
                 bestDistance = distance;
@@ -956,10 +1027,10 @@ namespace APC.Staff
             zone = target;
             SetStand(target, ChooseStand(target));
             dropping = drop;
-            if (!drop && Role == StaffRole.Sort && target is StorageZone sortZone && sortZone.Storage.Kind == StorageKind.Sorted)
+            if (!drop && Role == StaffRole.Sort && target is StorageZone sortZone && sortZone.Storage.Kind is StorageKind.Sorted or StorageKind.Pallet)
                 pickBudget = PickBudget(sortZone.Storage); // 출발할 때 스캔된 상자만 (GDD 7.2a)
             else if (!drop && Role == StaffRole.Sort && target is ShelfZone shelfTarget)
-                pickBudget = stack.Count.CurrentValue + Mathf.Min(stack.Capacity.CurrentValue - stack.Count.CurrentValue, SharedStorage.LoadingRoom() + shelfTarget.Shelf.CountMisplaced); // 중간 공간 빈자리 + 틀린 색 상자까지만 (M24-3, M25-3)
+                pickBudget = stack.Count.CurrentValue + Mathf.Min(stack.Capacity.CurrentValue - stack.Count.CurrentValue, SharedStorage.LoadingRoom()); // 중간 공간 빈자리까지만 (M24-3)
             if (!drop) Reserve();
 
             SetPath(OccupiedPosition);
@@ -1313,36 +1384,49 @@ namespace APC.Staff
             ScatterNextThink();
         }
 
-        /// <summary>휴게실로: 자판기 자리로 가고, 비어 있지 않으면 줄. 쓸 휴게실이 없으면 그 자리에서 기다린다 (도망 시계는 TickRunaway).</summary>
+        /// <summary>
+        /// 휴게실로 (M44-3, 규칙 1210): 빈 의자 자리를 잡고 → 재고 있는 간식에 들렀다가 → 자리로. 자리가 없으면 휴게실 앞에서
+        /// `restWaitSeconds` 기다리고, 그래도 없으면 가득 찬 채 일하러 돌아간다(빈 자리가 나면 다시, Think). 휴게실이 없으면 그 자리에서 기다린다.
+        /// </summary>
         void GoRest()
         {
             if (State == Phase.Resting || goingToRest) return;
-            var area = restArea != null && restArea.Usable ? restArea : RestArea.Nearest(transform.position);
+            var area = queueing && restArea != null ? restArea : RestArea.Nearest(transform.position);
             if (area == null)
             {
                 if (State != Phase.Waiting) Hold();
                 IdleBackoff();
                 return;
             }
-            if (!(queueing && restArea == area)) // 줄 서던 중이면 그대로 (풀면 줄 자리를 잃음)
+            if (!(queueing && restArea == area))
             {
                 ReleaseAll();
                 restArea = area;
             }
-            if (Role == StaffRole.Forklift) ParkForklift(); // 지게차는 세워 두고 맨몸으로 (2026-12-10 사용자)
-            var seat = area.TakeSeat(this, vending: true);
+            var seat = area.TakeSeat(this);
             if (seat == null)
             {
-                if (queueing) return; // 이미 줄 서는 중
-                queueing = true;
-                SetPath(area.QueuePosition(Number, transform.position));
-                State = Phase.Moving;
+                if (!queueing)
+                {
+                    queueing = true;
+                    queueUntil = Time.time + rules.RestWaitSeconds;
+                    SetPath(area.QueuePosition(Number, transform.position));
+                    State = Phase.Moving;
+                }
+                else if (Time.time >= queueUntil) // 기다려도 자리가 없으면 일하러 (도망 없음)
+                {
+                    restGaveUp = true;
+                    ReleaseAll();
+                    Hold();
+                }
                 return;
             }
             queueing = false;
+            restGaveUp = false;
             restSeat = seat;
+            snackPoint = area.TakeSnack(out snackRate);
             goingToRest = true;
-            SetPath(seat.position);
+            SetPath((snackPoint != null ? snackPoint : seat).position);
             State = Phase.Moving;
         }
 
@@ -1350,94 +1434,49 @@ namespace APC.Staff
         {
             goingToRest = false;
             StopPath();
-            if (restArea != null && restSeat != null) transform.rotation = restSeat.rotation;
-            vended = false;
+            vended = snackPoint == null; // 간식이 없으면 바로 자리에
             seated = false;
             vendTimer = restArea != null ? restArea.VendSeconds : 0f;
+            if (!vended) transform.rotation = snackPoint.rotation;
             State = Phase.Resting;
         }
 
-        bool vended;       // 자판기에서 뽑았다 (그 뒤 소파 · 서성임)
+        bool vended;  // 간식을 꺼냈다 (그 뒤 자리로)
         float vendTimer;
-        float recoverRate; // 뽑은 자판기의 초당 회복
+        bool seated;
 
         /// <summary>
-        /// 쉬는 중 (2026-12-10 개편): 자판기 앞에서 `VendSeconds` 뽑기 → 빈 소파에 앉거나(없으면 휴게실 안을 서성임) 먹으며
-        /// 스트레스가 자판기 속도로 줄고, 0이면 그 자리 바닥에 쓰레기 1개를 남기고 일하러 (M27-2 · 3).
+        /// 쉬는 중 (M44): 간식 앞에서 `VendSeconds` → 잡은 의자 자리로 가서 앉아 회복(간식 속도, 간식이 없으면 의자 속도) →
+        /// 0이면 간식을 먹었을 때만 그 자리에 쓰레기 1개를 남기고 일하러.
         /// </summary>
         void TickRest(float deltaTime)
         {
-            if (restArea == null) // 휴게실이 치워졌으면 다시 찾는다
+            if (restArea == null || restSeat == null) // 휴게실 · 의자가 치워졌으면 다시 찾는다
             {
                 Abort();
                 return;
             }
             if (!vended)
             {
-                if (restSeat == null) // 자판기가 치워짐
-                {
-                    Abort();
-                    return;
-                }
                 vendTimer -= deltaTime;
                 if (vendTimer > 0f) return;
                 vended = true;
-                recoverRate = RestArea.RecoverRate(restSeat);
-                restArea.ReleaseSeat(this);
-                restSeat = restArea.TakeSeat(this, vending: false);
-                if (restSeat != null) SetPath(restSeat.position);
-                else Wander();
+                SetPath(restSeat.position);
                 return;
             }
-
-            stress = Mathf.Max(0f, stress - recoverRate * deltaTime);
-            if (stress <= 0f)
+            if (!seated)
             {
-                // 쓰레기는 휴게실 안 아무 데나 (2026-12-10 사용자 — 옛: 알바가 선 자리), 걸을 수 있는 칸에 맞춤
-                restArea.DropTrash(TrySnapWalkable(restArea.WanderPoint(), out var spot) ? spot : transform.position);
-                Abort();
-                return;
-            }
-            // 도착 (Arrived()는 길이 없으면 Hold로 휴식을 풀어 버려 따로 잰다)
-            var arrived = !OnNav || pathFailed || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance;
-            if (!arrived || seated) return;
-            if (restSeat == null)
-            {
-                wanderPause -= deltaTime; // 도착하면 잠깐 멈췄다 다음 서성일 곳 (길 찾기를 프레임마다 하지 않게)
-                if (wanderPause > 0f) return;
-                wanderPause = Random.Range(1f, 2.5f);
-                Wander();
-            }
-            else // 소파 도착: 자리 방향으로 앉음
-            {
+                // 도착 (Arrived()는 길이 없으면 Hold로 휴식을 풀어 버려 따로 잰다)
+                if (OnNav && !pathFailed && StaffNav.Shared.Remaining(crowdId) > ArriveDistance) return;
                 seated = true;
                 StopPath();
                 transform.rotation = restSeat.rotation;
             }
-        }
-
-        bool seated;
-        float wanderPause;
-
-        // 휴게실 안 무작위 점으로 걸어감 (걸을 수 있는 곳에 맞춤, 못 맞추면 제자리)
-        void Wander()
-        {
-            var point = restArea.WanderPoint();
-            SetPath(TrySnapWalkable(point, out var snapped) ? snapped : transform.position);
-        }
-
-        /// <summary>가득 찬 채 쉬지 못하면(가는 중 · 줄 · 쓸 휴게실 없음) 시간이 흐르고, `runawaySeconds`면 도망 = 탈주와 같음 (M27-3).</summary>
-        void TickRunaway(float deltaTime)
-        {
-            if (!NeedsRest || State == Phase.Resting || Fired)
-            {
-                fullTime = 0f;
-                return;
-            }
-            fullTime += deltaTime;
-            if (fullTime < rules.RunawaySeconds) return;
-            Economy.PartService.Instance?.ReportRunaway();
-            Quit();
+            var rate = snackPoint != null ? snackRate : RestArea.RecoverRate(restSeat);
+            stress = Mathf.Max(0f, stress - rate * deltaTime);
+            if (stress > 0f) return;
+            if (snackPoint != null) restArea.DropTrash(restSeat); // 그 자리에 쓰레기 — 치울 때까지 못 씀 (M44-5)
+            Abort();
         }
 
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>
@@ -1446,6 +1485,7 @@ namespace APC.Staff
             if (restArea != null) restArea.ReleaseSeat(this);
             restArea = null;
             restSeat = null;
+            snackPoint = null;
             goingToRest = false;
             queueing = false;
             ReleaseReservation();
@@ -1456,7 +1496,7 @@ namespace APC.Staff
             parking = false;
             scanning = false;
             repairing = false;
-            returningToForklift = false;
+            toYard = false;
             pickBudget = -1;
             if (interactor != null)
             {
@@ -1493,7 +1533,7 @@ namespace APC.Staff
                 case StorageZone storageZone when Warehouse.Instance != null:
                 {
                     var warehouse = Warehouse.Instance;
-                    storageZone.Storage.PlanForShelves(room, reservedPlan, Role == StaffRole.Forklift); // 지게차 = 모든 색, 나머지 = D 빼고
+                    storageZone.Storage.PlanForShelves(room, reservedPlan);
                     reservedStorage = storageZone.Storage;
                     foreach (var pair in reservedPlan)
                     {

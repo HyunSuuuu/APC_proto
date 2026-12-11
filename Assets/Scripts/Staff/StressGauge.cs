@@ -4,7 +4,7 @@ namespace APC.Staff
 {
     /// <summary>
     /// 알바 머리 위 스트레스 게이지 (M27-2): 검은 바탕 + 채움 막대(초록 → 노랑 → 빨강). 휴게실이 있고 스트레스가 있을 때만 보인다.
-    /// 가득 찬 채 못 쉬면(도망 시계) 빨갛게 깜빡인다. 실행 때 알바마다 만든다 (스프라이트 2장, 그림자 없음).
+    /// 불만 단계(M44-6)가 있으면 막대 위에 `!`를 단계 수만큼(노랑 · 주황 · 빨강) 띄운다(처음 필요할 때 TMP를 만듦). 실행 때 알바마다 만든다 (스프라이트 2장, 그림자 없음).
     /// </summary>
     public sealed class StressGauge : MonoBehaviour
     {
@@ -20,6 +20,8 @@ namespace APC.Staff
         GameObject back;
         float shown = -1f;
         bool visible = true; // 막대 둘이 켜져 있나 (만들 때 켜짐)
+        TMPro.TextMeshPro mark; // 불만 단계 `!` (M44-6)
+        int shownLevel;
 
         public static StressGauge Attach(StaffWorker worker)
         {
@@ -61,17 +63,45 @@ namespace APC.Staff
                 back.SetActive(show);
                 fill.gameObject.SetActive(show);
             }
-            if (!show) return;
+            UpdateMark();
+            if (!show && shownLevel == 0) return;
             var camera = Camera.main;
             if (camera != null) transform.rotation = camera.transform.rotation; // 화면을 본다
+            if (!show) return;
             if (!Mathf.Approximately(shown, ratio))
             {
                 shown = ratio;
                 fill.localScale = new Vector3(Width * ratio, Height, 1f);
             }
             var color = ratio < 0.5f ? Color.Lerp(Color.green, Color.yellow, ratio * 2f) : Color.Lerp(Color.yellow, Color.red, ratio * 2f - 1f);
-            if (worker.RunawayProgress > 0f && Mathf.Repeat(Time.time * 4f, 1f) < 0.5f) color = Color.white; // 도망 경고: 깜빡임
             if (fillRenderer.color != color) fillRenderer.color = color;
+        }
+
+        static readonly Color[] MarkColors = { Color.white, new(1f, 0.85f, 0.2f), new(1f, 0.5f, 0.15f), new(0.9f, 0.15f, 0.15f) };
+
+        void UpdateMark()
+        {
+            var level = worker.Discontent;
+            if (level == shownLevel) return;
+            shownLevel = level;
+            if (mark == null)
+            {
+                if (level == 0) return;
+                mark = new GameObject("Discontent").AddComponent<TMPro.TextMeshPro>();
+                mark.transform.SetParent(transform, false);
+                mark.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+                var font = Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Logistics.ScanFont : null;
+                if (font != null) mark.font = font;
+                mark.fontSize = 4f;
+                mark.fontStyle = TMPro.FontStyles.Bold;
+                mark.alignment = TMPro.TextAlignmentOptions.Center;
+                mark.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                mark.outlineWidth = 0.25f;
+                mark.outlineColor = Color.black;
+            }
+            mark.gameObject.SetActive(level > 0);
+            mark.text = new string('!', level);
+            mark.color = MarkColors[Mathf.Clamp(level, 0, 3)];
         }
     }
 }

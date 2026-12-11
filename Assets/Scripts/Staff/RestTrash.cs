@@ -6,13 +6,15 @@ using UnityEngine;
 namespace APC.Staff
 {
     /// <summary>
-    /// 휴게실 바닥 쓰레기 1개 (2026-12-10 사용자): 다 쉰 알바가 그 자리에 남긴다 (RestArea.DropTrash).
-    /// 플레이어가 `PickupRadius` 안을 지나가면 저절로 주워(상자를 들고 있어도, 개수 제한 없음) `Carried`에 더한다 → 쓰레기통(TrashBinZone)에 버린다.
+    /// 휴게실 쓰레기 1개 (2026-12-10 사용자): 다 쉰 알바가 앉았던 자리에 남긴다 (RestArea.DropTrash, 그 자리는 치울 때까지 못 씀).
+    /// 플레이어가 `PickupRadius` 안을 지나가면 저절로 주워 `Carried`에 더한다 → 쓰레기통(TrashBinZone)에 버린다.
+    /// **M44-5 (규칙 1210)**: 상자를 들고 있으면 줍지 않고, 한 번에 `MaxCarried`(임시)까지. 쓰레기를 들고 있으면 상자를 못 든다 (Interactor.CanPickOrigin).
     /// 든 쓰레기 수는 플레이어 머리 위 글자.
     /// </summary>
     public sealed class RestTrash : MonoBehaviour
     {
         const float PickupRadius = 1.2f; // `임시`
+        public const int MaxCarried = 10; // 플레이어가 한 번에 드는 쓰레기 `임시` (M44-5)
         const float LabelHeight = 3.2f;
 
         static TextMeshPro carriedLabel;
@@ -47,6 +49,9 @@ namespace APC.Staff
         {
             if (picked || CashCollector.All.Count == 0) return;
             var player = CashCollector.All[0];
+            if (Carried >= MaxCarried) return;
+            var stack = player.GetComponent<CarryStack>();
+            if (stack != null && stack.Count.CurrentValue > 0) return; // 상자를 든 채로는 안 주움
             var offset = player.transform.position - transform.position;
             offset.y = 0f;
             if (offset.sqrMagnitude > PickupRadius * PickupRadius) return;

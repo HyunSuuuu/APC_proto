@@ -1,0 +1,82 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace APC.Staff
+{
+    /// <summary>
+    /// 지게차 대기 말풍선 (2026-12-10 사용자, 지게차KEY 기획 Q12): 열쇠를 받았는데 구역에 서 있는 지게차가 없어 기다리는 알바 머리 위 `·` → `··` → `···` 반복 (2026-12-10 사용자 — 옛: `지게차 대기` 글자).
+    /// 스캔 말풍선(ScanIndicator)과 같은 월드 캔버스 · 스프라이트 · 글꼴 · 높이(LogisticsConfig). StaffWorker가 처음 기다릴 때 만든다.
+    /// </summary>
+    public sealed class ForkliftWaitBubble : MonoBehaviour
+    {
+        static readonly string[] Dots = { "·", "··", "···" };
+        const float DotSeconds = 0.4f; // 점 하나 늘어나는 간격 `임시`
+
+        Camera cam;
+        TMP_Text text;
+        int dots = -1;
+
+        public static ForkliftWaitBubble Create(Transform owner)
+        {
+            var config = Core.GameManager.Instance.Database.Logistics;
+            var go = new GameObject("ForkliftWaitBubble", typeof(RectTransform), typeof(Canvas));
+            go.transform.SetParent(owner, false);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 10;
+            var rect = (RectTransform)go.transform;
+            rect.sizeDelta = new Vector2(200f, 100f);
+            rect.localScale = Vector3.one * 0.018f;
+
+            var tail = AddImage("Tail", rect, new Vector2(0f, -26f), new Vector2(16f, 16f), null);
+            tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var bubble = AddImage("Bubble", rect, Vector2.zero, new Vector2(110f, 52f), config.ScanBubbleSprite);
+            bubble.type = config.ScanBubbleSprite != null && config.ScanBubbleSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            var text = new GameObject("Text", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            text.transform.SetParent(bubble.transform, false);
+            if (config.ScanFont != null) text.font = config.ScanFont;
+            text.text = Dots[0];
+            text.fontSize = 40f;
+            text.color = new Color(0.15f, 0.15f, 0.18f);
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+            var tr = text.rectTransform;
+            tr.anchorMin = Vector2.zero;
+            tr.anchorMax = Vector2.one;
+            tr.offsetMin = tr.offsetMax = Vector2.zero;
+
+            go.SetActive(false);
+            var view = go.AddComponent<ForkliftWaitBubble>();
+            view.text = text;
+            return view;
+        }
+
+        static Image AddImage(string name, Transform parent, Vector2 position, Vector2 size, Sprite sprite)
+        {
+            var image = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
+            image.transform.SetParent(parent, false);
+            image.rectTransform.anchoredPosition = position;
+            image.rectTransform.sizeDelta = size;
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        public void Show(bool show)
+        {
+            if (gameObject.activeSelf != show) gameObject.SetActive(show);
+        }
+
+        void LateUpdate()
+        {
+            if (cam == null) cam = Camera.main;
+            var owner = transform.parent;
+            transform.position = owner.position + Vector3.up * Core.GameManager.Instance.Database.Logistics.ScanIndicatorHeight;
+            if (cam != null) transform.rotation = cam.transform.rotation;
+            var n = (int)(Time.time / DotSeconds) % Dots.Length;
+            if (n != dots) text.text = Dots[dots = n];
+        }
+    }
+}

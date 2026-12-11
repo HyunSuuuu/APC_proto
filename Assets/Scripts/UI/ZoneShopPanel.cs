@@ -167,7 +167,7 @@ namespace APC.UI
             },
             ZoneGroupKind.Scan => new ZoneGroup
             {
-                Kind = kind, CategoryName = "스캔 구역",
+                Kind = kind, CategoryName = "분류 구역",
                 AccentColor = new Color(0.961f, 0.761f, 0.259f, 1f),
                 TintColor = new Color(0.996f, 0.961f, 0.839f, 1f),
                 Icon = scanIcon

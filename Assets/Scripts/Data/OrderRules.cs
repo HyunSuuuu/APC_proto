@@ -24,9 +24,7 @@ namespace APC.Data
             new QuantityWeight { quantity = 6, weight = 10 },
         };
 
-        [SerializeField, Range(0f, 1f), Tooltip("요구할 수 있는 색이 2개 이상일 때 두 색을 요구할 확률 (색 최대 2, GDD 8.1 `임시`)")] float twoColorChance = 0.5f;
 
-        public float TwoColorChance => twoColorChance;
 
         /// <summary>합계 수량 가중치 표에서 하나 뽑는다.</summary>
         public int RollQuantity()

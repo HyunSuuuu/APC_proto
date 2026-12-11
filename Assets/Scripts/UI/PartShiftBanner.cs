@@ -36,6 +36,10 @@ namespace APC.UI
         static readonly string[] BadgeNames = { "오전 · AM", "오후 · PM", "새벽 · DAWN" };
 
         Sequence sequence;
+        bool waiting; // 레벨업 배너가 떠 있어 끝나길 기다림
+
+        /// <summary>떠 있거나 기다리는 중. 레벨업 배너는 이게 false일 때만 시작한다 (2026-12-10: 겹치면 파트 변경 먼저 → 레벨업).</summary>
+        public static bool Busy { get; private set; }
 
         void Awake()
         {
@@ -45,10 +49,27 @@ namespace APC.UI
         void Start()
         {
             if (PartService.Instance != null)
-                PartService.Instance.OnShift.Subscribe(_ => Show()).AddTo(this);
+                PartService.Instance.OnShift.Subscribe(_ => Request()).AddTo(this);
         }
 
-        void OnDestroy() => sequence?.Kill();
+        void Request()
+        {
+            if (LevelUpBanner.Showing) { waiting = Busy = true; return; } // 이미 도는 레벨업은 끊지 않고 끝난 뒤 바로
+            Show();
+        }
+
+        void Update()
+        {
+            if (!waiting || LevelUpBanner.Showing) return;
+            waiting = false;
+            Show();
+        }
+
+        void OnDestroy()
+        {
+            sequence?.Kill();
+            Busy = false;
+        }
 
         void Show()
         {
@@ -70,9 +91,10 @@ namespace APC.UI
         /// <summary>파트 변경 회전 다이얼 애니메이션 재생 (1=오전, 2=오후, 3=새벽).</summary>
         public void PlayShift(int fromPart, int toPart)
         {
-            if (banner == null) return;
+            if (banner == null) { Busy = false; return; }
 
             sequence?.Kill();
+            Busy = true;
 
             var fromIdx = Mathf.Clamp(fromPart - 1, 0, 2);
             var toIdx = Mathf.Clamp(toPart - 1, 0, 2);
@@ -135,7 +157,7 @@ namespace APC.UI
                 .AppendInterval(holdSeconds);
             if (group != null) sequence.Append(group.DOFade(0f, 0.28f).SetEase(Ease.InQuad));
             sequence.Join(banner.DOScale(0.92f, 0.28f).SetEase(Ease.InQuad))
-                .OnComplete(() => banner.gameObject.SetActive(false))
+                .OnComplete(() => { banner.gameObject.SetActive(false); Busy = false; })
                 .SetLink(gameObject);
         }
 

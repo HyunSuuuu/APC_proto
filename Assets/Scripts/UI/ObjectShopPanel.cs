@@ -610,7 +610,7 @@ namespace APC.UI
             var names = new List<string>(2);
             if ((zones & ObjectZone.Inbound) != 0) names.Add("하차");
             if ((zones & ObjectZone.Outbound) != 0) names.Add("상차");
-            if ((zones & ObjectZone.Scan) != 0) names.Add("스캔");
+            if ((zones & ObjectZone.Scan) != 0) names.Add("분류");
             if ((zones & ObjectZone.Storage) != 0) names.Add("보관");
             if ((zones & ObjectZone.Office) != 0) names.Add("사무실");
             if ((zones & ObjectZone.Rest) != 0) names.Add("휴게실");
