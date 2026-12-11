@@ -80,7 +80,7 @@ void OutlineCutout(OutlineVaryings input)
 {
 #if defined(_WALL_CUTOUT) && defined(APC_WALL_CUTOUT_INCLUDED)
     UNITY_SETUP_INSTANCE_ID(input); // WallCutoutClip이 픽셀에서 UNITY_MATRIX_M · unity_RenderingLayer를 읽는다
-    WallCutoutClip(input.positionCS);
+    WallCutoutClipMode(input.positionCS, true); // 헐 = 뒷면: 앞면 구멍 사이로 검게 안 보이게
 #endif
 }
 

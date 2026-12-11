@@ -10,12 +10,15 @@
 #define WALL_CUTOUT_WHOLE_BIT (1u << 7) // WallCutout.cs WholeLayerBit와 같아야 한다 — 기둥: 물체 피벗 하나로 앞뒤를 정함
 #define WALL_CUTOUT_KEEP_BIT (1u << 6)  // WallCutout.cs KeepLayerBit와 같아야 한다 — 이 물체는 뚫지 않음 (북쪽 벽, 2026-12-02)
 #define WALL_CUTOUT_FORCE_BIT (1u << 5) // WallCutout.cs ForceLayerBit와 같아야 한다 — 앞뒤 판정 없이 원기둥 안을 뚫음 (가린다고 정한 사무실 방 변, M41-3)
+#define WALL_CUTOUT_CORNER_BIT (1u << 4) // WallCutout.cs CornerLayerBit와 같아야 한다 — 강제 뚫기 중 모서리 조각: 두 변이 섞여 면마다 서 · 북쪽을 건너뜀
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
 float4 _WallCutoutParams;                   // x: 3단계 사이 그라데이션 폭(0~1), y: 가장자리 폭(m), z: 대상보다 이만큼(m) 앞부터 버림, w: 앞뒤 경계 디더 폭(m)
 
-void WallCutoutClip(float4 positionCS)
+// hull: 외곽선 헐 패스(벽 뒷면을 검정으로 그림). 앞면이 뚫린 자리로 뒷면이 보이므로 대상보다 카메라 쪽이면 앞뒤 디더 없이 다 지운다 —
+// 벽에 붙으면 뒷면이 디더 폭 안에 걸려 반만 지워져 구멍 안이 검게 보였다 (2026-12-12 사용자)
+void WallCutoutClipMode(float4 positionCS, bool hull)
 {
     int count = (int)_WallCutoutCount;
     if (count <= 0) return;
@@ -47,9 +50,10 @@ void WallCutoutClip(float4 positionCS)
         bool skip = whole ? (behind.x > 0 || behind.y > 0)
                   : n.y >= max(n.x, n.z) ? (behind.x > 0 && behind.y > 0) // 윗면: 대상 뒤 사분면만
                   : (n.x > n.z ? behind.x > 0 : behind.y > 0);
-        // 사무실 방 변(force)도 대상 서 · 북쪽 면은 건너뜀 (2026-12-12 사용자 — 서 · 북쪽 벽은 캐릭터를 안 가림). 전엔 force가 이 판정을 무시해
-        // 모서리 조각이 선분에 걸리면 그 모서리의 두 변(예: 동 + 북)이 다 뚫려 캐릭터 북쪽 벽에도 구멍이 났다
-        if (skip) continue;
+        // 사무실 방 모서리 조각(force + corner)은 면마다 서 · 북쪽을 건너뜀 (2026-12-12 사용자) — 안 그러면 모서리의 두 변(예: 동 + 북)이 다 뚫려 북쪽 벽에도 구멍.
+        // 직선 조각(변 · cap · 문)은 변 전체가 앞이라고 CPU가 정했으므로 안 건너뜀 — 면 축으로 재면 남쪽 변 문틀 옆면(x 면)이 '뒤'로 남아 세로 조각이 떴다 (2026-12-12 사용자)
+        bool corner = (asuint(unity_RenderingLayer.x) & WALL_CUTOUT_CORNER_BIT) != 0;
+        if (skip && (!force || corner)) continue;
         float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.
@@ -59,6 +63,7 @@ void WallCutoutClip(float4 positionCS)
         float hit = abs(facing) > 0.25 ? dot(offset, normal) / dot(axis, normal) : along;
         // 대상보다 뒤에 있는 면은 그대로. 앞뒤 경계도 w(m)만큼 디더로 이어 준다 — 끊으면 대상 옆 기둥이 경계를 넘는 순간 통째로 사라졌다 (2026-11-30)
         float depth = saturate((-_WallCutoutParams.z - hit) / max(_WallCutoutParams.w, 1e-4));
+        if (hull && !whole) depth = hit < 0 ? 1 : 0;
         if (force) depth = 1; // 가린다고 이미 정한 변 (CPU 선분 판정) — 남 · 동쪽 면만 여기까지 온다
         else if (whole)
         {
@@ -81,6 +86,8 @@ void WallCutoutClip(float4 positionCS)
     const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
     clip((bayer[p.y * 4 + p.x] + 0.5) / 16.0 - inside);
 }
+
+void WallCutoutClip(float4 positionCS) { WallCutoutClipMode(positionCS, false); }
 
 #if defined(_WALL_GRADIENT)
 // 부지 벽 안쪽 면 그라데이션. 값은 전역이며 SiteWalls.cs가 넣는다 (색은 SiteWalls가 선형으로 바꿔 넣음).
