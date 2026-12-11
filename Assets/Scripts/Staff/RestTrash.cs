@@ -16,11 +16,13 @@ namespace APC.Staff
         public const int MaxCarried = 10; // 플레이어가 한 번에 드는 쓰레기 `임시` (M44-5)
 
         static readonly System.Collections.Generic.List<RestTrash> Held = new(); // 0 = 맨 아래
+        static readonly System.Collections.Generic.Dictionary<GameObject, System.Collections.Generic.Stack<RestTrash>> Pool = new(); // 모델 → 버려서 꺼 둔 쓰레기 (최적화 3차 C7)
 
         RestArea area;
         bool picked;
         float height;            // 쌓을 때 한 칸 높이 (모델 크기)
         Quaternion baseRotation; // 모델 기본 자세 (눕힌 각도)
+        GameObject model;        // 풀 열쇠
 
         /// <summary>플레이어가 들고 있는 쓰레기 수 (플레이어 한 명).</summary>
         public static int Carried { get; private set; }
@@ -30,17 +32,36 @@ namespace APC.Staff
         {
             Carried = 0;
             Held.Clear();
+            Pool.Clear();
         }
 
         internal static RestTrash Spawn(RestArea area, GameObject model, Vector3 position, float scale)
         {
             // 휴게실(모듈) 자식 — 모듈 배치를 옮기거나 돌리면 바닥 쓰레기도 같이 간다 (2026-12-11 사용자, 전엔 씬 루트라 옛 자리에 남음)
-            var go = Instantiate(model, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * model.transform.rotation, area.transform);
-            go.name = "RestTrash";
+            var rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * model.transform.rotation;
+            RestTrash piece = null;
+            if (Pool.TryGetValue(model, out var pooled))
+                while (piece == null && pooled.Count > 0) piece = pooled.Pop(); // 씬이 바뀌어 지워진 것은 건너뜀
+            GameObject go;
+            if (piece != null)
+            {
+                go = piece.gameObject;
+                go.transform.DOKill();
+                go.transform.SetParent(area.transform, true);
+                go.transform.SetPositionAndRotation(position, rotation);
+                go.SetActive(true);
+                piece.picked = false;
+            }
+            else
+            {
+                go = Instantiate(model, position, rotation, area.transform);
+                go.name = "RestTrash";
+                foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                piece = go.AddComponent<RestTrash>();
+                piece.model = model;
+            }
             go.transform.localScale = model.transform.localScale * scale;
-            foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
-            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var piece = go.AddComponent<RestTrash>();
             piece.area = area;
             piece.baseRotation = model.transform.rotation;
             var bounds = new Bounds(go.transform.position, Vector3.zero);
@@ -88,10 +109,18 @@ namespace APC.Staff
                 t.SetParent(null, true);
                 var delay = (Held.Count - 1 - i) * 0.04f;
                 t.DOJump(target, 1f, 1, 0.3f).SetDelay(delay).SetLink(piece.gameObject);
-                t.DOScale(0f, 0.3f).SetDelay(delay).SetEase(Ease.InQuad).SetLink(piece.gameObject).OnComplete(() => Destroy(piece.gameObject));
+                t.DOScale(0f, 0.3f).SetDelay(delay).SetEase(Ease.InQuad).SetLink(piece.gameObject).OnComplete(piece.Release);
             }
             Held.Clear();
             SetCarried(0);
+        }
+
+        /// <summary>쓰레기통에 버린 뒤: 지우지 않고 꺼서 같은 모델 풀에 둔다 — 다음 Spawn이 다시 씀 (최적화 3차 C7, 전엔 Instantiate · Destroy).</summary>
+        void Release()
+        {
+            gameObject.SetActive(false);
+            if (!Pool.TryGetValue(model, out var pooled)) Pool[model] = pooled = new System.Collections.Generic.Stack<RestTrash>();
+            pooled.Push(this);
         }
 
         // 머리 위 개수 글자는 뺌 — 손에 쌓인 쓰레기로 보임 (2026-12-11 사용자)

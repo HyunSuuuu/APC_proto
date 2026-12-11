@@ -173,6 +173,7 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 
 - **CPU C1 · C2 (2026-12-12)**: ① `ConveyorBelt` — 상자마다 `DOTween.IsTweening`(활성 트윈 전체 훑기) 대신 `Cargo.BeltLandTime < Time.time`, `FeedAll` 목록 정적 재사용. 측정 세이브는 벨트 0개라 수치 없음. ② `SiteWalls.UpdateOfficeWalls` — 계산 배열 필드 재사용 · `FindIndex` 람다 → for · 카메라 · 발 위치가 그대로면 건너뜀: 방 5 · 조각 85, 1회 35µs → 서 있을 때 0.8µs (움직이는 중은 그대로 35µs — 줄이려면 방 단위 경계 상자 먼저 보기).
 - **CPU C3 · C4 · C5 (2026-12-12)**: ③ `CarryStack` 기울기가 멈추면 상자마다 `Visual` 쓰기 건너뜀(`settled`, 넣고 빼면 풀림) — Play 21초 스택 36개 중 22개 건너뜀 ④ `ForkliftKeyHud` 글자는 값이 바뀔 때만(매 프레임 문자열 할당 없앰) ⑤ `RestTrash` 거리 검사 먼저 · `RestStatusStand` 못 찾으면 30프레임마다.
+- **CPU C6 · C7 · C8 (2026-12-12)**: ⑥ `SmoothNormals.Bake` 람다 · 결과 List 없앰(정점 19,760개 1회 5.3ms, 가져오기 · 외벽 합칠 때만) ⑦ `RestTrash` 모델별 풀 — 쓰레기통에 버리면 꺼서 넣고 다시 씀(전엔 Instantiate · Destroy) ⑧ `SiteExpansion.MovePadToPiggy` 자리가 같으면 안 씀(매 프레임 Update에서 불림).
 
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 

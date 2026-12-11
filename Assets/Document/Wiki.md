@@ -1601,6 +1601,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 매 프레임 플레이어(`CashCollector.All[0]`)가 1.2m `임시` 안이면 주움 → `RestArea.Remove` · static `Carried` +1 · 손으로 날아가 사라짐. 플레이어 머리 위 TMP 라벨 "쓰레기 N"(`Billboard`, 처음 주울 때 만듦, 0이면 숨김). `ClearCarried()` = 쓰레기통이 부름. **M44-5**: `MaxCarried` 10 `임시`까지, 플레이어가 상자를 들고 있으면 안 주움. 쓰레기를 들고 있으면 `Interactor.CanPickOrigin`이 상자 집기를 막음(플레이어만).
 - **바뀜 (2026-12-11 사용자)**: 주운 쓰레기는 사라지지 않고 **택배처럼 손에 쌓임** — 플레이어 `CarryStack.Anchor` 자식으로 날아가 위로 쌓임(한 칸 = 모델 렌더러 높이, Y 무작위 ±25°, static `Held` 목록). `ClearCarried(target)` = 위에서부터 0.04초 간격으로 쓰레기통 모델로 날아가 작아지며 사라짐(`TrashBinZone`이 부름). 머리 위 `쓰레기 N` 글자(`BuildLabel`) 삭제.
 - **바뀜 (2026-12-11 사용자, 배치 이동)**: `Spawn`이 쓰레기를 `RestArea` 자식으로 만든다(전엔 씬 루트) — 휴게실 모듈 배치를 옮기거나 돌리면(`SiteGrid.ApplyArrangement`) 바닥 쓰레기도 같이 가고 팝 연출 때 같이 커진다. 주우면 손(운반 스택)으로, 버리면 루트로 옮겨짐은 그대로.
+- **바뀜 (2026-12-12, 최적화 3차 C7)**: 쓰레기통에 버린 쓰레기는 지우지 않고 꺼서 모델별 정적 풀(`Pool`, `Release`)에 둔다 — `Spawn`이 먼저 풀에서 꺼내 다시 씀(전엔 매번 Instantiate · Destroy).
 - **주의**: `Carried`는 플레이어 한 명 기준 · 저장 안 함. 콜라이더 · 그림자 없음.
 
 

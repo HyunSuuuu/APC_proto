@@ -216,6 +216,7 @@ namespace APC.Site
             if (pad == null || piggy == null) return;
             var position = piggy.transform.position + piggy.transform.rotation * padOffset; // 저금통을 돌리면 발판도 그 앞으로
             position.y = 0f;
+            if ((pad.transform.position - position).sqrMagnitude < 1e-8f) return; // 그대로면 안 씀 — 매 프레임 Update에서 불려 자식 렌더러 · 충돌체를 다시 계산시키지 않게 (최적화 3차 C8)
             pad.transform.position = position;
         }
 

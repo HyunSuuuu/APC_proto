@@ -136,9 +136,12 @@ main에서 **소품 · 벽 · 선반 · 트럭 · 상자 재질 37개가 `APC/Ma
   - 적용(2026-12-12): 라벨 · 남은 열쇠 · 열쇠 수가 바뀔 때만 `text` (가로 · 세로 라벨이 바뀌어도 다시 씀). Play에서 `지게차(0/4)` 확인.
 - [x] C5 `RestTrash.Update`: 거리 검사 먼저 → `GetComponent`는 반경 안에서만 (또는 `RestArea`가 한 번에 검사). `RestStatusStand` 못 찾으면 N프레임마다만.
   - 적용(2026-12-12): 거리 먼저, 입간판은 못 찾으면 30프레임마다(처음 아이콘이 최대 0.5초 늦을 수 있음). 입간판 2개 모두 휴게실 찾음.
-- [ ] C6 `SmoothNormals.Bake`: 람다 · 정점마다 List 없이 (정점 수만큼 배열 + 정렬 또는 Dictionary<key, Vector3 합> 한 번).
-- [ ] C7 `RestTrash` 풀 (작은 `ObjectPool`, `CargoPool` 방식).
-- [ ] C8 `SiteExpansion.MovePadToPiggy`는 저금통이 움직였을 때만.
+- [x] C6 `SmoothNormals.Bake`: 람다 · 정점마다 List 없이 (정점 수만큼 배열 + 정렬 또는 Dictionary<key, Vector3 합> 한 번).
+  - 적용(2026-12-12): `Exists` 람다 → for, 결과 List → 배열, Dictionary 용량 미리. 위치마다 List는 남김. 정점 19,760개 메시 1회 5.3ms (가져오기 · 외벽 합칠 때만 불림).
+- [x] C7 `RestTrash` 풀 (작은 `ObjectPool`, `CargoPool` 방식).
+  - 적용(2026-12-12): 모델 → `Stack<RestTrash>` 정적 풀, 쓰레기통에 버리면 `Release`(끄고 넣음), `Spawn`이 꺼내 다시 씀. Play: 버린 쓰레기가 같은 ID로 다시 나옴.
+- [x] C8 `SiteExpansion.MovePadToPiggy`는 저금통이 움직였을 때만.
+  - 적용(2026-12-12): 계산한 자리가 지금 자리와 같으면 `position`을 안 씀. 측정 세이브는 확장이 끝나 발판이 없어 Play 확인 못 함.
 
 ### M — 메모리 · 에셋 (사용자 확인 뒤)
 
