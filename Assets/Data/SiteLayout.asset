@@ -19,18 +19,18 @@ MonoBehaviour:
     row: 2
     column: 1
     rotation: 270
-    isStartArea: 1
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 200
     unlockWith: 
     content: "\uC0AC\uBB34\uC2E4 (\uAD6C\uC5ED \xB7 \uC124\uBE44 \xB7 \uD2B8\uB7ED
       \xB7 \uBCA8\uD2B8 \uAD6C\uB9E4)"
     stage: 1
   - id: BossRoom
     module: {fileID: 6676918541067930893, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
-    row: 1
-    column: 1
-    rotation: 270
+    row: 3
+    column: 2
+    rotation: 180
     isStartArea: 1
     unlockLevel: 1
     cost: 0
@@ -42,20 +42,20 @@ MonoBehaviour:
     row: 3
     column: 1
     rotation: 270
-    isStartArea: 1
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 200
     unlockWith: 
     content: "\uC778\uC0AC \uB2F4\uB2F9\uC2E4 (\uC54C\uBC14 \uACE0\uC6A9 \xB7 \uBA85\uBD80)"
     stage: 1
   - id: In1
     module: {fileID: 5740824032745028593, guid: 8e547ddb107c7634991b1d8e5a618413, type: 3}
-    row: 1
-    column: 2
-    rotation: 90
-    isStartArea: 1
+    row: 2
+    column: 3
+    rotation: 180
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 450
     unlockWith: 
     content: "\uD558\uCC28 1 (\uD2B8\uB7ED\uC740 \uC704\uC5D0\uC11C)"
     stage: 1
@@ -73,23 +73,23 @@ MonoBehaviour:
   - id: Store1
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
     row: 2
-    column: 3
+    column: 2
     rotation: 0
-    isStartArea: 1
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 200
     unlockWith: 
     content: "\uBCF4\uAD00 \uAD6C\uC5ED (\uBE48 \uCE78 \u2014 \uC2DC\uC791 \uC120\uBC18
       4\uAC1C\uB294 \uBCF4\uAD00\uD568)"
     stage: 1
   - id: Out1
     module: {fileID: 3356708243036896552, guid: 3873f222ab25c7b40bb1dbad458046ac, type: 3}
-    row: 3
-    column: 2
-    rotation: 270
-    isStartArea: 1
+    row: 2
+    column: 1
+    rotation: 0
+    isStartArea: 0
     unlockLevel: 1
-    cost: 0
+    cost: 450
     unlockWith: 
     content: "\uC0C1\uCC28 1 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 1
@@ -119,6 +119,61 @@ MonoBehaviour:
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 2
     column: 2
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "빈 공간"
+    stage: 1
+  - id: Empty_R1C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "빈 공간"
+    stage: 1
+  - id: Empty_R2C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "빈 공간"
+    stage: 1
+  - id: Empty_R3C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "빈 공간"
+    stage: 1
+  - id: Empty_R1C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 2
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "빈 공간"
+    stage: 1
+  - id: Empty_R2C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 3
     rotation: 0
     isStartArea: 1
     unlockLevel: 1

@@ -101,6 +101,7 @@ namespace APC.Site
         // ── 지게차 (M28-5): 지게차 구역을 놓은 뒤 `구역` 탭에서 산다. 대수 = 지게차 알바 자리 수 ──
         /// <summary>지게차 구역 배치 id.</summary>
         public const string ForkliftZoneId = "ForkliftZone";
+        [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음)")] string[] startOwned = { "In1", "Store1", "Out1" };
         [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 500;
         [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 4;
 
@@ -156,6 +157,7 @@ namespace APC.Site
             Instance = this;
             grid = GetComponent<SiteGrid>();
             layout = GameManager.Instance.Database.Site;
+            foreach (var id in startOwned) owned.Add(id); // 세이브를 불러오면 Restore가 덮음
         }
 
         void OnDestroy()

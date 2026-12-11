@@ -35,7 +35,7 @@ namespace APC.UI
             }
             foreach (var definition in Catalog.Objects)
             {
-                if (!definition.required || PlacedObject.CountPlaced(definition.id) > 0) continue;
+                if (!definition.required || PlacedObject.CountPlaced(definition.id) > 0 || GameManager.Instance.Objects.CountAll(definition.id) == 0) continue; // 빼서 보관함에 있을 때만 (방을 아직 안 지었으면 컴퓨터도 없음, M46-3)
                 Hint($"필수 오브젝트 {definition.displayName}이(가) 빠져 있어요", true);
                 return;
             }

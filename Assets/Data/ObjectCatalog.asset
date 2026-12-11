@@ -22,7 +22,7 @@ MonoBehaviour:
     price: 100
     unlockLevel: 1
     maxCount: 16
-    startCount: 0
+    startCount: 1
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
