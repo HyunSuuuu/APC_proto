@@ -55,11 +55,11 @@ namespace APC.Staff
             if (picked || CashCollector.All.Count == 0) return;
             var player = CashCollector.All[0];
             if (Carried >= MaxCarried) return;
-            var stack = player.GetComponent<CarryStack>();
-            if (stack != null && stack.Count.CurrentValue > 0) return; // 상자를 든 채로는 안 주움
             var offset = player.transform.position - transform.position;
             offset.y = 0f;
-            if (offset.sqrMagnitude > PickupRadius * PickupRadius) return;
+            if (offset.sqrMagnitude > PickupRadius * PickupRadius) return; // 거리 먼저 — GetComponent는 반경 안에서만 (최적화 3차 C5)
+            var stack = player.GetComponent<CarryStack>();
+            if (stack != null && stack.Count.CurrentValue > 0) return; // 상자를 든 채로는 안 주움
 
             picked = true;
             if (area != null) area.Remove(this);

@@ -130,9 +130,12 @@ main에서 **소품 · 벽 · 선반 · 트럭 · 상자 재질 37개가 `APC/Ma
   - 적용(2026-12-12): 플래그 대신 `Cargo.BeltLandTime`(점프 끝 시각, `FeedAll`에서 넣음) — DOKill로 끝 콜백이 안 불려도 안 멈춤. `FeedAll` 목록도 정적 재사용. 측정 세이브엔 벨트가 0개라 효과는 못 잼.
 - [x] **C2 `SiteWalls.UpdateOfficeWalls`**: 배열 재사용(필드), `FindIndex` 람다 → for, 카메라 · 플레이어 위치가 그대로면 건너뜀(또는 0.1초 간격).
   - 적용(2026-12-12): `officeWork` · `officeLinked` 필드, 위치 그대로면 건너뜀(0.1초 간격은 안 함). 방 5 · 조각 85에서 1회 35µs → 서 있을 때 0.8µs(움직일 땐 그대로). 뚫기 · 붙은 방 연결 Play 확인.
-- [ ] C3 `CarryStack.LateUpdate`: `lean` · `leanVelocity`가 0에 가깝고 앵커가 안 움직였고 상자 수가 그대로면 쓰기 건너뜀.
-- [ ] C4 `ForkliftKeyHud` 글자는 값이 바뀔 때만 (2차 4.6 · C10과 같은 방식).
-- [ ] C5 `RestTrash.Update`: 거리 검사 먼저 → `GetComponent`는 반경 안에서만 (또는 `RestArea`가 한 번에 검사). `RestStatusStand` 못 찾으면 N프레임마다만.
+- [x] C3 `CarryStack.LateUpdate`: `lean` · `leanVelocity`가 0에 가깝고 앵커가 안 움직였고 상자 수가 그대로면 쓰기 건너뜀.
+  - 적용(2026-12-12): `settled` — 멈추면 0 기울기를 한 번 쓰고 건너뜀, `TryAdd` · `TakeTopMatching`에서 풀림. Play 21초: 스택 36개 중 22개 건너뜀, 멈춘 스택 상자 오프셋 ≈ 0.
+- [x] C4 `ForkliftKeyHud` 글자는 값이 바뀔 때만 (2차 4.6 · C10과 같은 방식).
+  - 적용(2026-12-12): 라벨 · 남은 열쇠 · 열쇠 수가 바뀔 때만 `text` (가로 · 세로 라벨이 바뀌어도 다시 씀). Play에서 `지게차(0/4)` 확인.
+- [x] C5 `RestTrash.Update`: 거리 검사 먼저 → `GetComponent`는 반경 안에서만 (또는 `RestArea`가 한 번에 검사). `RestStatusStand` 못 찾으면 N프레임마다만.
+  - 적용(2026-12-12): 거리 먼저, 입간판은 못 찾으면 30프레임마다(처음 아이콘이 최대 0.5초 늦을 수 있음). 입간판 2개 모두 휴게실 찾음.
 - [ ] C6 `SmoothNormals.Bake`: 람다 · 정점마다 List 없이 (정점 수만큼 배열 + 정렬 또는 Dictionary<key, Vector3 합> 한 번).
 - [ ] C7 `RestTrash` 풀 (작은 `ObjectPool`, `CargoPool` 방식).
 - [ ] C8 `SiteExpansion.MovePadToPiggy`는 저금통이 움직였을 때만.

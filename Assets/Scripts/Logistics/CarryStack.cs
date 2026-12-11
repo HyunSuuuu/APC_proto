@@ -28,6 +28,7 @@ namespace APC.Logistics
         Vector3 lastAnchorPosition;
         Vector3 lean;
         Vector3 leanVelocity;
+        bool settled; // 기울기가 0으로 멈췄고 그 모습을 이미 썼다 — 상자를 넣고 빼거나 움직이면 풀림 (최적화 3차 C3)
         Tween bounce;
 
         public Transform Anchor => anchor;
@@ -88,6 +89,7 @@ namespace APC.Logistics
             if (cargo == null || (IsFull && !ignoreCapacity)) return false; // 쓰레기는 적재 수와 상관없이 존이 상한(5)을 정한다
 
             items.Add(cargo);
+            settled = false;
             Version++;
             count.Value = items.Count;
 
@@ -110,6 +112,7 @@ namespace APC.Logistics
                 if (!predicate(cargo)) continue;
 
                 items.RemoveAt(i);
+                settled = false;
                 Version++;
                 count.Value = items.Count;
                 cargo.transform.DOKill();
@@ -137,6 +140,15 @@ namespace APC.Logistics
             leanVelocity += (target - lean) * (config.SpringStiffness * deltaTime);
             leanVelocity *= Mathf.Exp(-config.SpringDamping * deltaTime);
             lean += leanVelocity * deltaTime;
+
+            // 서 있고 기울기도 다 돌아왔으면 0 기울기를 한 번 쓰고, 그 뒤로는 상자마다 쓰기를 건너뜀 (서 있는 알바 · 지게차)
+            if (velocity.sqrMagnitude < 1e-6f && lean.sqrMagnitude < 1e-8f && leanVelocity.sqrMagnitude < 1e-8f)
+            {
+                if (settled) return;
+                lean = leanVelocity = Vector3.zero;
+                settled = true;
+            }
+            else settled = false;
 
             // 휘어짐: 층마다 기울기 합 = lean × LeanFactor(i) (곡선 — 위로 갈수록 더 크게), 상자는 아래 상자에서 이어진 방향으로 기운다
             var perLayer = gridSide * gridSide; // 격자(지게차 팔레트)면 층 단위로 기운다
