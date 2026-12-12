@@ -15,7 +15,9 @@ namespace APC.Data
 
         [Header("넘침 (2026-12-09 임시)")]
         [SerializeField, Range(0.5f, 1f), Tooltip("이만큼 차면 경고 — 파레트 상자 휘청 · 선반 떨림")] float overflowWarnRatio = 0.9f;
-        [SerializeField, Min(0.5f), Tooltip("가득 찬 채 이만큼(초) 지나면 파레트 상자는 넘어지고 선반은 터져 상자가 모두 사라짐 → 수리 필요. 클수록 수리가 드묾 (2026-12-12 5 → 20 `임시`)")] float overflowBurstDelay = 20f;
+        [SerializeField, Min(0.5f), Tooltip("파레트: 가득 찬 채 이만큼(초) 지나면 상자가 넘어져 모두 사라짐 → 수리 필요 (선반은 아래 확률 판정). 클수록 수리가 드묾 (2026-12-12 5 → 20 `임시`)")] float overflowBurstDelay = 20f;
+        [SerializeField, Min(1f), Tooltip("선반에 정량(용량)의 이 배까지 넣을 수 있음 — 정량까지는 안 터짐 (2026-12-12 사용자 1.5 `임시`). 파레트는 정량까지")] float shelfOverfillRatio = 1.5f;
+        [SerializeField, Min(0.5f), Tooltip("선반이 정량을 넘은 동안 이 간격(초)마다 터질지 확률 판정 (2026-12-12 사용자 10 `임시`). 확률 = 넘친 양 ÷ (최대 − 정량) — 정량 30 · 최대 45에서 36개면 40%")] float shelfBurstRollInterval = 10f;
         [SerializeField, Tooltip("선반이 터질 때 연기 (VFX_WorkDust × 3)")] GameObject overflowSmoke;
 
         [Header("수리 (2026-12-10 임시)")]
@@ -132,6 +134,8 @@ namespace APC.Data
         public int ShelfStageStepPerModel => shelfStageStepPerModel;
         public float OverflowWarnRatio => overflowWarnRatio;
         public float OverflowBurstDelay => overflowBurstDelay;
+        public float ShelfOverfillRatio => shelfOverfillRatio;
+        public float ShelfBurstRollInterval => shelfBurstRollInterval;
         public GameObject OverflowSmoke => overflowSmoke;
         public int RepairCost => repairCost;
         public float RepairSeconds => repairSeconds;

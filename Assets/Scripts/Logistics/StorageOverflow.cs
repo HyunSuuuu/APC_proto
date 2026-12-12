@@ -160,6 +160,11 @@ namespace APC.Logistics
             if (capacity <= 0) return; // 고장 중 (용량 0)
             var config = GameManager.Instance.Database.Logistics;
             var stored = storage.Stored;
+            if (isShelf)
+            {
+                ShelfUpdate(config, stored, capacity);
+                return;
+            }
             fullFor = stored >= capacity ? fullFor + Time.deltaTime : 0f;
             if (fullFor >= config.OverflowBurstDelay)
             {
@@ -169,6 +174,32 @@ namespace APC.Logistics
             var fill = (float)stored / capacity;
             if (fill >= config.OverflowWarnRatio) Warn(Mathf.InverseLerp(config.OverflowWarnRatio, 1f, fill) + fullFor / config.OverflowBurstDelay);
             else StopWarning();
+        }
+
+        // 선반 (2026-12-12 사용자): 정량까지는 안 터짐, 정량 × 1.5까지 더 넣을 수 있고 넘은 동안 10초마다 확률(넘친 비율)로 터짐. 정량 이하로 내려가면 시간 처음부터
+        void ShelfUpdate(Data.LogisticsConfig config, int stored, int capacity)
+        {
+            if (stored <= capacity)
+            {
+                fullFor = 0f;
+                var fill = (float)stored / capacity;
+                if (fill >= config.OverflowWarnRatio) Warn(Mathf.InverseLerp(config.OverflowWarnRatio, 1f, fill) * 0.5f); // 정량 근처 = 살짝만
+                else StopWarning();
+                return;
+            }
+            var limit = ((Shelf)storage).Limit;
+            var over = limit > capacity ? Mathf.Clamp01((float)(stored - capacity) / (limit - capacity)) : 1f;
+            fullFor += Time.deltaTime;
+            if (fullFor >= config.ShelfBurstRollInterval)
+            {
+                fullFor = 0f;
+                if (Random.value < over)
+                {
+                    Burst();
+                    return;
+                }
+            }
+            Warn(0.5f + over * 1.5f); // 넘칠수록 크게 (2 = 최대)
         }
 
         /// <param name="strength">0 = 막 90% · 1 = 가득 · 2 = 곧 터짐</param>
