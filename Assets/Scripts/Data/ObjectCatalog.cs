@@ -52,7 +52,7 @@ namespace APC.Data
     [CreateAssetMenu(menuName = "APC/Data/Object Catalog", fileName = "ObjectCatalog")]
     public sealed class ObjectCatalog : ScriptableObject
     {
-        [SerializeField] List<ObjectDefinition> objects = new();
+        [SerializeField, Tooltip("배치 가능한 물건 목록 — 한 줄 = 물건 하나 (크기 · 가격 · 해금 레벨 · 최대 개수 `임시`)")] List<ObjectDefinition> objects = new();
 
         public IReadOnlyList<ObjectDefinition> Objects => objects;
 

@@ -46,8 +46,11 @@ namespace APC.Logistics
         public ItemDefinition Item { get; private set; }
         public int Capacity => capacity;
         public ReadOnlyReactiveProperty<int> Count => count;
-        public bool HasSpace => Stored < capacity;
-        public int FreeSpace => Mathf.Max(0, capacity - Stored);
+        public bool HasSpace => Stored < Limit;
+        public int FreeSpace => Mathf.Max(0, Limit - Stored);
+
+        /// <summary>실제로 넣을 수 있는 최대 = 정량 × `ShelfOverfillRatio`(1.5, 2026-12-12 사용자). 정량을 넘으면 StorageOverflow가 확률로 터뜨림.</summary>
+        public int Limit => Mathf.FloorToInt(capacity * Core.GameManager.Instance.Database.Logistics.ShelfOverfillRatio);
 
         /// <summary>선반 모델 수 (A~C 4 · D 랙 4).</summary>
         public int ModelCount => models.Length;

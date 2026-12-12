@@ -11,8 +11,8 @@ namespace APC.Data
         [SerializeField, Range(30f, 90f), Tooltip("내려다보는 각도 (90 = 바로 위)")] float pitch = 60f;
         [SerializeField, Tooltip("수평 방향 (0 = 북쪽을 봄)")] float yaw;
         [SerializeField, Min(1f), Tooltip("구역 가운데에서 카메라까지 거리 (m) — 처음 줌")] float distance = 18f;
-        [SerializeField, Min(1f)] float minDistance = 10f;
-        [SerializeField, Min(1f)] float maxDistance = 30f;
+        [SerializeField, Min(1f), Tooltip("줌 최소 거리 (m)")] float minDistance = 10f;
+        [SerializeField, Min(1f), Tooltip("줌 최대 거리 (m)")] float maxDistance = 30f;
         [SerializeField, Min(0f), Tooltip("두 손가락 · 휠 줌 감도")] float zoomSpeed = 1f;
         [SerializeField, Min(0f), Tooltip("끌어 옮기기 감도")] float panSpeed = 1f;
         [SerializeField, Min(0f), Tooltip("고른 구역으로 옮겨 가는 시간 (초)")] float moveDuration = 0.35f;

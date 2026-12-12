@@ -17,7 +17,7 @@ namespace APC.Data
         [Serializable]
         public struct ModulePlacement
         {
-            public string id;
+            [Tooltip("배치 이름 (예: StoreB) — 세이브 · 튜토리얼 · 회사 shelfAreaId가 이 값으로 찾음, 바꾸지 않음")] public string id;
             [Tooltip("붙일 모듈 프리팹 (SiteModule)")] public SiteModule module;
             [Min(1), Tooltip("모듈이 차지하는 칸 중 왼쪽 위 칸의 행")] public int row;
             [Min(0), Tooltip("모듈이 차지하는 칸 중 왼쪽 위 칸의 열")] public int column;
@@ -27,7 +27,7 @@ namespace APC.Data
             [Min(0), Tooltip("해금 발판 비용 (보유 재화)")] public int cost;
             [Tooltip("다른 배치의 id를 적으면 그 배치가 해금될 때 같이 해금된다 (ㄱ자 구역 등). 이때 이 배치의 시작 여부 · 레벨은 쓰지 않는다. 비워 두면 자기 레벨로 해금")]
             public string unlockWith;
-            public string content;
+            [Tooltip("화면에 보이는 이름 — 괄호 앞까지만 씀 (예: \"선반 구역 B (…)\" → 선반 구역 B). 비우면 id")] public string content;
             [Min(0), Tooltip("빈 공간 칸: 이 장이 되면 열린다 (M28-1). 0 · 1 = 처음부터 (isStartArea와 같이 씀)")] public int stage;
 
             /// <summary>다른 배치와 같이 해금되는 배치인가.</summary>
@@ -36,7 +36,7 @@ namespace APC.Data
 
         [SerializeField, Min(1f), Tooltip("칸 한 변의 길이 (m). 모듈 프리팹이 이 크기로 만들어지므로 바꾸면 모듈도 다시 만들어야 한다")] float cellSize = 10f;
 
-        [SerializeField, FormerlySerializedAs("cells")] List<ModulePlacement> modules = DefaultModules();
+        [SerializeField, FormerlySerializedAs("cells"), Tooltip("모듈 배치 목록 — 한 줄 = 모듈 하나 (칸 · 회전 · 해금 레벨 · 비용)")] List<ModulePlacement> modules = DefaultModules();
 
         /// <summary>배경 모듈 배치 (M14-7): 부지 밖 칸에 처음부터 놓는 장식 (주차장 바닥 · 도로 · 잔디). 걸을 수 없음, 해금 없음.</summary>
         [System.Serializable]

@@ -473,6 +473,36 @@ namespace APC.UI
             return ObjectZone.Empty;
         }
 
+        const float RoomWallHalf = 0.4f; // 방 벽 두께 절반 (OfficeWall_side 0.8m)
+
+        /// <summary>
+        /// 방 안쪽 바닥 네모 (월드 XZ). 네 옆벽 `OfficeWall_side_*`(문 벽 제외) 중 켜진 벽은 벽 안쪽 면, 꺼진 벽(외벽에 붙은 변 — GDD: 바깥 벽까지 놓음)은 모듈 끝.
+        /// 옆벽이 4개가 아니면 false (방 벽 없는 모듈).
+        /// </summary>
+        static bool RoomRect(SiteModule module, out Rect room)
+        {
+            var bounds = ModuleRect(module);
+            float minX = bounds.xMin, maxX = bounds.xMax, minZ = bounds.yMin, maxZ = bounds.yMax;
+            var center = bounds.center;
+            var count = 0;
+            foreach (var filter in module.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!filter.name.StartsWith("OfficeWall_side_") || filter.name.EndsWith("_door") || filter.sharedMesh == null) continue;
+                count++;
+                if (!filter.gameObject.activeInHierarchy) continue; // 꺼진 벽 = 그 변은 모듈 끝까지
+                var c = filter.transform.TransformPoint(filter.sharedMesh.bounds.center);
+                if (Mathf.Abs(c.x - center.x) > Mathf.Abs(c.z - center.y))
+                {
+                    if (c.x > center.x) maxX = c.x - RoomWallHalf;
+                    else minX = c.x + RoomWallHalf;
+                }
+                else if (c.z > center.y) maxZ = c.z - RoomWallHalf;
+                else minZ = c.z + RoomWallHalf;
+            }
+            room = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+            return count >= 4 && room.width > 0f && room.height > 0f;
+        }
+
         /// <summary>그 자리 · 방향에 놓을 수 있나. 안 되면 why에 이유.</summary>
         bool CanPlace(PlacedObject obj, Vector3 center, float yaw, out string why) => CanPlaceAt(Catalog.Get(obj.Id), obj, center, yaw, out why);
 
@@ -490,6 +520,14 @@ namespace APC.UI
                 return false;
             }
             if (definition != null && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
+            // 휴게실은 모듈보다 방(벽)이 작다 — 벽 밖 띠(문 앞 등)에 놓이지 않게 방 안쪽만 (2026-12-12 사용자)
+            if (ZoneOf(module) == ObjectZone.Rest && RoomRect(module, out var room)
+                && (rect.xMin < room.xMin - 0.01f || rect.xMax > room.xMax + 0.01f || rect.yMin < room.yMin - 0.01f || rect.yMax > room.yMax + 0.01f))
+            {
+                why = "휴게실 벽 안에 놓으세요";
+                SetConflict(room);
+                return false;
+            }
             if (CenterOnly(definition) && (rect.center - moduleRect.center).sqrMagnitude > 0.01f) { why = "선반은 구역 정가운데에만 놓아요 (돌리기만 돼요)"; return false; }
             var inner = Shrink(rect);
             foreach (var other in PlacedObject.All)

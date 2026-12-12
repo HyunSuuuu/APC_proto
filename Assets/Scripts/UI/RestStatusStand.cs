@@ -13,6 +13,9 @@ namespace APC.UI
 
         Staff.RestArea area;
         Staff.RestArea.TrashLevel shown = (Staff.RestArea.TrashLevel)(-1);
+        const float LabelHeight = 2.2f; // 입간판 발 기준 글자 높이 (m) `임시`
+        TMPro.TextMeshPro countLabel; // 정원 "쉬는 수/정원" (2026-12-12 사용자: 휴게실 용량 UI가 없음)
+        int shownCount = -1;
 
         void Update()
         {
@@ -22,6 +25,13 @@ namespace APC.UI
                 var module = GetComponentInParent<Site.SiteModule>();
                 area = module != null ? module.GetComponentInChildren<Staff.RestArea>() : null;
                 if (area == null) return;
+                countLabel = BuildLabel();
+            }
+            if (area.MemberCount != shownCount)
+            {
+                shownCount = area.MemberCount;
+                countLabel.text = $"휴식 {shownCount}/{area.Capacity}"; // 자판기 재고 "n/m"과 헷갈리지 않게
+                countLabel.color = shownCount >= area.Capacity ? new Color(0.9f, 0.15f, 0.15f) : Color.white;
             }
             if (area.Level == shown) return;
             var sprite = Staff.RestArea.LevelIcon(area.Level);
@@ -33,6 +43,24 @@ namespace APC.UI
                 icon.sprite = sprite;
                 icon.transform.localScale = Vector3.one * (iconSize / sprite.bounds.size.y);
             }
+        }
+
+        // 아이콘 위에 뜨는 글자 (RestSeat 재고 글자와 같은 모양)
+        TMPro.TextMeshPro BuildLabel()
+        {
+            var text = new GameObject("CountLabel").AddComponent<TMPro.TextMeshPro>();
+            text.transform.SetParent(transform, false);
+            text.transform.position = transform.position + Vector3.up * LabelHeight;
+            var font = Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Logistics.ScanFont : null;
+            if (font != null) text.font = font;
+            text.fontSize = 4f;
+            text.fontStyle = TMPro.FontStyles.Bold;
+            text.alignment = TMPro.TextAlignmentOptions.Center;
+            text.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            text.outlineWidth = 0.2f;
+            text.outlineColor = Color.black;
+            text.gameObject.AddComponent<Billboard>();
+            return text;
         }
     }
 }

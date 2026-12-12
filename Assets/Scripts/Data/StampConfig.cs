@@ -17,19 +17,19 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("누른 뒤 카드 위에 머무는 시간")] float holdDuration = 0.35f;
 
         [Header("도장 제자리로")]
-        [SerializeField, Min(0f)] float returnDuration = 0.35f;
-        [SerializeField] Ease returnEase = Ease.OutBack;
+        [SerializeField, Min(0f), Tooltip("도장이 제자리로 돌아가는 시간 (초)")] float returnDuration = 0.35f;
+        [SerializeField, Tooltip("돌아갈 때 움직임 곡선")] Ease returnEase = Ease.OutBack;
 
         [Header("카드 도장 자국")]
         [SerializeField, Min(1f), Tooltip("자국이 처음 나타나는 배율 (여기서 1로 내려앉음)")] float markStartScale = 1.8f;
-        [SerializeField, Min(0f)] float markDropDuration = 0.22f;
+        [SerializeField, Min(0f), Tooltip("자국이 내려앉는 시간 (초)")] float markDropDuration = 0.22f;
         [SerializeField, Min(0f), Tooltip("자국이 내려앉을 때 카드가 튀는 정도")] float cardPunch = 0.06f;
-        [SerializeField, Min(0f)] float cardPunchDuration = 0.2f;
+        [SerializeField, Min(0f), Tooltip("카드 튐 시간 (초)")] float cardPunchDuration = 0.2f;
         [SerializeField, Min(0f), Tooltip("회색 필터가 덮이는 시간")] float filterFadeDuration = 0.3f;
 
         [Header("찍을 수 없음 (흔들림 + 사유)")]
-        [SerializeField, Min(0f)] float shakeDuration = 0.35f;
-        [SerializeField, Min(0f)] float shakeStrength = 18f;
+        [SerializeField, Min(0f), Tooltip("찍을 수 없을 때 흔들림 시간 (초)")] float shakeDuration = 0.35f;
+        [SerializeField, Min(0f), Tooltip("흔들림 세기 (픽셀)")] float shakeStrength = 18f;
         [SerializeField, Min(0f), Tooltip("사유 글자를 보여 주는 시간")] float reasonDuration = 1.2f;
 
         [Header("계약 탭")]

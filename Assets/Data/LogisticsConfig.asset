@@ -18,7 +18,7 @@ MonoBehaviour:
   shelfStageStepPerModel: 2
   shelfStageCapacities: 1e0000002d0000003c0000005a000000
   overflowWarnRatio: 0.9
-  overflowBurstDelay: 5
+  overflowBurstDelay: 20
   overflowSmoke: {fileID: 7068648811416796621, guid: 8020156b7ffbf2f449a3633eb7d14575, type: 3}
   repairCost: 300
   repairSeconds: 60
@@ -68,10 +68,10 @@ MonoBehaviour:
   sortPalletCapacity: 25
   normalTruckCapacity: 1e000000
   outboundLoadSeconds:
-  - 1
   - 0.8
   - 0.6
   - 0.4
+  - 0.2
   normalTruckModels:
   - {fileID: 919132149155446097, guid: 438fc2f22b07aa54da52abcb24d077be, type: 3}
   largeTruckChance: 0.1

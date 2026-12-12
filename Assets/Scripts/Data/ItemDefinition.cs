@@ -7,7 +7,7 @@ namespace APC.Data
     public sealed class ItemDefinition : ScriptableObject
     {
         [SerializeField, Tooltip("예: A1")] string id;
-        [SerializeField] string displayName;
+        [SerializeField, Tooltip("화면에 보이는 품목 이름")] string displayName;
         [SerializeField, Tooltip("품목 색 (주문 카드 글자 · 선반 · 모듈 패널). 상자 모양은 아래 모델")] Color tapeColor = Color.white;
         [SerializeField, Tooltip("색약 대응용 상자 옆면 아이콘 (없어도 됨)")] Sprite icon;
         [SerializeField, Min(0), Tooltip("주문 보상 = Σ(단가 × 수량)")] int unitPrice = 10;

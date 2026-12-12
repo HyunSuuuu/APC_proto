@@ -38,9 +38,9 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("다 쏟아진 뒤 모드: 전체가 날아가기 시작하는 데 걸리는 시간 최대")] float afterSpan = 1.4f;
 
         [Header("금액 나누기 (가중치)")]
-        [SerializeField, Min(0.01f)] float coinWeight = 1f;
-        [SerializeField, Min(0.01f)] float billWeight = 3f;
-        [SerializeField, Min(0.01f)] float bundleWeight = 8f;
+        [SerializeField, Min(0.01f), Tooltip("동전 1개 몫 — 수입을 조각 가중치 비율로 나눔 (가중치 / 전체 합 × 수입)")] float coinWeight = 1f;
+        [SerializeField, Min(0.01f), Tooltip("지폐 1장 몫 (동전 대비)")] float billWeight = 3f;
+        [SerializeField, Min(0.01f), Tooltip("돈다발 1개 몫 (동전 대비)")] float bundleWeight = 8f;
 
         public float MaxRatio => maxRatio;
         public Vector2Int PieceCount => pieceCount;

@@ -53,14 +53,14 @@ namespace APC.Data
     public sealed class StaffRules : ScriptableObject
     {
         [Header("스탯 생성 (M24-6: 힘 · 이동 1~10, 낮은 값이 더 자주)")]
-        [SerializeField, Min(1)] int statMin = 1;
-        [SerializeField, Min(1)] int statMax = 10;
+        [SerializeField, Min(1), Tooltip("스탯(힘 · 이동 등) 최솟값 — 이력서 생성 범위")] int statMin = 1;
+        [SerializeField, Min(1), Tooltip("스탯 최댓값 — 고용 카드 n/최대 표시")] int statMax = 10;
         [SerializeField, Range(0, 100), Tooltip("정확도 1단계 (%) — 5단계 = 100, 사이는 고르게 (M46-9)")] int accuracyMin = 80;
         [SerializeField, Range(1, 200), Tooltip("스트레스 최대치 1단계 · 5단계 값 (M46-9: 60 ~ 100, 사이는 고르게)")] int stressMaxMin = 50;
-        [SerializeField, Range(1, 200)] int stressMaxMax = 100;
+        [SerializeField, Range(1, 200), Tooltip("스트레스 최대치 5단계 값")] int stressMaxMax = 100;
 
         [Header("스탯 효과")]
-        [SerializeField, Min(0.1f)] float baseMoveSpeed = 2.5f;
+        [SerializeField, Min(0.1f), Tooltip("이동 스탯이 최솟값일 때 알바 이동 속도 (m/s)")] float baseMoveSpeed = 2.5f;
         [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율 (0.111 = 10에서 약 2배)")] float moveSpeedPerPoint = 0.111f;
         [SerializeField, Min(0.01f), Tooltip("집기/내려놓기 간격 (초)")] float pickInterval = 0.25f;
         [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 = 힘 적재량 × 이 배수 (2026-12-09 `임시`, 옛 4개 고정)")] int forkliftCarryMultiplier = 4;
@@ -94,18 +94,18 @@ namespace APC.Data
         [SerializeField, Min(0), Tooltip("수동 [새로고침]을 누를 때마다 오르는 가격 (엑셀 예시 +₩10 임시). 자동 교체 때 처음 가격으로")] int manualRefreshCostStep = 10;
 
         [Header("비용")]
-        [SerializeField, Min(0)] int hireCostPerStat = 15;
+        [SerializeField, Min(0), Tooltip("고용비 = 스탯 합 × 이 값 (무료 알바 제외)")] int hireCostPerStat = 15;
         [SerializeField, Min(0), Tooltip("파트 정산마다")] int wagePerStat = 4;
 
         [Header("외형 (GDD 11.1)")]
         [SerializeField, Range(0f, 1f), Tooltip("코스튬 알바가 나올 확률 (나머지는 물류 유니폼)")] float costumeChance = 0.1f;
 
         [Header("직무 색 (발밑 원판)")]
-        [SerializeField] Color unloadColor = new(0.95f, 0.55f, 0.15f);
-        [SerializeField] Color sortColor = new(0.15f, 0.75f, 0.75f);
-        [SerializeField] Color pickColor = new(0.55f, 0.35f, 0.8f);
-        [SerializeField] Color forkliftColor = new(0.95f, 0.8f, 0.15f);
-        [SerializeField] Color scanColor = new(0.3f, 0.6f, 0.95f);
+        [SerializeField, Tooltip("Unload 직무 (하차)")] Color unloadColor = new(0.95f, 0.55f, 0.15f);
+        [SerializeField, Tooltip("Sort 직무")] Color sortColor = new(0.15f, 0.75f, 0.75f);
+        [SerializeField, Tooltip("Pick 직무")] Color pickColor = new(0.55f, 0.35f, 0.8f);
+        [SerializeField, Tooltip("Forklift 직무 (지게차)")] Color forkliftColor = new(0.95f, 0.8f, 0.15f);
+        [SerializeField, Tooltip("Scan 직무 (스캔)")] Color scanColor = new(0.3f, 0.6f, 0.95f);
         [SerializeField, Tooltip("대기실 알바 (M35-1)")] Color idleColor = new(0.6f, 0.6f, 0.6f);
 
         public float StressTickSeconds => stressTickSeconds;

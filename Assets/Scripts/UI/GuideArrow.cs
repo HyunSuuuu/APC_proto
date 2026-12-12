@@ -67,8 +67,9 @@ namespace APC.UI
 
             // 화면 밖: 가장자리에서 목표 쪽을 가리키며 늘었다 줄었다
             var center = size * 0.5f;
-            var dir = new Vector2(screen.x, screen.y) - center;
-            if (screen.z < 0f) dir = -dir; // 카메라 뒤
+            // 방향은 카메라 공간 x · y로 — 화면 좌표를 카메라 뒤(z < 0)에서 뒤집던 것은 원근 카메라 전제라, 직교 카메라에선 목표가 정반대쪽일 때 화살표가 거꾸로였음 (2026-12-12 사용자)
+            var local = cam.transform.InverseTransformPoint(target.Value + Vector3.up * heightAbove);
+            var dir = new Vector2(local.x, local.y);
             if (dir.sqrMagnitude < 0.01f) dir = Vector2.down;
             var half = center - Vector2.one * margin;
             var k = Mathf.Min(half.x / Mathf.Max(Mathf.Abs(dir.x), 0.001f), half.y / Mathf.Max(Mathf.Abs(dir.y), 0.001f));

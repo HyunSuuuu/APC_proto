@@ -15,12 +15,14 @@ namespace APC.Data
 
         [Header("넘침 (2026-12-09 임시)")]
         [SerializeField, Range(0.5f, 1f), Tooltip("이만큼 차면 경고 — 파레트 상자 휘청 · 선반 떨림")] float overflowWarnRatio = 0.9f;
-        [SerializeField, Min(0.5f), Tooltip("가득 찬 채 이만큼(초) 지나면 파레트 상자는 넘어지고 선반은 터져 상자가 모두 사라짐")] float overflowBurstDelay = 5f;
+        [SerializeField, Min(0.5f), Tooltip("파레트(하차 팔레트 빼고 — 스캔 작업대 · 상차 등): 가득 찬 채 이만큼(초) 지나면 상자가 넘어져 모두 사라짐 → 수리 필요 (선반 · 하차 팔레트는 아래 확률 판정). 클수록 수리가 드묾 (2026-12-12 5 → 20 `임시`)")] float overflowBurstDelay = 20f;
+        [SerializeField, Min(1f), Tooltip("선반 · 하차 팔레트에 정량(용량)의 이 배까지 넣을 수 있음 — 정량까지는 안 터짐 (2026-12-12 사용자 1.5 `임시`, 하차 팔레트도 같은 날). 다른 파레트는 정량까지")] float shelfOverfillRatio = 1.5f;
+        [SerializeField, Min(0.5f), Tooltip("선반 · 하차 팔레트가 정량을 넘은 동안 이 간격(초)마다 터질지 확률 판정 (2026-12-12 사용자 10 `임시`). 확률 = 넘친 양 ÷ (최대 − 정량) — 정량 30 · 최대 45에서 36개면 40%")] float shelfBurstRollInterval = 10f;
         [SerializeField, Tooltip("선반이 터질 때 연기 (VFX_WorkDust × 3)")] GameObject overflowSmoke;
 
         [Header("수리 (2026-12-10 임시)")]
         [SerializeField, Min(0), Tooltip("터진 파레트 · 선반을 돈으로 바로 고치는 값")] int repairCost = 300;
-        [SerializeField, Min(0.5f), Tooltip("직접 고치는 시간 (초) — 그동안 고치는 사람은 못 움직임")] float repairSeconds = 5f;
+        [SerializeField, Min(0.5f), Tooltip("직접 고치는 시간 (초) — 그동안 고치는 사람은 못 움직이고 packing 모션")] float repairSeconds = 60f;
 
         [Header("입고 트럭")]
         [SerializeField, Min(0.1f), Tooltip("나타난 자리에서 주차 칸까지 후진으로 들어오는 시간 (초)")] float truckReverseDuration = 2f;
@@ -66,7 +68,7 @@ namespace APC.Data
         [SerializeField, Min(1), Tooltip("분류 대기 칸(분류 테이블) 용량 — 차면 못 놓고 벨트도 멈춤 (M45-4, 50 임시)")] int scanPalletCapacity = 50;
         [SerializeField, Min(1), Tooltip("색 칸 1칸 용량 — 차면 그 색 분류만 멈춤 (M45-4, 25 임시)")] int sortPalletCapacity = 25;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
-        [SerializeField, Min(0.05f), Tooltip("상차 트럭 상자 1개 싣는 시간 (초) [0] 1단계 ~ [3] 4단계 — 누가 넣든 트럭이 이 간격마다 1개만 받음 (M46-6 엑셀)")] float[] outboundLoadSeconds = { 1f, 0.8f, 0.6f, 0.4f };
+        [SerializeField, Min(0.05f), Tooltip("상차 트럭 상자 1개 싣는 시간 (초) [0] 1단계 ~ [3] 4단계 — 누가 넣든 트럭이 이 간격마다 1개만 받음 (M46-6 엑셀 1 · 0.8 · 0.6 · 0.4 → 2026-12-12 사용자 0.2초씩 빠르게 `임시`)")] float[] outboundLoadSeconds = { 0.8f, 0.6f, 0.4f, 0.2f };
         [SerializeField, Tooltip("하차 트럭 모델 [0] (M47-5: 흰색 `Prop_2/Truck_White_Level2`, 하차 트럭은 단계 없음). [1] · [2]는 안 씀")] GameObject[] normalTruckModels = new GameObject[3];
         [SerializeField, Range(0f, 1f), Tooltip("하차 트럭이 보라(D 가구) 트럭일 확률 — D보관을 지은 뒤만 (GDD 6.3 임시)")] float largeTruckChance = 0.1f;
         [SerializeField, Min(0f), Tooltip("하차 칸 공간 둘레 존에 멈추고 스캔 게이지가 차기 시작하기까지 (초, GDD 7.2a 임시)")] float scanStartDelay = 0.25f;
@@ -132,6 +134,8 @@ namespace APC.Data
         public int ShelfStageStepPerModel => shelfStageStepPerModel;
         public float OverflowWarnRatio => overflowWarnRatio;
         public float OverflowBurstDelay => overflowBurstDelay;
+        public float ShelfOverfillRatio => shelfOverfillRatio;
+        public float ShelfBurstRollInterval => shelfBurstRollInterval;
         public GameObject OverflowSmoke => overflowSmoke;
         public int RepairCost => repairCost;
         public float RepairSeconds => repairSeconds;
