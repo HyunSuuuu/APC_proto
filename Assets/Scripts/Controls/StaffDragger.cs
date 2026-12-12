@@ -25,6 +25,7 @@ namespace APC.Controls
         const float RingSizePx = 96f;    // 1920 높이 기준 버퍼링 링 지름
         const float LiftHeight = 3.5f;   // 잡으면 손가락이 가리키는 높이 y — 알바 발이 손가락 아래 이 높이에 떠 있다. 벽(막기 3m)보다 높아 벽을 안 뚫고, 바닥에 안 묻힘 (2026-12-05 사용자) `임시`
         const float LiftSeconds = 0.15f; // 들어 올리는 시간 `임시`
+        const float PullToCamera = 30f;  // 화면 자리는 그대로 두고 카메라 쪽으로 당김 (직교 카메라) — 들린 높이보다 큰 선반(12.55m) · 그 용량 글자보다 앞에 보이게 (2026-12-13 사용자). 카메라 뒤까지 가므로 CameraRig.OrthographicNear와 짝
 
         static StaffDragger instance;
         int pointerId = NoPointer;
@@ -254,7 +255,7 @@ namespace APC.Controls
             if (TryGround(pointer.Position, lift, out var air))
             {
                 lastGround = new Vector3(air.x, 0f, air.z);
-                dragged.DragTo(air);
+                dragged.DragTo(air - Camera.main.transform.forward * PullToCamera);
             }
             ShowDropTarget();
             if (pointer.IsEnding) Drop();

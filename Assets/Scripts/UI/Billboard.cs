@@ -24,6 +24,14 @@ namespace APC.UI
             }
         }
 
+        /// <summary>놓인 높이(부모 로컬 y)를 바꾼다 — 당기는 중이면 transform을 직접 옮겨도 다음 프레임에 옛 자리로 돌아간다 (선반 강화 뒤 용량 글자가 1단계 높이에 남던 버그, 2026-12-13).</summary>
+        public void SetHeight(float y)
+        {
+            if (pull <= 0f) basePosition = transform.localPosition;
+            basePosition.y = y;
+            if (pull <= 0f) transform.localPosition = basePosition;
+        }
+
         void LateUpdate()
         {
             if (cameraTransform == null)

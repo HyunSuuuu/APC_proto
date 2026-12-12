@@ -798,6 +798,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **되살림** (2026-12-02, 사용자): 명부 배치와 **함께** 쓴다. 놓으면 직무를 `StaffService.Assign`(명부와 같은 길 — 명부 갱신 · 빈 지게차 확인 · `Assigned` +1)으로 바꾸고, 못 바꾸거나(잠김 · 빈 지게차 없음) 작업 존이 아니면 제자리. 같은 직무 존에 놓으면 그 자리에서 다시 판단. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 되살림. 옛 정적 `StaffDragger.Assigned`는 없음(`StaffService.Assigned`).
 
 - **들어 올리기 · 놓을 곳 표시** (2026-12-05, 사용자): 잡으면 0.15초에 걸쳐 `LiftHeight` 3.5m까지 올리고, 손가락 광선이 높이 `lift` 평면과 만나는 점에 알바를 둔다(화면에서 손가락 = 알바 발, 벽 · 바닥 통과 없음). `lastGround` = 그 점 바로 아래 바닥(y 0) — 놓을 존 판정 · 놓을 때 내려놓는 자리. 끄는 동안 `ShowDropTarget`: `RoleFor` + 지게차(`CanBoardForklift` · `ForkliftYard.CanBoard`)로 바뀔 직무가 있으면 머리 위(발 + `HeadHeight` 2m) 초록 이름표(`HireCard.RoleName`, 폰트 `TmoneyRoundWindExtraBold SDF`를 불러온 폰트에서 찾음, 없으면 기본 폰트 굵게), 없으면 숨김. 노란 링은 꾹 누를 때만. 값 `임시`.
+- **선반보다 앞** (2026-12-13, 사용자): `DragTo`에 넘기는 자리를 카메라 쪽으로 `PullToCamera` 30m 당긴다 — 들린 높이 3.5m보다 큰 선반(12.55m) · 용량 글자보다 앞. 직교 카메라라 화면 자리는 같고, 놓을 자리 `lastGround`는 당기기 전 값.
 - **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
 
 - **동작**: `PointerInput` Began → 가장 가까운 알바 `BeginDrag`(일 멈춤 · 예약 풀기) → 손가락 아래 바닥(y = 0 평면)으로 `DragTo`(= `Warp`) → 손을 떼면 `InteractionZone.FindAt`으로 존을 찾아 `RoleFor` → `EndDrag()` → `StaffService.Assign`. 존이 아니면 제자리 · 직무 그대로. 팝업 등으로 입력이 막히면 취소.
@@ -829,6 +830,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
 
 - **M43-3 (2026-12-08)**: `BeginTopDown(..., turns = true)`면 위에서 보기 yaw에 시점 회전 `yawOffset`을 더한다(오브젝트 배치 화면만 — 벨트는 그대로). 배치 화면 [시점 회전]이 `RotateClockwise`를 부르므로 나가도 돌린 시점 유지.
+- **앞면 −50m** (2026-12-13): 직교일 때 `nearClipPlane` = `OrthographicNear`(−50) — 카메라보다 앞 · 위로 나온 높은 선반이 잘려 검은 속이 보이던 것. `StaffDragger.PullToCamera`가 카메라 뒤까지 당기므로 짝.
 
 - **동작**:
 
@@ -1051,6 +1053,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **분류 전 상자** (M45-2, 2026-12-10): `MarkUnsorted(item)` = 하차 때 색을 정하고 `Unsorted` 표시만 — 겉모습은 그 색 상자 그대로(옛 미분류 모델 `UnsortedBoxModel` · 윗면 `?` 삭제). `Reveal(item, state, delay)` = 분류됨. 검수(`Inspected` · `TrueItem` · `Inspect()` · 체크 표시)는 삭제, `Restore(item)`만 남음.
 
 - **펀치** (2026-12-08): `Punch(amount, duration)` = `Visual`을 기본 크기(모델 · 금 1, 옛 상자 1 × HeightScale × 1)로 되돌린 뒤 통 튀기. 분류(`Reveal`) · `CargoPile` · `CarryStack` 쌓기가 모두 이걸 씀 — 펀치끼리 겹치면 부푼 크기에 멈추던 버그.
+- **선반 구멍** (2026-12-13): `SetCut(on)` = 모델 렌더러에 `WallCutout.CutShelf`. `Shelf`가 켜고(착지한 상자만) `CargoPile.RemoveAt`이 끈다 — 손에 든 · 풀로 돌아간 상자에 구멍이 안 남음.
 
 - **주의**: **`Instantiate`/`Destroy` 하지 않는다.** `CargoPool.Instance.Spawn`으로 꺼내고 `Release()`로 돌려준다. 반환 시 트윈 · 상태 · Origin이 모두 초기화된다.
 
@@ -1294,6 +1297,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **바뀜 (2026-12-11, M47-4 Prop_2 선반)**: 네 프리팹의 옛 조각(`ShelfModel_*` + `ArmPiece_0~6`)을 지우고 `Model`(y 180° — 윗다리가 뒤 +z, 앞 −z 열림) 아래 `Level1~4` = `Prop_2/Shelves_<색>_Level1~4`(갈색 = Red) 중 **지금 단계만 켬**(`stageModels`). 상자 칸 = 양팔 `ArmL` · `ArmR`(x ∓3, z −0.85, 각각 `ShelfModel` 1 × 6줄 간격 0.88 + `BoxCollider` 1.8 × 4 × 7.9 · NavMeshObstacle). 단 수 `stageLevels` 2 · 4 · 6 · 8 → 제자리 칸 24 · 48 · 72 · 96, 글자 높이 `labelHeights` 4.6 · 7.2 · 10.2 · 13.2, `boxScale` 1(상자 원본 크기). `Stage` 세터가 `ApplyStageLook`(모델 · `ShelfModel.Levels` · 글자 · 칸이 늘면 packed로 채움) — 세이브 불러오기 · `RaiseShelfStage` 둘 다 이 길. 넘침 흔들림 · 고장 기울임 = `ShakeTargets`(`shakeRoot` = `Model`). 가운데 통로(작업 자리 4개)는 그대로, 뒤 연결부 판에는 상자를 두지 않음.
 - **막힘 고침 (2026-12-12, 사용자 테스트)**: ㄷ자 선반의 양팔을 잇는 뒤쪽(윗다리, 로컬 z 2~4)에 충돌체가 없어 플레이어 · 알바가 뚫고 지나감 → 네 프리팹에 `ArmBack`(로컬 z 3, `BoxCollider` 4.2 × 4 × 2m + `NavMeshObstacle` 같은 크기, `ShelfModel` 없음 — 상자 칸 수 그대로). A* 격자가 그 칸을 막고 가운데 작업 자리는 그대로 걸을 수 있음.
+- **플레이어를 가리면 구멍** (2026-12-13, 사용자): `LateUpdate`가 켜진 단계 모델의 경계 상자로 `WallCutout.Covers`를 묻고, 가리는 동안만 모델 · 착지한 상자를 컷아웃 재질로(`cutout`), 벗어나면 되돌린다. 날아오는 상자는 `LandedAt` 뒤부터. 고장 회색은 속성 블록이라 함께 써도 된다.
+- **용량 글자** (2026-12-13, 사용자): `LabelPull` 14m 당김(팔레트는 `StorageOverflow.LabelPull` 4m 그대로) — 4단계 선반이 앞에 있어도 1단계 글자가 그 위로 나오는 거리. **고친 버그**: 강화 뒤에도 글자가 1단계 높이(4.6m)에 남아 선반 속에 묻힘 → 높이는 `Billboard.SetHeight`로.
 - **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게). `boxRoot`(`Boxes`)는 Shelf 로컬 **원점**이어야 한다 — 네 프리팹 모두 z −0.5여서 앞줄 상자가 선반 앞면 밖으로 0.27m 튀어나왔음 (2026-12-02 고침).
 
 
@@ -1320,6 +1325,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜 (2026-12-10 범위)**: `Attach(…, body, cleanupOnly)`. 팔레트는 `StorageOverflow.Attach`가 자식 `Box_Interaction`(판)을 찾아 모델로, 보관함의 `StorageZone`을 `body`(말풍선 · 두드림 · 연기 · 펀치 중심)로 넘김 — 하차 · 상차는 `SharedStorage`가 모듈 `Content`에 있어 예전엔 모듈 전체가 들썩였음. 판은 `Crumple` = 메시 사본의 정점을 펄린 노이즈로 꺼뜨리고 한쪽 모서리를 내려앉힘(판 크기 비례) + 2~4° 기울기, `Fix` · `OnDestroy`에서 원본 메시로(사본 Destroy). 판이 없는 분류대 = `cleanupOnly`: 글자 "수습 중..." 주황, `RepairSeconds` 뒤 저절로 `Fix`(말풍선 · 알바 · `AllBroken` 없음).
 - **바뀜 (2026-12-12, 사용자)**: 고치는 사람 모션 = `CharacterAnimator.UsePacking`(packing 반복) — `StartRepair`가 켜고 `StopRepair`(완료 `Fix` 포함)가 끈다. 옛 두드릴 때마다 꾸벅(`DOPunchRotation`) 삭제. 실제 수리 시간 = 에셋 `repairSeconds` 60.
 - **바뀜 (2026-12-12, 사용자)**: 분류대 `cleanupOnly` 글자 "수습 중..." → **"수습 중 N초"**(남은 초 올림, 주황) — 수리 중 "수리 중 N초"와 같은 `ShowCountdown`(초가 바뀔 때만 글자를 씀).
+- **말풍선 자리** (2026-12-13): 선반 가운데 높이 3.6m라 앞쪽 팔에 [직접 수리]가 통째로 가렸음 → 매 프레임 카메라 쪽으로 `Shelf.LabelPull`만큼 당김(화면 자리 · 누르기 그대로).
 - **주의**: 고장은 저장 안 함. 배치에서 빼면(Destroy) `OnDisable`이 목록 · 얼림 정리. 찌그러뜨리려면 메시가 읽기 가능해야 함 — `Box_Interaction.fbx` Read/Write 켬(꺼져 있으면 기울임 · 회색만). 말풍선 버튼 위 터치는 `UiHitTest`(EventSystem)가 막아 조이스틱 안 움직임.
 
 #### ShelfModel
@@ -2908,6 +2914,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 월드 글자(수량 등)가 항상 카메라를 보게 한다 (매 프레임 카메라 회전을 복사).
 - **동작**: `PullToCamera`(m, 기본 0) > 0이면 놓인 자리(부모 로컬 기억)에서 카메라 쪽으로 그만큼 당겨 그린다 — 정사영이라 크기 · 화면 위치는 그대로, 앞에 그려질 뿐 (2026-12-09, 보관 수량 글자 = `StorageOverflow.LabelPull`).
+- **주의**: 당기는 중엔 기억한 자리로 매 프레임 되돌리므로 `transform`을 직접 옮겨도 소용없다 — 높이는 `SetHeight(y)`로 (2026-12-13).
 
 
 
@@ -2967,6 +2974,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
  **바뀜** (2026-12-12 사용자 — 서 · 북쪽 벽은 캐릭터를 안 가림): FORCE도 뒤쪽 건너뛰기를 따른다(`if (skip) continue;`, 전엔 `skip && !force`). 모서리 조각이 선분에 걸리면 `PieceBits`가 그 모서리의 두 변을 다 뚫고 `LinkTouchingSides`가 붙은 방 변까지 넘겨, 대상 북 · 서쪽 방 벽(예: 인사 담당실 위 사무실 남쪽 벽)이 뚫렸었다. 지금은 대상 남 · 동쪽 면(카메라 축 기준)만 뚫린다.
  **바뀜** (2026-12-12 (2) 사용자 — 컷아웃 다시): ① 검정 = 외곽선 헐 패스(벽 뒷면을 검정으로)가 벽에 붙으면 앞뒤 디더 폭(`depthSoftness`) 안에 걸려 반만 지워져 구멍 안이 검게 보였음 → `WallCutoutClipMode(pos, hull)`, `APC_Outline.hlsl`의 `OutlineCutout`은 hull = true: 기둥 아니면 대상보다 카메라 쪽(`hit < 0`)이면 앞뒤 디더 없이 다 지움 ② 강제 뚫기(FORCE)의 뒤쪽 건너뛰기는 **모서리 조각만**(비트 4 `CornerLayerBit` · hlsl `WALL_CUTOUT_CORNER_BIT`, `Force(renderer, hole, corner)`) — 직선 조각(변 · cap · 문)은 면 축으로 재면 남쪽 변 문틀 옆면(x 면)이 '뒤'로 남아 세로 조각이 떴다 ③ `structurePrefixes`에서 `tree_` 뺌(공장 밖 나무는 안 뚫음 — 4개 씬 값도). MCP Play: 남 · 동 외벽에 붙어도 검정 없음, 서쪽 외벽 위 안 뚫림, 나무 그대로, 사장실 문 앞 · 동쪽 변 세로 조각 · 검정 없음, 북쪽 외벽 구멍 없음.
  **바뀜** (2026-12-07 사용자, M41-7 — 하차장 회전 뒤 안 뚫림): `Adopt`는 이미 스캔이 본 렌더러도 컷아웃 재질로 바꾼다 — 처음 시점에서 Keep이라 건너뛴 주차장을 `SiteWalls.Build`가 회전으로 제외를 풀 때 넘긴다(스캔은 해금 · 이동 · 레벨업 때만 돌아 회전 뒤엔 다시 안 봄).
+
+- **선반 구멍** (2026-12-13, 사용자): `Covers(bounds)` = 경계 상자가 구멍 대상(플레이어 · 켜진 발판) 앞에서 구멍과 겹치나(위에서 내려다보는 벨트 설치 화면은 늘 false), `CutShelf(r, on)` = 재질 사본 + 비트 8 `ShelfLayerBit` / 원래대로 — `Shelf` · `Cargo`가 부른다. 셰이더는 픽셀의 수평 위치를 x · z 축마다 재서 앞이면 뚫는다(벽처럼 면으로 재면 판 · 옆판 · 상자마다 갈려 조각이 남고, 대각선 하나로 재면 톱니). 외곽선 뒷면은 1m 뒤까지 지움(`SHELF_HULL_MARGIN` — 기둥 속 검은 면). 값 `shelfRadius` 3.4 · `shelfSoftness` 1.2 · `shelfDepthSoftness` 0.3 `임시`(전역 `_WallCutoutShelf`).
 
 - **동작**: 매 프레임 구멍 대상 배열 `_WallCutoutCenters`(최대 8 = `MaxTargets` = hlsl `WALL_CUTOUT_MAX`, [0] = 플레이어 발 + `height` · `radius`만 씀 — 트럭 대상 `WallCutoutTarget`은 2026-11-23 삭제) · `_WallCutoutCount`(= 1) · 디더 폭 · `depthBias`를 전역 셰이더 값으로 (2026-11-20 배열로 바뀜). 픽셀마다 대상 수만큼 반복해 가장 많이 버리는 값을 씀. 부지가 바뀔 때만(켜질 때 · `SiteGrid.OnUnlocked` · `OnMoved` · 레벨 변경 = 공사 울타리, 2026-11-20 — 전에는 0.5초마다) 그 프레임 LateUpdate에서 씬 렌더러를 한 번 훑어, 이름이 `structurePrefixes`(wall_ · pillar_ · window_ · parking 등, `tree_`는 2026-12-12 뺌)로 시작하는 렌더러(또는 부모)와 `extraWalls` 아래 렌더러의 URP Lit 재질을 사본 + 컷아웃 셰이더로 바꿈. 지워진 옛 벽 조각은 그때 목록에서 뺌. 끄면 되돌림.
 

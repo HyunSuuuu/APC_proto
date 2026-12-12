@@ -389,6 +389,9 @@ namespace APC.Cameras
             return false;
         }
 
+        // 직교 카메라는 크기가 거리와 무관해 앞면이 카메라 뒤여도 된다. 0.3이면 줌인 · 화면 아래쪽에서 높은 선반(12.55m)이 잘려 속이 보인다 (2026-12-13)
+        const float OrthographicNear = -50f;
+
         void ApplyCamera()
         {
             var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, topDownPitch, topDownBlend), Mathf.LerpAngle(config.Yaw + yawOffset, topDownYaw + (topDownTurns ? yawOffset : 0f), topDownBlend), 0f);
@@ -404,6 +407,7 @@ namespace APC.Cameras
                 // 직교 투영은 거리로 크기가 안 바뀌므로, 줌(거리)에 비례해 화면 크기를 바꾼다.
                 var size = config.OrthographicSize * distance / config.DefaultDistance;
                 if (!Mathf.Approximately(cam.orthographicSize, size)) cam.orthographicSize = size;
+                if (cam.nearClipPlane != OrthographicNear) cam.nearClipPlane = OrthographicNear;
             }
             else if (!Mathf.Approximately(cam.fieldOfView, config.FieldOfView))
             {

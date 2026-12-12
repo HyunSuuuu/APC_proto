@@ -17,6 +17,9 @@ namespace APC.Logistics
     {
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
+        // 4단계 선반(12.55m)이 앞에 있어도 1단계 선반의 글자(4.6m)가 그 위로 나오는 거리: (12.55 − 4.6) × √2 = 11.3m (카메라 45°) + 여유 (2026-12-13 사용자)
+        internal const float LabelPull = 14f;
+
         [SerializeField, Tooltip("상자 부모 (Shelf 로컬 원점 · 회전 · 크기 그대로인 자식)")] Transform boxRoot;
         [SerializeField] TMP_Text countLabel;
         [SerializeField, Range(0.3f, 1f), Tooltip("선반에 올라간 상자 크기 배율 (선반 칸 밖으로 안 튀어나오게, 2026-12-02)")] float boxScale = 0.8f;
@@ -37,6 +40,8 @@ namespace APC.Logistics
         readonly System.Collections.Generic.List<Packed> packed = new();
         CargoPile pile;
         ShelfModel[] models;
+        readonly System.Collections.Generic.List<Renderer> modelRenderers = new(); // 단계 모델 전부 (꺼진 것도) — 컷아웃
+        bool cutout;
         int capacity;
         int savedCapacity; // 고장 난 동안 (용량 0) 원래 용량
         bool broken;
@@ -62,6 +67,8 @@ namespace APC.Logistics
         {
             models = GetComponentsInChildren<ShelfModel>(true);
             if (models.Length == 0) Debug.LogWarning($"[Shelf] {name} 아래에 선반 모델이 없습니다.", this);
+            GetComponentsInChildren(true, modelRenderers); // 아직 상자가 없는 때 — 모델(Model/Level*)과 글자뿐
+            if (countLabel != null) modelRenderers.Remove(countLabel.GetComponent<Renderer>());
             pile = new CargoPile(boxRoot, SlotPosition);
             ApplyStageLook();
             if (shakeRoot != null) ShakeTargets = new[] { shakeRoot };
@@ -71,6 +78,23 @@ namespace APC.Logistics
                 for (var i = 0; i < models.Length; i++) ShakeTargets[i] = models[i].transform;
             }
             Repair = StorageOverflow.Attach(gameObject, this, boxRoot, isShelf: true).Repair; // 90% 떨림 · 가득 5초 뒤 연기 내며 터짐 → 고장 (2026-12-09 · 10)
+        }
+
+        // 플레이어를 가리는 동안만 모델 · 상자에 구멍을 뚫는다 (2026-12-13). 날아오는 상자는 착지한 뒤부터 — 손에서 떠나자마자 사라져 보이지 않게
+        void LateUpdate()
+        {
+            var covers = false;
+            foreach (var r in modelRenderers)
+                if (r.gameObject.activeInHierarchy && Visuals.WallCutout.Covers(r.bounds)) { covers = true; break; }
+            if (covers != cutout)
+            {
+                cutout = covers;
+                foreach (var r in modelRenderers) Visuals.WallCutout.CutShelf(r, covers);
+                if (!covers) foreach (var cargo in pile.Items) cargo.SetCut(false);
+            }
+            if (!cutout) return;
+            foreach (var cargo in pile.Items)
+                if (Time.time >= cargo.LandedAt) cargo.SetCut(true);
         }
 
         /// <summary>넘침 흔들림 · 고장 기울임 대상 (StorageOverflow, M47-4).</summary>
@@ -134,9 +158,8 @@ namespace APC.Logistics
                 foreach (var model in models) model.Levels = stageLevels[Mathf.Min(i, stageLevels.Length - 1)];
             if (labelHeights != null && labelHeights.Length > 0 && countLabel != null)
             {
-                var p = countLabel.transform.localPosition;
-                p.y = labelHeights[Mathf.Min(i, labelHeights.Length - 1)];
-                countLabel.transform.localPosition = p;
+                var height = labelHeights[Mathf.Min(i, labelHeights.Length - 1)];
+                if (countLabel.TryGetComponent<UI.Billboard>(out var billboard)) billboard.SetHeight(height);
             }
             naturalSlots = 0;
             foreach (var model in models) naturalSlots += model.NaturalSlots;
@@ -185,7 +208,7 @@ namespace APC.Logistics
 
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
-            if (countLabel.TryGetComponent<UI.Billboard>(out var billboard)) billboard.PullToCamera = StorageOverflow.LabelPull; // 높이 쌓인 상자에 안 가리게
+            if (countLabel.TryGetComponent<UI.Billboard>(out var billboard)) billboard.PullToCamera = LabelPull;
         }
 
         public void Store(Cargo cargo)

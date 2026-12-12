@@ -151,6 +151,18 @@ namespace APC.Logistics
             ApplyLook();
         }
 
+        bool cut;
+        static readonly List<Renderer> cutRenderers = new();
+
+        /// <summary>선반에 올라간 동안 플레이어를 가리면 선반과 같이 구멍을 뚫는다 (Shelf가 켜고, 더미에서 빠질 때 CargoPile이 끈다 — 손에 든 상자는 안 뚫림, 2026-12-13).</summary>
+        internal void SetCut(bool on)
+        {
+            if (cut == on) return;
+            cut = on;
+            GetComponentsInChildren(true, cutRenderers); // 꺼진 모델도 — 켠 뒤 모델이 바뀌어도 끌 때 빠짐없이
+            foreach (var r in cutRenderers) Visuals.WallCutout.CutShelf(r, on);
+        }
+
         /// <summary>풀로 돌려준다. 진행 중인 트윈은 모두 멈춘다 (TechStack 5.2).</summary>
         public void Release()
         {

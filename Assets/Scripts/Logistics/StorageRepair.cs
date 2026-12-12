@@ -278,7 +278,8 @@ namespace APC.Logistics
                 else
                 {
                     var cam = Camera.main;
-                    if (cam != null) prompt.transform.rotation = cam.transform.rotation;
+                    // 선반 가운데 낮은 자리라 앞쪽 팔에 '직접 수리' 버튼이 통째로 가렸다 → 용량 글자처럼 카메라 쪽으로 (2026-12-13)
+                    if (cam != null) prompt.transform.SetPositionAndRotation(body.position + Vector3.up * PromptHeight - cam.transform.forward * Shelf.LabelPull, cam.transform.rotation);
                     var cash = GameManager.Instance.Wallet.Cash.CurrentValue;
                     payButton.color = cash >= GameManager.Instance.Database.Logistics.RepairCost ? PayColor : Grey;
                     fixButton.color = repairer == null ? FixColor : Grey; // 알바가 고치는 중이면 직접 수리 못 함
@@ -347,7 +348,6 @@ namespace APC.Logistics
         {
             if (prompt == null) prompt = BuildPrompt();
             promptFor = who;
-            prompt.transform.position = body.position + Vector3.up * PromptHeight;
             prompt.SetActive(true);
             prompt.transform.DOKill();
             prompt.transform.localScale = Vector3.zero;
