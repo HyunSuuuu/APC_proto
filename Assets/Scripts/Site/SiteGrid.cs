@@ -364,7 +364,7 @@ namespace APC.Site
         static readonly Vector2Int[] DoorSide = { Vector2Int.up, Vector2Int.left, Vector2Int.down, Vector2Int.right };
 
         /// <summary>
-        /// 문이 막힌 방(문 앞이 닫힌 칸 · 다른 방)을 문이 열리는 첫 방향(시계 90° 차례)으로 돌린다 (2026-12-11 사용자 — 휴게실에 벽이 생겨 옛 세이브의 휴게실 문이 막혀 있었음).
+        /// 문이 막힌 방(문 앞이 닫힌 칸 — 2026-12-12: 다른 방은 둘레 복도가 있어 막힘 아님)을 문이 열리는 첫 방향(시계 90° 차례)으로 돌린다 (2026-12-11 사용자 — 휴게실에 벽이 생겨 옛 세이브의 휴게실 문이 막혀 있었음).
         /// 세이브 불러오기 뒤 NotifyMoved 전에 부른다. 오브젝트는 모듈 Content 기준이라 같이 돈다. 맞는 방향이 없으면 그대로.
         /// </summary>
         public void FixRoomDoors()
@@ -379,8 +379,7 @@ namespace APC.Site
                 {
                     var candidate = (yaw + step * 90) % 360;
                     var front = cell + DoorSide[candidate / 90];
-                    var next = IsCellOpen(front) ? ModuleAt(front) : null;
-                    if (!IsCellOpen(front) || next != null && next.gameObject.activeSelf && SiteWalls.IsRoom(next)) continue;
+                    if (!IsCellOpen(front)) continue;
                     if (step > 0)
                     {
                         module.transform.rotation = Quaternion.Euler(0f, candidate, 0f);

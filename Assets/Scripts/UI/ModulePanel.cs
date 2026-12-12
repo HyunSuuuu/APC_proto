@@ -228,14 +228,10 @@ namespace APC.UI
             if (changes == 0) return;
             if (BlockedDoor() is { } blocked)
             {
-                Fail(cells[blocked], "방 문 앞이 막혀 있어요 (부지 밖 · 잠긴 칸 · 다른 방)");
+                Fail(cells[blocked], "방 문이 부지 밖 · 잠긴 칸을 보고 있어요"); // 외벽 쪽 변은 방 벽(문 포함)이 꺼져 방이 막힘 (SiteWalls.ShowOfficeWalls)
                 return;
             }
-            if (EnclosedCell() is { } enclosed)
-            {
-                Fail(cells[enclosed], "방 벽에 막혀 갈 수 없는 칸이 생겨요");
-                return;
-            }
+            // 옛 '방 벽에 갇힌 칸' 검사(EnclosedCell) 삭제 (2026-12-12 사용자) — 방마다 둘레 복도(약 1.3m)가 있어 방 칸으로도 지나간다
             if (DeferForForklifts(changes)) return;
             Apply();
             Begin();
@@ -428,13 +424,7 @@ namespace APC.UI
                 return;
             }
 
-            // 맞바꾼 뒤 상태로 문 앞을 본다 — 옮기는 방이 자기 옛 칸(곧 비거나 상대가 옴)을 사무실로 보고 막히던 것 (2026-12-02 사용자)
-            var fromRoom = IsRoomAt(from);
-            var toRoom = IsRoomAt(to);
-            roomAfterDrop[from] = toRoom;
-            roomAfterDrop[to] = fromRoom;
-            try { MoveCell(source, from, to); }
-            finally { roomAfterDrop.Clear(); }
+            MoveCell(source, from, to);
         }
 
         void MoveCell(ModuleCell source, Vector2Int from, Vector2Int to)
@@ -783,24 +773,17 @@ namespace APC.UI
         /// <summary>벽으로 둘러싼 방(사장실 · 사무실 · 인사 담당실 · 휴게실)인가 — 판정은 SiteWalls.IsRoom 하나.</summary>
         static bool IsRoom(SiteModule module) => SiteWalls.IsRoom(module);
 
-        readonly Dictionary<Vector2Int, bool> roomAfterDrop = new(); // Drop 중에만: 맞바꾼 뒤 그 칸이 사무실인가
-
-        bool IsRoomAt(Vector2Int cell)
-            => roomAfterDrop.TryGetValue(cell, out var after) ? after
-            : placing.TryGetValue(cell, out var p)
-                ? GameManager.Instance.Database.Site.TryGetPlacement(p.id, out var placement) && IsRoom(placement.module)
-                : staged.TryGetValue(cell, out var m) && IsRoom(m);
-
-        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 = 트럭 쪽이 오른쪽(동, 180) 바깥, 상차 = 왼쪽(서, 0) 바깥 (M46-2 엑셀 — 옛: 어느 쪽이든 바깥), 사무실 = 문 앞 칸이 열려 있고 다른 사무실이 아님 (M36-2 D2).</summary>
+        /// <summary>그 칸 · 방향에 놓일 수 있는가: 하차 = 트럭 쪽이 오른쪽(동, 180) 바깥, 상차 = 왼쪽(서, 0) 바깥 (M46-2 엑셀 — 옛: 어느 쪽이든 바깥), 방 = 문 앞 칸이 열린 칸 (부지 밖 · 잠긴 칸 아님).
+        /// 2026-12-12 사용자: 문 앞이 다른 방이어도 됨 — 방마다 둘레 복도가 있어 문이 자기 복도로 열린다 (옛 M36-2 D2 '다른 사무실 아님' 삭제).</summary>
         bool Fits(SiteModule module, Vector2Int cell, int yaw)
         {
             if (IsLot(module)) return yaw % 360 == (IsInbound(module) ? 180 : 0) && TruckSideOutside(cell, yaw);
             if (!IsRoom(module)) return true;
             var front = cell + DoorSide[yaw / 90 % 4];
-            return IsOpenCell(front) && !IsRoomAt(front);
+            return IsOpenCell(front);
         }
 
-        /// <summary>문 앞이 막힌 사무실 칸 (없으면 null). 다른 사무실을 문 앞으로 옮긴 경우를 [배치 적용]에서 막는다.</summary>
+        /// <summary>문 앞이 막힌 사무실 칸 (없으면 null). 방 문이 부지 밖 · 잠긴 칸을 보게 옮긴 경우를 [배치 적용]에서 막는다.</summary>
         Vector2Int? BlockedDoor()
         {
             foreach (var pair in placing)
@@ -816,45 +799,6 @@ namespace APC.UI
             }
             return null;
         }
-
-        /// <summary>
-        /// 사무실 벽에 갇혀 못 가는 칸 (없으면 null, 2026-12-02 사용자). 사무실은 문으로만 드나드는 막다른 칸이라 길이 못 지나간다 —
-        /// 사무실 아닌 열린 칸끼리 상하좌우로 다 이어져야 한다 (구석 칸 · 사방이 사무실인 칸). 가장 큰 덩어리 밖의 칸을 돌려준다.
-        /// 사무실 문 앞은 BlockedDoor가 사무실 아닌 열린 칸임을 보장하므로 방도 다 닿는다.
-        /// </summary>
-        Vector2Int? EnclosedCell()
-        {
-            var seen = new HashSet<Vector2Int>();
-            var queue = new Queue<Vector2Int>();
-            HashSet<Vector2Int> largest = null;
-            foreach (var start in cells.Keys)
-            {
-                if (!IsOpenCell(start) || IsRoomAt(start) || seen.Contains(start)) continue;
-                var part = new HashSet<Vector2Int> { start };
-                seen.Add(start);
-                queue.Enqueue(start);
-                while (queue.Count > 0)
-                {
-                    var cell = queue.Dequeue();
-                    foreach (var d in Neighbors)
-                    {
-                        var next = cell + d;
-                        if (!IsOpenCell(next) || IsRoomAt(next) || !seen.Add(next)) continue;
-                        part.Add(next);
-                        queue.Enqueue(next);
-                    }
-                }
-                if (largest != null)
-                {
-                    var small = part.Count > largest.Count ? largest : part;
-                    foreach (var cell in small) return cell;
-                }
-                largest = part;
-            }
-            return null;
-        }
-
-        static readonly Vector2Int[] Neighbors = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
 
         /// <summary>도면 칸 막대: 하차 · 상차 = 트럭 쪽, 사무실 = 문 쪽.</summary>
         static Vector2Int? SideOf(SiteModule module, int yaw)
