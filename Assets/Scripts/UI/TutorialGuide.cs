@@ -46,6 +46,7 @@ namespace APC.UI
         [SerializeField, Min(0f), Tooltip("대상을 비추는 시간 (초, GDD 13 임시 1.5~2). 화면을 누르면 바로 돌아온다")] float holdTime = 1.8f;
         [SerializeField, Range(0.2f, 1.5f), Tooltip("확대 = 기본 거리 × 이 값")] float zoom = 0.7f;
         [SerializeField, Min(0f), Tooltip("단계가 시작하고 강조(게임 멈춤)까지 기다리는 시간 (초, 실제 시간) — 해금 팝 연출이 멈춘 채 작게 남지 않게")] float spotlightDelay = 1f;
+        [SerializeField, Min(0f), Tooltip("대상이 플레이어에게서 이 거리(m, 바닥 기준) 안이면 강조(줌인)를 건너뜀 — 이미 화면에 보이는 곳 (2026-12-12 사용자 `임시`)")] float spotlightSkipDistance = 15f;
         [SerializeField, Tooltip("반짝이는 칸 색 (알파 = 가장 밝을 때)")] Color glowColor = new(1f, 0.85f, 0.2f, 0.6f);
 
         [Header("하이어라키 참조 — 배너")]
@@ -197,6 +198,11 @@ namespace APC.UI
                     if (!spotlit && target != null && GameManager.Instance.State.CurrentValue == GameState.Playing
                         && Time.unscaledTime - stepStart >= spotlightDelay)
                     {
+                        if (NearPlayer(target.position))
+                        {
+                            spotlit = true; // 플레이어 가까이 = 이미 보임 — 멈추고 줌인하지 않음 (화살표 · 배너만)
+                            continue;
+                        }
                         yield return Spotlight(target.position);
                         spotlit = true;
                         tapped = false; // 강조를 넘긴 탭은 단계 탭이 아님
@@ -222,6 +228,14 @@ namespace APC.UI
             StartSequence.ReleaseTutorial(); // 이제 보통 게임 (파트 시계 · 하차 트럭)
             GuideArrow.TutorialTarget = null;
             bannerOn = false;
+        }
+
+        bool NearPlayer(Vector3 point)
+        {
+            if (player == null) return false;
+            var d = point - player.transform.position;
+            d.y = 0f;
+            return d.sqrMagnitude <= spotlightSkipDistance * spotlightSkipDistance;
         }
 
         /// <summary>게임 멈춤 → 카메라 대상으로 이동 · 확대 → `holdTime`초 또는 탭 → 돌아와 재개.</summary>

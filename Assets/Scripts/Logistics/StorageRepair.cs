@@ -230,6 +230,7 @@ namespace APC.Logistics
             knockTimer = 0f;
             knocks = 0;
             if (who.TryGetComponent<Characters.PlayerMover>(out var mover)) mover.Frozen = true;
+            if (who.TryGetComponent<Characters.CharacterAnimator>(out var anim)) anim.UsePacking = true; // 수리 모션 = packing (2026-12-12 사용자, 옛: 두드릴 때마다 꾸벅)
             ShowCarried(who, false); // 수리 동안 든 상자 숨김 (2026-12-11)
             var look = body.position - who.transform.position;
             look.y = 0f;
@@ -239,6 +240,7 @@ namespace APC.Logistics
         void StopRepair()
         {
             if (repairer != null && repairer.TryGetComponent<Characters.PlayerMover>(out var mover)) mover.Frozen = false;
+            if (repairer != null && repairer.TryGetComponent<Characters.CharacterAnimator>(out var anim)) anim.UsePacking = false;
             if (repairer != null) ShowCarried(repairer, true);
             repairer = null;
         }
@@ -307,19 +309,13 @@ namespace APC.Logistics
 
         static string CountdownText(string what, float left) => $"{what} {Mathf.CeilToInt(left)}초";
 
-        // 뚝딱: 모델이 튀고, 고치는 사람이 꾸벅(망치질), 두 번에 한 번 연기 · 글자
+        // 뚝딱: 모델이 튀고, 두 번에 한 번 연기 · 글자. 고치는 사람은 packing 애니 (StartRepair — 옛 꾸벅 트윈 삭제, 2026-12-12)
         void Knock()
         {
             knocks++;
             var target = models.Length == 0 ? body : modelMeshes[0] != null ? models[0] : models[0].parent; // 파레트 = 판만, 선반 = 뿌리
             target.DOKill(true);
             target.DOPunchScale(new Vector3(0.06f, -0.08f, 0.06f), 0.25f, 4, 0.5f).SetLink(gameObject);
-            var worker = repairer.GetComponentInChildren<Animator>();
-            if (worker != null)
-            {
-                worker.transform.DOKill(true);
-                worker.transform.DOPunchRotation(new Vector3(28f, 0f, 0f), 0.3f, 3, 0.5f).SetLink(worker.gameObject);
-            }
             if (knocks % 2 == 0) return;
             var hit = Vector3.Lerp(repairer.transform.position, body.position, 0.6f) + Vector3.up * 0.6f;
             Smoke(hit, 0.8f, 6, 0.15f);

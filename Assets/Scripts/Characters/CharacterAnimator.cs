@@ -20,6 +20,7 @@ namespace APC.Characters
         static readonly int Rolltainer = Animator.StringToHash("push_rolltainer");
         static readonly int Riding = Animator.StringToHash("riding");
         static readonly int Handling = Animator.StringToHash("handling");
+        static readonly int Packing = Animator.StringToHash("packing");
 
         [SerializeField] CarryStack stack;
         [SerializeField, Min(0f), Tooltip("이 속도(m/s)보다 빠르면 걷는 중")] float moveThreshold = 0.15f;
@@ -38,6 +39,9 @@ namespace APC.Characters
 
         /// <summary>플레이어가 잡아 끄는 알바 (StaffDragger, 2026-12-04): 늘 handling. 다른 상태보다 먼저.</summary>
         public bool UseHandling { get; set; }
+
+        /// <summary>보관함을 직접 수리하는 동안 (StorageRepair, 2026-12-12 사용자): packing 반복. 끌려가기(handling) 다음 순서.</summary>
+        public bool UsePacking { get; set; }
 
         void OnEnable()
         {
@@ -97,6 +101,7 @@ namespace APC.Characters
 
             var holding = stack != null && stack.Count.CurrentValue > 0;
             var state = UseHandling ? Handling
+                : UsePacking ? Packing
                 : UseRiding ? Riding
                 : PushTool == 1 ? (moving ? Wagon : WagonIdle)
                 : PushTool >= 2 ? (moving ? Rolltainer : RolltainerIdle)

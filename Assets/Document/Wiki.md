@@ -879,6 +879,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **지게차** (M11-8): `UseRiding`이면 늘 `riding` (컨트롤러 상태는 `CharacterArt.PrepareAssets`가 더함).
 - **잡혀 끌림** (2026-12-04): `UseHandling`이면 늘 `handling` — 다른 모든 상태보다 먼저. `StaffWorker.BeginDrag` · `EndDrag`가 켜고 끈다. 지게차 탄 알바는 안 켬(탄 모습 그대로, 2026-12-10).
+- **수리** (2026-12-12): `UsePacking`이면 `packing`(컨트롤러 상태 추가) — `handling` 다음, `riding`보다 먼저. `StorageRepair`가 켜고 끈다.
 - **지붕 자르기** (2026-12-10): `UseRiding` 동안 자식 SkinnedMeshRenderer 전부에 MPB `_ClipY` = 내 높이 + `RoofClipHeight` 1.66m `임시`(지게차 지붕 1.77) — `APC/Toon`이 그보다 높은 정점을 그 높이로 눌러(외곽선 · 그림자 포함) 지붕 위 머리 · 코스튬이 안 보임. 안 탈 때 100000. 값이 바뀔 때만 넣고, 한 번도 안 탄 캐릭터는 건너뜀.
 
 - **패킹** (2026-11-19): 멈춰 있고 `Interactor.CurrentZone`이 `RepackTable`이며 그 테이블이 `IsTicking`(게이지를 채우는 중)이면 `packing`(루프, `Character.controller`에 MCP로 더함). 컨트롤러에 상태가 없으면 건너뜀(`HasState`).
@@ -1298,7 +1299,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/StorageOverflow.cs](../Scripts/Logistics/StorageOverflow.cs) (2026-12-09)
 
 - **역할**: 상자 보관 오브젝트의 넘침 (GDD 7.2). `IOverflowStorage`(`Stored` · `Capacity` · `DumpAll`) — `SharedStorage`(모든 팔레트) · `Shelf`가 구현하고 Awake에서 `StorageOverflow.Attach`로 붙인다 (프리팹 수정 없음).
-- **동작**: 매 프레임 채움 비율 확인. `OverflowWarnRatio`(0.9) 이상 = 경고(세기는 비율 · 가득 찬 시간에 따라 커짐) — 팔레트 `Sway`: 상자마다 `Cargo.Visual`을 옆으로, 폭 = 높이 비율² × (0.3 + 0.7 × 세기)m, 위일수록 위상이 늦음(CarryStack 휘어짐과 같은 방식). 선반 `Bulge`: 상자 뿌리 + `ShelfModel`들을 떨게 하고 크기를 부풀었다 줄였다(최대 12%, 빨라짐). 가득 찬 채 `OverflowBurstDelay`(5초) = `DumpAll` → 팔레트는 한 방향으로 넘어지듯(높이 있던 상자일수록 멀리), 선반은 사방으로 튕기고 `OverflowSmoke`(VFX_WorkDust × 3, 처음 25개 뿜기) · 펀치 스케일. 흩어진 상자는 1.6초 뒤 줄어들며 `Release`. 덜 차면 시간 0.
+- **동작**: 매 프레임 채움 비율 확인. `OverflowWarnRatio`(0.9) 이상 = 경고(세기는 비율 · 가득 찬 시간에 따라 커짐) — 팔레트 `Sway`: 상자마다 `Cargo.Visual`을 옆으로, 폭 = 높이 비율² × (0.3 + 0.7 × 세기)m, 위일수록 위상이 늦음(CarryStack 휘어짐과 같은 방식). 선반 `Bulge`: 상자 뿌리 + `ShelfModel`들을 떨게 하고 크기를 부풀었다 줄였다(최대 12%, 빨라짐). 가득 찬 채 `OverflowBurstDelay`(20초, 2026-12-12) = `DumpAll` → 팔레트는 한 방향으로 넘어지듯(높이 있던 상자일수록 멀리), 선반은 사방으로 튕기고 `OverflowSmoke`(VFX_WorkDust × 3, 처음 25개 뿜기) · 펀치 스케일. 흩어진 상자는 1.6초 뒤 줄어들며 `Release`. 덜 차면 시간 0.
 - **주의**: 선반 뿌리(`Shelf` = 프리팹 뿌리)는 배치가 옮기므로 흔들지 않고 자식만. 꺼낸 상자의 Visual 위치 · 회전은 `CargoPile.RemoveAt`이 되돌림. `LabelPull`(4m) = 보관 수량 글자 `Billboard.PullToCamera`. 멈춘 동안(timeScale 0)은 선반 떨림 없음, 타이머도 안 감. 경고가 꺼지면(`OnDisable` 포함) 위치 · 회전 되돌림.
 - **바뀜 (2026-12-10)**: 파레트 떨림 → 부드러운 사인(`Sway`, 선반 `Bulge`는 사용자 요청으로 매 프레임 무작위 **부들부들 떨림** 유지 · 부풀기 사인 8rad/s 고정, **속도 고정 · 크기만 `Ramp(세기)` = (세기/2)²로 커짐** — 속도가 세기에 따라 바뀌면 위상이 튀어 덜컥거렸음), `Sway`는 상자 수가 바뀔 때만 높이를 다시 재고 아래 25% 상자는 건너뜀. 터진 상자는 상자마다 트윈 3개 대신 `Fling`의 `DOVirtual.Float` 하나로 포물선 · 회전 · 줄어듦(오브젝트가 지워져도 상자는 풀로 돌아가게 `SetLink` 안 함). 터진 뒤 `Repair.Break()`(고장). 용량 0(고장)이면 검사 안 함. `IOverflowStorage`에 `SetBroken` · `CountLabel` 추가.
 
@@ -1308,8 +1309,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 터진 보관함(팔레트 · 선반)의 고장 · 수리 (GDD 7.2). `StorageOverflow.Attach`가 함께 붙이고 `SharedStorage.Repair` · `Shelf.Repair`로 노출, 존은 `CargoZone.Repair`(StorageZone · ShelfZone이 재정의)로 찾는다.
 - **동작**: `Break` = `SetBroken(true)`(용량 0) + 선반 모델 5~9° 기울기 · MPB `_BaseColor` 회색 · 글자 "수리 필요" 빨강, `AllBroken` 목록에 넣음. `CargoZone.Tick`이 고장이면 운반 대신 `Tick(who)` — 고치는 사람이 있으면 무시, 알바면 바로 `StartRepair`, 플레이어면 월드 캔버스 말풍선(`[₩비용 바로 수리]` → `Wallet.TrySpend` → `Fix(paid)` 반짝, `[직접 수리 N초]` → `StartRepair`). 수리 중 = `PlayerMover.Frozen` + 든 상자 숨김(`ShowCarried` — `Cargo.Visual` 끔, `StopRepair`에서 켬, 2026-12-11), 0.45초마다 두드림(모델 펀치 · 고치는 사람 끄덕임 · 연기 · "뚝딱"), 존을 벗어나면 멈춤, `RepairSeconds`면 `Fix`(되돌리고 `SetBroken(false)` · 연기 · "수리 완료!"). 공용 `Smoke(pos, scale, burst, emitTime)`.
-- **연결**: 수치 `LogisticsConfig.repairCost`(300) · `repairSeconds`(5) `임시`. 알바는 `StaffWorker.TryRepair`(판단 때 스캔보다 먼저, 고장 · 고치는 사람 없음 · 다른 알바가 가는 중 아님 · 가장 가까운 것).
+- **연결**: 수치 `LogisticsConfig.repairCost`(300) · `repairSeconds`(코드 5 · 에셋 60) `임시`. 알바는 `StaffWorker.TryRepair`(판단 때 스캔보다 먼저, 고장 · 고치는 사람 없음 · 다른 알바가 가는 중 아님 · 가장 가까운 것).
 - **바뀜 (2026-12-10 범위)**: `Attach(…, body, cleanupOnly)`. 팔레트는 `StorageOverflow.Attach`가 자식 `Box_Interaction`(판)을 찾아 모델로, 보관함의 `StorageZone`을 `body`(말풍선 · 두드림 · 연기 · 펀치 중심)로 넘김 — 하차 · 상차는 `SharedStorage`가 모듈 `Content`에 있어 예전엔 모듈 전체가 들썩였음. 판은 `Crumple` = 메시 사본의 정점을 펄린 노이즈로 꺼뜨리고 한쪽 모서리를 내려앉힘(판 크기 비례) + 2~4° 기울기, `Fix` · `OnDestroy`에서 원본 메시로(사본 Destroy). 판이 없는 분류대 = `cleanupOnly`: 글자 "수습 중..." 주황, `RepairSeconds` 뒤 저절로 `Fix`(말풍선 · 알바 · `AllBroken` 없음).
+- **바뀜 (2026-12-12, 사용자)**: 고치는 사람 모션 = `CharacterAnimator.UsePacking`(packing 반복) — `StartRepair`가 켜고 `StopRepair`(완료 `Fix` 포함)가 끈다. 옛 두드릴 때마다 꾸벅(`DOPunchRotation`) 삭제. 실제 수리 시간 = 에셋 `repairSeconds` 60.
 - **바뀜 (2026-12-12, 사용자)**: 분류대 `cleanupOnly` 글자 "수습 중..." → **"수습 중 N초"**(남은 초 올림, 주황) — 수리 중 "수리 중 N초"와 같은 `ShowCountdown`(초가 바뀔 때만 글자를 씀).
 - **주의**: 고장은 저장 안 함. 배치에서 빼면(Destroy) `OnDisable`이 목록 · 얼림 정리. 찌그러뜨리려면 메시가 읽기 가능해야 함 — `Box_Interaction.fbx` Read/Write 켬(꺼져 있으면 기울임 · 회색만). 말풍선 버튼 위 터치는 `UiHitTest`(EventSystem)가 막아 조이스틱 안 움직임.
 
@@ -2472,6 +2474,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **2026-12-12 (사용자: 줌인이 너무 잦음)**: `RunSteps`가 강조 전 `NearPlayer` — 대상이 플레이어(`StaffWorker` 없는 `Interactor`)에게서 바닥 기준 `spotlightSkipDistance`(15m `임시`) 안이면 `Spotlight`(멈춤 · 줌인) 건너뜀, 화살표 · 배너만.
 - **2026-12-11 (사용자 피드백)**: 첫 돈 = 상차 단계부터 `CashZone.Hold`(못 주움) → `걸어가면 주워요`에서 풂(`Finish`도 풂). 모듈 배치 단계(`PlaceStep` · 열림 안내 `PlaceModuleStep`) = 짧은 문구 + `ModulePanel.SetDragHint`(보관함 → 목표 칸 화살표, 놓은 뒤 [배치 적용]) — 끝 · `Finish` · `EndUnlock`에서 `ClearDragHint`. 컴퓨터가 열린 동안 배너가 커졌다 작아짐(`Update`). `RunSteps` 화살표는 `ObjectPlacer` · `BeltPlacer`가 켜져 있으면 끔(예전엔 `Target`이 null을 줘도 `?? target`으로 사장실 컴퓨터를 계속 가리킴). 선반 문구 = 첫 회사 이름(빨강).
 - **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터. + 열림 안내(M48, `TutorialGuide.Unlock.cs` partial).
 
