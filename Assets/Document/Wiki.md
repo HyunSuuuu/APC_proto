@@ -2887,6 +2887,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 휴게실 문 옆 바깥 A자 입간판 — 양면(`Front` · `Back`, 위 경첩 축으로 14° 기움)에 휴게실 상태 아이콘(`RestArea.LevelIcon`: 초록 · 노랑 · 빨강). 머리띠에 "휴게실"(TMP 3D).
 - **동작**: `Update`에서 같은 모듈 `RestArea`를 찾고, `Level`이 바뀔 때만 `icons` 둘의 그림 · 크기(`iconSize` 0.55m `임시`)를 바꾼다.
+- **정원 글자 (2026-12-12, 사용자: 휴게실 용량 UI가 없음)**: 입간판 위 2.2m에 `휴식 n/정원`(`RestArea.MemberCount` · `Capacity`, 정원이 차면 빨강) — 처음 `RestArea`를 찾을 때 `BuildLabel`(RestSeat 재고 글자와 같은 모양 · Billboard), 수가 바뀔 때만 글자를 씀.
 - **연결**: 만드는 곳 = `RoomSignBuilder.BuildRestStand`. 모듈 바로 아래 `RestStatusStand`(Walls 밖), 콜라이더 없음(지나갈 수 있음).
 #### Billboard
 

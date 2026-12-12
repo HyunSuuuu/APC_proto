@@ -59,6 +59,10 @@ namespace APC.Staff
 
         public int TrashCount => trash.Count;
 
+        /// <summary>지금 쉬는(정원에 든) 알바 수 · 정원 — 입간판 글자 (RestStatusStand, 2026-12-12 사용자).</summary>
+        public int MemberCount => members.Count;
+        public int Capacity => capacity;
+
         public TrashLevel Level => trash.Count >= TrashCapacity ? TrashLevel.Red : trash.Count >= TrashYellowAt ? TrashLevel.Yellow : TrashLevel.Green;
 
         /// <summary>상태 아이콘 (`Resources/Breakroom`). 그림이 없으면 null.</summary>
