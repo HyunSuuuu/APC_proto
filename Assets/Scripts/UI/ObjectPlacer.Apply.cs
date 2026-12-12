@@ -130,9 +130,9 @@ namespace APC.UI
 
         /// <summary>
         /// 디버그 [최종 형태]: 열린 구역마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 최대 개수 × share까지(올림), 돈 없음 · 보관함에 있으면 거기서 꺼냄).
-        /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. 놓은 수.
+        /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. only = 그 구역에만. 놓은 수.
         /// </summary>
-        public static int DebugFill(IReadOnlyList<string> ids, float share = 1f)
+        public static int DebugFill(IReadOnlyList<string> ids, float share = 1f, SiteModule only = null)
         {
             var grid = SiteGrid.Instance;
             if (grid == null || ids.Count == 0) return 0;
@@ -154,7 +154,7 @@ namespace APC.UI
             foreach (var entry in grid.Entries)
             {
                 var module = entry.instance;
-                if (module == null || !module.gameObject.activeInHierarchy || module.Kind == SiteModule.ModuleKind.Empty) continue;
+                if (module == null || only != null && module != only || !module.gameObject.activeInHierarchy || module.Kind == SiteModule.ModuleKind.Empty) continue;
                 var zone = ZoneOf(module);
                 var rect = ModuleRect(module);
                 for (var z = rect.yMin + 0.5f; z < rect.yMax; z += 1f)

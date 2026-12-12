@@ -2,7 +2,7 @@
 // 색 순서:
 //   1) MatCap — APC/MatCap과 같은 식: 알베도 × lerp(1, MatCap × 2, _MatCapStrength × 마스크 R).
 //   2) 양자화 — MatCap이 알베도를 몇 배로 바꿨는지(0~2, 밝기)를 _ToonSteps 단계로 반올림하고 단계 경계만 _ToonStepSoftness로 잇는다. 색조는 그대로.
-//      _ToonSteps 0 = 끔. 짝수면 회색(0.5) MatCap = 1배가 단계 한가운데라 띠가 안 생긴다.
+//      가장 어두운 0단계는 완전 검정 대신 반 단계 밝기(2026-12-12). _ToonSteps 0 = 끔. 짝수면 회색(0.5) MatCap = 1배가 단계 한가운데라 띠가 안 생긴다.
 //   3) 툰 음영 — APC/Toon과 같은 식(가상 빛 _APC_ShadeDir N·L smoothstep 2톤, 그늘 = 채도 · 명도 · 텍스처 알파 웜/쿨)을 _ToonStrength만큼 섞는다.
 //   4) 털 림 — (1 - 뷰 공간 노멀 z)^_RimPower × 마스크 G × _RimColor. _ToonStrength만큼 툰 경계(smoothstep)로 끊는다.
 //   5) SSAO 곱 → 시간대 색(APC_DayTint.hlsl).
@@ -226,7 +226,7 @@ Shader "APC/MatCapToon"
                 if (_ToonSteps > 0.5h)
                 {
                     half k = Luma(color) / max(Luma(albedo), 1e-3h);
-                    color *= ToonQuantize(saturate(k * 0.5h), _ToonSteps, _ToonStepSoftness) * 2.0h / max(k, 1e-3h);
+                    color *= max(ToonQuantize(saturate(k * 0.5h), _ToonSteps, _ToonStepSoftness), 0.5h / _ToonSteps) * 2.0h / max(k, 1e-3h); // 0단계 = 반 단계 밝기 (0이면 어두운 틈이 완전 검정)
                 }
 
                 // 3) 툰 음영 (APC/Toon과 같은 식, 전역이 안 들어온 씬이면 고정 방향)

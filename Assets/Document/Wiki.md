@@ -2012,7 +2012,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**:
 
-  - `Awake`: Build Site가 구운 시작 모듈들의 칸을 연다.
+  - `Awake`: Build Site가 구운 시작 모듈들의 칸을 연다. 씬 목록에 없는 config 구역(씬을 구운 뒤 늘어난 `Store7~9`)은 빈 항목으로 더한다 (2026-12-12 — 없으면 `Place` · `Unlock`이 실패).
 
   - `Unlock(id)`: **같이 해금되는 묶음 전체**를 연다 — 묶음 안 어느 id를 넘겨도 같다. 모듈마다 config에서 배치를 찾아 만들고, 칸을 열고, 팝 연출 후 `OnUnlocked`를 보낸다(모듈마다 한 번). 새로 붙은 모듈이 없으면 false.
 
@@ -2474,6 +2474,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **2026-12-11 (사용자 피드백)**: 첫 돈 = 상차 단계부터 `CashZone.Hold`(못 주움) → `걸어가면 주워요`에서 풂(`Finish`도 풂). 모듈 배치 단계(`PlaceStep` · 열림 안내 `PlaceModuleStep`) = 짧은 문구 + `ModulePanel.SetDragHint`(보관함 → 목표 칸 화살표, 놓은 뒤 [배치 적용]) — 끝 · `Finish` · `EndUnlock`에서 `ClearDragHint`. 컴퓨터가 열린 동안 배너가 커졌다 작아짐(`Update`). `RunSteps` 화살표는 `ObjectPlacer` · `BeltPlacer`가 켜져 있으면 끔(예전엔 `Target`이 null을 줘도 `?? target`으로 사장실 컴퓨터를 계속 가리킴). 선반 문구 = 첫 회사 이름(빨강).
 - **역할**: 튜토리얼 (GDD 13, M13-17). 씬 `Site/Logistics`에 하나. 저장이 없어 새 게임마다 처음부터. + 열림 안내(M48, `TutorialGuide.Unlock.cs` partial).
+
+- **2026-12-12 건너뛰기**: `Stop`은 강조(`Spotlight`) 중이면 카메라 · 팝업(게임 멈춤)도 푼다. `SkipGuides` = 지금 레벨 · 장의 열림 안내 키를 모두 끝낸 것으로 (디버그 [최종 형태]가 부름).
 
 - **M48-1 (2026-12-11) 열림 안내 틀**: [UI/TutorialGuide.Unlock.cs](../Scripts/UI/TutorialGuide.Unlock.cs). 첫 튜토리얼 끝(`Run` → `Finish`) · 세이브 이어 하기 · `Disabled`(디버그 — 풀릴 때까지 쉼) 뒤 `RunUnlocks` — 0.5초(실제 시간)마다 `Unlock` 목록을 순서대로(= 같이 열릴 때 순서) 보고 `Opened`(레벨 + 돈) 첫 것을 돌림, `Playing`(팝업 · 강조 없음)일 때만 시작. `Owned`면 해 본 것으로 저장만(옛 세이브). 같은 `Id`를 해 봤으면 `Short`, 다시 열리는 안내는 `Key`(예 `E10@2`). 단계 실행은 `RunSteps(steps, spotlightEach, stepDone)`로 첫 튜토리얼과 공용 — 열림 안내는 첫 단계만 강조(게임 덜 멈춤), 파트 시계는 안 멈춤. 잠금 = 카메라 버튼(`LockCameraButtons`) + `ContractPopup.SetTutorialTab`. 끝 = `EndUnlock`(키 저장 · 잠금 · 배너 · 화살표 풂). 조각: `BuyModuleStep`(사장실 [구역], `Owns`), `PlaceModuleStep`([배치], 레이아웃 자리에서 가장 가까운 빈 칸 반짝임 `TryFindEmptyCell`), `DeskStep`(그 방 컴퓨터를 열면). 저장 = 정적 `doneGuides` ↔ `ExportGuides` · `RestoreGuides`(세이브 `progress.guides`, **서버 컬럼 없음 — 로컬만**). 디버그 `Stop` = 지금 안내만 끝내고 목록은 계속. M48-2 목록 = E10 저금통(키 `E10@장`, 두 번째부터 1단계) · E08 쓰레기(휴게실 바닥 쓰레기 가득 — 쓰레기통 무제한이라) · E02 사무실 · E03 선반 강화(선반이 있을 때) · E04 사장 강화 · E05 인사 담당실 · 고용 · 배치 · E06 휴게실 · E07 휴게 물건 강화. 조각 `TapStep`(누르면 끝, 탭 잠금 풂) · `PaidStep`(저금통 `Paid`가 늘면). M48-3 목록 = E11 넓히기(키 `E11@장`, 2장부터 — 1장에서 열리면 키가 `E11`이 돼 2장이 짧게 나옴) · E12 옮기기(이번 실행 전 Lv.2면 건너뜀) · E13 초록 · E14 분류 · E15 초록 상차 · 선반 · E16 벨트 · E17 트럭 2단계 · E18 꾸미기(E12 ~ 17 뒤). 조각 `ShelfStep`(그 색 선반 사서 놓기) · `NewCellStep`(넓힌 칸 반짝임). M48-4 목록 = E19 `NewRegion(2 · 3)`(키 `E19@지역`) · E20 `MoreInbound(In2 · In3)` · E21 지게차(구역 · 지게차 · 배치) · E22 늘어난 것 알림(키 `E22@레벨`, 맨 끝 = 그 레벨 안내가 다 끝난 뒤, `Gains`). 지역 이름 조사 `Josa`
 
@@ -3087,6 +3089,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
 - **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 - **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐.
+- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/MatCapToon`.
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
@@ -3188,7 +3191,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / **현금 존**: `Zone +200`(첫 현금 존에 쌓기) · `Collect n`(모든 현금 존 돈을 반경 무시하고 플레이어가 줍기 — 다발 · 달러 아이콘 연출 그대로, `CashZone.CollectBy`) / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
 
-- **최종 형태** (2026-12-03): CHEAT 탭 맨 아래 `Final form (all max)` → 코루틴 `FinalForm`: 최대 레벨(`LevelTable.Count`) → `PlayerUpgrades.Restore`(적재 · 속도 · 트럭 최대) → `SiteExpansion.Catalog` 구역을 해금 레벨 순으로, 제 칸(`SiteLayout` 행 · 열)이 빈 공간이면 `SiteGrid.Unlock` · 아니면 `Expand`로 한 장 넓히고 반복(넓힐 때 가장자리 하차 · 상차가 밀려나 자리가 빔) → 남은 구역은 가까운 빈 칸 → 기능 오브젝트(필수 제외)를 해금 레벨 높은 순(보라 = D 먼저)으로 `ObjectPlacer.DebugFill(ids, 0.5f)`(최대 개수의 절반, 올림) → 지게차를 최대까지(값은 넣고 뺌) → 알바 `HireFinalCrew`: 기존 알바 모두 `Fire` 후 파트(교대 3)마다 20명(S20 부하로 40→20, 2026-12-03) `Spawn` + `SetShift` — 지게차 알바는 지게차 대수만큼 세 파트 모두 근무(지게차 알바 수 ≤ 대수 규칙이 파트를 안 가림), 나머지는 그 파트만: 하차 4 · 분류 3 · 상차 4(M45-2 검수 2 삭제) · 운반 = 나머지(`CrewPerRole` `임시`) → `SiteGrid.NotifyMoved` → 다음 프레임 모든 선반 `Warehouse.RaiseShelfStage`로 최대 단계. 돈은 그대로. 한 번에 약 12초 멈춤(해금 · 확장마다 벽 · 배경 · 길찾기를 다시 만듦).
+- **최종 형태** (2026-12-03, 배치 · 튜토리얼 2026-12-12): CHEAT 탭 맨 아래 `Final form (all max)` → 코루틴 `FinalForm`: `TutorialGuide.Stop`(사장실도 생김) → 최대 레벨 → `PlayerUpgrades.Restore`(적재 · 속도 · 트럭 최대) → `Expand`를 마지막 장까지 → `SiteExpansion.Catalog` 구역 모두 `Unlock` → `ArrangeFinal`: 벨트 전액 환불, `FinalLayout`(5 × 5 표, `""` = 통로) 자리로 `SiteGrid.ApplyArrangement`, 플레이어는 사장실 문 앞 → `TutorialGuide.SkipGuides` → 보관마다 `FinalShelves`(그 줄 상차 색) 선반 하나 · 나머지 기능 오브젝트는 최대 개수의 절반까지 `ObjectPlacer.DebugFill`(`only` = 그 구역에만) → 지게차를 최대까지(값은 넣고 뺌) → 알바 `HireFinalCrew`: 기존 알바 모두 `Fire` 후 파트(교대 3)마다 20명(S20 부하로 40→20, 2026-12-03) `Spawn` + `SetShift` — 지게차 알바는 지게차 대수만큼 세 파트 모두 근무(지게차 알바 수 ≤ 대수 규칙이 파트를 안 가림), 나머지는 그 파트만: 하차 4 · 분류 3 · 상차 4(M45-2 검수 2 삭제) · 운반 = 나머지(`CrewPerRole` `임시`) → `SiteGrid.NotifyMoved` → 다음 프레임 모든 선반 `Warehouse.RaiseShelfStage`로 최대 단계. 돈은 그대로. 한 번에 약 12초 멈춤(해금 · 확장마다 벽 · 배경 · 길찾기를 다시 만듦).
 
 - **주의**: IMGUI는 EventSystem에 안 잡히므로 `ContainsScreenPoint`로 `UiHitTest`에 영역을 알려 준다. 새 항목은 진행을 바꾸면 `DrawCheats`, 아니면 `DrawDebug`에 추가한다. 패널은 스크롤 뷰 — 마우스 · 터치 드래그(버튼 위에서도) · 휠로 내린다. 조이스틱 차단 영역은 패널 영역 전체.
 
@@ -3337,6 +3340,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜 (2026-12-07, M41-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
 - **바뀜 (2026-12-07, M41-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
 - **바뀜 (2026-12-11, 버전 9, 최적화 3차)**: 외곽선 없는 `M_PropFloor` 대상(파일 이름 앞부분 `NoOutlinePrefixes`)에 `tulip` 추가 — 메시는 `floor_tulip`인데 파일이 `tulip.fbx`라 빠져 있던 배경 꽃.
+- **바뀜 (2026-12-12, 버전 10)**: 규칙은 그대로, 번호만 올림 — v9가 Prop_2 줄이 있는 것 · 없는 것 두 가지(브랜치 병합)라 Unity가 다시 안 가져와 Prop_2 30개가 기본 Lit · uv3 없이 남은 PC가 있었음. **두 브랜치 규칙을 합치면 번호도 올린다.**
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
 
 #### ModelRotationFix (2026-12-07)
