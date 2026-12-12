@@ -19,6 +19,8 @@ MonoBehaviour:
   shelfStageCapacities: 1e0000002d0000003c0000005a000000
   overflowWarnRatio: 0.9
   overflowBurstDelay: 20
+  shelfOverfillRatio: 1.5
+  shelfBurstRollInterval: 10
   overflowSmoke: {fileID: 7068648811416796621, guid: 8020156b7ffbf2f449a3633eb7d14575, type: 3}
   repairCost: 300
   repairSeconds: 60
@@ -54,6 +56,7 @@ MonoBehaviour:
   beltJunction:
     model: {fileID: 919132149155446097, guid: 0d4809e1208eb5d408653a60ea61b4fc, type: 3}
     yaw: 0
+  beltArrowMaterial: {fileID: 2100000, guid: f589485aa9c631043b876dde1cc761bb, type: 2}
   beltCostPerMeter: 20
   beltSnap: 1
   beltUnlockLevel: 2

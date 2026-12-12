@@ -1220,6 +1220,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   - **주의**: 길이는 벨트 시작점(`TrimStart` 뒤, 존 변이 아니라 1m 칸 가운데 기준이라 존 안쪽 0.5m일 수 있음)에서 잼. 깔린 · 세이브된 벨트는 검사 안 함.
 
 - **M36-2 C (2026-12-07) 벨트 모델**: `ConveyorBelt.BuildPieces` — `LogisticsConfig.BeltPiece`(모델 + yaw 보정) 조각을 깐다. 꺾인 점 = 커브(`Cross(들어옴, 나감).y > 0` 우회전), 직선 = 1m 조각, 구간 남는 길이는 그 구간 조각들 z 배율로 고르게. 첫 칸 = 시작 끝(하차 팔레트 쪽, Start가 지점이면 아님) · 마지막 칸 = 도착 끝, 꺾인 점 · 지점 쪽은 반 칸 비움. `beltLine` 모델이 비면 옛 회색 판(`BeltPiece` 큐브). 겹친 점 · 안 꺾이는 점(꺾임 지정 뒤 일직선)은 모양에서만 빼고 직선 조각으로 깖 — `points`는 그대로. 그리기는 `BeltPlacer.OverlapsSelf`가 온 쪽으로 되돌아가기를 막아 꺾임 칸에서 세 방향만.
+- **흐르는 삼각형 (2026-12-13)**: `BuildArrows` = 경로를 따라 띠 메시 하나(꺾인 점은 반지름 0.5m 호, uv = 옆 거리 · 경로 거리 · 양 끝까지 거리, m) + `LogisticsConfig.BeltArrowMaterial`(`M_BeltArrow`, `APC/BeltArrow`) 사본. `Place`가 조각의 `*_Arrow` 자식을 지운다(재질을 비우면 옛 멈춘 삼각형 그대로). `FlowArrows` = `Update`에서 상자와 같은 거리만큼 `_Offset`을 올림 — `Halted`(게이트)거나 `Arrived`(맨 앞 상자가 기다림)거나 빈 벨트인데 `IBeltEnd.HasBeltSpace`가 거짓(스캔 작업대 = `BeltRoom` ≤ 0, 지점 = `RoomExcept(null)` ≤ 0)이면 안 올림. 지점 쪽 끝은 지붕 밑 0.3m에서 끝난다. 메시 · 재질 사본은 `OnDestroy`에서 지움.
+  - **주의**: 커브는 경로 거리(1m)가 호 길이(0.79m)보다 길어 삼각형이 약 21% 짧고 느리다 — 상자 거리와 맞추려고 그대로 둠.
   - **주의**: 모델 앞(들어오는 쪽)이 +Z가 아니면 `yaw`로 맞춤 — 지금(2026-12-08 모델) 커브 우회전 `Curve_2` 90 · 좌회전 `Curve_1` 180(12-09 모양 180° 보정), 시작 끝 `Line_2` 0 · 도착 끝 `Line_3` 180. 조각 하나 = 오브젝트 하나(긴 벨트면 수십 개).
 
 
@@ -2936,6 +2938,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **키워드** (`APC/Flat`): `_LAMBERT` = 옛 Lit 모습(주변광 SH + `CameraRig`의 가상 빛 N·L, 정반사는 상수 `LIT_SHEEN`), `_WALL_GRADIENT` = 벽 안쪽 면(합친 벽은 uv1), `_VERTEX_COLOR` = 정점 색(`DecalBatch` 원판), `_WALL_CUTOUT` = 컷아웃(`multi_compile`). `DepthOnly` 패스는 PC 렌더러용(SSAO는 툰에만 걸림).
 - **연결**: 재질 매핑은 `Editor/FlatMaterialImport`(fbx 내장) · 에디터 빌더들, 전역 값은 `DayLighting` · `CameraRig` · `WallCutout`. `APC/Toon`도 끝에 `ApplyDayTint`, 빛은 `_APC_ShadeDir`.
 - **주의**: 반투명은 블렌드 값으로만(변형 없음), 인스턴싱 없음(SRP Batcher). Lab 라이트 베이킹 스냅샷 재질은 옛 셰이더를 가리켜 분홍.
+
+#### 셰이더 APC/BeltArrow (2026-12-13)
+
+`Shaders/APC_BeltArrow.shader`
+
+- **역할**: 벨트 위 흐르는 삼각형. uv(m)로 삼각형 변까지 거리를 계산해 그리고 가장자리 1픽셀만 부드럽게, 양 끝은 `_FadeLength`만큼 흐려짐 → `ApplyDayTint`.
+- **연결**: `ConveyorBelt.BuildArrows` · `FlowArrows`(`_Offset`), 재질 `M_BeltArrow`.
+- **주의**: `_ArrowHalfWidth`는 띠 반폭(`ConveyorBelt.ArrowStripHalfWidth` 0.22)보다 작게.
 
 #### 셰이더 APC/MatCap (2026-12-09)
 

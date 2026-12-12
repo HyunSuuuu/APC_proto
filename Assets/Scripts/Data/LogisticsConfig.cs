@@ -53,6 +53,7 @@ namespace APC.Data
         [SerializeField, Tooltip("우회전 꺾임 칸 (화살표 기준)")] BeltPiece beltCurveRight;
         [SerializeField, Tooltip("좌회전 꺾임 칸 (화살표 기준)")] BeltPiece beltCurveLeft;
         [SerializeField, Tooltip("합류 · 분리 지점 (M40-8, Middle) — 들어오는 첫 줄 방향으로 돌림")] BeltPiece beltJunction;
+        [SerializeField, Tooltip("벨트 위 흐르는 삼각형 재질 (APC/BeltArrow) — 색 · 간격 · 크기는 재질에서. 비우면 모델에 붙은 멈춘 삼각형")] Material beltArrowMaterial;
         [SerializeField, Min(0), Tooltip("벨트 길이 1m당 설치비, 길이는 올림 (GDD 7.10 M20-4, 단가 임시 10)")] int beltCostPerMeter = 10;
         [SerializeField, Min(0.1f), Tooltip("설치 때 꺾임 점 맞춤 간격 (m). M28-3 = 1 — 바닥 1m 타일 칸 가운데(n + 0.5)에 맞춤")] float beltSnap = 1f;
         [SerializeField, Min(1), Tooltip("벨트(`벨트` 탭)를 쓸 수 있는 레벨 (M45-4: Lv.2 — 분류 모듈과 같이, 옛 M28-3 Lv.7)")] int beltUnlockLevel = 2;
@@ -116,6 +117,7 @@ namespace APC.Data
         public BeltPiece BeltCurveRight => beltCurveRight;
         public BeltPiece BeltCurveLeft => beltCurveLeft;
         public BeltPiece BeltJunction => beltJunction;
+        public Material BeltArrowMaterial => beltArrowMaterial;
         public int BeltCostPerMeter => beltCostPerMeter;
         public float BeltSnap => beltSnap;
         public int BeltUnlockLevel => beltUnlockLevel;

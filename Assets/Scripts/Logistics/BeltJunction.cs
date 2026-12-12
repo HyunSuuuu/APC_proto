@@ -96,6 +96,8 @@ namespace APC.Logistics
         /// <summary>맨 앞 상자를 지금 넘길 수 있는가: 넘길 줄이 있고, 합류면 이 상자의 줄 차례.</summary>
         public bool CanTakeFromBelt(Cargo cargo) => PickOutput(cargo) != null && IsTurnOf(cargo);
 
+        public bool HasBeltSpace => RoomExcept(null) > 0;
+
         public void ReceiveFromBelt(Cargo cargo)
         {
             var output = PickOutput(cargo);
