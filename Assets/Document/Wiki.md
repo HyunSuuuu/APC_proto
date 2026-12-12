@@ -3087,6 +3087,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
 - **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 - **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐.
+- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/MatCapToon`.
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
@@ -3337,6 +3338,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜 (2026-12-07, M41-5, 버전 3)**: 역할이 "내장 재질을 `M_Prop`으로" 하나로 바뀜 — `OnPreprocessModel`이 Prop fbx 재질 만들기를 끄고(`materialImportMode` None, 메타에도 저장됨), `OnPostprocessModel`이 렌더러 슬롯(서브메시 수만큼)을 전부 `M_Prop`으로 채운다. 그래서 Prop fbx 안에 재질 하위 에셋이 없다(옛 `OnPreprocessMaterialDescription` 셰이더 바꾸기는 지움). `M_Prop`에 가져오기 의존은 걸지 않음(재질을 고칠 때마다 116개 다시 가져오기) — 새 프로젝트에서 기본 재질로 남으면 Prop 폴더 Reimport.
 - **바뀜 (2026-12-07, M41-5, 버전 4)**: `Prop_old` fbx(68개)도 같게 — 재질 만들기 끔 + 모든 슬롯 `M_Prop_Old`(폴더 → 재질 표 `Folders`). 그래서 `PropPalette`는 `M_Prop_Old`인지로 옛 모델을 가린다.
 - **바뀜 (2026-12-11, 버전 9, 최적화 3차)**: 외곽선 없는 `M_PropFloor` 대상(파일 이름 앞부분 `NoOutlinePrefixes`)에 `tulip` 추가 — 메시는 `floor_tulip`인데 파일이 `tulip.fbx`라 빠져 있던 배경 꽃.
+- **바뀜 (2026-12-12, 버전 10)**: 규칙은 그대로, 번호만 올림 — v9가 Prop_2 줄이 있는 것 · 없는 것 두 가지(브랜치 병합)라 Unity가 다시 안 가져와 Prop_2 30개가 기본 Lit · uv3 없이 남은 PC가 있었음. **두 브랜치 규칙을 합치면 번호도 올린다.**
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
 
 #### ModelRotationFix (2026-12-07)
