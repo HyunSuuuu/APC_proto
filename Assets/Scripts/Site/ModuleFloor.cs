@@ -1,3 +1,4 @@
+using R3;
 using UnityEngine;
 
 namespace APC.Site
@@ -28,6 +29,58 @@ namespace APC.Site
         }
 
         readonly System.Collections.Generic.List<Mesh> made = new();
+        readonly System.Collections.Generic.List<Renderer> near = new(), far = new();
+
+        /// <summary>배경 모듈: 멀리용 바닥은 SiteBackground가 3×3칸 묶음으로 만든다 — 여기선 안 만든다 (최적화 3차 V1).</summary>
+        internal bool FarByBackground { get; set; }
+
+        /// <summary>
+        /// 줌아웃(CameraRig.ZoomedOut)이면 타일 윗면만 남긴 멀리용 바닥으로 바꾼다 (최적화 3차 V1, 2026-12-12) — 사이트 모듈 바닥 1개 2,880 → 576정점.
+        /// 재질마다 한 메시(합친 바닥과 같은 배치 수). 못 바꾸는 타일(읽기 불가 · 기운 타일)이 하나라도 있으면 이 모듈은 그대로.
+        /// </summary>
+        void Start()
+        {
+            if (FarByBackground) return;
+            var rig = Cameras.CameraRig.Instance;
+            var art = transform.Find(ArtName);
+            if (rig == null || art == null || !art.gameObject.activeSelf) return; // 방은 FloorArt를 끄고 RoomFloor를 쓴다
+            var groups = new System.Collections.Generic.Dictionary<Material, System.Collections.Generic.List<CombineInstance>>();
+            var toArt = art.worldToLocalMatrix;
+            foreach (var filter in art.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = filter.sharedMesh;
+                if (mesh == null || mesh.name.StartsWith(ArtName + "_") || !filter.TryGetComponent<MeshRenderer>(out var renderer)) continue; // 합친 메시는 원본 타일로 대신
+                var top = FloorTops.Of(mesh, filter.transform.InverseTransformDirection(Vector3.up));
+                var material = renderer.sharedMaterial;
+                if (top == null || material == null) return;
+                if (!groups.TryGetValue(material, out var list)) groups[material] = list = new();
+                list.Add(new CombineInstance { mesh = top, transform = toArt * filter.transform.localToWorldMatrix });
+            }
+            if (groups.Count == 0) return;
+            foreach (var r in art.GetComponentsInChildren<MeshRenderer>()) if (r.enabled) near.Add(r);
+            foreach (var pair in groups)
+            {
+                var combined = new Mesh { name = $"FloorFar_{pair.Key.name}", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                combined.CombineMeshes(pair.Value.ToArray(), true, true);
+                combined.UploadMeshData(true);
+                made.Add(combined);
+                var go = new GameObject(combined.name) { layer = art.gameObject.layer };
+                go.transform.SetParent(art, false);
+                go.AddComponent<MeshFilter>().sharedMesh = combined;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = pair.Key;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.enabled = false;
+                far.Add(r);
+            }
+            rig.ZoomedOut.Subscribe(UseFar).AddTo(this);
+        }
+
+        void UseFar(bool zoomedOut)
+        {
+            foreach (var r in far) if (r != null) r.enabled = zoomedOut;
+            foreach (var r in near) if (r != null) r.enabled = !zoomedOut;
+        }
 
         void OnDestroy()
         {
@@ -69,7 +122,9 @@ namespace APC.Site
                 var vertices = 0;
                 foreach (var instance in pair.Value) vertices += instance.mesh.vertexCount;
                 if (vertices > 65000) combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-                combined.CombineMeshes(pair.Value.ToArray(), true, true);
+                var parts = pair.Value.ToArray();
+                combined.CombineMeshes(parts, true, true);
+                if (prefix == ArtName) FloorTops.CullHidden(combined, parts); // 바닥 타일: 묻힌 옆면 · 밑면 · 탄젠트 · uv3 버림 (최적화 3차 M6)
                 combined.UploadMeshData(true); // CPU 사본 버림 — 합친 메시를 다시 읽는 코드 없음 (BakedShadows는 DrawRenderer, 최적화 2차 M1 2026-12-05)
                 made?.Add(combined);
                 var go = new GameObject(combined.name);

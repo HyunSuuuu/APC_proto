@@ -27,6 +27,8 @@ namespace APC.Visuals
         public const uint KeepLayerBit = 1u << 6;
         /// <summary>이 비트가 켜진 렌더러는 앞뒤 판정 없이 구멍 원기둥 안을 모두 뚫는다 (WallCutout.hlsl WALL_CUTOUT_FORCE_BIT) — 플레이어를 가린다고 이미 정한 사무실 방 변 (M41-3)</summary>
         public const uint ForceLayerBit = 1u << 5;
+        /// <summary>Force 조각 중 모서리 — 두 변이 섞여 셰이더가 면마다 서 · 북쪽을 건너뛴다 (WallCutout.hlsl WALL_CUTOUT_CORNER_BIT, 2026-12-12)</summary>
+        public const uint CornerLayerBit = 1u << 4;
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
@@ -39,7 +41,7 @@ namespace APC.Visuals
         {
             "wall_", "pillar_", "window_", "blind", "DoorPost", "DoorLintel", // 벽 · 기둥 · 창문 · 문틀
             "parking", "truck_parking",                                        // 주차장 구조물
-            "street_lamp", "tree_", "sign_", "background",                     // 배경
+            "street_lamp", "sign_", "background",                              // 배경 (공장 밖 나무는 안 뚫음, 2026-12-12 사용자)
             "ConstructionFence",                                               // 잠긴 칸 울타리
         };
         [SerializeField, Tooltip("이름과 상관없이 구멍을 뚫을 벽. 아래 렌더러 전부가 바뀐다")] Transform[] extraWalls;
@@ -102,9 +104,9 @@ namespace APC.Visuals
 
         /// <summary>
         /// 사무실 방 벽 조각에 구멍을 뚫거나(hole) 막는다 (M41-3, SiteWalls가 카메라 → 플레이어 선분에 걸린 변만 부른다).
-        /// 뚫을 땐 컷아웃 재질로 바꾸고 Force 비트, 막을 땐 Keep 비트(재질은 둠). 컷아웃이 없으면 아무것도 안 함.
+        /// 뚫을 땐 컷아웃 재질로 바꾸고 Force 비트(모서리 조각이면 Corner 비트도), 막을 땐 Keep 비트(재질은 둠). 컷아웃이 없으면 아무것도 안 함.
         /// </summary>
-        public static void Force(Renderer r, bool hole)
+        public static void Force(Renderer r, bool hole, bool corner)
         {
             var active = Active;
             if (r == null || active == null || active.cutoutMaterial == null) return;
@@ -112,7 +114,7 @@ namespace APC.Visuals
             {
                 active.checkedRenderers.Add(r);
                 if (!active.originals.ContainsKey(r)) active.Swap(r);
-                r.renderingLayerMask = (r.renderingLayerMask | ForceLayerBit) & ~KeepLayerBit;
+                r.renderingLayerMask = (r.renderingLayerMask | ForceLayerBit | (corner ? CornerLayerBit : 0u)) & ~KeepLayerBit;
             }
             else if (active.originals.ContainsKey(r)) r.renderingLayerMask = (r.renderingLayerMask & ~ForceLayerBit) | KeepLayerBit;
         }
@@ -233,7 +235,7 @@ namespace APC.Visuals
                 if (r != null)
                 {
                     r.sharedMaterials = materials;
-                    r.renderingLayerMask &= ~(WholeLayerBit | ForceLayerBit);
+                    r.renderingLayerMask &= ~(WholeLayerBit | ForceLayerBit | CornerLayerBit);
                 }
             originals.Clear();
             foreach (var copy in copies.Values) Destroy(copy);

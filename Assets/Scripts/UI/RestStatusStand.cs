@@ -18,6 +18,7 @@ namespace APC.UI
         {
             if (area == null)
             {
+                if (Time.frameCount % 30 != 0) return; // 못 찾으면 30프레임마다만 다시 찾음 (최적화 3차 C5)
                 var module = GetComponentInParent<Site.SiteModule>();
                 area = module != null ? module.GetComponentInChildren<Staff.RestArea>() : null;
                 if (area == null) return;
