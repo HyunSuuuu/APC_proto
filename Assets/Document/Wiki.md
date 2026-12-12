@@ -2470,6 +2470,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: 0.2초마다 목표를 다시 찾는다. 화면 안 = 목표 위 4m에서 아래를 가리키며 통통, 화면 밖 = 화면 가장자리에서 목표 쪽으로 돌아 길이가 늘었다 줄었다. 삼각형 스프라이트는 코드로 만든 임시.
 
+- **고침 (2026-12-12 사용자)**: 화면 밖 방향 = 카메라 공간 x · y(`InverseTransformPoint`). 옛 코드는 화면 좌표를 카메라 뒤(z < 0)에서 뒤집었는데(원근 전제) 카메라가 직교라 카메라 쪽 먼 목표(화면 아래 방향)에서 화살표가 정반대를 가리켰음.
 - **튜토리얼** (M13-17): 손이 비었으면 static `TutorialTarget`(TutorialGuide가 넣는 단계 대상)을 가리킨다.
 
 - **연결**: HUD `GuideArrow/Arrow` (Build Site), Player의 `CarryStack`.
