@@ -12,7 +12,9 @@ namespace APC.Logistics
     /// 넘쳐서 터진 파레트 · 선반의 고장과 수리 (2026-12-10 사용자, `임시` 값은 LogisticsConfig).
     /// - 고장: 용량 0(넣기 · 꺼내기 · 벨트 막힘, `IOverflowStorage.SetBroken`), 선반 모델 기울어짐 + 회색, 수량 글자 자리에 빨간 '수리 필요'.
     /// - 플레이어가 둘레 존에 서면 머리 위 말풍선에서 고른다: [₩ 바로 수리] = 돈 내고 뾰로롱 바로 / [직접 수리] = `repairSeconds`(5초) 동안 못 움직이며 뚝딱 (연기).
-    /// - 알바도 직접 수리 (StaffWorker.TryRepair — 돈 안 냄). 누군가 고치는 동안 다른 사람은 손대지 못한다.
+    /// - [광고 수리] = 보상형 광고를 보면 돈 수리처럼 바로 (2026-12-12 사용자).
+    /// - 알바도 직접 수리 (StaffWorker.TryRepair — 돈 안 냄). 누군가 고치는 동안 다른 사람은 직접 수리를 못 한다.
+    ///   알바가 고치는 중에도 플레이어는 말풍선에서 돈 · 광고로 바로 고칠 수 있다 (2026-12-12 사용자).
     /// - 고치기 싫으면 오브젝트 배치에서 빼면 된다 (지우면 고장도 같이 사라짐). 세이브에는 남기지 않는다 `임시`.
     /// </summary>
     public sealed class StorageRepair : MonoBehaviour
@@ -22,8 +24,11 @@ namespace APC.Logistics
         static readonly Color BrokenText = new(0.9f, 0.15f, 0.15f);
         static readonly Color PayColor = new(1f, 0.82f, 0.3f);
         static readonly Color FixColor = new(0.55f, 0.85f, 1f);
+        static readonly Color AdColor = new(0.6f, 0.9f, 0.55f);
+        const string AdPlacement = "storage_repair";
         const float KnockInterval = 0.45f;
         const float PromptHeight = 3.6f;
+        static readonly Color Grey = new(0.7f, 0.7f, 0.7f);
         static readonly List<StorageRepair> BrokenList = new();
 
         IOverflowStorage storage;
@@ -43,6 +48,8 @@ namespace APC.Logistics
         GameObject prompt;
         Interactor promptFor;
         Image payButton;
+        Image fixButton;
+        Image adButton;
 
         /// <summary>고장 난 것 전부 (알바가 고칠 것 찾기). 읽기만.</summary>
         public static List<StorageRepair> AllBroken => BrokenList;
@@ -214,18 +221,18 @@ namespace APC.Logistics
 
         /// <summary>
         /// 둘레 존이 부른다 (고장 동안 옮기기 대신, 멈춘 뒤 대기 시간이 지나면 매 프레임).
-        /// 알바 = 바로 직접 수리, 플레이어 = 고르는 말풍선. 누가 고치는 중이면 아무것도 안 함.
+        /// 알바 = 바로 직접 수리 (누가 고치는 중이면 안 함), 플레이어 = 고르는 말풍선 (알바가 고치는 중에도 — 돈 · 광고로 바로 고치기).
         /// </summary>
         public void Tick(Interactor who)
         {
-            if (!IsBroken || cleanupOnly || repairer != null) return;
-            if (who.RestrictToTarget) StartRepair(who); // 알바 (고치러 온 알바만 — Target일 때만 불림)
+            if (!IsBroken || cleanupOnly || repairer == who) return;
+            if (who.RestrictToTarget) { if (repairer == null) StartRepair(who); } // 알바 (고치러 온 알바만 — Target일 때만 불림)
             else if (promptFor != who) ShowPrompt(who);
         }
 
         void StartRepair(Interactor who)
         {
-            HidePrompt();
+            if (promptFor == who) HidePrompt(); // 알바가 시작해도 옆 플레이어 말풍선은 그대로
             repairer = who;
             knockTimer = 0f;
             knocks = 0;
@@ -264,7 +271,8 @@ namespace APC.Logistics
                 return;
             }
             if (repairer != null) TickRepair();
-            else if (promptFor != null)
+            if (!IsBroken) return; // TickRepair가 고침
+            if (promptFor != null)
             {
                 if (!InMyZone(promptFor)) HidePrompt();
                 else
@@ -272,7 +280,10 @@ namespace APC.Logistics
                     var cam = Camera.main;
                     if (cam != null) prompt.transform.rotation = cam.transform.rotation;
                     var cash = GameManager.Instance.Wallet.Cash.CurrentValue;
-                    payButton.color = cash >= GameManager.Instance.Database.Logistics.RepairCost ? PayColor : new Color(0.7f, 0.7f, 0.7f);
+                    payButton.color = cash >= GameManager.Instance.Database.Logistics.RepairCost ? PayColor : Grey;
+                    fixButton.color = repairer == null ? FixColor : Grey; // 알바가 고치는 중이면 직접 수리 못 함
+                    var ads = Ads.AdService.Instance;
+                    adButton.color = ads != null && !ads.IsShowing ? AdColor : Grey;
                 }
             }
         }
@@ -352,7 +363,7 @@ namespace APC.Logistics
         void OnPay()
         {
             var cost = GameManager.Instance.Database.Logistics.RepairCost;
-            if (repairer != null) return; // 누가 고치는 중 (말풍선은 이미 숨음)
+            if (!IsBroken) return;
             if (!GameManager.Instance.Wallet.TrySpend(cost))
             {
                 ShowNotice("돈이 모자라요");
@@ -363,7 +374,19 @@ namespace APC.Logistics
 
         void OnFix()
         {
-            if (promptFor != null && repairer == null) StartRepair(promptFor);
+            if (promptFor == null) return;
+            if (repairer != null) ShowNotice("알바가 고치는 중이에요");
+            else StartRepair(promptFor);
+        }
+
+        void OnAd()
+        {
+            var ads = Ads.AdService.Instance;
+            if (!IsBroken || ads == null || ads.IsShowing) return;
+            ads.ShowRewarded(AdPlacement, () =>
+            {
+                if (this != null && IsBroken) Fix(paid: true);
+            }, _ => { if (this != null) ShowNotice("광고를 못 불러왔어요"); });
         }
 
         GameObject BuildPrompt()
@@ -375,9 +398,10 @@ namespace APC.Logistics
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = Camera.main;
             canvas.sortingOrder = 11;
-            ((RectTransform)go.transform).sizeDelta = new Vector2(560f, 170f);
-            payButton = AddButton(go.transform, "Pay", -140f, $"₩{config.RepairCost:N0}\n<size=75%>바로 수리</size>", PayColor, OnPay);
-            AddButton(go.transform, "Fix", 140f, $"직접 수리\n<size=75%>{config.RepairSeconds:0}초</size>", FixColor, OnFix);
+            ((RectTransform)go.transform).sizeDelta = new Vector2(840f, 170f);
+            payButton = AddButton(go.transform, "Pay", -280f, $"₩{config.RepairCost:N0}\n<size=75%>바로 수리</size>", PayColor, OnPay);
+            adButton = AddButton(go.transform, "Ad", 0f, "광고 보고\n<size=75%>바로 수리</size>", AdColor, OnAd);
+            fixButton = AddButton(go.transform, "Fix", 280f, $"직접 수리\n<size=75%>{config.RepairSeconds:0}초</size>", FixColor, OnFix);
             go.SetActive(false);
             return go;
         }
