@@ -1637,7 +1637,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **M46-8**: `Stage`(1 ~ 3) · `BonusAt(stage)` — `RecoverPerSecond` = 기본 × (1 + `EconomyConfig.restStageBonus` × (단계 − 1)). 단계는 `PlacedObject.Stage`로 보관함 · 세이브에 남음
 - **역할**: 휴게실 의자 · 자판기 오브젝트의 앉는 자리들(`points`, forward = 앉아서 보는 방향) + 초당 회복(`recoverPerSecond`) (M31-2 3단계, 2026-11-30). 같은 모듈의 `RestArea`가 모아 쓴다. `vending`(2026-12-10) = 자판기(`RestVending` 프리팹에서 켬) — 알바가 먼저 와서 뽑는 곳.
-- **바뀜 (M44-4)**: `vending` = 간식(자판기 · 간식 바구니) — 재고 `stockMax` 10 `임시`(`Stock` · `TakeOne`), 머리 위 TMP `n/10`(0이면 빨강). 플레이어(`CashCollector.All[0]`)가 첫 자리 점 1.6m `임시` 안이면 무료로 가득 + 펀치. 재고는 저장 안 함(불러오면 가득).
+- **바뀜 (2026-12-12 사용자)**: 간식 바구니는 꾸미기 — `RestSnackBasket` 프리팹에서 `RestSeat` · `Seat_Snack` 뺌, `ObjectCatalog` `SnackBasket` kind = Decor · zones = All (id는 세이브 키라 그대로). 간식 = 자판기만.
+- **바뀜 (M44-4)**: `vending` = 간식(자판기 · ~~간식 바구니~~) — 재고 `stockMax` 10 `임시`(`Stock` · `TakeOne`), 머리 위 TMP `n/10`(0이면 빨강). 플레이어(`CashCollector.All[0]`)가 첫 자리 점 1.6m `임시` 안이면 무료로 가득 + 펀치. 재고는 저장 안 함(불러오면 가득).
 
 #### RestTrash
 

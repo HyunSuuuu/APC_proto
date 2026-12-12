@@ -175,9 +175,9 @@ MonoBehaviour:
     icon: {fileID: 8265045834036228682, guid: 0bae41b2e921e684596d024ad4bda930, type: 3}
   - id: SnackBasket
     displayName: "\uAC04\uC2DD \uBC14\uAD6C\uB2C8"
-    kind: 0
+    kind: 1
     size: {x: 3, y: 2}
-    zones: 32
+    zones: -1
     required: 0
     price: 0
     unlockLevel: 1
