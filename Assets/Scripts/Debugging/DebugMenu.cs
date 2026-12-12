@@ -427,12 +427,13 @@ namespace APC.Debugging
         }
 
         /// <summary>
-        /// [최종 형태] (치트, 2026-12-03): 최대 레벨 · 플레이어 업그레이드 최대 → 장마다 제 칸(SiteLayout 행 · 열)이 빈 구역부터 짓고 넓히기를 마지막 장까지
-        /// (넓힐 때 가장자리 하차 · 상차가 밀려나 다음 구역 자리가 빈다) → 남은 구역은 가까운 빈 칸 → 기능 오브젝트(선반 · 분류 팔레트 · 스캔 작업대 · 휴게)를
-        /// 최대 개수까지 동선 검사하며 놓기(ObjectPlacer.DebugFill) → 지게차 최대 → 알바 파트마다 20명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로 (지게차 값은 넣고 뺌).
+        /// [최종 형태] (치트, 2026-12-03 · 배치 2026-12-12): 튜토리얼 끝 · 최대 레벨 · 플레이어 업그레이드 최대 → 마지막 장까지 넓히고 구역을 모두 지어 정해진 자리(FinalLayout)로
+        /// → 보관마다 그 줄 상차 색 선반 하나, 나머지 기능 오브젝트(휴게)는 절반까지 동선 검사하며 놓기(ObjectPlacer.DebugFill) → 열림 안내 모두 끝낸 것으로 → 지게차 최대 → 알바 파트마다 20명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로 (지게차 값은 넣고 뺌).
         /// </summary>
         IEnumerator FinalForm(GameManager gm)
         {
+            var tutorial = APC.UI.TutorialGuide.Instance;
+            if (tutorial != null) tutorial.Stop(); // 아직 안 놓은 사장실도 여기서 생긴다
             var level = gm.Level;
             while (!level.IsMax) level.LevelUpNow();
             var player = gm.Database.Player;
@@ -441,31 +442,27 @@ namespace APC.Debugging
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;
             if (grid == null || expansion == null) yield break;
-            var zones = new List<SiteLayout.ModulePlacement>(expansion.Catalog);
-            zones.Sort((a, b) => a.unlockLevel.CompareTo(b.unlockLevel));
-            while (true)
+            while (!expansion.IsMaxStage) expansion.Expand();
+            foreach (var zone in expansion.Catalog)
             {
-                foreach (var zone in zones)
-                {
-                    if (!grid.IsUnlocked(zone.id) && grid.IsEmptyTile(new Vector2Int(zone.column, zone.row))) grid.Unlock(zone.id);
-                }
-                if (expansion.IsMaxStage) break;
-                expansion.Expand();
+                if (!grid.IsUnlocked(zone.id)) grid.Unlock(zone.id);
             }
-            foreach (var zone in zones)
-            {
-                if (!grid.IsUnlocked(zone.id)) grid.Unlock(zone.id); // 제 칸이 끝내 안 빈 구역은 가까운 빈 칸
-            }
+            ArrangeFinal(gm, grid);
+            if (tutorial != null) tutorial.SkipGuides();
 
+            var placed = 0;
+            for (var row = 0; row < FinalLayout.GetLength(0); row++)
+            for (var col = 0; col < FinalLayout.GetLength(1); col++)
+            {
+                if (FinalLayout[row, col].StartsWith("Store")) placed += APC.UI.ObjectPlacer.DebugFill(new[] { FinalShelves[row] }, 1f, grid.ModuleAt(FinalCell(row, col)));
+            }
             var definitions = new List<ObjectDefinition>();
             foreach (var definition in gm.Database.Objects.Objects)
             {
                 if (definition.kind == ObjectKind.Function && !definition.required) definitions.Add(definition);
             }
-            // 늦게 열리는 것(보라 = D)부터 — 스캔 구역 자리가 모자라도 보라 팔레트가 먼저 들어가야 D 물류가 돈다
-            definitions.Sort((a, b) => b.unlockLevel.CompareTo(a.unlockLevel));
             var ids = definitions.ConvertAll(d => d.id);
-            var placed = APC.UI.ObjectPlacer.DebugFill(ids, 0.5f); // 절반 — 최대 개수는 S20에서 너무 무겁다 (2026-12-03)
+            placed += APC.UI.ObjectPlacer.DebugFill(ids, 0.5f); // 절반 — 최대 개수는 S20에서 너무 무겁다 (2026-12-03)
             while (expansion.CanBuyForklift)
             {
                 gm.Wallet.Add(expansion.ForkliftCost);
@@ -483,6 +480,49 @@ namespace APC.Debugging
                 while (shelf.Stage < maxStage) APC.Logistics.Warehouse.Instance.RaiseShelfStage(shelf);
             }
             Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
+        }
+
+        // [최종 형태] 구역 자리 (5 × 5, 위 = 행 −1) — 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류 · 아래 줄 방. "" = 빈 공간(가운데 통로)
+        static readonly string[,] FinalLayout =
+        {
+            { "Out4", "Store7", "Store8", "Store9", "ForkliftZone" },
+            { "Out3", "Store5", "", "Store6", "In3" },
+            { "Out1", "Store1", "Scan", "Store2", "In1" },
+            { "Out2", "Store3", "", "Store4", "In2" },
+            { "HrRoom", "Rest", "BossRoom", "Office", "Rest2" },
+        };
+        static readonly string[] FinalShelves = { "ShelfPurple", "ShelfBlue", "ShelfBrown", "ShelfGreen" }; // 줄마다 그 줄 상차 색
+
+        static Vector2Int FinalCell(int row, int col) => new(col + 1, row - 1);
+
+        /// <summary>지은 구역을 FinalLayout 자리로 옮긴다 (남는 빈 공간 타일은 "" 칸으로). 벨트는 자리가 어긋나므로 먼저 전액 환불, 플레이어는 사장실 문 앞으로.</summary>
+        static void ArrangeFinal(GameManager gm, SiteGrid grid)
+        {
+            var belts = new List<APC.Logistics.ConveyorBelt>();
+            var junctions = new List<APC.Logistics.BeltJunction>();
+            APC.Logistics.ConveyorBelt.CollectRemoval(new List<APC.Logistics.ConveyorBelt>(APC.Logistics.ConveyorBelt.All), belts, junctions);
+            gm.Wallet.Add(APC.Logistics.ConveyorBelt.Remove(belts, junctions, 1f));
+
+            var modules = new Dictionary<string, SiteModule>();
+            var empties = new Queue<SiteModule>();
+            foreach (var entry in grid.Entries)
+            {
+                if (entry.instance == null || !entry.instance.gameObject.activeSelf) continue;
+                if (entry.instance.Kind == SiteModule.ModuleKind.Empty) empties.Enqueue(entry.instance);
+                else modules[entry.id] = entry.instance;
+            }
+            var arrangement = new Dictionary<SiteModule, (Vector2Int cell, int yaw)>();
+            for (var row = 0; row < FinalLayout.GetLength(0); row++)
+            for (var col = 0; col < FinalLayout.GetLength(1); col++)
+            {
+                var id = FinalLayout[row, col];
+                var cell = FinalCell(row, col);
+                if (modules.TryGetValue(id, out var module)) arrangement[module] = (cell, id.StartsWith("In") || SiteWalls.IsRoom(module) ? 180 : 0); // 하차는 오른쪽 바깥, 방 문은 위로
+                else if (empties.Count > 0) arrangement[empties.Dequeue()] = (cell, 0);
+                else Debug.LogWarning($"[DebugMenu] 최종 형태: '{id}' 구역이 없습니다.");
+            }
+            grid.ApplyArrangement(arrangement);
+            MovePlayer(grid.CellCenter(FinalCell(3, 2)));
         }
 
         const int CrewPerPart = 20; // 40은 S20에서 너무 무겁다 (2026-12-03)
@@ -532,9 +572,16 @@ namespace APC.Debugging
                 bestDistance = distance;
                 best = center;
             }
+            MovePlayer(best);
+        }
+
+        static void MovePlayer(Vector3 point)
+        {
+            var mover = FindFirstObjectByType<APC.Characters.PlayerMover>();
+            if (mover == null) return;
             var controller = mover.GetComponent<CharacterController>();
             if (controller != null) controller.enabled = false;
-            player.position = best + Vector3.up * 0.1f;
+            mover.transform.position = point + Vector3.up * 0.1f;
             if (controller != null) controller.enabled = true;
         }
 
