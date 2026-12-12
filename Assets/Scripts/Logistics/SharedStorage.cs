@@ -174,7 +174,21 @@ namespace APC.Logistics
         public bool Wants(Cargo cargo) => CanAccept(cargo) && BeltRoom > 0;
 
         /// <summary>벨트로 받을 빈자리 = 용량 − 위 − 이 더미로 바로 들어오는 벨트 위 상자 (분리 지점이 줄을 고를 때도, M40-4).</summary>
-        public int BeltRoom => Limit - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true);
+        public int BeltRoom
+        {
+            get
+            {
+                var room = Limit - pile.Count;
+                var belts = ConveyorBelt.All;
+                for (var i = 0; i < belts.Count; i++) // 벨트 · 지점이 매 프레임 묻는다 — 람다 · foreach 박싱 없이
+                {
+                    if (ReferenceEquals(belts[i].End, this)) room -= belts[i].Cargos.Count;
+                }
+                return room;
+            }
+        }
+
+        public bool HasBeltSpace => BeltRoom > 0;
 
         public bool CanTakeFromBelt(Cargo cargo) => CanAccept(cargo);
 

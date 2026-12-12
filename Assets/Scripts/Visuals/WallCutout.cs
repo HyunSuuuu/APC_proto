@@ -29,13 +29,16 @@ namespace APC.Visuals
         public const uint ForceLayerBit = 1u << 5;
         /// <summary>Force 조각 중 모서리 — 두 변이 섞여 셰이더가 면마다 서 · 북쪽을 건너뛴다 (WallCutout.hlsl WALL_CUTOUT_CORNER_BIT, 2026-12-12)</summary>
         public const uint CornerLayerBit = 1u << 4;
+        /// <summary>선반 모델 · 올라간 상자 — 판이 여러 장이라 픽셀마다 수평 앞뒤로 뚫는다 (WallCutout.hlsl WALL_CUTOUT_SHELF_BIT, 2026-12-13)</summary>
+        const uint ShelfLayerBit = 1u << 8;
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
+        static readonly int ShelfId = Shader.PropertyToID("_WallCutoutShelf");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
         readonly Vector4[] centers = new Vector4[MaxTargets];
 
         [SerializeField, Tooltip("M_WallCutout — 셰이더(APC/MatCap, 2026-12-09)를 가려내고, 빌드에 _WALL_CUTOUT 변형이 들어가도록 참조로 둔다")] Material cutoutMaterial;
-        // 구조물 · 배경만 뚫는다. 선반 · 상자 · 팔레트 · 트럭 · 책상 같은 필드 위 작업 물건, 캐릭터, 바닥(floor_ · crosswalk_)은 넣지 않는다
+        // 구조물 · 배경만 뚫는다. 상자 · 팔레트 · 트럭 · 책상 같은 필드 위 작업 물건, 캐릭터, 바닥(floor_ · crosswalk_)은 넣지 않는다. 선반은 이름이 아니라 Shelf가 CutShelf로 (2026-12-13)
         [SerializeField, Tooltip("이름이 이것으로 시작하면 구조물로 본다 (대소문자 무시). 렌더러 자신 또는 바로 위 부모 이름")]
         string[] structurePrefixes =
         {
@@ -57,6 +60,10 @@ namespace APC.Visuals
         [SerializeField, Min(0f), Tooltip("해금 발판(ExpansionPad) 구멍 반지름 (m). 0이면 발판은 뚫지 않는다 (2026-11-27 임시 — 발판을 벽이 가림)")] float padRadius = 1.6f;
         [SerializeField, Tooltip("해금 발판 구멍 중심 높이 (발판에서 m)")] float padHeight = 0.3f;
 
+        [SerializeField, Min(0f), Tooltip("선반에 뚫는 플레이어 구멍 반지름 (m) (2026-12-13 임시)")] float shelfRadius = 3.4f;
+        [SerializeField, Min(0f), Tooltip("선반 구멍 가장자리 디더 폭 (m). 판 · 상자 무늬가 촘촘해 벽처럼 넓으면 지저분하다 (2026-12-13 임시)")] float shelfSoftness = 1.2f;
+        [SerializeField, Min(0f), Tooltip("선반 앞뒤 경계 디더 폭 (m) — 플레이어 옆줄에서 이만큼 뒤까지 점점 남긴다 (2026-12-13 임시)")] float shelfDepthSoftness = 0.3f;
+
         static readonly Predicate<Renderer> Destroyed = r => r == null;
 
         readonly Dictionary<Renderer, Material[]> originals = new();
@@ -64,6 +71,7 @@ namespace APC.Visuals
         readonly HashSet<Renderer> checkedRenderers = new(); // 한 번 이름을 본 렌더러 — 다음 스캔에선 새로 생긴 것만 본다 (2026-11-30)
         readonly List<Renderer> stale = new();
         readonly System.Diagnostics.Stopwatch scanWatch = new();
+        int targets; // 지금 쓰는 centers 수
         bool dirty; // 부지가 바뀜 → 이번 프레임 끝에 한 번 벽을 찾는다
 
         // 성능 측정용 (PerformanceHUD가 읽는다): 벽 찾기 1회 시간 · 지금까지 최대 · 횟수 · 바꾼 렌더러 수
@@ -119,6 +127,47 @@ namespace APC.Visuals
             else if (active.originals.ContainsKey(r)) r.renderingLayerMask = (r.renderingLayerMask & ~ForceLayerBit) | KeepLayerBit;
         }
 
+        /// <summary>
+        /// 이 경계 상자가 구멍 대상 앞(카메라 쪽)에서 구멍과 겹치나 — 선반이 매 프레임 묻고, 겹칠 때만 컷아웃 재질로 바꾼다
+        /// (선반 · 상자가 화면을 많이 덮어 늘 픽셀 버리기를 켜 두지 않음). 경계 상자라 실제보다 넉넉하다. 컷아웃이 없으면 false.
+        /// </summary>
+        public static bool Covers(Bounds bounds)
+        {
+            var active = Active;
+            var cam = Camera.main;
+            if (active == null || cam == null) return false;
+            Vector3 right = cam.transform.right, up = cam.transform.up, away = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+            if (away.sqrMagnitude < 0.05f) return false; // 배치 화면처럼 위에서 내려다봄 — 선반이 서 있는 사람을 안 가린다
+            for (var i = 0; i < active.targets; i++)
+            {
+                Vector3 offset = bounds.center - (Vector3)active.centers[i];
+                var radius = i == 0 ? active.shelfRadius : active.centers[i].w;
+                if (Mathf.Abs(Vector3.Dot(offset, right)) < Reach(bounds, right) + radius
+                    && Mathf.Abs(Vector3.Dot(offset, up)) < Reach(bounds, up) + radius
+                    && Vector3.Dot(offset, away) < Reach(bounds, away) + active.shelfDepthSoftness) return true;
+            }
+            return false;
+        }
+
+        static float Reach(Bounds b, Vector3 axis) => b.extents.x * Mathf.Abs(axis.x) + b.extents.y * Mathf.Abs(axis.y) + b.extents.z * Mathf.Abs(axis.z);
+
+        /// <summary>선반 조각 · 올라간 상자 하나에 구멍을 켜고 끈다 (Shelf · Cargo). 끄면 원래 재질로.</summary>
+        public static void CutShelf(Renderer r, bool cut)
+        {
+            var active = Active;
+            if (r == null || active == null || active.cutoutMaterial == null) return;
+            if (cut)
+            {
+                if (!active.originals.ContainsKey(r)) active.Swap(r);
+                r.renderingLayerMask |= ShelfLayerBit;
+            }
+            else if (active.originals.Remove(r, out var materials))
+            {
+                r.sharedMaterials = materials;
+                r.renderingLayerMask &= ~ShelfLayerBit;
+            }
+        }
+
         void Start()
         {
             // 구조물은 해금(벽 다시 세움 · 모듈) · 모듈 이동 · 레벨업(공사 울타리) 때만 생긴다 — 모두 그 프레임 안에서 만들어지므로 LateUpdate에서 찾으면 된다
@@ -151,7 +200,9 @@ namespace APC.Visuals
             }
             Shader.SetGlobalVectorArray(CentersId, centers);
             Shader.SetGlobalFloat(CountId, count);
+            targets = count;
             Shader.SetGlobalVector(ParamsId, new Vector4(stepBlend, softness, depthBias, depthSoftness));
+            Shader.SetGlobalVector(ShelfId, new Vector4(shelfRadius, shelfSoftness, shelfDepthSoftness, 0f));
 
             // 예전엔 0.5초마다 훑었다 — 실기기 TycoonTest에서 1회 12.7ms · GC 절반이라 바꿈 (2026-11-20)
             if (!dirty || cutoutMaterial == null) return;
@@ -235,7 +286,7 @@ namespace APC.Visuals
                 if (r != null)
                 {
                     r.sharedMaterials = materials;
-                    r.renderingLayerMask &= ~(WholeLayerBit | ForceLayerBit | CornerLayerBit);
+                    r.renderingLayerMask &= ~(WholeLayerBit | ForceLayerBit | CornerLayerBit | ShelfLayerBit);
                 }
             originals.Clear();
             foreach (var copy in copies.Values) Destroy(copy);

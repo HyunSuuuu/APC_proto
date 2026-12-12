@@ -23,6 +23,9 @@ namespace APC.Logistics
         bool Wants(Cargo cargo);
         bool CanTakeFromBelt(Cargo cargo);
         void ReceiveFromBelt(Cargo cargo);
+
+        /// <summary>더 보낼 자리가 있는가 — 없고 벨트가 비었으면 벨트가 선 것으로 보인다 (GDD 7.10).</summary>
+        bool HasBeltSpace { get; }
     }
 
     /// <summary>
@@ -425,6 +428,7 @@ namespace APC.Logistics
                 cargos.RemoveAt(0);
                 distances.RemoveAt(0);
             }
+            if (Arrived == null && (cargos.Count > 0 || end.HasBeltSpace)) FlowArrows(speed * dt); // 맨 앞 상자가 막혔거나, 빈 채로 끝이 가득 차 더 못 보내면 벨트도 선 것으로 보이게
 
             // 앞 화물과 한 칸 간격을 두고 따라감 (End가 막히면 줄지어 멈춤)
             var limit = length;
@@ -636,6 +640,91 @@ namespace APC.Logistics
                     Place(Vector3.Cross(dir, next).y > 0f ? config.BeltCurveRight : config.BeltCurveLeft, b, dir);
                 }
             }
+            if (config.BeltArrowMaterial != null) BuildArrows(points, config.BeltArrowMaterial);
+        }
+
+        const float ArrowHeight = 0.36f;        // 벨트 고무판 윗면 0.35 바로 위 (모델의 삼각형 윗면과 같음)
+        const float ArrowStripHalfWidth = 0.22f;
+        const float EndTrim = 0.12f;            // 끝 조각은 고무판이 여기서 아래로 꺾인다
+        const float JunctionTrim = 0.3f;        // 지점 지붕 밑에서 사라지고, 다른 줄의 띠와 겹치지 않게
+        static readonly int OffsetId = Shader.PropertyToID("_Offset");
+        static readonly int SpacingId = Shader.PropertyToID("_Spacing");
+        Material arrowMaterial; // 벨트마다 하나 — 따로 멈춰야 해서
+        Mesh arrowMesh;
+        float arrowOffset;
+
+        /// <summary>
+        /// 흐르는 삼각형 띠 (2026-12-12): 경로를 따라 메시 하나, 꺾인 점은 호로 돌린다. uv는 셰이더(APC/BeltArrow) 머리 주석.
+        /// 경로 거리는 상자와 같은 자(꺾인 점까지 곧게 잰 길이)라 커브를 지나도 상자와 어긋나지 않는다.
+        /// </summary>
+        void BuildArrows(List<Vector3> path, Material source)
+        {
+            var from = start is BeltJunction ? JunctionTrim : EndTrim;
+            var to = length - (end is BeltJunction ? JunctionTrim : EndTrim);
+            if (to <= from) return;
+            var vertices = new List<Vector3>();
+            var uvs = new List<Vector4>();
+            void Add(Vector3 at, Vector3 heading, float distance)
+            {
+                var right = Vector3.Cross(Vector3.up, heading) * ArrowStripHalfWidth;
+                at.y = ArrowHeight;
+                vertices.Add(at - right);
+                vertices.Add(at + right);
+                uvs.Add(new Vector4(-ArrowStripHalfWidth, distance, distance - from, to - distance));
+                uvs.Add(new Vector4(ArrowStripHalfWidth, distance, distance - from, to - distance));
+            }
+
+            var last = path.Count - 1;
+            var walked = 0f;
+            Add(path[0] + (path[1] - path[0]).normalized * from, (path[1] - path[0]).normalized, from);
+            for (var i = 1; i < last; i++)
+            {
+                var dir = (path[i] - path[i - 1]).normalized;
+                var next = (path[i + 1] - path[i]).normalized;
+                var before = Vector3.Distance(path[i - 1], path[i]);
+                var after = Vector3.Distance(path[i], path[i + 1]);
+                walked += before;
+                var radius = Mathf.Max(0f, Mathf.Min(0.5f, i == 1 ? before - from : before * 0.5f, i + 1 == last ? after - (length - to) : after * 0.5f));
+                const int steps = 48; // 거칠면 커브에서 삼각형 변이 톱니처럼 보임 (안팎 길이가 달라 사각형마다 uv가 꺾임)
+                for (var k = 0; k <= steps; k++)
+                {
+                    var t = (float)k / steps;
+                    var sin = Mathf.Sin(t * Mathf.PI * 0.5f);
+                    var cos = Mathf.Cos(t * Mathf.PI * 0.5f);
+                    Add(path[i] + (next - dir + dir * sin - next * cos) * radius, dir * cos + next * sin, walked + radius * (2f * t - 1f));
+                }
+            }
+            var final = (path[last] - path[last - 1]).normalized;
+            Add(path[last] - final * (length - to), final, to);
+            Debug.Assert(Mathf.Abs(walked + Vector3.Distance(path[last - 1], path[last]) - length) < 0.01f, "벨트 삼각형 띠 길이가 경로와 다름", this);
+
+            var triangles = new List<int>();
+            for (var v = 0; v + 3 < vertices.Count; v += 2) triangles.AddRange(new[] { v, v + 2, v + 1, v + 1, v + 2, v + 3 });
+            arrowMesh = new Mesh { name = "BeltArrows" };
+            arrowMesh.SetVertices(vertices);
+            arrowMesh.SetUVs(0, uvs);
+            arrowMesh.SetTriangles(triangles, 0);
+            arrowMaterial = new Material(source);
+            var strip = new GameObject("BeltArrows");
+            strip.transform.SetParent(transform, false);
+            strip.AddComponent<MeshFilter>().sharedMesh = arrowMesh;
+            var arrows = strip.AddComponent<MeshRenderer>();
+            arrows.sharedMaterial = arrowMaterial;
+            arrows.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            arrows.receiveShadows = false;
+        }
+
+        void FlowArrows(float distance)
+        {
+            if (arrowMaterial == null) return;
+            arrowOffset = Mathf.Repeat(arrowOffset + distance, arrowMaterial.GetFloat(SpacingId));
+            arrowMaterial.SetFloat(OffsetId, arrowOffset);
+        }
+
+        void OnDestroy()
+        {
+            Destroy(arrowMaterial);
+            Destroy(arrowMesh);
         }
 
         GameObject Place(Data.BeltPiece piece, Vector3 at, Vector3 forward)
@@ -643,6 +732,13 @@ namespace APC.Logistics
             if (piece.model == null) return null;
             var tile = Instantiate(piece.model, at, Quaternion.LookRotation(forward) * Quaternion.Euler(0f, piece.yaw, 0f), transform);
             tile.name = piece.model.name;
+            if (GameManager.Instance.Database.Logistics.BeltArrowMaterial != null) // 멈춘 삼각형 대신 BuildArrows의 띠
+            {
+                foreach (Transform child in tile.transform)
+                {
+                    if (child.name.EndsWith("_Arrow")) Destroy(child.gameObject);
+                }
+            }
             return tile;
         }
     }

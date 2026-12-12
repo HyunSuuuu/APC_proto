@@ -49,6 +49,7 @@ namespace APC.Logistics
         {
             var cargo = items[index];
             items.RemoveAt(index);
+            cargo.SetCut(false);
             cargo.transform.DOKill();
             cargo.Visual.localPosition = Vector3.zero; // 넘침 휘청 · 우겨넣은 기울기 되돌림 (StorageOverflow · Shelf)
             cargo.Visual.localRotation = Quaternion.identity;
