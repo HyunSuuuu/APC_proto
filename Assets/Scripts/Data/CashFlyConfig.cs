@@ -23,7 +23,7 @@ namespace APC.Data
 
         [Header("도착")]
         [SerializeField, Min(0f), Tooltip("도착할 때 저금통 아이콘이 튀는 정도")] float targetPunch = 0.35f;
-        [SerializeField, Min(0f)] float targetPunchDuration = 0.2f;
+        [SerializeField, Min(0f), Tooltip("저금통 아이콘 튐 시간 (초)")] float targetPunchDuration = 0.2f;
 
         public float Duration => duration;
         public float ArcHeight => arcHeight;

@@ -22,9 +22,9 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("몸체 깜빡임 한 주기 (초). 0 = 깜빡이지 않음")] float pulsePeriod = 1.2f;
 
         [Header("반짝임 (파티클)")]
-        [SerializeField] bool useSparkle = true;
+        [SerializeField, Tooltip("황금 트럭 주위 반짝임 파티클을 켬")] bool useSparkle = true;
         [SerializeField, Tooltip("반짝임 재질 (APC/ParticleFlat). 비면 반짝임 없음")] Material sparkleMaterial;
-        [SerializeField] Color sparkleColor = new(1f, 0.95f, 0.55f);
+        [SerializeField, Tooltip("반짝임 색")] Color sparkleColor = new(1f, 0.95f, 0.55f);
         [SerializeField, Min(0f), Tooltip("초당 개수")] float sparkleRate = 20f;
         [SerializeField, Min(0.05f), Tooltip("한 알 수명 (초)")] float sparkleLifetime = 0.9f;
         [SerializeField, Min(0.01f), Tooltip("한 알 크기 (m)")] float sparkleSize = 0.7f;

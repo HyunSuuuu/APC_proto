@@ -15,12 +15,12 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("금액과 관계없이 전액이 들어가는 시간 (초)")] float padFillDuration = 1.5f;
 
         [Header("업그레이드 (2순위) — 단계별 비용")]
-        [SerializeField] int[] playerCarryUpgradeCosts = { 100, 200, 350 };
-        [SerializeField] int[] playerSpeedUpgradeCosts = { 100, 200, 350 };
+        [SerializeField, Tooltip("(안 씀 — 옛 플레이어 적재 업그레이드)")] int[] playerCarryUpgradeCosts = { 100, 200, 350 };
+        [SerializeField, Tooltip("(안 씀 — 옛 플레이어 속도 업그레이드)")] int[] playerSpeedUpgradeCosts = { 100, 200, 350 };
         [SerializeField, Tooltip("선반 단계 2 · 3단계 비용 (보관 모듈 하나, GDD 7.3 · 9.4 임시). 단계 = 이 배열 길이 + 1")] int[] shelfStageCosts = { 150, 300 };
         [SerializeField, Min(0), Tooltip("휴게 물건(소파 · 자판기 · 간식 바구니) 1개 강화 비용 — 단계 수 = 길이 + 1 (M46-8 엑셀 ₩300 · 750)")] int[] restStageCosts = { 300, 750 };
         [SerializeField, Min(0f), Tooltip("휴게 물건 단계마다 회복 +비율 (M46-8 엑셀 +20%)")] float restStageBonus = 0.2f;
-        [SerializeField] int[] storageCapacityUpgradeCosts = { 150, 300 };
+        [SerializeField, Tooltip("(안 씀 — 선반 단계는 shelfStageCosts)")] int[] storageCapacityUpgradeCosts = { 150, 300 };
 
         [Header("현금 더미 (GDD 7.6)")]
         [SerializeField, Min(1), Tooltip("지폐 다발 1개의 금액. 나머지는 마지막 다발에 포함 (52원 = 6개)")] int cashPerBundle = 10;

@@ -25,8 +25,8 @@ namespace APC.Data
 
         [Header("카메라 — 줌 (카메라 거리)")]
         [SerializeField, Min(1f), Tooltip("추적 모드 거리")] float defaultDistance = 18f;
-        [SerializeField, Min(1f)] float minDistance = 12f;
-        [SerializeField, Min(1f)] float maxDistance = 30f;
+        [SerializeField, Min(1f), Tooltip("줌 최소 거리 (가장 가까이)")] float minDistance = 12f;
+        [SerializeField, Min(1f), Tooltip("줌 최대 거리 (가장 멀리)")] float maxDistance = 30f;
         [SerializeField, Min(0.1f), Tooltip("에디터/PC 마우스 휠 한 칸당 거리 변화")] float scrollZoomStep = 2f;
         [SerializeField, Min(1f), Tooltip("이 거리보다 멀면 선반 · 보관함 용량 글자 · 트럭 개수 글자를 숨긴다 (드로 줄이기, 2026-11-30 임시). 2m 더 가까워지면 다시 보임")] float labelHideDistance = 40f;
 

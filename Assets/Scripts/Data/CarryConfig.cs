@@ -10,10 +10,10 @@ namespace APC.Data
         [SerializeField, Min(0.05f), Tooltip("상자 한 칸 높이 = 색 상자 모델 높이 0.3 × 배율 1.667 = 0.5 (M15-2). 화물 HeightScale = 모델 높이 / 이 값")] float boxHeight = 0.5f;
 
         [Header("집기 / 내려놓기 비행 (DOJump)")]
-        [SerializeField, Min(0.01f)] float flyDuration = 0.25f;
+        [SerializeField, Min(0.01f), Tooltip("상자가 손 ↔ 보관함으로 날아가는 시간 (초)")] float flyDuration = 0.25f;
         [SerializeField, Min(0f), Tooltip("포물선 높이 (m)")] float jumpPower = 1f;
         [SerializeField, Min(0f), Tooltip("착지 시 상자 크기 펀치")] float landPunch = 0.2f;
-        [SerializeField, Min(0.01f)] float landPunchDuration = 0.15f;
+        [SerializeField, Min(0.01f), Tooltip("착지 펀치 시간 (초)")] float landPunchDuration = 0.15f;
         [SerializeField, Min(0.01f), Tooltip("중간 상자가 빠진 뒤 위 상자들이 내려앉는 시간")] float reflowDuration = 0.12f;
 
         [Header("스택 흔들림 — 관성 기울기")]
@@ -29,11 +29,11 @@ namespace APC.Data
         [SerializeField, Tooltip("상자가 휘어진 줄을 따라 기운다 (회전)")] bool tiltAlongCurve = true;
 
         [Header("스택 흔들림 — 출렁 (상자가 들어오거나 빠질 때)")]
-        [SerializeField] Vector3 stackBounce = new(0.06f, -0.08f, 0.06f);
-        [SerializeField, Min(0.01f)] float stackBounceDuration = 0.2f;
+        [SerializeField, Tooltip("상자가 들어오거나 빠질 때 들고 있는 스택이 출렁이는 크기 (배율 펀치 x · y · z)")] Vector3 stackBounce = new(0.06f, -0.08f, 0.06f);
+        [SerializeField, Min(0.01f), Tooltip("출렁 시간 (초)")] float stackBounceDuration = 0.2f;
 
         [Header("MAX 표시")]
-        [SerializeField, Min(1f)] float maxPulseScale = 1.1f;
+        [SerializeField, Min(1f), Tooltip("MAX 글자가 커지는 최대 배율")] float maxPulseScale = 1.1f;
         [SerializeField, Min(0.05f), Tooltip("커졌다 작아지는 한 주기 (초)")] float maxPulsePeriod = 0.6f;
 
         [Header("'넣을 수 없음' 그림 (떠올랐다 사라짐)")]

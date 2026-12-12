@@ -7,6 +7,7 @@ namespace APC.Data
     [CreateAssetMenu(menuName = "APC/Data/Game Database", fileName = "GameDatabase")]
     public sealed class GameDatabase : ScriptableObject
     {
+        [Header("설정 파일 목차 — 연결만, 바꾸지 않음")]
         [SerializeField] List<CompanyDefinition> companies = new();
         [SerializeField] LevelTable levels;
         [SerializeField] EconomyConfig economy;

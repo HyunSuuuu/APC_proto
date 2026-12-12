@@ -7,8 +7,8 @@ namespace APC.Data
     [CreateAssetMenu(menuName = "APC/Data/Company", fileName = "Company_")]
     public sealed class CompanyDefinition : ScriptableObject
     {
-        [SerializeField] string id;
-        [SerializeField] string displayName;
+        [SerializeField, Tooltip("회사 ID (예: A) — 세이브 · 표에서 이 값으로 찾음")] string id;
+        [SerializeField, Tooltip("화면에 보이는 회사 이름")] string displayName;
         [SerializeField, Min(1), Tooltip("입고 시작 레벨. 이 레벨이 되면 입고 · 주문 가중치에 자동으로 들어간다")] int unlockLevel = 1;
         [SerializeField, Min(0), Tooltip("입고 트럭 · 주문 회사를 고르는 가중치 (GDD 6.2). 입고 중인 회사끼리 비율로 나눈다")] int weight = 100;
         [SerializeField, Tooltip("대형 화물 회사 (지게차 전용, GDD 5.1 · M11-8). 지금은 표시만")] bool isLarge;

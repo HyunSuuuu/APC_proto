@@ -12,7 +12,7 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("장애물을 사방으로 키우는 거리 (m). 지금 NavMesh 굽기 에이전트 반지름과 같게")] float agentRadius = 0.5f;
         [SerializeField, Min(0.1f), Tooltip("타일 한 변 (m) — 타일별 다시 굽기 단위 (바닥 타일 2m)")] float tileSize = 2f;
         [SerializeField, Tooltip("이 높이 띠(m)에 걸친 충돌체만 장애물 (바닥은 빠짐)")] float obstacleMinY = 0.3f;
-        [SerializeField] float obstacleMaxY = 2f;
+        [SerializeField, Tooltip("장애물 높이 띠 위끝 (m) — 이보다 위만 있는 충돌체는 빠짐")] float obstacleMaxY = 2f;
         [SerializeField, Min(0f), Tooltip("출발 · 도착이 막힌 칸이면 이 반경(m) 안 가장 가까운 칸에 붙인다")] float snapRadius = 2f;
         [SerializeField, Min(1), Tooltip("프레임당 길찾기 최대 수 (넘으면 다음 프레임으로 줄 세움, 임시)")] int maxPathsPerFrame = 20;
 
