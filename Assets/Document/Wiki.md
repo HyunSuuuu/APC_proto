@@ -1273,7 +1273,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **스캔** (스캔 팔레트만, GDD 7.2a): 멈추고 `scanStartDelay` 뒤 한 사람이 스캔(`Scanner` · `ScanProgress`). 시간 = 시작 때 미분류 수 × `scanSecondsPerBox`(1초), 스캔 중 미분류가 늘면 그만큼 늘어 게이지가 줄었다 다시 참 (M20-1). `StaffScanWanted` = `CanScan`(미분류 1개 이상 · 남은 빈자리) — 최소 개수 규칙 없음. 다 차면 `RevealUnsorted`. **바뀜** (M45-2, 2026-12-10): **1개씩** — 게이지 = `scanSecondsPerBox`(1초) ÷ 사람 수, 다 차면 `SortOne()`. 옛 `scanBoxes` · `scanMaxBoxes` · `scanMaxSeconds`(10개 묶음) 삭제.
 
-- **알림** (M13-3, 플레이어만): 팔레트에 상자는 있는데 하나도 못 집으면(그 색 선반이 다 참) '선반 가득'. 반품 팔레트 · 재포장 입력에서 하나도 못 넣으면 찌그러진 상자면 '가득', 아니면 '넣을 수 없음' (선반에서 꺼낸 상자는 안 셈).
+- **알림** (M13-3, 플레이어만): 팔레트에 상자는 있는데 하나도 못 집으면(그 색 선반이 다 참) '선반 가득'. **고침 (2026-12-12 사용자)**: `FindForShelves`의 `SkipPlanned`(알바가 계획한 상자 건너뛰기)는 알바만, `CanGive`는 플레이어면 `ShelfAllowanceFor` = `ShelfAllowance` + 알바 선반 자리 예약(빼지 않음) — 알바 예약 때문에 플레이어가 빈 선반을 두고 '선반 가득'을 보던 것. 반품 팔레트 · 재포장 입력에서 하나도 못 넣으면 찌그러진 상자면 '가득', 아니면 '넣을 수 없음' (선반에서 꺼낸 상자는 안 셈).
 
 
 

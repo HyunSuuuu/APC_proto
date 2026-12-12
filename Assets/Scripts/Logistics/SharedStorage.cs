@@ -275,7 +275,8 @@ namespace APC.Logistics
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var candidate = pile.Items[i];
-                if (candidate.State == CargoState.Normal && (!candidate.Unsorted || !HasSortTable) && SkipPlanned(candidate.Item)) continue;
+                // 알바가 집으러 오는 중인 상자는 다른 알바만 건너뛴다 — 플레이어까지 막아 선반에 자리가 있는데 '선반 가득'이 떴음 (2026-12-12 사용자)
+                if (candidate.State == CargoState.Normal && (!candidate.Unsorted || !HasSortTable) && (who == null || who.RestrictToTarget) && SkipPlanned(candidate.Item)) continue;
                 if (!CanGive(candidate, who, at)) continue;
                 if (Time.time >= candidate.LandedAt) return i;
                 if (flying < 0) flying = i;
@@ -538,9 +539,9 @@ namespace APC.Logistics
             // 플레이어는 분류를 건너뛰고 선반으로 가져갈 수도 있다 — 그 색 선반에 자리가 있으면 (M45-2). 분류 테이블이 없으면 알바도 (M45-3, 운반 알바)
             StorageKind.Pallet => candidate.Unsorted
                                   && (ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0
-                                      || (who != null && (!who.RestrictToTarget || !HasSortTable) && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowance(candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
+                                      || (who != null && (!who.RestrictToTarget || !HasSortTable) && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowanceFor(who, candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
-                 && ShelfAllowance(candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0)
+                 && ShelfAllowanceFor(who, candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0)
                     - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Storage) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Shelf) > 0,
         };
 
@@ -561,6 +562,10 @@ namespace APC.Logistics
         /// 그 품목을 선반에 더 보낼 수 있는 수 = 선반 빈자리 − 이미 들고 가는 수 − 분류 알바 예약
         /// − 선반에서 꺼내 들고 있는 상차용 상자 수(회차하면 되돌릴 자리, M17-1).
         /// </summary>
+        /// <summary>플레이어는 알바 예약(선반 자리)을 빼지 않는다 — 알바가 잡아 둔 자리 때문에 빈 선반을 두고 '선반 가득'이 떴음 (2026-12-12 사용자). 넘침 여유(1.5배)가 있어 조금 넘쳐도 됨.</summary>
+        static int ShelfAllowanceFor(APC.Interaction.Interactor who, ItemDefinition item)
+            => ShelfAllowance(item) + (who != null && !who.RestrictToTarget ? Warehouse.Instance.GetReservedShelfSpace(item) : 0);
+
         public static int ShelfAllowance(ItemDefinition item)
         {
             var warehouse = Warehouse.Instance;
