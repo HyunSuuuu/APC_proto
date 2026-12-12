@@ -34,7 +34,7 @@ namespace APC.Logistics
                 var storage = bay.Storage;
                 if (storage == null) return 0;
                 var reserved = bay.DockedTruck != null ? bay.DockedTruck.Reserved : 0;
-                return storage.Capacity - storage.Count.CurrentValue - CountHeadingTo(storage) - reserved;
+                return storage.Limit - storage.Count.CurrentValue - CountHeadingTo(storage) - reserved; // 1.5배까지 (2026-12-12)
             }
         }
 

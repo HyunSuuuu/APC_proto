@@ -61,7 +61,10 @@ namespace APC.Logistics
 
         /// <summary>수량 글자 (떠오르는 알림 글자의 폰트 · 모양 원본으로도 쓴다).</summary>
         public TMP_Text CountLabel => countLabel;
-        public bool HasSpace => pile.Count < capacity;
+        public bool HasSpace => pile.Count < Limit;
+
+        /// <summary>넣을 수 있는 최대 — 하차 팔레트(Pallet)는 정량 × `ShelfOverfillRatio`(1.5, 선반과 같음 · 2026-12-12 사용자), 그 밖은 정량. 고장(용량 0)이면 0.</summary>
+        public int Limit => kind == StorageKind.Pallet ? Mathf.FloorToInt(capacity * GameManager.Instance.Database.Logistics.ShelfOverfillRatio) : capacity;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
@@ -155,7 +158,7 @@ namespace APC.Logistics
         /// </summary>
         public bool CanAccept(Cargo cargo)
         {
-            if (pile.Count >= capacity) return false;
+            if (pile.Count >= Limit) return false;
             return kind switch
             {
                 StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && cargo.Home == this,
@@ -165,13 +168,13 @@ namespace APC.Logistics
         }
 
         /// <summary>여기서 꺼낸 상자를 그대로 되돌려 놓을 수 있는가 (플레이어만 — StorageZone, 2026-12-02).</summary>
-        public bool CanTakeBack(Cargo cargo) => pile.Count < capacity && ReferenceEquals(cargo.TakenFrom, this) && cargo.Origin == OriginOnTake(cargo);
+        public bool CanTakeBack(Cargo cargo) => pile.Count < Limit && ReferenceEquals(cargo.TakenFrom, this) && cargo.Origin == OriginOnTake(cargo);
 
         /// <summary>벨트 End: 받는 종류이고, 이 더미로 벨트에서 오는 수를 빼도 자리가 남음.</summary>
         public bool Wants(Cargo cargo) => CanAccept(cargo) && BeltRoom > 0;
 
         /// <summary>벨트로 받을 빈자리 = 용량 − 위 − 이 더미로 바로 들어오는 벨트 위 상자 (분리 지점이 줄을 고를 때도, M40-4).</summary>
-        public int BeltRoom => capacity - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true);
+        public int BeltRoom => Limit - pile.Count - ConveyorBelt.CountOnBelts(b => ReferenceEquals(b.End, this), _ => true);
 
         public bool CanTakeFromBelt(Cargo cargo) => CanAccept(cargo);
 
