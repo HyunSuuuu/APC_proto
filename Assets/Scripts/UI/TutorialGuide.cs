@@ -60,6 +60,7 @@ namespace APC.UI
         bool skipStep;
         bool bannerOn;
         bool spotlighting;
+        Tween spotlightTween;
         bool spotlit;         // 이번 단계 강조를 마쳤나
         bool tapped;          // 이번 단계에서 화면을 눌렀나 (Update에서 모음)
         Vector3? tapGround;   // 그 탭이 가리킨 바닥 (y = 0)
@@ -164,6 +165,11 @@ namespace APC.UI
         public void Stop()
         {
             StopAllCoroutines();
+            if (spotlighting) // 강조 중에 끊으면 게임이 멈춘 채 남는다
+            {
+                spotlightTween.Kill();
+                EndSpotlight(Camera.main.GetComponent<CameraRig>());
+            }
             if (currentUnlock != null) EndUnlock();
             else Finish();
             StartCoroutine(RunUnlocks());
@@ -246,11 +252,17 @@ namespace APC.UI
             var gm = GameManager.Instance;
             gm.OpenPopup();
             spotlighting = true;
-            yield return rig.Spotlight(point, zoom, flyDuration).WaitForCompletion();
+            spotlightTween = rig.Spotlight(point, zoom, flyDuration);
+            yield return spotlightTween.WaitForCompletion();
             for (var t = 0f; t < holdTime && !Tapped(); t += Time.unscaledDeltaTime) yield return null;
+            EndSpotlight(rig);
+        }
+
+        void EndSpotlight(CameraRig rig)
+        {
             rig.EndSpotlight();
             spotlighting = false;
-            gm.ClosePopup();
+            GameManager.Instance.ClosePopup();
         }
 
         static bool Tapped()

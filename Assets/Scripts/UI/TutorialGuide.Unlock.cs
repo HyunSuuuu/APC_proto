@@ -37,6 +37,16 @@ namespace APC.UI
             if (keys != null) doneGuides.UnionWith(keys);
         }
 
+        /// <summary>디버그 [최종 형태]: 지금 레벨 · 장의 열림 안내를 모두 끝낸 것으로 친다.</summary>
+        public void SkipGuides()
+        {
+            foreach (var u in CreateUnlocks())
+            {
+                var key = u.Key?.Invoke() ?? u.Id;
+                if (key != null) doneGuides.Add(key);
+            }
+        }
+
         /// <summary>지금 열림 안내를 돌리는 중인가 (디버그 메뉴 표시).</summary>
         public string CurrentUnlock => currentUnlock;
 

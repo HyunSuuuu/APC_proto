@@ -59,6 +59,10 @@ namespace APC.Site
             {
                 if (entry.instance != null && layout.TryGetPlacement(entry.id, out var placement)) OpenCells(placement);
             }
+            foreach (var placement in layout.Modules)
+            {
+                if (Find(placement.id) == null) entries.Add(new Entry { id = placement.id }); // 씬을 구운 뒤 config에 늘어난 구역(Store7~9)도 지어지게
+            }
         }
 
         void OnDestroy()
