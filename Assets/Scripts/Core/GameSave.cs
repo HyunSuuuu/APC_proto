@@ -124,7 +124,8 @@ namespace APC.Core
         {
             public int level;
             public int xp;
-            public int carryStep, speedStep, truckStep, workStep;
+            public int carryStep, speedStep, truckStep, workStep; // truckStep = 옛 공용 트럭 단계 (2026-12-12 전 세이브만 읽음)
+            public int[] truckCounts, truckStages; // 색마다 상차 트럭 대수 · 단계 (2026-12-12)
             public List<string> guides; // 끝낸 열림 안내 키 (M48, TutorialGuide)
         }
 
@@ -272,7 +273,8 @@ namespace APC.Core
             carryStep = gm.Upgrades.CarryStep.CurrentValue,
             speedStep = gm.Upgrades.SpeedStep.CurrentValue,
             workStep = gm.Upgrades.WorkStep.CurrentValue,
-            truckStep = gm.Upgrades.TruckStep.CurrentValue,
+            truckCounts = gm.Upgrades.TruckCounts,
+            truckStages = gm.Upgrades.TruckStages,
             guides = UI.TutorialGuide.ExportGuides(),
         };
 
@@ -350,7 +352,18 @@ namespace APC.Core
         /// <summary>강화 · 지원자 목록 · 알바(인사 담당실에서 나옴 — Spawn, 근무 파트가 아니면 퇴근 상태).</summary>
         static void LoadStaff(StaffData data, ProgressData progress)
         {
-            GameManager.Instance.Upgrades.Restore(progress.carryStep, progress.speedStep, progress.truckStep, progress.workStep);
+            var upgrades = GameManager.Instance.Upgrades;
+            upgrades.Restore(progress.carryStep, progress.speedStep, progress.workStep);
+            if (progress.truckCounts != null && progress.truckCounts.Length > 0) upgrades.RestoreTrucks(progress.truckCounts, progress.truckStages);
+            else if (progress.truckStep > 0) // 옛 세이브: 공용 단계 n = 모든 색 트럭 1대 · n단계 (상차 칸마다 1대 오던 것과 같게)
+            {
+                var colors = GameManager.Instance.Database.Companies.Count;
+                var counts = new int[colors];
+                var stages = new int[colors];
+                for (var i = 0; i < colors; i++) { counts[i] = 1; stages[i] = progress.truckStep; }
+                upgrades.RestoreTrucks(counts, stages);
+            }
+            else upgrades.RestoreTrucks(null, null);
             UI.TutorialGuide.RestoreGuides(progress.guides);
             var service = Staff.StaffService.Instance;
             if (service == null) return;

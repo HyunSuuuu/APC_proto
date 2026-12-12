@@ -358,13 +358,13 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E17", // 상차 트럭 강화 2단계 (자세히) — 3 · 4단계는 E22 알림
-                    Opened = () => GameManager.Instance.Upgrades.TruckStep.CurrentValue == 1 && Level() >= db.Player.TruckSteps[1].unlockLevel && CashAtLeast(db.Player.TruckSteps[1].cost),
-                    Owned = () => GameManager.Instance.Upgrades.TruckStep.CurrentValue >= 2,
+                    Id = "E17", // 상차 트럭 강화 2단계 (자세히) — 3 · 4단계는 E22 알림. 2026-12-12: 색마다 따로 → 첫 색(빨강) 기준
+                    Opened = () => GameManager.Instance.Upgrades.TruckCount(0) > 0 && GameManager.Instance.Upgrades.TruckStage(0) == 1 && Level() >= db.Player.TruckSteps[1].unlockLevel && CashAtLeast(db.Player.TruckSteps[1].cost),
+                    Owned = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2,
                     Steps = () => new List<Step>
                     {
                         DeskStep("트럭을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
-                        new() { Message = "모든 상차 트럭이 같이 올라요 — [올리기]", Done = () => GameManager.Instance.Upgrades.TruckStep.CurrentValue >= 2 },
+                        new() { Message = "트럭은 색마다 따로 올려요 — 빨강 [강화]", Done = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2 },
                         TapStep("더 많이 싣고 더 빨리 와요 (화면을 누르세요)", () => Find<Logistics.OutboundBay>(_ => true)),
                     },
                 },

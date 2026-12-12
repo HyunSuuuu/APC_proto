@@ -603,6 +603,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Core/PlayerUpgrades.cs](../Scripts/Core/PlayerUpgrades.cs)
 
+- **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 상차 트럭 = 색(`Database.Companies` 순서)마다 `TruckCount` · `TruckStage`(1~4) — `TryBuyTruck`(`PlayerConfig.truckBuyCosts[n]`) · `TryUpgradeTruck`(그 색 1대 이상, `truckSteps[단계]` 비용 · 레벨), `RestoreTrucks`, `TrucksChanged`. `TruckStep` = 대수 합계(0 = 아직 안 삼 — 튜토리얼 · 사장실 [트럭] 탭 조건 그대로). `PlayerUpgradeKind.Truck` 삭제, `Restore`는 트럭 인자 빠짐. `ColorOf(회사)`. 세이브 `ProgressData.truckCounts` · `truckStages`(옛 `truckStep` = 모든 색 1대 · n단계로 읽음, GameSave).
 - **M46-7 (2026-12-11)**: `WorkSpeed` = 사장 작업 속도 1 ~ 5단계(`PlayerConfig.workSteps` 배수 1.1 ~ 1.5) → `PlayerSetup`이 `Interactor.WorkSpeed`에 넣음. `Restore(carry, speed, truck, work)`
 - **M46-5 (2026-12-11)**: `Truck` = **상차 트럭** 단계 0 ~ 4 (0 = 아직 안 삼 → 상차 트럭 안 옴, 이름 `없음`). `PlayerConfig.truckSteps` 1단계 ₩0 Lv.1 · 2단계 ₩450 Lv.2 · 3단계 ₩2,200 Lv.3 · 4단계 ₩3,800 Lv.4. 하차 트럭 단계는 없다(M46-4, 30상자 고정)
 
@@ -1483,6 +1484,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
+- **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 이 색 트럭 대수(`PlayerUpgrades.TruckCount`)만큼 `readyAt`(트럭마다 다시 들어올 시각, 나가 있으면 MaxValue). 루프 = `FirstReady`(가장 먼저 돌아온 트럭) + 주문 생성 → 정차 · 상차 · 출발, 떠난 트럭은 `GetOutboundReturn(그 색 단계)` 뒤 다시 대기열, 다음 트럭은 나간 트럭이 빠진 뒤(떠나는 시간 + 0.25초) 바로. 머리 위 `QueueLabel` `대기 n대`(`Update` 10프레임마다 `SyncFleet` · `ShowQueue`, 0이면 숨김).
 - **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
 - **M48-0 (2026-12-11)**: 칸 색 `Company` = 모듈 이름 `Module_Out{n}` → `Database.Companies[n-1]`(Start에서 — 이름은 Instantiate 뒤에 붙음), `CreateForTruck(Company)`로 그 색 트럭만. `HasBayFor(company)` = 그 색(또는 색 없는 테스트 칸)이 있나 — `OrderService.CanCreateForTruck` · `SharedStorage.PickInboundItem`(새 지역 상자 조건)이 씀
 - **M46-6**: 싣는 속도 — `OutboundTruck.ReadyToLoad`(받은 뒤 `LogisticsConfig.GetOutboundLoadSeconds(단계)` 지나야 다음), `TruckLoadZone`이 `CargoZone.ReadyToReceive`로 내려놓기를 기다리게 함
@@ -2639,6 +2641,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/UpgradePanel.cs](../Scripts/UI/UpgradePanel.cs)
 
+- **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: `truckPage`면 `RefreshTrucks` — 상차 칸이 있는 색(`OutboundBay.Company`)마다 한 줄(`MakeTruckRow`: 0번 = 씬 Row0, 그 아래 Row0 복제를 Row0 → Row1 간격만큼, [+1대] 버튼을 왼쪽에 복제해 [강화]). `TrucksChanged` 구독. 옛 `PlayerUpgradeKind.Truck` 한 줄 삭제.
 - **M46-7**: 스탯 탭 3번째 줄 **작업 속도** — 씬에 없어 `Awake`에서 Row1* 자식을 Row2*로 복제해 한 줄 아래(가로 · 세로 판 모두)
 - **M46-5 (2026-12-11)**: `truckPage` 줄 = 상차 트럭 단계(값 = 갈색 싣는 수). [트럭] 탭은 사무실 PC + **상차 트럭을 사기 전엔 사장실 PC에도**(`ContractPopup.BossTabs`)
 

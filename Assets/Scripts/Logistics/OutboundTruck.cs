@@ -22,7 +22,8 @@ namespace APC.Logistics
 
         public Order Order { get; private set; }
 
-        float nextLoadAt; // 싣는 속도 (M46-6): 누가 넣든 이 시각 전엔 안 받는다
+        float nextLoadAt;
+        int stage = 1; // 맡은 주문 색의 트럭 단계 (Assign 때) // 싣는 속도 (M46-6): 누가 넣든 이 시각 전엔 안 받는다
 
         /// <summary>지금 상자 1개를 더 받을 수 있나 = 지난 상자 뒤 단계별 싣는 간격이 지났나 (M46-6).</summary>
         public bool ReadyToLoad => Time.time >= nextLoadAt;
@@ -35,7 +36,9 @@ namespace APC.Logistics
             orderSubscription = order.Changed.Subscribe(_ => Refresh());
             Refresh();
             var gm = GameManager.Instance;
-            if (rig != null) rig.SetModel(order.Lines[0].Company.GetTruckModel(Mathf.Clamp(gm.Upgrades.TruckStep.CurrentValue - 1, 0, 3))); // 주문 색 트럭 (M46-5), 상차 트럭 단계마다 모델 (M47-5)
+            var company = order.Lines[0].Company;
+            stage = gm.Upgrades.TruckStage(company); // 그 색 트럭 단계 (2026-12-12 — 옛 공용 단계)
+            if (rig != null) rig.SetModel(company.GetTruckModel(Mathf.Clamp(stage - 1, 0, 3))); // 주문 색 트럭 (M46-5), 단계마다 모델 (M47-5)
         }
 
         /// <summary>TruckPool에 돌려줄 때: 주문 구독 · 카드를 지운다.</summary>
@@ -66,7 +69,7 @@ namespace APC.Logistics
         public void Receive(Cargo cargo)
         {
             var gm = GameManager.Instance;
-            nextLoadAt = Time.time + gm.Database.Logistics.GetOutboundLoadSeconds(gm.Upgrades.TruckStep.CurrentValue);
+            nextLoadAt = Time.time + gm.Database.Logistics.GetOutboundLoadSeconds(stage);
             if (!Order.TryLoad(cargo.Item))
             {
                 Debug.LogWarning($"[OutboundTruck] 주문 #{Order.Number}에 필요 없는 {cargo.Item.Id}가 들어왔습니다.", this);
