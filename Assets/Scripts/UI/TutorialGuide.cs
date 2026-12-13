@@ -22,7 +22,7 @@ namespace APC.UI
     /// → [트럭]에서 상차 트럭 받기(₩0) → 컴퓨터 닫기(하차 트럭 열림) → 하차 → 선반 8개 → 꺼내기 → 상차 트럭 8개 → 돈 줍기(₩80) → 끝(화면 누르기).
     /// 엑셀 14 `검수`는 M45(검수 삭제)라 뺌. 그동안 `StartSequence.HoldForTutorial`로 파트 시계 · 하차 트럭(1대만)을 멈추고, 끝나면 `ReleaseTutorial` → 1일 오전.
     /// 잠금: 사장실 컴퓨터는 그 단계 탭만(`ContractPopup.SetTutorialTab`, 닫기도 막음), HUD 카메라 버튼. 걷기는 자유.
-    /// 단계가 시작할 때 게임을 멈추고 카메라가 대상으로 날아가 확대 → `holdTime`초(또는 탭) 뒤 돌아와 재개, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
+    /// 단계가 시작할 때 게임을 멈추고 카메라가 대상으로 날아가 확대 → `ControlsConfig.SpotlightHoldTime`초(또는 탭) 뒤 돌아와 재개, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
     /// 안내 글은 화면 위 한 줄 배너 (단계가 끝날 때까지). 저장이 없으므로 새 게임마다 처음부터. 씬 `Site/Logistics`에 하나. UI는 실행 중 만든다.
     /// 끝나면(또는 세이브를 이어 하면) 열림 안내(M48, `TutorialGuide.Unlock.cs`)를 돌린다 — 같은 배너 · 화살표 · 탭 잠금.
     /// </summary>
@@ -43,11 +43,8 @@ namespace APC.UI
         public static bool Disabled;
 
         [SerializeField, Tooltip("끄면 튜토리얼 없이 시작")] bool runOnStart = true;
-        [SerializeField, Min(0.05f), Tooltip("카메라가 대상으로 날아가는 시간 (초, 실제 시간)")] float flyDuration = 0.6f;
-        [SerializeField, Min(0f), Tooltip("대상을 비추는 시간 (초, GDD 13 임시 1.5~2). 화면을 누르면 바로 돌아온다")] float holdTime = 1.8f;
-        [SerializeField, Range(0.2f, 1.5f), Tooltip("확대 = 기본 거리 × 이 값")] float zoom = 0.7f;
-        [SerializeField, Min(0f), Tooltip("단계가 시작하고 강조(게임 멈춤)까지 기다리는 시간 (초, 실제 시간) — 해금 팝 연출이 멈춘 채 작게 남지 않게")] float spotlightDelay = 1f;
-        [SerializeField, Min(0f), Tooltip("대상이 플레이어에게서 이 거리(m, 바닥 기준) 안이면 강조(줌인)를 건너뜀 — 이미 화면에 보이는 곳 (2026-12-12 사용자 `임시`)")] float spotlightSkipDistance = 15f;
+        // 강조(줌인) 시간 · 확대 · 건너뛰는 거리 = ControlsConfig `튜토리얼 강조` (2026-12-13 사용자 — 옛: 이 컴포넌트 씬 값)
+        static Data.ControlsConfig Spot => GameManager.Instance.Database.Controls;
         [SerializeField, Tooltip("반짝이는 칸 색 (알파 = 가장 밝을 때)")] Color glowColor = new(1f, 0.85f, 0.2f, 0.6f);
 
         [Header("하이어라키 참조 — 배너")]
@@ -207,7 +204,7 @@ namespace APC.UI
                     if (step.Target != null) target = step.Target() ?? target;
                     GuideArrow.TutorialTarget = Placing() || BeltPlacing() ? null : target; // 오브젝트 · 벨트를 놓는 동안엔 화살표 없음 (컴퓨터를 가리켜 거기 놓으라는 것처럼 보임)
                     if (!spotlit && target != null && GameManager.Instance.State.CurrentValue == GameState.Playing
-                        && Time.unscaledTime - stepStart >= spotlightDelay)
+                        && Time.unscaledTime - stepStart >= Spot.SpotlightDelay)
                     {
                         if (NearPlayer(target.position))
                         {
@@ -247,10 +244,10 @@ namespace APC.UI
             if (player == null) return false;
             var d = point - player.transform.position;
             d.y = 0f;
-            return d.sqrMagnitude <= spotlightSkipDistance * spotlightSkipDistance;
+            return d.sqrMagnitude <= Spot.SpotlightSkipDistance * Spot.SpotlightSkipDistance;
         }
 
-        /// <summary>게임 멈춤 → 카메라 대상으로 이동 · 확대 → `holdTime`초 또는 탭 → 돌아와 재개.</summary>
+        /// <summary>게임 멈춤 → 카메라 대상으로 이동 · 확대 → `SpotlightHoldTime`초 또는 탭 → 돌아와 재개.</summary>
         IEnumerator Spotlight(Vector3 point)
         {
             var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
@@ -258,9 +255,9 @@ namespace APC.UI
             var gm = GameManager.Instance;
             gm.OpenPopup();
             spotlighting = true;
-            spotlightTween = rig.Spotlight(point, zoom, flyDuration);
+            spotlightTween = rig.Spotlight(point, Spot.SpotlightZoom, Spot.SpotlightFlyDuration);
             yield return spotlightTween.WaitForCompletion();
-            for (var t = 0f; t < holdTime && !Tapped(); t += Time.unscaledDeltaTime) yield return null;
+            for (var t = 0f; t < Spot.SpotlightHoldTime && !Tapped(); t += Time.unscaledDeltaTime) yield return null;
             EndSpotlight(rig);
         }
 

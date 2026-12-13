@@ -33,6 +33,13 @@ namespace APC.Data
         [Header("카메라 — 자유 이동")]
         [SerializeField, Min(0.01f), Tooltip("자유 모드 → 추적 복귀 시간 (초)")] float returnDuration = 0.4f;
 
+        [Header("튜토리얼 강조 (줌인) — 2026-12-13 TutorialGuide 씬 값에서 옮김")]
+        [SerializeField, Min(0.05f), Tooltip("카메라가 대상으로 날아가는 시간 (초, 실제 시간)")] float spotlightFlyDuration = 0.6f;
+        [SerializeField, Min(0f), Tooltip("대상을 비추는 시간 (초, GDD 13 임시 1.5~2). 화면을 누르면 바로 돌아온다")] float spotlightHoldTime = 1.8f;
+        [SerializeField, Range(0.2f, 1.5f), Tooltip("확대 = 기본 거리 × 이 값 (작을수록 더 확대)")] float spotlightZoom = 0.7f;
+        [SerializeField, Min(0f), Tooltip("단계가 시작하고 강조(게임 멈춤)까지 기다리는 시간 (초, 실제 시간) — 해금 팝 연출이 멈춘 채 작게 남지 않게")] float spotlightDelay = 1f;
+        [SerializeField, Min(0f), Tooltip("대상이 플레이어에게서 이 거리(m, 바닥 기준) 안이면 강조(줌인)를 건너뜀 — 이미 화면에 보이는 곳 (2026-12-12 사용자 `임시`)")] float spotlightSkipDistance = 15f;
+
         public float JoystickRadius => joystickRadius;
         public float Pitch => pitch;
         public float Yaw => yaw;
@@ -47,6 +54,11 @@ namespace APC.Data
         public float ScrollZoomStep => scrollZoomStep;
         public float LabelHideDistance => labelHideDistance;
         public float ReturnDuration => returnDuration;
+        public float SpotlightFlyDuration => spotlightFlyDuration;
+        public float SpotlightHoldTime => spotlightHoldTime;
+        public float SpotlightZoom => spotlightZoom;
+        public float SpotlightDelay => spotlightDelay;
+        public float SpotlightSkipDistance => spotlightSkipDistance;
 
         public float ClampDistance(float distance) => Mathf.Clamp(distance, minDistance, maxDistance);
 

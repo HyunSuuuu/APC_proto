@@ -74,7 +74,7 @@
 | 상차 주문 수량 확률 | `OrderRules` | Quantity Weights |
 | 벨트 비용 · 속도 · 열리는 레벨 | `LogisticsConfig` | 컨베이어 벨트 묶음 |
 | 카메라 각도 · 줌 | `ControlsConfig` | Pitch · Yaw · Default / Min / Max Distance |
-| 튜토리얼 줌인 (게임 멈추고 대상 비추기) | **씬** `Game` → `TutorialGuide` 컴포넌트 | Spotlight Skip Distance (15m 안이면 줌인 안 함) · Spotlight Delay · Hold Time · Zoom |
+| 튜토리얼 줌인 (게임 멈추고 대상 비추기) | `ControlsConfig` → 튜토리얼 강조 | Spotlight Fly Duration (0.6) · Hold Time (1.8) · Zoom (0.7) · Delay (1) · Skip Distance (15m 안이면 줌인 안 함) |
 
 ### 2.2 파일 목록
 
@@ -175,7 +175,7 @@
 
 ### 3.7 ControlsConfig · PlacementCameraConfig · ObjectCatalog
 
-- **ControlsConfig** — 조이스틱 반경, 카메라 Pitch · Yaw · Focus Height · Follow Damping, 렌즈(직교 · 시야각), 줌(Default / Min / Max Distance, Label Hide Distance), 자유 이동 복귀 시간. `Yaw`를 바꾸면 바닥 글자 방향이 어긋난다 — 프로그래머에게 알린다.
+- **ControlsConfig** — 튜토리얼 강조(줌인 시간 · 비추는 시간 · 확대 · 건너뛰는 거리, 2026-12-13), 조이스틱 반경, 카메라 Pitch · Yaw · Focus Height · Follow Damping, 렌즈(직교 · 시야각), 줌(Default / Min / Max Distance, Label Hide Distance), 자유 이동 복귀 시간. `Yaw`를 바꾸면 바닥 글자 방향이 어긋난다 — 프로그래머에게 알린다.
 - **PlacementCameraConfig** — 배치 화면(모듈 · 물건 놓기) 카메라 각도 · 거리 · 줌 · 끌기 감도.
 - **ObjectCatalog** — 배치 탭 물건 목록. 크기 · 가격 · 해금 레벨 · 최대 개수 `임시`. `Prefab` 칸은 바꾸지 않는다.
 
@@ -206,7 +206,7 @@
 
 | 물체 · 컴포넌트 | 항목 |
 |---|---|
-| `TutorialGuide` (Site/Logistics) | Run On Start (튜토리얼 켜기), Spotlight Delay (단계 시작 뒤 줌인까지), Spotlight Skip Distance (대상이 플레이어 이 거리 안이면 줌인 안 함, 15m `임시`), Fly Duration · Hold Time · Zoom (줌인 연출) |
+| `TutorialGuide` (Site/Logistics) | Run On Start (튜토리얼 켜기). 줌인 값은 `ControlsConfig` 튜토리얼 강조로 옮김 (2026-12-13) |
 | `Player` → `WallCutout` | Radius (플레이어 주변 벽 구멍 크기) |
 
 ---

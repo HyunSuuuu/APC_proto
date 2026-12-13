@@ -26,3 +26,8 @@ MonoBehaviour:
   scrollZoomStep: 2
   labelHideDistance: 40
   returnDuration: 0.4
+  spotlightFlyDuration: 0.6
+  spotlightHoldTime: 1.8
+  spotlightZoom: 0.7
+  spotlightDelay: 1
+  spotlightSkipDistance: 15
