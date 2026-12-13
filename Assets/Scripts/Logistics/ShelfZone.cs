@@ -16,6 +16,16 @@ namespace APC.Logistics
 
         public Shelf Shelf => shelf;
 
+        static readonly Color MarkColor = new(1f, 1f, 1f, 0.8f); // `임시`
+
+        // 어디 서야 넣고 꺼내는지 바닥에 늘 보인다 (2026-12-14 사용자)
+        void Start()
+        {
+            var mark = FloorMarks.Create(transform);
+            mark.Add(new Rect(-Size * 0.5f, Size), MarkColor, 0.2f);
+            mark.Apply();
+        }
+
         public override StorageRepair Repair => shelf.Repair;
 
         public override bool HasCargoFor(Interactor who)

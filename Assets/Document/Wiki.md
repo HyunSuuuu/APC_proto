@@ -800,6 +800,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **되살림** (2026-12-02, 사용자): 명부 배치와 **함께** 쓴다. 놓으면 직무를 `StaffService.Assign`(명부와 같은 길 — 명부 갱신 · 빈 지게차 확인 · `Assigned` +1)으로 바꾸고, 못 바꾸거나(잠김 · 빈 지게차 없음) 작업 존이 아니면 제자리. 같은 직무 존에 놓으면 그 자리에서 다시 판단. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 되살림. 옛 정적 `StaffDragger.Assigned`는 없음(`StaffService.Assigned`).
 
 - **들어 올리기 · 놓을 곳 표시** (2026-12-05, 사용자): 잡으면 0.15초에 걸쳐 `LiftHeight` 3.5m까지 올리고, 손가락 광선이 높이 `lift` 평면과 만나는 점에 알바를 둔다(화면에서 손가락 = 알바 발, 벽 · 바닥 통과 없음). `lastGround` = 그 점 바로 아래 바닥(y 0) — 놓을 존 판정 · 놓을 때 내려놓는 자리. 끄는 동안 `ShowDropTarget`: `RoleFor` + 지게차(`CanBoardForklift` · `ForkliftYard.CanBoard`)로 바뀔 직무가 있으면 머리 위(발 + `HeadHeight` 2m) 초록 이름표(`HireCard.RoleName`, 폰트 `TmoneyRoundWindExtraBold SDF`를 불러온 폰트에서 찾음, 없으면 기본 폰트 굵게), 없으면 숨김. 노란 링은 꾹 누를 때만. 값 `임시`.
+- **놓을 수 있는 자리** (2026-12-14, 사용자): `ShowDropTarget` → `ShowDropZones` — `RoleFor`가 있는 `InteractionZone.Active`의 `WorldRect` 전부 + 탈 수 있는 주차 지게차(`ForkliftYard.BoardRects`)를 `FloorMarks`에 매 프레임 다시 그림(노랑, `lastGround`가 든 곳은 초록), 놓일 지점 = `DecalBatch.AddRing` 원판. 둘 다 `PullToCamera`만큼 당겨 높은 선반 뒤도 보임. `TruckPickupZone`은 팔레트 존 안이라 안 그림. 놓기 · 취소 때 `HideDropZones`.
 - **선반보다 앞** (2026-12-13, 사용자): `DragTo`에 넘기는 자리를 카메라 쪽으로 `PullToCamera` 30m 당긴다 — 들린 높이 3.5m보다 큰 선반(12.55m) · 용량 글자보다 앞. 직교 카메라라 화면 자리는 같고, 놓을 자리 `lastGround`는 당기기 전 값.
 - **역할**: 알바 끌어다 배치 (M24-5, 2026-11-28 — 엑셀 '배치'). 게임 화면에서 알바(화면 위치 60px 안)를 누르면 잡아 끌고, 놓은 자리의 존으로 직무를 바꾼다. **바뀜** (2026-12-01, 사용자): **꾹 누르기 0.35초**로 잡는다 — 누르는 동안 알바 머리 위 노란 링이 참(코드로 그린 고리, 화면 오버레이 캔버스), 20px 넘게 움직이거나 떼면 취소(손가락은 그동안 차지하지 않아 화면 이동 · 조이스틱이 씀), 다 차면 손가락을 차지하고 `FloatingJoystick`은 그 손가락을 놓는다. 값 `임시`. 작업 자리에 놓을 때마다 정적 `Assigned` +1 (튜토리얼 끝 단계, M29-1).
 
@@ -809,7 +810,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **연결**: GameManager가 있는 씬이 열리면 스스로 생김(`Bootstrap` + `SceneManager.sceneLoaded` — 씬을 다시 열어도(세이브 지우고 다시 시작) 다시 생김, 2026-12-03). `[DefaultExecutionOrder(-50)]` — 같은 프레임에 조이스틱보다 먼저 손가락을 잡고, `FloatingJoystick`은 `ClaimsPointer`인 손가락을 건너뛴다.
 
-- **주의**: 근무 파트는 바꾸지 않음(지금 근무 중인 알바만 잡힘). 대기실(Idle) 알바도 잡아서 작업 존에 놓으면 그 직무로. 들어 올리는 연출 · 놓을 수 있는 자리 강조 없음 `임시`.
+- **주의**: 근무 파트는 바꾸지 않음(지금 근무 중인 알바만 잡힘). 대기실(Idle) 알바도 잡아서 작업 존에 놓으면 그 직무로. 존 종류를 새로 만들면 `RoleFor`에 넣어야 놓을 자리로 보인다.
 
 
 
@@ -935,6 +936,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   - `OwnReservation` · `Reserved(존, 품목)` (2026-11-26): 알바가 그 존에 잡아 둔 예약 수(트럭 예약은 품목 무관, 대상 존이 아니면 0). 존(`ShelfZone` · `TruckPickupZone` · `StorageZone`)이 내줄 때 남의 예약만 빼도록 더한다. 플레이어는 null → 0.
 
 
+
+#### FloorMarks
+
+[Interaction/FloorMarks.cs](../Scripts/Interaction/FloorMarks.cs) (2026-12-14)
+
+- **역할**: 바닥 사각 표시(옅은 칠 + 진한 테두리) 메시 하나. 선반 상호작용 자리 · 알바를 끄는 동안 놓을 자리.
+- **동작**: `Create(부모)` → `Clear` · `Add(Rect, 색, 칠 진하기)` · `Apply`. 사각형은 부모 로컬 XZ, 높이 0.06m. 재질 = `LogisticsConfig.BeltOverlayMaterial`(정점 색).
+- **연결**: `ShelfZone`(한 번 그림), `StaffDragger`(끄는 동안 매 프레임).
 
 #### InteractionZone (추상)
 
@@ -1088,6 +1097,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### CarryStack
 
 [Logistics/CarryStack.cs](../Scripts/Logistics/CarryStack.cs)
+
+- **고친 버그 (2026-12-14)**: 든 상자 크기가 들쭉날쭉 — `Bounce`로 `anchor` 크기가 1이 아닐 때 `SetParent(anchor, true)`하면 되돌리는 크기가 상자에 남음 → 붙인 뒤 `localScale` = 1. `anchor`의 월드 크기는 늘 1이어야 한다.
 
 - **역할**: 운반 스택. 플레이어와 알바가 같이 쓴다. 품목이 섞여도 된다. 바닥(`anchor`)은 맨손 = 손 바로 위 `(0, 0.55, 0.45)`(M14-4, 큰 머리를 피해 앞으로), 도구 = 도구 바닥. **바뀜** (2026-12-09): `UseAnchor(anchor, perSide, spacing)` — perSide > 1이면 한 층 perSide × perSide 격자로 깔고 위로(층 높이 = `BoxHeight`, 기울기도 층 단위). 지게차 = `StaffWorker.forkliftGrid` 2 · `forkliftSpacing` 0.6 `임시`. `UseAnchor(null)` = 처음 바닥(머리 위)으로 — 지게차에서 내리면.
 
@@ -1301,7 +1312,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜 (2026-12-11, M47-4 Prop_2 선반)**: 네 프리팹의 옛 조각(`ShelfModel_*` + `ArmPiece_0~6`)을 지우고 `Model`(y 180° — 윗다리가 뒤 +z, 앞 −z 열림) 아래 `Level1~4` = `Prop_2/Shelves_<색>_Level1~4`(갈색 = Red) 중 **지금 단계만 켬**(`stageModels`). 상자 칸 = 양팔 `ArmL` · `ArmR`(x ∓3, z −0.85, 각각 `ShelfModel` 1 × 6줄 간격 0.88 + `BoxCollider` 1.8 × 4 × 7.9 · NavMeshObstacle). 단 수 `stageLevels` 2 · 4 · 6 · 8 → 제자리 칸 24 · 48 · 72 · 96, 글자 높이 `labelHeights` 4.6 · 7.2 · 10.2 · 13.2, `boxScale` 1(상자 원본 크기). `Stage` 세터가 `ApplyStageLook`(모델 · `ShelfModel.Levels` · 글자 · 칸이 늘면 packed로 채움) — 세이브 불러오기 · `RaiseShelfStage` 둘 다 이 길. 넘침 흔들림 · 고장 기울임 = `ShakeTargets`(`shakeRoot` = `Model`). 가운데 통로(작업 자리 4개)는 그대로, 뒤 연결부 판에는 상자를 두지 않음.
 - **막힘 고침 (2026-12-12, 사용자 테스트)**: ㄷ자 선반의 양팔을 잇는 뒤쪽(윗다리, 로컬 z 2~4)에 충돌체가 없어 플레이어 · 알바가 뚫고 지나감 → 네 프리팹에 `ArmBack`(로컬 z 3, `BoxCollider` 4.2 × 4 × 2m + `NavMeshObstacle` 같은 크기, `ShelfModel` 없음 — 상자 칸 수 그대로). A* 격자가 그 칸을 막고 가운데 작업 자리는 그대로 걸을 수 있음.
 - **플레이어를 가리면 구멍** (2026-12-13, 사용자): `LateUpdate`가 켜진 단계 모델의 경계 상자로 `WallCutout.Covers`를 묻고, 가리는 동안만 모델 · 착지한 상자를 컷아웃 재질로(`cutout`), 벗어나면 되돌린다. 날아오는 상자는 `LandedAt` 뒤부터. 고장 회색은 속성 블록이라 함께 써도 된다.
-- **용량 글자** (2026-12-13, 사용자): `LabelPull` 14m 당김(팔레트는 `StorageOverflow.LabelPull` 4m 그대로) — 4단계 선반이 앞에 있어도 1단계 글자가 그 위로 나오는 거리. **고친 버그**: 강화 뒤에도 글자가 1단계 높이(4.6m)에 남아 선반 속에 묻힘 → 높이는 `Billboard.SetHeight`로.
+- **용량 글자** (2026-12-13, 사용자): `LabelPull` 14m 당김(2026-12-14부터 팔레트 `SharedStorage`도 이 값, 옛 `StorageOverflow.LabelPull` 4m 삭제) — 4단계 선반이 앞에 있어도 1단계 글자가 그 위로 나오는 거리. **고친 버그**: 강화 뒤에도 글자가 1단계 높이(4.6m)에 남아 선반 속에 묻힘 → 높이는 `Billboard.SetHeight`로.
 - **주의**: 모델은 Shelf **바로 아래 자식**이어야 한다 — 칸 위치를 로컬 TRS로 계산(팝 연출로 크기 0일 때도 맞게). `boxRoot`(`Boxes`)는 Shelf 로컬 **원점**이어야 한다 — 네 프리팹 모두 z −0.5여서 앞줄 상자가 선반 앞면 밖으로 0.27m 튀어나왔음 (2026-12-02 고침).
 
 
@@ -1350,6 +1361,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ShelfZone
 
+- **자리 표시 (2026-12-14, 사용자)**: `Start`에서 자식 `FloorMarks`로 존 크기만큼 흰 테두리 — `Awake`가 아닌 까닭: `Shelf.Awake`가 컷아웃용으로 자식 렌더러를 모두 모은다.
 - **상호작용 구간 4 × 4m (2026-12-11, 사용자)**: 색 선반 프리팹 4개(`Shelf_Brown · Green · Blue · Purple`) `Zone` 크기 2 → 4 (ㄷ자 안쪽 폭 약 4.2m 안). 작업 자리(`WorkSlot`)는 그대로.
 - **M45-6 ㄷ자 선반 (2026-12-10)**: 존 = 선반 원점(ㄷ자 안쪽 정중앙) **2 × 2**, `WorkSlot` 4개(±0.5, ±0.5, +z 뒤 팔을 봄). 임시 모델 = `Shelf_*` 프리팹의 뒤 1자 = 선반 2개(진짜 `ShelfModel` (−1.08, 0, 3) + 복사 `ArmPiece_6` (1.08, 0, 3)), 양옆 팔은 모델 복사(`ArmPiece_0~5`, x ±3 · z −2.1 / 0 / 2.1, 90° — `ShelfModel` · 아이콘 뗌). 조각 충돌체가 붙어 있어 안쪽은 앞 뚫린 곳으로만 드나듦라 보관함 · 용량 · 상자 칸은 1개 그대로. `ShelfSlot.footprintHalf` (4, 4), 카탈로그 크기 8 × 8.
 
@@ -1615,6 +1627,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
 - **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용). **바뀜 — 열쇠** (2026-12-10, 사용자): 켜는 수 = `FreeCount`(`Forklifts` − `StaffWorker.CountRiding()` = 아무도 안 탄 지게차). `TryGetSpot(board)` = 탈 자리(켜진 것 중 마지막, 없으면 첫 자리에서 기다림) · 세울 자리(다음에 켜지는 자리). 첫 구역만 봄(`shortcut`).
+- `BoardRects()` (2026-12-14): 서 있는 지게차마다 놓으면 타는 바닥 사각형(판정 원 안) — `StaffDragger` 표시용.
 - **탈 지게차 · 치우기 (2026-12-10, 사용자)**: `ClaimForBoard(ground)` = 가장 가까이 서 있는 지게차 자리를 켜진 것 중 마지막과 맞바꿔 돌려줌(탄 뒤 Update가 끔). 같은 지게차로 가던 두 알바 중 늦은 쪽은 남은 가장 가까운 자리로 순간 이동해 탐. 보관함으로 치울 때 `Close(module)` → `closing` — `Open`(치우는 중이 아닌 구역이 있음 = 열쇠를 줄 수 있음) · `Closing`(ModulePanel이 [적용]을 막음).
 
 #### ForkliftWaitBubble
@@ -2500,6 +2513,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **2026-12-14 (사용자)**: ① 상자 8개 단계 = `ShelvedCount() + Loaded()`(또는 돈이 나옴) — 선반만 세어 먼저 상차하면 멈추던 버그. 다음 '꺼내요' 단계도 이미 상차했으면 넘어감. `CashZone.Hold`는 이 단계 `Begin`부터 ② `Step.PlaceId` = 놓을 오브젝트 → `RunSteps`가 `ObjectPlacer.HintId`에 넣음(`Finish` · `EndUnlock`에서 비움) ③ 돈을 주운 뒤 `Pad()`(돼지 저금통) 강조 단계.
 - **2026-12-13 (사용자)**: 강조 값(`flyDuration` · `holdTime` · `zoom` · `spotlightDelay` · `spotlightSkipDistance`)을 씬 컴포넌트에서 `ControlsConfig` `튜토리얼 강조`(`Spotlight*`)로 옮김 — `Spot` 프로퍼티로 읽음. 값은 그대로.
 - **2026-12-12 (사용자: 줌인이 너무 잦음)**: `RunSteps`가 강조 전 `NearPlayer` — 대상이 플레이어(`StaffWorker` 없는 `Interactor`)에게서 바닥 기준 `spotlightSkipDistance`(15m `임시`) 안이면 `Spotlight`(멈춤 · 줌인) 건너뜀, 화살표 · 배너만.
 - **2026-12-11 (사용자 피드백)**: 첫 돈 = 상차 단계부터 `CashZone.Hold`(못 주움) → `걸어가면 주워요`에서 풂(`Finish`도 풂). 모듈 배치 단계(`PlaceStep` · 열림 안내 `PlaceModuleStep`) = 짧은 문구 + `ModulePanel.SetDragHint`(보관함 → 목표 칸 화살표, 놓은 뒤 [배치 적용]) — 끝 · `Finish` · `EndUnlock`에서 `ClearDragHint`. 컴퓨터가 열린 동안 배너가 커졌다 작아짐(`Update`). `RunSteps` 화살표는 `ObjectPlacer` · `BeltPlacer`가 켜져 있으면 끔(예전엔 `Target`이 null을 줘도 `?? target`으로 사장실 컴퓨터를 계속 가리킴). 선반 문구 = 첫 회사 이름(빨강).
@@ -2630,6 +2644,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ObjectPlacer
 
+- **안내 화살표 (2026-12-14, 사용자)**: 정적 `HintId`(튜토리얼이 넣음)가 있으면 카드 → [적용](바뀐 것 있음) → [닫기]를 가리킴(`HintTarget`). 그림 · 움직임은 `ModulePanel.CreateHintArrow` · `TapPoint`를 같이 씀.
 - **M45-6 (2026-12-10)**: `CenterOnly`(프리팹에 `Shelf`) = 선반은 구역 정가운데에만(`CanPlaceAt` "선반은 구역 정가운데에만 놓아요"), 끌면 그 구역 정가운데로 붙음(`DragTo`), 보관함에서 꺼내면 화면 가운데에서 가까운 빈 구역 정가운데(`FindSpot`). 8 × 8 몸체라 구역 하나에 1개. 회전만. [적용] 동선 검사(`ReachableZones`)에서 선반은 몸체 대신 모델 조각 충돌체만 막음 — 안쪽 작업 자리에 갈 수 있게.
 [UI/ObjectPlacer.cs](../Scripts/UI/ObjectPlacer.cs)
 - **역할**: 오브젝트 배치 화면 (M31-5, 2026-11-30, GDD 19b). 사장실 컴퓨터 `배치` 탭(M33-1, 옛 HUD [배치] 팝업)의 [오브젝트 배치](`ContractPopupView.objectsButton`) → 팝업을 닫고 `Begin()`: 게임 멈춤(`OpenPopup`) · 레벨업 배너 치움 · `hideWhileActive`(카메라 · 배치 버튼) 숨김 · 화면 가운데에 가장 가까운 모듈 칸으로 `CameraRig.BeginTopDown(칸, PlacementCameraConfig 각도)`.
@@ -2683,6 +2698,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### ModulePanel
 
 - **2026-12-11**: 칸 지도 = `SiteRect`(`StageBounds(마지막 장)`, 행 −1 ~ 3) — 옛 `SiteSize` · `Rows` 대신 `MinRow` · `MaxRow`.
+- **오브젝트 버튼 손짓 (2026-12-14)**: 끌기 손짓이 없고 `ObjectPlacer.HintId`가 아직 안 놓였으면 [오브젝트 배치]를 가리킴(`PlaceButton`).
 - **끌기 손짓 (2026-12-11)**: [UI/ModulePanel.Hint.cs](../Scripts/UI/ModulePanel.Hint.cs) — 정적 `SetDragHint(id, 칸)` · `ClearDragHint`. **강조 끄기 (2026-12-13 사용자)**: `Step.NoSpotlight` = 줌인 강조 없이 화살표 · 배너만 — 상차 'N개를 채우면 트럭이 떠나요'(1개 싣자마자 선반 줌인으로 흐름이 끊김). **바뀜 (2026-12-13)**: 목표 여러 개 — `AddDragHint`로 이어 붙이면 보관함에 남은 첫 목표부터 가리키고, 다 놓으면 [적용]. 튜토리얼 `PlaceStep(문구, params id)`가 하차 · 보관 · 상차(`In1` · `Store1` · `Out1`)를 한 단계로(모두 지어져야 끝) → 다음 단계 선반. 켜진 패널의 `LateUpdate`가 주황 삼각형(`GuideArrow.CreateTriangle`)을 보관함 그 모듈 → 도면 칸으로 1.4초마다 미끄러뜨림, 보관함에 없고 바뀐 게 있으면 [배치 적용] 위에서 콕콕. `OnEnable`이 `SyncShopInventory` — [구역] 탭에서 사고 [배치] 탭으로 오면 보관함이 비어 보이던 것 고침.
 - **M46-2 (2026-12-11, 레벨디자인 엑셀)**: `Fits` — 하차는 트럭 쪽이 **오른쪽(회전 180)**, 상차는 **왼쪽(회전 0)** 바깥일 때만(옛: 어느 쪽이든 바깥). 안내 글자도 같이.
 - **지게차 구역 치우기 (2026-12-10, 사용자)**: 보관함으로 치우는 배치에 지게차 구역이 있으면 `DeferForForklifts` — `StaffService.ReturnAllKeys` + `ForkliftYard.Close` 뒤, 탄 지게차가 0대가 되면 이번 배치를 통째로 적용(탄 알바가 없으면 바로). 기다리는 동안 [적용]을 다시 누르면 `지게차를 구역에 세우는 중이에요`. 기다리는 중 게임을 끄면 그 배치는 저장 안 됨(`shortcut`).

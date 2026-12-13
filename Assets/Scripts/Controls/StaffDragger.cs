@@ -40,6 +40,9 @@ namespace APC.Controls
         Vector2 holdStart;
         float holdTime;
         UnityEngine.UI.Image ring;
+        FloorMarks marks;   // 끄는 동안 놓을 수 있는 자리 전부 (2026-12-14 사용자)
+        Transform dropSpot; // 지금 놓으면 설 바닥 — 알바가 공중(LiftHeight)에 떠 있어 손가락 아래와 다르다
+        Visuals.DecalBatch.Decal dropDecal;
         TMPro.TextMeshProUGUI roleLabel; // 끄는 동안 작업 존 위면 머리 위에 바뀔 직무 이름 (2026-12-05)
 
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
@@ -121,6 +124,47 @@ namespace APC.Controls
             if (roleLabel != null) roleLabel.gameObject.SetActive(false);
         }
 
+        static readonly Color ZoneColor = new(1f, 0.85f, 0.1f, 1f); // 놓을 수 있는 자리 `임시`
+
+        /// <summary>끄는 동안 바닥에: 놓을 수 있는 작업 자리 전부 노랑, 지금 놓일 자리는 초록 + 놓일 지점에 원판.</summary>
+        void ShowDropZones(bool canDrop)
+        {
+            if (marks == null)
+            {
+                marks = FloorMarks.Create(transform);
+                dropSpot = new GameObject("DropSpot").transform;
+                dropSpot.SetParent(transform, false);
+                dropSpot.localScale = new Vector3(0.9f, 0.1f, 0.9f); // 원판 윗면 y = 크기 y
+                dropDecal = Visuals.DecalBatch.AddRing(dropSpot);
+            }
+            marks.Clear();
+            foreach (var zone in InteractionZone.Active)
+            {
+                if (zone is TruckPickupZone || RoleFor(zone, dragged) == null) continue; // 트럭 옆은 하차 팔레트 자리 안이라 겹쳐 그리지 않음
+                MarkZone(zone.WorldRect);
+            }
+            if (CanBoardForklift(dragged))
+            {
+                foreach (var rect in ForkliftYard.BoardRects()) MarkZone(rect);
+            }
+            marks.Apply();
+            var pull = -Camera.main.transform.forward * PullToCamera; // 끄는 알바처럼 당겨 높은 선반 뒤의 자리도 보이게
+            marks.transform.position = pull;
+            marks.gameObject.SetActive(true);
+            dropSpot.position = lastGround + pull;
+            dropSpot.gameObject.SetActive(true);
+            if (dropDecal != null) dropDecal.Color = canDrop ? DropColor : Color.white;
+
+            void MarkZone(Rect rect) => marks.Add(rect, canDrop && rect.Contains(new Vector2(lastGround.x, lastGround.z)) ? DropColor : ZoneColor, 0.45f);
+        }
+
+        void HideDropZones()
+        {
+            if (marks == null) return;
+            marks.gameObject.SetActive(false);
+            dropSpot.gameObject.SetActive(false);
+        }
+
         /// <summary>알바 머리 위 화면 위치에 채워지는 링 (처음 쓸 때 만든다 — 텍스처는 코드로 그린 고리).</summary>
         void ShowRing(StaffWorker worker, float progress)
         {
@@ -174,6 +218,7 @@ namespace APC.Controls
         {
             var role = RoleFor(InteractionZone.FindAt(lastGround), dragged);
             if (role == null && CanBoardForklift(dragged) && ForkliftYard.CanBoard(lastGround)) role = StaffRole.Forklift;
+            ShowDropZones(role != null);
             if (role == null)
             {
                 HideRing();
@@ -286,6 +331,7 @@ namespace APC.Controls
             dragged = null;
             pointerId = NoPointer;
             HideRing();
+            HideDropZones();
             if (Cameras.CameraRig.Instance != null) Cameras.CameraRig.Instance.EndDragPan();
         }
 
@@ -298,6 +344,7 @@ namespace APC.Controls
             dragged = null;
             pointerId = NoPointer;
             HideRing();
+            HideDropZones();
         }
 
         static bool TryGround(Vector2 screen, float height, out Vector3 ground)
