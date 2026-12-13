@@ -213,7 +213,8 @@ namespace APC.Logistics
             }
             lastPosition = transform.position;
 
-            if (!Mathf.Approximately(door, doorTarget))
+            // 정확히 비교: MoveTowards는 목표에 딱 닿는다. Approximately면 고정 120fps에서 0.9999997에 멈춰 DoorsOpen(>= 1)이 영영 false → 하차 안 함 (2026-12-14)
+            if (door != doorTarget)
             {
                 door = Mathf.MoveTowards(door, doorTarget, Time.deltaTime / doorDuration);
                 ApplyDoors();

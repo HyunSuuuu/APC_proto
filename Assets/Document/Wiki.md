@@ -1547,6 +1547,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **BackZ** (2026-12-13): `backZ` 읽기 전용 — `InboundBay` 기즈모가 뒷면 끝점을 그린다. 새 Prop_2 모델은 피벗이 뒤쪽 가운데지만 정렬은 renderer bounds 기준이라 피벗과 무관.
 - **연결**: `InboundBay` · `OutboundBay`: 주차 끝 → `SetDoorsOpen(true)` → `DoorsOpen`(다 열림)까지 기다린 뒤 `DockedTruck` = 트럭(쏟기 · 지게차 하차 · 싣기 시작) → 다 비면(주문 완료) `DockedTruck` = null → `SetDoorsOpen(false)` → `DoorsClosed`까지 기다린 뒤 출발 (사용자 2026-12-02).
 - **바뀜 (2026-12-11, M47-5)**: `modelScale` 0.85 → 1(원본 크기). 문 = `Door` 목록(닫힌 위치 · 회전 · 경첩 · 축 · 방향, `MakeDoor`). 세로 문(Prop_1 뒷문)은 옛 그대로(제 피벗, 세로축, 왼 + · 오른 −). **납작한 문 = Prop_2 지붕 뚜껑**: 모델 공간 메시 경계로 판단(높이 < 0.3 × 가로 · 세로 중 큰 값), 경첩 = 바깥 x 모서리, 축 = 트럭 길이축(모델 +z), 안쪽 모서리가 위로 젖혀짐 — Level2는 두 문 이름이 다 `Right_Door` · 피벗이 판 가운데라 이름 · 피벗 대신 모양 · 위치로 정함. 경계는 로컬 TRS를 곱해 계산(풀 트럭 크기 0이어도 됨). Prop_2 트럭은 바퀴가 따로 없어 안 굴림.
+- **버그 수정 (2026-12-14)**: 문 진행(`door`)은 `Mathf.Approximately`가 아니라 `!=`로 멈춘다 — 고정 120fps(Δ 1/120)에서 0.9999997에 멈춰 `DoorsOpen`(>= 1)이 영영 false → `DockedTruck`이 안 정해져 하차 트럭이 문만 열고 안 쏟았다(안드로이드). `MoveTowards`는 목표에 딱 닿는다.
 - **주의**: 금색 `*_Truck_Door_Wheel` 클립은 부품 이름 번호가 색 트럭과 달라(`Door001` · `Door002`) 쓰지 않고 각도만 참고. 2m 넘게 뛴 프레임(풀 · 줄 자리 순간이동)은 바퀴를 굴리지 않는다. 트럭 크기가 0이어도 `CreateModel`은 잠깐 크기 1로 재고 되돌린다.
 - **측정용 모드** (2026-12-04): static `DebugView` (기본 `Normal`, `RenderingProbe`만 바꿈). `NoRig` = 바퀴 안 돌리고 문은 목표 각도로 즉시 · Animator 삭제, `Plain` = 모델 대신 큐브 1개(꺼 둔 템플릿 복제, M_Prop), `Hidden` = 모델 렌더러 `forceRenderingOff`(트럭 번호 글자는 남음). 트럭 fbx는 Generic이지만 Play 중 모델에 Animator가 없다(0개 확인) → 트럭 움직임은 Animator 애니가 아니라 이 코드뿐.
 
