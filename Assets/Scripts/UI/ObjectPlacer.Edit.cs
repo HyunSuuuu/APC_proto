@@ -301,7 +301,7 @@ namespace APC.UI
             var module = ModuleAt(position);
             if (module != null) t.SetParent(ContentOf(module), true); // 옆으로 옮겨 다른 모듈에 들어가면 그 모듈과 같이 감 (EndDrag와 같음)
             Visuals.PaletteShade.Refresh(t);
-            Hint(position == origin ? "돌렸어요" : "돌렸어요 — 자리가 없어 옆으로 옮겼어요");
+            Hint("돌렸어요"); // 옆으로 옮겨도 안내 안 함 (2026-12-13 사용자)
         }
 
         /// <summary>
