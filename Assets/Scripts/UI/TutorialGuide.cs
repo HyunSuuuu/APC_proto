@@ -34,6 +34,7 @@ namespace APC.UI
             public Func<Transform> Target; // null이면 강조 · 화살표 없음 (대상이 아직 없으면 생길 때까지 기다림)
             public Func<bool> Done;
             public Action Begin; // 단계가 시작할 때 한 번
+            public string PlaceId; // 이 오브젝트를 놓는 단계 — 배치 화면까지 화살표로 안내 (ObjectPlacer.HintId)
             public bool NoSpotlight; // 줌인 강조 없이 화살표 · 배너만 (바로 앞 단계에 이어 하던 일을 끊지 않게)
         }
 
@@ -191,6 +192,7 @@ namespace APC.UI
                 var step = steps[stepIndex];
                 skipStep = false;
                 tapped = false;
+                ObjectPlacer.HintId = step.PlaceId;
                 step.Begin?.Invoke();
                 ShowBanner(step.Message);
 
@@ -229,6 +231,7 @@ namespace APC.UI
             if (grid != null && !grid.IsUnlocked(BossId)) grid.Unlock(BossId); // 디버그로 멈춰도 사장실은 있게
             ShowGlow(null);
             ModulePanel.ClearDragHint();
+            ObjectPlacer.HintId = null;
             CashZone.Hold = false;
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
@@ -315,8 +318,9 @@ namespace APC.UI
                 new()
                 {
                     Message = $"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — [오브젝트 배치]에서 보관 안에 놓고 [적용]",
+                    PlaceId = ShelfId,
                     Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-                    Done = () => !Placing() && ShelfIds.TrueForAll(id => PlacedObject.CountPlaced(id) > 0),
+                    Done = () => !Placing() && PlacedObject.CountPlaced(ShelfId) > 0,
                 },
                 new()
                 {
@@ -357,21 +361,22 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Message = $"선반에 {PartService.TutorialBoxes}개를 모아요",
+                    // 트럭에 바로 실은 것도 센다 — 선반만 세면 몇 개를 먼저 상차했을 때 영영 8개가 안 됐다 (2026-12-14 사용자)
+                    Message = $"상자 {PartService.TutorialBoxes}개를 옮겨요 — 선반에 모으거나 바로 상차해도 돼요",
+                    Begin = () => CashZone.Hold = true, // 이때부터 상차할 수 있다 — 첫 돈은 '돈이 나왔어요'를 보여 준 뒤에 줍게
                     Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
-                    Done = () => ShelvedCount() >= PartService.TutorialBoxes,
+                    Done = () => ShelvedCount() + Loaded() >= PartService.TutorialBoxes || Cash() != null,
                 },
                 // 보관 → 상차
                 new()
                 {
                     Message = "빈손으로 선반 발판을 밟으면 꺼내요",
                     Target = () => Find<Shelf>(s => s.Item != null),
-                    Done = Carrying,
+                    Done = () => Carrying() || Loaded() > 0 || Cash() != null, // 이미 상차해 봤으면 넘어감
                 },
                 new()
                 {
                     Message = "든 채로 상차 트럭 앞에 가면 실려요",
-                    Begin = () => CashZone.Hold = true, // 첫 돈은 '돈이 나왔어요'를 보여 준 뒤에 줍게
                     Target = () => Find<TruckLoadZone>(_ => true),
                     Done = () => Loaded() > 0 || Cash() != null,
                 },
@@ -391,11 +396,13 @@ namespace APC.UI
                     Target = () => Cash() ?? Find<CashZone>(_ => true),
                     Done = () => Cash() == null,
                 },
+                // 다음 목표 = 돼지 저금통 (2026-12-14 사용자 — 첫 돈을 주운 뒤 뭘 할지 모름). 강조를 본 뒤의 탭만
+                new() { Message = "다음 목표는 돼지 저금통! 돈을 벌어 채우면 땅이 넓어져요 (화면을 누르세요)", Target = Pad, Done = () => tapped && (spotlit || Pad() == null) },
                 new() { Message = "잘했어요! 이제 혼자 해 봐요 (화면을 누르세요)", Done = () => tapped },
             };
         }
 
-        static readonly List<string> ShelfIds = new() { "ShelfBrown" }; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
+        const string ShelfId = "ShelfBrown"; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
         /// <summary>보관함의 구역들을 사장실 [배치]에서 놓기 (M46-3 무료 세트) — 모두 지어져야 끝.</summary>
         static Step PlaceStep(string message, params string[] placementIds) => new()

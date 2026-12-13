@@ -108,6 +108,22 @@ namespace APC.Staff
             return index;
         }
 
+        /// <summary>알바를 놓으면 탈 수 있는 주차 지게차마다 바닥 사각형 (StaffDragger 표시) — 판정 원(BoardRadius)에 꼭 들어가는 크기라 안쪽은 늘 탄다.</summary>
+        public static System.Collections.Generic.IEnumerable<Rect> BoardRects()
+        {
+            var side = BoardRadius * Mathf.Sqrt(2f);
+            foreach (var y in all)
+            {
+                if (y.parked == null) continue;
+                for (var i = 0; i < y.shown && i < y.parked.Length; i++)
+                {
+                    if (y.parked[i] == null || !y.parked[i].activeSelf) continue;
+                    var p = y.spots[i].position;
+                    yield return new Rect(p.x - side * 0.5f, p.z - side * 0.5f, side, side);
+                }
+            }
+        }
+
         /// <summary>ground 가까이 주차 지게차가 있는가 (StaffDragger 표시용 — TryBoard와 달리 아무것도 안 바꾼다).</summary>
         public static bool CanBoard(Vector3 ground) => Nearest(ground, out _) != null;
 

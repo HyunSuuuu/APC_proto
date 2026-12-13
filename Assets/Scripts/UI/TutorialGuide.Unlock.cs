@@ -105,6 +105,7 @@ namespace APC.UI
             stepIndex = -1;
             ShowGlow(null);
             ModulePanel.ClearDragHint();
+            ObjectPlacer.HintId = null;
             if (ContractPopup.Instance != null)
                 ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
@@ -252,6 +253,7 @@ namespace APC.UI
                         {
                             Message = "쉴 곳을 놓아요 — [오브젝트]에서 소파를 사서 휴게실 안에",
                             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
+                            PlaceId = "Sofa",
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => !Placing() && PlacedObject.CountPlaced("Sofa") > 0,
                         },
@@ -540,13 +542,15 @@ namespace APC.UI
 
         static string OutboundId(int index) => "Out" + (index + 1); // 상차 칸 = 지역 1색 (M48-0)
 
-        static int ShelfPrice(int index)
+        static int ShelfPrice(int index) => ShelfOf(index)?.price ?? 0;
+
+        static Data.ObjectDefinition ShelfOf(int index)
         {
             foreach (var o in GameManager.Instance.Database.Objects.Objects)
             {
-                if (o.company == Region(index)) return o.price;
+                if (o.company == Region(index)) return o;
             }
-            return 0;
+            return null;
         }
 
         /// <summary>그 지역이 다 갖춰졌나 = 그 색 상차 칸 + 그 색 선반 (옛 세이브 건너뛰기).</summary>
@@ -597,6 +601,7 @@ namespace APC.UI
         Step ShelfStep(string message, int region) => new()
         {
             Message = message,
+            PlaceId = ShelfOf(region)?.id,
             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
             Done = () => !Placing() && Find<Logistics.Shelf>(s => s.Item == Region(region).Items[0]) != null,

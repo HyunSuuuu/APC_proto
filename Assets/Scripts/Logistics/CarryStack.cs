@@ -96,6 +96,7 @@ namespace APC.Logistics
             var t = cargo.transform;
             t.DOKill();
             t.SetParent(anchor, true);
+            t.localScale = Vector3.one; // 출렁이는 중(anchor 크기 ≠ 1)에 붙으면 그 크기를 되돌리는 값이 상자에 굳어 크기가 들쭉날쭉했다 (집는 간격 0.1초 < 출렁 0.2초, 2026-12-14)
             t.DOLocalJump(SlotPosition(items.Count - 1), config.JumpPower, 1, config.FlyDuration)
                 .OnComplete(() => cargo.Punch(config.LandPunch, config.LandPunchDuration));
             t.DOLocalRotateQuaternion(Quaternion.identity, config.FlyDuration);

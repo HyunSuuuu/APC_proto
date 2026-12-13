@@ -82,7 +82,33 @@ namespace APC.UI
         readonly HashSet<int> uiPointers = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Instance = null;
+        static void ResetStatics()
+        {
+            Instance = null;
+            HintId = null;
+        }
+
+        /// <summary>튜토리얼 · 열림 안내: 지금 놓아야 하는 오브젝트 — 화살표가 카드 → [적용] → [닫기]를 차례로 가리킨다. null = 끔 (2026-12-14 사용자).</summary>
+        public static string HintId;
+
+        Image hintArrow;
+
+        void UpdateHintArrow()
+        {
+            var to = confirmPanel.activeSelf ? null : HintTarget();
+            if (hintArrow != null) hintArrow.gameObject.SetActive(to != null);
+            if (to == null) return;
+            if (hintArrow == null) hintArrow = ModulePanel.CreateHintArrow(ui.transform);
+            hintArrow.transform.SetAsLastSibling();
+            hintArrow.transform.position = ModulePanel.TapPoint(to);
+        }
+
+        RectTransform HintTarget()
+        {
+            if (HintId == null) return null;
+            if (PlacedObject.CountPlaced(HintId) == 0) return cards.Find(c => c.name.StartsWith(HintId + "_"));
+            return (RectTransform)(HasChanges ? applyButton : closeButton).transform;
+        }
 
         void Awake()
         {
@@ -292,6 +318,7 @@ namespace APC.UI
         void Update()
         {
             if (!IsActive) return;
+            UpdateHintArrow();
             if (confirmPanel.activeSelf) return; // 확인창: 지도 입력 안 받음
             var drag = new List<PointerSample>(2);
             var released = false;

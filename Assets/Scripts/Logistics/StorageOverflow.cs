@@ -35,9 +35,6 @@ namespace APC.Logistics
         const float VanishTime = 0.3f;
         const float SmokeEmitTime = 1.2f;
 
-        /// <summary>보관 수량 글자를 카메라 쪽으로 당기는 거리 (m, 2026-12-09 `임시`) — Billboard.PullToCamera.</summary>
-        public const float LabelPull = 4f;
-
         static readonly List<Cargo> Dumped = new(); // 메인 스레드 · 재진입 없음
 
         IOverflowStorage storage;

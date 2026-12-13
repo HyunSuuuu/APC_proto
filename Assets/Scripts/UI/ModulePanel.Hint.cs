@@ -37,21 +37,10 @@ namespace APC.UI
         void LateUpdate()
         {
             RectTransform from = null;
-            var to = hints.Count == 0 ? null : HintTarget(out from);
+            var to = hints.Count == 0 ? PlaceButton() : HintTarget(out from);
             if (dragHint != null) dragHint.gameObject.SetActive(to != null);
             if (to == null) return;
-            if (dragHint == null)
-            {
-                var go = new GameObject("DragHint", typeof(RectTransform), typeof(Image));
-                dragHint = go.GetComponent<Image>();
-                dragHint.sprite = GuideArrow.CreateTriangle();
-                dragHint.color = new Color(1f, 0.55f, 0.1f);
-                dragHint.raycastTarget = false;
-                var r = dragHint.rectTransform;
-                r.SetParent(transform, false);
-                r.sizeDelta = new Vector2(64f, 64f);
-                r.pivot = new Vector2(0.5f, 0f); // 꼭짓점(아래) = 가리키는 점
-            }
+            if (dragHint == null) dragHint = CreateHintArrow(transform);
             dragHint.transform.SetAsLastSibling();
             var t = Mathf.Repeat(Time.unscaledTime, HintPeriod) / HintPeriod;
             Vector3 point;
@@ -63,7 +52,7 @@ namespace APC.UI
             }
             else
             {
-                point = Center(to) + to.up * (Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2f)) * 20f * to.lossyScale.y);
+                point = TapPoint(to);
                 alpha = 1f;
             }
             dragHint.transform.position = point;
@@ -85,6 +74,33 @@ namespace APC.UI
             }
             return HasChanges && applyButton != null && applyButton.gameObject.activeInHierarchy ? (RectTransform)applyButton.transform : null;
         }
+
+        /// <summary>오브젝트를 놓는 단계(ObjectPlacer.HintId)면 [오브젝트 배치] 버튼 (2026-12-14).</summary>
+        RectTransform PlaceButton()
+        {
+            if (ObjectPlacer.HintId == null || Site.PlacedObject.CountPlaced(ObjectPlacer.HintId) > 0) return null;
+            var view = GetComponentInParent<ContractPopupView>();
+            var button = view != null ? view.ObjectsButton : null;
+            return button != null && button.gameObject.activeInHierarchy ? (RectTransform)button.transform : null;
+        }
+
+        /// <summary>손짓 화살표 — 꼭짓점(아래)이 가리키는 점. 배치 화면(ObjectPlacer)도 쓴다.</summary>
+        internal static Image CreateHintArrow(Transform parent)
+        {
+            var arrow = new GameObject("DragHint", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            arrow.sprite = GuideArrow.CreateTriangle();
+            arrow.color = new Color(1f, 0.55f, 0.1f);
+            arrow.raycastTarget = false;
+            var r = arrow.rectTransform;
+            r.SetParent(parent, false);
+            r.sizeDelta = new Vector2(64f, 64f);
+            r.pivot = new Vector2(0.5f, 0f);
+            return arrow;
+        }
+
+        /// <summary>그 버튼을 콕콕 누르는 지금 자리.</summary>
+        internal static Vector3 TapPoint(RectTransform to) =>
+            Center(to) + to.up * (Mathf.Abs(Mathf.Sin(Time.unscaledTime / HintPeriod * Mathf.PI * 2f)) * 20f * to.lossyScale.y);
 
         static Vector3 Center(RectTransform r) => r.TransformPoint(r.rect.center);
     }
