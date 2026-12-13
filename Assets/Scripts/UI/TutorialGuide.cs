@@ -312,15 +312,14 @@ namespace APC.UI
                     Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => popup.IsOpen,
                 },
-                PlaceStep("하차(물건이 들어와요)를 끌어 놓고 [적용]", "In1"),
-                PlaceStep("보관(상자를 둬요)을 끌어 놓고 [적용]", "Store1"),
+                // 하차 · 보관 · 상차를 한 번에 놓고 [적용] 한 번 → 선반 (2026-12-13 사용자, 옛: 하차 · 보관 → 선반 → 상차 따로)
+                PlaceStep("하차 · 보관 · 상차를 모두 끌어 놓고 [적용]", "In1", "Store1", "Out1"),
                 new()
                 {
                     Message = $"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — [오브젝트 배치]에서 보관 안에 놓고 [적용]",
                     Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                     Done = () => !Placing() && ShelfIds.TrueForAll(id => PlacedObject.CountPlaced(id) > 0),
                 },
-                PlaceStep("상차(물건이 나가요)를 끌어 놓고 [적용]", "Out1"),
                 new()
                 {
                     Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
@@ -399,18 +398,22 @@ namespace APC.UI
 
         static readonly List<string> ShelfIds = new() { "ShelfBrown" }; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
-        /// <summary>보관함의 구역 하나를 사장실 [배치]에서 놓기 (M46-3 무료 세트).</summary>
-        static Step PlaceStep(string message, string placementId) => new()
+        /// <summary>보관함의 구역들을 사장실 [배치]에서 놓기 (M46-3 무료 세트) — 모두 지어져야 끝.</summary>
+        static Step PlaceStep(string message, params string[] placementIds) => new()
         {
             Message = message,
             Begin = () =>
             {
-                if (GameManager.Instance.Database.Site.TryGetPlacement(placementId, out var p)) ModulePanel.SetDragHint(placementId, new Vector2Int(p.column, p.row));
+                ModulePanel.ClearDragHint();
+                foreach (var id in placementIds)
+                {
+                    if (GameManager.Instance.Database.Site.TryGetPlacement(id, out var p)) ModulePanel.AddDragHint(id, new Vector2Int(p.column, p.row));
+                }
             },
             Target = () => DeskPc(ContractPopup.Desk.Boss),
             Done = () =>
             {
-                if (!Built(placementId)) return false;
+                if (!System.Array.TrueForAll(placementIds, Built)) return false;
                 ModulePanel.ClearDragHint();
                 return true;
             },

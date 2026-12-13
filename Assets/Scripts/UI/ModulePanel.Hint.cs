@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,30 +7,33 @@ namespace APC.UI
     /// <summary>
     /// 튜토리얼 끌기 손짓 (2026-12-11 사용자 — 아래 배너만으로는 잘 안 보임): 보관함의 그 모듈 → 도면 목표 칸으로 화살표가 미끄러진다.
     /// 도면에 놓았고 [적용] 전이면 [적용] 버튼 위에서 콕콕. 상태는 정적 — 가로 · 세로 화면의 ModulePanel 중 켜진 쪽이 그린다.
+    /// 여러 개 (2026-12-13 사용자 — 하차 · 보관 · 상차를 한 번에): 보관함에 남은 첫 모듈부터 가리키고, 다 놓으면 [적용].
     /// </summary>
     public sealed partial class ModulePanel
     {
         const float HintPeriod = 1.4f;  // 한 번 미끄러지는 시간 (초)
-        static string hintId;
-        static Vector2Int hintCell;
+        static readonly List<(string id, Vector2Int cell)> hints = new();
         Image dragHint;
 
         /// <summary>id = 보관함 모듈(배치 id), cell = 도면 칸(열, 행). null = 끔.</summary>
         public static void SetDragHint(string id, Vector2Int cell)
         {
-            hintId = id;
-            hintCell = cell;
+            hints.Clear();
+            hints.Add((id, cell));
         }
 
-        public static void ClearDragHint() => hintId = null;
+        /// <summary>손짓 목표를 하나 더 (SetDragHint · ClearDragHint 뒤에 이어 붙임).</summary>
+        public static void AddDragHint(string id, Vector2Int cell) => hints.Add((id, cell));
+
+        public static void ClearDragHint() => hints.Clear();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetHint() => hintId = null;
+        static void ResetHint() => hints.Clear();
 
         void LateUpdate()
         {
             RectTransform from = null;
-            var to = hintId == null ? null : HintTarget(out from);
+            var to = hints.Count == 0 ? null : HintTarget(out from);
             if (dragHint != null) dragHint.gameObject.SetActive(to != null);
             if (to == null) return;
             if (dragHint == null)
@@ -63,15 +67,18 @@ namespace APC.UI
             dragHint.color = new Color(c.r, c.g, c.b, alpha);
         }
 
-        /// <summary>끝점: 보관함에 있으면 목표 칸(from = 보관함 칸), 도면에 놓아 바뀐 게 있으면 [적용] 버튼, 아니면 null.</summary>
+        /// <summary>끝점: 보관함에 남은 첫 목표 모듈이면 그 목표 칸(from = 보관함 칸), 다 놓아 바뀐 게 있으면 [적용] 버튼, 아니면 null.</summary>
         RectTransform HintTarget(out RectTransform from)
         {
             from = null;
-            foreach (var cell in invCells)
+            foreach (var (id, hintCell) in hints)
             {
-                if (cell.InventoryId == hintId && cell.gameObject.activeInHierarchy) from = cell.Rect;
+                foreach (var cell in invCells)
+                {
+                    if (cell.InventoryId == id && cell.gameObject.activeInHierarchy) from = cell.Rect;
+                }
+                if (from != null) return cells.TryGetValue(hintCell, out var target) && target != null ? target.Rect : null;
             }
-            if (from != null) return cells.TryGetValue(hintCell, out var target) && target != null ? target.Rect : null;
             return HasChanges && applyButton != null && applyButton.gameObject.activeInHierarchy ? (RectTransform)applyButton.transform : null;
         }
 
