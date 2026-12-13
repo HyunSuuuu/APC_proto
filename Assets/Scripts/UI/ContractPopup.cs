@@ -288,6 +288,7 @@ namespace APC.UI
                 return;
             }
             IsOpen = false;
+            modulePage.FlushPending(); // [적용]으로 저장한 모듈 배치는 창을 닫을 때 짓는다 (2026-12-13 사용자) — then(오브젝트 배치 등)보다 먼저
             then?.Invoke();
 
             transition?.Kill();

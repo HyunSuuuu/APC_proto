@@ -28,7 +28,11 @@ namespace APC.UI
         public static void ClearDragHint() => hints.Clear();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetHint() => hints.Clear();
+        static void ResetHint()
+        {
+            hints.Clear();
+            PendingPlaceIds.Clear();
+        }
 
         void LateUpdate()
         {

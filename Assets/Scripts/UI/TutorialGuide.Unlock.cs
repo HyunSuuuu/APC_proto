@@ -690,7 +690,7 @@ namespace APC.UI
             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
             Done = () =>
             {
-                if (!Built(id)) return false;
+                if (!Built(id) && !ModulePanel.IsPendingPlace(id)) return false; // [적용]으로 저장만 해도 (창을 닫으면 지어짐)
                 ShowGlow(null);
                 ModulePanel.ClearDragHint();
                 return true;

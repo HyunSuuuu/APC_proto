@@ -435,7 +435,7 @@ namespace APC.UI
         void RenderPanels(SiteGrid grid, Data.SiteLayout layout)
         {
             if (sheetUi == null || !sheetUi.activeSelf) return; // 아직 Layout 전
-            var changes = CountChanges();
+            var changes = UnsavedChanges();
             // 가로는 오른쪽 칸 버튼이 좁아 건수를 다음 줄에 작게
             if (applyLabel != null)
                 applyLabel.text = changes == 0 ? "배치 적용" : portrait ? $"배치 적용 ({changes}건 변경)" : $"배치 적용\n<size=75%>({changes}건 변경)</size>";

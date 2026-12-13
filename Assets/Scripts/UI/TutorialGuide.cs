@@ -413,7 +413,7 @@ namespace APC.UI
             Target = () => DeskPc(ContractPopup.Desk.Boss),
             Done = () =>
             {
-                if (!System.Array.TrueForAll(placementIds, Built)) return false;
+                if (!System.Array.TrueForAll(placementIds, id => Built(id) || ModulePanel.IsPendingPlace(id))) return false; // [적용]으로 저장만 해도 (창을 닫으면 지어짐)
                 ModulePanel.ClearDragHint();
                 return true;
             },

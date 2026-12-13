@@ -150,6 +150,7 @@ namespace APC.UI
             var grid = SiteGrid.Instance;
             if (grid == null) return;
             Build();
+            FlushPending(); // 닫히지 않고 다시 열린 경우에도 저장한 배치는 짓고 시작
             if (shopSub == null && HasShop)
                 shopSub = SiteExpansion.Instance.OnShopChanged.Subscribe(_ => SyncShopInventory());
             EnsureCells();
@@ -197,7 +198,55 @@ namespace APC.UI
         }
 
         /// <summary>적용하지 않은 배치 변경이 있는가 (자리 · 방향).</summary>
-        public bool HasChanges => !Staff.ForkliftYard.Closing && CountChanges() > 0; // 지게차 반납을 기다리는 배치는 이미 적용한 것으로
+        public bool HasChanges => !Staff.ForkliftYard.Closing && UnsavedChanges() > 0; // 지게차 반납을 기다리는 배치는 이미 적용한 것으로
+
+        // 저장해 둔 배치 (2026-12-13 사용자): [적용]은 배치만 기억하고, 창을 닫을 때(ContractPopup.CloseThen → FlushPending) 부지에 짓는다 —
+        // 창이 열린 채 바뀌면 창이 안 가린 곳이 빈 칸으로 보였다. null = 저장한 것 없음
+        Dictionary<Vector2Int, SiteModule> pendingStaged;
+        Dictionary<SiteModule, int> pendingYaw;
+        HashSet<SiteModule> pendingReturn;
+        Dictionary<Vector2Int, (string id, int yaw)> pendingPlacing;
+        string pendingSignature;
+        static readonly HashSet<string> PendingPlaceIds = new();
+
+        /// <summary>[적용]으로 저장했고 창을 닫으면 지어질 보관함 구역 (튜토리얼 배치 단계가 지은 것으로 본다).</summary>
+        public static bool IsPendingPlace(string id) => PendingPlaceIds.Contains(id);
+
+        /// <summary>저장한 배치 뒤로 바뀐 것 수 — 저장한 그대로면 0.</summary>
+        int UnsavedChanges() => pendingStaged != null && Signature() == pendingSignature ? 0 : CountChanges();
+
+        string Signature()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var pair in staged) sb.Append(pair.Key).Append(pair.Value != null ? pair.Value.GetInstanceID() : 0).Append(pair.Value != null && stagedYaw.TryGetValue(pair.Value, out var yaw) ? yaw : -1).Append(';');
+            foreach (var pair in placing) sb.Append(pair.Key).Append(pair.Value.id).Append(pair.Value.yaw).Append(';');
+            foreach (var module in stagedReturn) sb.Append(module != null ? module.GetInstanceID() : 0).Append(',');
+            return sb.ToString();
+        }
+
+        /// <summary>창을 닫을 때: 저장한 배치를 부지에 짓고 세이브한다 (닫기 확인창에서 버린 뒤 바꾼 것은 빠짐).</summary>
+        public void FlushPending()
+        {
+            if (pendingStaged == null) return;
+            Restore(staged, pendingStaged);
+            Restore(stagedYaw, pendingYaw);
+            stagedReturn.Clear();
+            stagedReturn.UnionWith(pendingReturn);
+            Restore(placing, pendingPlacing);
+            ClearPending();
+            Apply();
+            GameSave.PlacementSaved("module");
+        }
+
+        void ClearPending()
+        {
+            pendingStaged = null;
+            pendingYaw = null;
+            pendingReturn = null;
+            pendingPlacing = null;
+            pendingSignature = null;
+            PendingPlaceIds.Clear();
+        }
 
         /// <summary>
         /// 적용하지 않은 채 닫으려 할 때 (ContractPopup.Close): "반영되지 않습니다" 확인창. [확인] = 바꾼 배치를 버리고 onConfirm, [취소] = onCancel 후 창만 닫음.
@@ -224,7 +273,7 @@ namespace APC.UI
                 ShowReason("지게차를 구역에 세우는 중이에요 — 끝나면 배치가 적용돼요", 2f);
                 return;
             }
-            var changes = CountChanges();
+            var changes = UnsavedChanges();
             if (changes == 0) return;
             if (BlockedDoor() is { } blocked)
             {
@@ -233,10 +282,15 @@ namespace APC.UI
             }
             // 옛 '방 벽에 갇힌 칸' 검사(EnclosedCell) 삭제 (2026-12-12 사용자) — 방마다 둘레 복도(약 1.3m)가 있어 방 칸으로도 지나간다
             if (DeferForForklifts(changes)) return;
-            Apply();
-            Begin();
-            ShowReason($"모듈 배치 {changes}건을 적용했어요", 1.5f);
-            GameSave.PlacementSaved("module");
+            pendingStaged = new Dictionary<Vector2Int, SiteModule>(staged);
+            pendingYaw = new Dictionary<SiteModule, int>(stagedYaw);
+            pendingReturn = new HashSet<SiteModule>(stagedReturn);
+            pendingPlacing = new Dictionary<Vector2Int, (string id, int yaw)>(placing);
+            pendingSignature = Signature();
+            PendingPlaceIds.Clear();
+            foreach (var pair in placing) PendingPlaceIds.Add(pair.Value.id);
+            Render();
+            ShowReason($"모듈 배치 {changes}건을 저장했어요 — 창을 닫으면 바뀌어요", 1.8f);
         }
 
         /// <summary>
@@ -987,7 +1041,7 @@ namespace APC.UI
             RenderInventory(layout);
             RenderMarks();
 
-            var changes = CountChanges();
+            var changes = UnsavedChanges();
             resetButton.interactable = changes > 0;
             applyButton.interactable = changes > 0;
             RenderPanels(grid, layout);

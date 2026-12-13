@@ -2692,7 +2692,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 계약 PC 팝업의 `모듈` 탭 페이지 (GDD 4.4, M12-2). 6 × 4 부지 미니맵에서 하차 · 보관 · 반품 칸을 끌어다 놓아 자리를 바꾸고, 칸을 눌러 고른 뒤 [회전]으로 90°씩 돌린다 (M20-3).
 
-- **동작**: `Begin()`(팝업 열 때) = `SiteGrid.ModuleAt`으로 칸마다 모듈을 찍어 `original` · `staged`에 둔다. `Drop(source, target)` = 대상이 빈 공간 · 보관 · 반품이면 `staged`에서 자리 맞바꿈(이동 · 교체), 고정 모듈 · 잠긴 칸 · 바깥이면 실패(칸 흔들림 + 사유 글자 1.5초). [되돌리기] = `staged` ← `original`. [적용](`ApplyNow`) = `SiteGrid.ApplyArrangement`(칸 + `stagedYaw`) 뒤 `Begin()`으로 새 기준 (2026-11-26). `HasChanges` · `ConfirmDiscard(onConfirm)` = 적용 안 한 채 닫을 때 `ContractPopup.CloseThen`이 부르는 확인창(루트 캔버스 맨 위, 처음 쓸 때 생성).
+- **동작**: `Begin()`(팝업 열 때) = `SiteGrid.ModuleAt`으로 칸마다 모듈을 찍어 `original` · `staged`에 둔다. `Drop(source, target)` = 대상이 빈 공간 · 보관 · 반품이면 `staged`에서 자리 맞바꿈(이동 · 교체), 고정 모듈 · 잠긴 칸 · 바깥이면 실패(칸 흔들림 + 사유 글자 1.5초). [되돌리기] = `staged` ← `original`. [적용](`ApplyNow`) = `SiteGrid.ApplyArrangement`(칸 + `stagedYaw`) 뒤 `Begin()`으로 새 기준 (2026-11-26). **바뀜 (2026-12-13 사용자)**: [적용] = 배치 저장만(`pendingStaged` · `pendingYaw` · `pendingReturn` · `pendingPlacing` + `Signature`), `UnsavedChanges`가 저장한 그대로면 0(버튼 · `HasChanges`). `ContractPopup.CloseThen`이 `then`(오브젝트 · 벨트 배치) 전에 `FlushPending` = 저장본을 되살려 `Apply` + 세이브. `Begin`도 먼저 `FlushPending`. 정적 `IsPendingPlace(id)` = 튜토리얼 배치 단계가 지은 것으로 봄. 지게차 반납 대기(`DeferForForklifts`)는 옛 그대로 바로 적용. `HasChanges` · `ConfirmDiscard(onConfirm)` = 적용 안 한 채 닫을 때 `ContractPopup.CloseThen`이 부르는 확인창(루트 캔버스 맨 위, 처음 쓸 때 생성).
 
   - `Build()` = 하이어라키에 배치된 `applyButton` · `SheetUi`(`BindSheetUi`) · `ModuleDiscardConfirm`(`BindConfirm`)에 이벤트 리스너와 런타임 스프라이트(`GridSprite`/`FadeSprite`, 비어 있을 때만)를 연결. `ContractPopup.Awake`가 부른다. 씬의 옛 `rotateButton` · `Hint`는 숨김.
 
