@@ -1500,6 +1500,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
+- **주차 자리 (2026-12-13 사용자 '입구와 더 가깝게')**: `Module_LotOutbound(_M)`의 `ParkPoint` x −11.14 → **−8.64**(하차 칸과 같음) — 트럭 뒷면이 모듈 로컬 x −6.44(입구 벽, 모듈 끝 −6)에 붙음. 싣는 존(`LoadZone` −4.32)은 그대로.
 - **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 이 색 트럭 대수(`PlayerUpgrades.TruckCount`)만큼 `readyAt`(트럭마다 다시 들어올 시각, 나가 있으면 MaxValue). 루프 = `FirstReady`(가장 먼저 돌아온 트럭) + 주문 생성 → 정차 · 상차 · 출발, 떠난 트럭은 `GetOutboundReturn(그 색 단계)` 뒤 다시 대기열, 다음 트럭은 나간 트럭이 빠진 뒤(떠나는 시간 + 0.25초) 바로. 머리 위 `QueueLabel` `대기 n대`(`Update` 10프레임마다 `SyncFleet` · `ShowQueue`, 0이면 숨김).
 - **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
 - **M48-0 (2026-12-11)**: 칸 색 `Company` = 모듈 이름 `Module_Out{n}` → `Database.Companies[n-1]`(Start에서 — 이름은 Instantiate 뒤에 붙음), `CreateForTruck(Company)`로 그 색 트럭만. `HasBayFor(company)` = 그 색(또는 색 없는 테스트 칸)이 있나 — `OrderService.CanCreateForTruck` · `SharedStorage.PickInboundItem`(새 지역 상자 조건)이 씀
