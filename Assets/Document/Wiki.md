@@ -1126,6 +1126,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 시설에 쌓인 화물 목록 + 배치 연출 (MonoBehaviour 아님). `SharedStorage`와 `Shelf`가 쓴다.
 
 - **동작**: `Add`는 포물선으로 자기 칸에 착지, `RemoveAt`은 뒤 화물들을 앞 칸으로 당긴다. 칸 위치는 생성자에 넘긴 함수가 정한다.
+- **VisibleMax** (2026-12-13): 0보다 크면 그 순번부터 모델(`Cargo.Visual`)을 숨긴다 — 날아와 앉을 때 숨기고, 앞이 빠져 당겨지면 다시 켬. 빼낸 상자 · 풀로 돌아간 상자는 켬. 개수 · 집기는 그대로. 분류 테이블(`SharedStorage` Scan)이 `LogisticsConfig.ScanTableVisibleMax`(30)로 켠다 — 테이블 오른쪽 빈 판(`Pile` (0.49, 0.73, −0.03))에 1 × 1 한 줄 탑.
 
 
 

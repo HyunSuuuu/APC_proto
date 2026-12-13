@@ -56,6 +56,7 @@
 | **수리가 너무 잦음 / 드묾** (보관함이 가득 찬 채 버티는 시간) | `LogisticsConfig` | Overflow Burst Delay (초, 지금 20) |
 | 직접 수리 시간 · 돈으로 바로 수리 비용 | `LogisticsConfig` | Repair Seconds (60) · Repair Cost (300) |
 | 넘침 경고가 시작되는 비율 | `LogisticsConfig` | Overflow Warn Ratio (0.9 = 90%) |
+| 분류 테이블에 보이는 상자 최대 (한 줄 탑 높이) | `LogisticsConfig` | Scan Table Visible Max (30, 넘는 상자는 개수만) |
 | **상차 속도** (상자 1개 싣는 시간, 단계별) | `LogisticsConfig` | Outbound Load Seconds — Element 0 = 1단계 ~ 3 = 4단계 (0.8 · 0.6 · 0.4 · 0.2) |
 | 상차 트럭 싣는 수 · 돌아오는 시간 (단계별) | `Companies/Company_A~D` | Outbound Capacity · Outbound Return Seconds |
 | 상자 단가 | `Companies/Company_A~D` | Contract Unit Price |

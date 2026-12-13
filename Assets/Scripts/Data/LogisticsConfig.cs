@@ -67,6 +67,7 @@ namespace APC.Data
 
         [Header("하차 스캔 (GDD 6.3 · 7.2a, M17-4)")]
         [SerializeField, Min(1), Tooltip("분류 대기 칸(분류 테이블) 용량 — 차면 못 놓고 벨트도 멈춤 (M45-4, 50 임시)")] int scanPalletCapacity = 50;
+        [SerializeField, Min(1), Tooltip("분류 테이블에 보이는 상자 최대 — 오른쪽 빈 판에 한 줄로 쌓여, 넘는 상자는 개수만 세고 안 보임 (2026-12-13 사용자, 30 임시)")] int scanTableVisibleMax = 30;
         [SerializeField, Min(1), Tooltip("색 칸 1칸 용량 — 차면 그 색 분류만 멈춤 (M45-4, 25 임시)")] int sortPalletCapacity = 25;
         [SerializeField, Min(1), Tooltip("일반 트럭 상자 수 [0] 1단계 · [1] 2단계 · [2] 3단계 (GDD 7.1)")] int[] normalTruckCapacity = { 10, 15, 20 };
         [SerializeField, Min(0.05f), Tooltip("상차 트럭 상자 1개 싣는 시간 (초) [0] 1단계 ~ [3] 4단계 — 누가 넣든 트럭이 이 간격마다 1개만 받음 (M46-6 엑셀 1 · 0.8 · 0.6 · 0.4 → 2026-12-12 사용자 0.2초씩 빠르게 `임시`)")] float[] outboundLoadSeconds = { 0.8f, 0.6f, 0.4f, 0.2f };
@@ -105,6 +106,7 @@ namespace APC.Data
         public string ScanBubbleText => scanBubbleText;
         public float ScanIndicatorHeight => scanIndicatorHeight;
         public int ScanPalletCapacity => scanPalletCapacity;
+        public int ScanTableVisibleMax => scanTableVisibleMax;
         public int SortPalletCapacity => sortPalletCapacity;
 
         public float BeltCellSize => beltCellSize;

@@ -145,6 +145,7 @@ namespace APC.Logistics
                 StorageKind.Sorted => config.SortPalletCapacity,
                 _ => config.SharedStorageCapacity,
             };
+            if (kind == StorageKind.Scan) pile.VisibleMax = config.ScanTableVisibleMax; // 한 줄 탑이 너무 높아지지 않게 (2026-12-13 사용자)
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
             if (countLabel.TryGetComponent<UI.Billboard>(out var billboard)) billboard.PullToCamera = StorageOverflow.LabelPull; // 높이 쌓인 상자에 안 가리게

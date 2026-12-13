@@ -26,6 +26,11 @@ namespace APC.Logistics
         public List<Cargo> Items => items; // 읽기만 한다 — 구체 타입은 foreach 열거자 박싱을 없애려고 (알바 판단마다, 2026-11-26)
         public int Count => items.Count;
 
+        /// <summary>이 순번부터는 모델을 숨긴다 (0 = 모두 보임). 개수 · 집기는 그대로 — 분류 테이블 한 줄 탑 (2026-12-13).</summary>
+        public int VisibleMax { get; set; }
+
+        bool Hidden(int index) => VisibleMax > 0 && index >= VisibleMax;
+
         static CarryConfig Config => GameManager.Instance.Database.Carry;
 
         public void Add(Cargo cargo) => Add(cargo, Config.JumpPower, Config.FlyDuration);
@@ -40,7 +45,11 @@ namespace APC.Logistics
             t.SetParent(root, true);
             cargo.LandedAt = Time.time + flyDuration;
             t.DOLocalJump(slotPosition(items.Count - 1), jumpPower, 1, flyDuration)
-                .OnComplete(() => cargo.Punch(config.LandPunch, config.LandPunchDuration));
+                .OnComplete(() =>
+                {
+                    if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); // 날아가는 모습은 보이고 앉으면 숨김
+                    else cargo.Punch(config.LandPunch, config.LandPunchDuration);
+                });
             t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration);
         }
 
@@ -53,6 +62,7 @@ namespace APC.Logistics
             cargo.transform.DOKill();
             cargo.Visual.localPosition = Vector3.zero; // 넘침 휘청 · 우겨넣은 기울기 되돌림 (StorageOverflow · Shelf)
             cargo.Visual.localRotation = Quaternion.identity;
+            cargo.Visual.gameObject.SetActive(true);
 
             var duration = Config.ReflowDuration;
             for (var i = index; i < items.Count; i++)
@@ -61,6 +71,7 @@ namespace APC.Logistics
                 t.DOKill();
                 t.localRotation = Quaternion.identity;
                 t.DOLocalMove(slotPosition(i), duration).SetEase(Ease.OutQuad);
+                if (VisibleMax > 0) items[i].Visual.gameObject.SetActive(!Hidden(i));
             }
             return cargo;
         }

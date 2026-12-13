@@ -178,6 +178,7 @@ namespace APC.Logistics
             visual.localPosition = Vector3.zero;
             visual.localRotation = Quaternion.identity;
             visual.localScale = Vector3.one;
+            visual.gameObject.SetActive(true); // CargoPile.VisibleMax로 숨긴 채 풀로 온 상자
             Item = null;
             State = CargoState.Normal;
             Origin = CargoOrigin.None;
