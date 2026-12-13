@@ -50,6 +50,8 @@ namespace APC.UI
         public bool IsOpen { get; private set; }
         /// <summary>게임 종료 확인창이 떠 있는가.</summary>
         public bool IsQuitConfirmOpen { get; private set; }
+        /// <summary>HUD 설정(톱니) 버튼 — 오브젝트 배치 화면이 숨긴다 (ObjectPlacer).</summary>
+        public GameObject OpenButton => openButton != null ? openButton.gameObject : null;
         public View Landscape => landscape;
         public View Portrait => portrait;
         /// <summary>지금 화면 방향에 맞는 한 벌.</summary>

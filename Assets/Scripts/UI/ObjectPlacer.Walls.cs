@@ -19,7 +19,7 @@ namespace APC.UI
     public sealed partial class ObjectPlacer
     {
         const int MaxWallPushSteps = 3; // 한 오브젝트를 여러 벽에서 연달아 밀 때 (모서리)
-        const float WallOverlapEpsilon = 0.02f;
+        const float WallOverlapEpsilon = 0.06f; // 방 벽 안쪽 면이 격자선에서 0.05m 파고듦 — 벽 안 가장자리 칸을 꽉 채운 모델도 놓이게 (2026-12-13 사용자, 옛 0.02)
 
         /// <summary>벽 하나 = 범위 상자 + (모서리 곡선이면) 그 곡선 충돌체. 곡선은 상자 겹침 뒤 충돌체로 다시 본다.</summary>
         readonly struct Wall

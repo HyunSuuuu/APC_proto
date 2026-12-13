@@ -16,7 +16,8 @@ namespace APC.Logistics
         static readonly Color SubInk = new(0.42f, 0.33f, 0.25f);       // #6b5440
         static readonly Color BarBack = new(0.918f, 0.875f, 0.792f);   // #eadfca
         static readonly Color DoneGreen = new(0.247f, 0.604f, 0.290f); // #3f9a4a
-        const float BarWidth = 200f;
+        const float BarWidth = 200f, BarHeight = 16f;
+        const float SpriteRadius = 18f; // RoundedSprite 모서리 반지름 (px)
 
         static Sprite framed, plain, tail;
 
@@ -74,10 +75,10 @@ namespace APC.Logistics
             label.raycastTarget = false;
             count = label;
 
-            var back = NewImage("Bar", body, plain, BarBack, new Vector2(BarWidth, 16f), new Vector2(0f, -28f));
-            back.GetComponent<Image>().type = Image.Type.Sliced;
-            barFill = NewImage("Fill", back, plain, Color.white, new Vector2(BarWidth, 16f), Vector2.zero);
-            barFill.GetComponent<Image>().type = Image.Type.Sliced;
+            var back = NewImage("Bar", body, plain, BarBack, new Vector2(BarWidth, BarHeight), new Vector2(0f, -28f));
+            Capsule(back);
+            barFill = NewImage("Fill", back, plain, Color.white, new Vector2(BarWidth, BarHeight), Vector2.zero);
+            Capsule(barFill);
             barFill.anchorMin = barFill.anchorMax = new Vector2(0f, 0.5f);
             barFill.pivot = new Vector2(0f, 0.5f);
         }
@@ -91,8 +92,16 @@ namespace APC.Logistics
             count.text = $"<color=#{ColorUtility.ToHtmlStringRGB(done ? DoneGreen : Ink)}>{loaded}</color><size=60%><color=#{ColorUtility.ToHtmlStringRGB(SubInk)}> / {total}</color></size>";
             var w = total > 0 ? BarWidth * Mathf.Clamp01((float)loaded / total) : 0f;
             barFill.gameObject.SetActive(w > 0.5f);
-            barFill.sizeDelta = new Vector2(Mathf.Max(w, 16f), barFill.sizeDelta.y); // 둥근 끝이 찌그러지지 않게 최소 높이만큼
+            barFill.sizeDelta = new Vector2(Mathf.Max(w, BarHeight), barFill.sizeDelta.y); // 둥근 끝이 찌그러지지 않게 최소 높이만큼
             barFill.GetComponent<Image>().color = tint;
+        }
+
+        // 9-slice 모서리 = 높이 절반 — 가로 · 세로 반지름이 같아 양 끝이 높이를 지름으로 한 반원 (안 그러면 세로만 줄어 끝이 옆으로 늘어난 타원)
+        static void Capsule(RectTransform rt)
+        {
+            var image = rt.GetComponent<Image>();
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = SpriteRadius / (BarHeight * 0.5f);
         }
 
         public void Punch()

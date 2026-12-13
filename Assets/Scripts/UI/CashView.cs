@@ -70,6 +70,7 @@ namespace APC.UI
                         text.text = format(shown);
                     })
                     .SetEase(Ease.OutCubic)
+                    .SetUpdate(true) // 멈춘 시간에도 굴림 — 클립보드 팝업은 게임을 멈춘 채 돈을 쓴다 (2026-12-13 사용자)
                     .SetLink(owner.gameObject)
                     .OnComplete(() =>
                     {
@@ -80,7 +81,7 @@ namespace APC.UI
 
                 if (!rising || punch == null) return;
                 punch.DOKill(true);
-                punch.DOPunchScale(Vector3.one * 0.12f, 0.2f, 6, 0.5f).SetLink(owner.gameObject);
+                punch.DOPunchScale(Vector3.one * 0.12f, 0.2f, 6, 0.5f).SetUpdate(true).SetLink(owner.gameObject);
             }
         }
     }

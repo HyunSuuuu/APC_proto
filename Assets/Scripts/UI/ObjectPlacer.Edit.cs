@@ -301,7 +301,7 @@ namespace APC.UI
             var module = ModuleAt(position);
             if (module != null) t.SetParent(ContentOf(module), true); // 옆으로 옮겨 다른 모듈에 들어가면 그 모듈과 같이 감 (EndDrag와 같음)
             Visuals.PaletteShade.Refresh(t);
-            Hint(position == origin ? "돌렸어요" : "돌렸어요 — 자리가 없어 옆으로 옮겼어요");
+            Hint("돌렸어요"); // 옆으로 옮겨도 안내 안 함 (2026-12-13 사용자)
         }
 
         /// <summary>
@@ -499,7 +499,9 @@ namespace APC.UI
                 else if (c.z > center.y) maxZ = c.z - RoomWallHalf;
                 else minZ = c.z + RoomWallHalf;
             }
-            room = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+            // 벽 안쪽 면(예: 44.05)은 격자선(44)에서 0.05 안 — 그대로면 벽 안 가장자리 한 줄이 막혀 가까운 격자선에 맞춘다 (2026-12-13 사용자)
+            static float Grid(float v) => Mathf.Round(v); // 배치 격자 = 1m (CellSize는 구역 칸)
+            room = Rect.MinMaxRect(Grid(minX), Grid(minZ), Grid(maxX), Grid(maxZ));
             return count >= 4 && room.width > 0f && room.height > 0f;
         }
 

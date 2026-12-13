@@ -27,9 +27,10 @@ namespace APC.UI
                 if (area == null) return;
                 countLabel = BuildLabel();
             }
-            if (area.MemberCount != shownCount)
+            var inside = area.InsideCount; // 방 안에 실제로 있는 수 (예약 X, 2026-12-13 사용자)
+            if (inside != shownCount)
             {
-                shownCount = area.MemberCount;
+                shownCount = inside;
                 countLabel.text = $"휴식 {shownCount}/{area.Capacity}"; // 자판기 재고 "n/m"과 헷갈리지 않게
                 countLabel.color = shownCount >= area.Capacity ? new Color(0.9f, 0.15f, 0.15f) : Color.white;
             }

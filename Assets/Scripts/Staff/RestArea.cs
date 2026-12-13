@@ -38,6 +38,8 @@ namespace APC.Staff
         /// <summary>이 수부터 노랑 — 최대의 60% (M49-4: 50 중 30 `임시`).</summary>
         public int TrashYellowAt => Mathf.CeilToInt(trashCapacity * 0.6f);
         const float FloorMargin = 1.5f; // 바닥 무작위 자리를 모듈 가장자리(벽)에서 띄움 `임시`
+        const float RoomWallInner = 3.95f; // 방 벽 안쪽 면 (모듈 로컬 m)
+        const float SeatInner = 3.6f; // 방 벽 안쪽 면(3.95m)에서 알바 반지름만큼 안 — 휴게 자리가 이 안이어야 쉰다 (GameSave와 같은 값)
         const float RoomInner = 3.4f; // 방 벽 안쪽 면(3.95m)에서 쓰레기 모델 반 크기(약 0.5m)만큼 안 `임시`
 
         public enum TrashLevel { Green, Yellow, Red }
@@ -59,8 +61,28 @@ namespace APC.Staff
 
         public int TrashCount => trash.Count;
 
-        /// <summary>지금 쉬는(정원에 든) 알바 수 · 정원 — 입간판 글자 (RestStatusStand, 2026-12-12 사용자).</summary>
+        /// <summary>정원에 든(예약 포함) 알바 수.</summary>
         public int MemberCount => members.Count;
+
+        /// <summary>지금 방 안(벽 안쪽)에 있는 알바 수 — 입간판 글자. 예약이 아니라 들어오면 +1 · 나가면 −1 (2026-12-13 사용자). 벽 없는 모듈이면 모듈 바닥 안.</summary>
+        public int InsideCount
+        {
+            get
+            {
+                var module = scope.GetComponent<Site.SiteModule>();
+                var room = module != null && Site.SiteWalls.IsRoom(module);
+                var count = 0;
+                foreach (var worker in StaffWorker.All)
+                {
+                    if (worker == null || !worker.isActiveAndEnabled) continue;
+                    var p = worker.transform.position;
+                    if (!room) { if (Contains(p)) count++; continue; }
+                    var local = scope.InverseTransformPoint(p);
+                    if (Mathf.Abs(local.x) <= RoomWallInner && Mathf.Abs(local.z) <= RoomWallInner) count++;
+                }
+                return count;
+            }
+        }
         public int Capacity => capacity;
 
         public TrashLevel Level => trash.Count >= TrashCapacity ? TrashLevel.Red : trash.Count >= TrashYellowAt ? TrashLevel.Yellow : TrashLevel.Green;
@@ -102,7 +124,21 @@ namespace APC.Staff
             }
         }
 
-        RestSeat[] Seats => scope.GetComponentsInChildren<RestSeat>();
+        RestSeat[] Seats => System.Array.FindAll(scope.GetComponentsInChildren<RestSeat>(), InRoom);
+
+        // 자리가 모두 방 벽 안이다 — 방 밖(구역 안) 소파 · 자판기에선 쉬지 않는다 (2026-12-13 사용자). 벽 없는 모듈이면 모듈 전체. 기준은 GameSave.KeepRestSeatInRoom과 같음
+        bool InRoom(RestSeat seat)
+        {
+            var module = scope.GetComponent<Site.SiteModule>();
+            if (module == null || !Site.SiteWalls.IsRoom(module)) return true;
+            foreach (var point in seat.Points)
+            {
+                if (point == null) continue;
+                var local = scope.InverseTransformPoint(point.position);
+                if (Mathf.Abs(local.x) > SeatInner || Mathf.Abs(local.z) > SeatInner) return false;
+            }
+            return true;
+        }
 
         /// <summary>쓰레기가 최대(50) 아래라 쉴 수 있다 (M49-2).</summary>
         public bool Usable => trash.Count < TrashCapacity;

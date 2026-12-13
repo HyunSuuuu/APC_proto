@@ -88,7 +88,7 @@ namespace APC.EditorTools
             root.SetParent(module, false);
             root.localPosition = module.InverseTransformPoint(walls.TransformPoint(wallTop + Vector3.up * Lift)); // 판 아래끝
             root.localScale = Vector3.one * SignScale; // 판 아래끝(피벗)은 그대로, 위로 커짐
-            root.rotation = Quaternion.Euler(0f, BuildKit.Database.Controls.Yaw - RoomSign.FaceOffset, 0f); // 기본 시점에서 앞면이 화면 우하단. 시점을 돌려도 판은 안 돎 — 뒷면에도 같은 내용 (2026-12-11 사용자)
+            root.rotation = Quaternion.Euler(0f, walls.eulerAngles.y, 0f); // 앞면(−z)이 문 쪽 — 문은 Walls 로컬 −z (2026-12-13 사용자). 뒷면에도 같은 내용
 
             // 글자 먼저 재서 판 폭을 정한다 (앞면 = 로컬 −z)
             var name = Text3D("Name", info.ko, NameSize, Ink);
@@ -146,6 +146,7 @@ namespace APC.EditorTools
         }
 
         const string StandName = "RestStatusStand";
+        const float StandGap = 0.85f; // 입간판 발 ~ 문 바깥 면 (m) — 0.25면 휴식 인원 글자가 벽에 가려 띄움 (2026-12-13 사용자) `임시`
         const float StandW = 0.8f, StandL = 1.3f, StandTilt = 14f, StandThick = 0.05f, StandHeader = 0.26f; // 입간판 치수 (m · 도) `임시`
 
         /// <summary>
@@ -164,7 +165,7 @@ namespace APC.EditorTools
             var root = new GameObject(StandName, typeof(RestStatusStand)).transform;
             root.SetParent(module, false);
             var footZ = StandL * Mathf.Sin(StandTilt * Mathf.Deg2Rad);
-            root.localPosition = module.InverseTransformPoint(walls.TransformPoint(new Vector3(b.max.x + StandW * 0.5f + 0.35f, 0f, b.min.z - footZ - 0.25f)));
+            root.localPosition = module.InverseTransformPoint(walls.TransformPoint(new Vector3(b.max.x + StandW * 0.5f + 0.35f, 0f, b.min.z - footZ - StandGap)));
             root.localRotation = walls.localRotation;
 
             var top = StandL * Mathf.Cos(StandTilt * Mathf.Deg2Rad);

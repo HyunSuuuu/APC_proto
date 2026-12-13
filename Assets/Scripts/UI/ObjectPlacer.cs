@@ -77,6 +77,7 @@ namespace APC.UI
         CameraRig rig;
         readonly List<RectTransform> cards = new();
         readonly List<bool> hiddenWasActive = new();
+        GameObject hiddenSettings; // 배치 화면이 끈 설정 버튼 (켜져 있던 때만)
         System.IDisposable inventorySub;
         readonly HashSet<int> uiPointers = new();
 
@@ -141,6 +142,10 @@ namespace APC.UI
                 hiddenWasActive.Add(go.activeSelf);
                 go.SetActive(false);
             }
+            // 설정 버튼도 숨김 (2026-12-13 사용자) — 씬마다 hideWhileActive에 넣지 않게 코드로
+            hiddenSettings = SettingsPopup.Instance != null ? SettingsPopup.Instance.OpenButton : null;
+            if (hiddenSettings != null && hiddenSettings.activeSelf) hiddenSettings.SetActive(false);
+            else hiddenSettings = null;
 
             var config = GameManager.Instance.Database.PlacementCamera;
             rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center);
@@ -170,6 +175,8 @@ namespace APC.UI
             HideToast();
             ui.SetActive(false);
             for (var i = 0; i < hideWhileActive.Length; i++) hideWhileActive[i].SetActive(hiddenWasActive[i]);
+            if (hiddenSettings != null) hiddenSettings.SetActive(true);
+            hiddenSettings = null;
             rig.EndTopDown();
             GameManager.Instance.ClosePopup();
             ScheduleWallPush(); // 벽에 박히게 놓은 것은 배치 화면을 나간 뒤 안쪽 격자로 (ObjectPlacer.Walls)
