@@ -19,7 +19,7 @@ namespace APC.Logistics
         [SerializeField, Tooltip("모델을 갈아 끼울 부모 (자식 모델은 SetModel 때 바뀜)")] Transform modelRoot;
         [SerializeField, Tooltip("갈아 끼운 모델에 입힐 재질 (M_Prop)")] Material modelMaterial;
         [SerializeField, Min(0.1f)] float modelScale = 0.85f;
-        [SerializeField, Tooltip("모델 뒷면(짐칸 문)이 놓일 로컬 z — 주차 · 상자 위치 기준")] float backZ = -2.2f;
+        [SerializeField, Tooltip("모델 뒷면(짐칸 문)이 놓일 로컬 z — 주차 · 상자 위치 기준. 트럭 원점이 주차 점(ParkPoint)이므로 뒷면 끝 = 주차 점 + 앞 × 이 값 (InboundBay 기즈모)")] float backZ = -2.2f;
 
         [Header("문 · 바퀴 (M36-2)")]
         [SerializeField, Tooltip("문이 열리는 각도 (수직축, 왼 +, 오른 −). Door_Wheel 클립 끝 = 90~100°")] float doorAngle = 95f;
@@ -64,6 +64,9 @@ namespace APC.Logistics
         }
 
         public void SetDoorsOpen(bool open) => doorTarget = open ? 1f : 0f;
+
+        /// <summary>모델 뒷면이 놓이는 로컬 z (주차 끝점 기즈모용).</summary>
+        public float BackZ => backZ;
 
         /// <summary>
         /// 뒷문(Prop_1): 제 피벗에서 세로축, 왼 +, 오른 −. 지붕 뚜껑(Prop_2, 납작한 문, M47-5): 바깥 모서리가 경첩, 트럭 길이축으로 위로 젖힘 —

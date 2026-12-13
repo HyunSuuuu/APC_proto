@@ -16,7 +16,7 @@ namespace APC.Data
         [SerializeField, Min(1), Tooltip("하차 트럭 1대 상자 수 (1단계, GDD 6.3)")] int inboundTruckCapacity = 8;
         [SerializeField, Min(1), Tooltip("하차 트럭 2단계 상자 수 (B책상에서 산 뒤, GDD 7.1). 보라 = 1단계와 같게")] int inboundTruckCapacityStage2 = 15;
         [SerializeField, Min(1), Tooltip("하차 트럭 3단계 상자 수 (GDD 7.1). 보라 = 1단계와 같게")] int inboundTruckCapacityStage3 = 20;
-        [SerializeField, Tooltip("상차 트럭 모델 [0] 1단계 ~ [3] 4단계 (M47-5: 1 · 2 = `Prop_2/Truck_<색>_Level1 · 2`, 3 · 4 = 새 모델이 올 때까지 옛 Prop_1 중간 · 큰). 비우면 프리팹 기본 모델")] GameObject[] truckModels = new GameObject[4];
+        [SerializeField, Tooltip("상차 트럭 모델 [0] 1단계 ~ [3] 4단계 (M47-5: 1 · 2 = `Prop_2/Truck_<색>_Level1 · 2`, 3 · 4 = Level2 그대로 (2026-12-13)). 비우면 프리팹 기본 모델")] GameObject[] truckModels = new GameObject[4];
         [SerializeField, Min(0), Tooltip("단가: 출고 상자 1개당 현금 (GDD 6.2, 8.5). 출발 순간 실린 상자 수 × 이 값")] int contractUnitPrice = 10;
         [SerializeField, Min(1), Tooltip("상차 트럭 싣는 수 [0] 1단계 ~ [3] 4단계 (M46-5 레벨디자인 엑셀 `트럭`)")] int[] outboundCapacity = { 20, 25, 30, 40 };
         [SerializeField, Min(1f), Tooltip("상차 트럭 돌아오는 시간 (초) [0] 1단계 ~ [3] 4단계 (M46-5)")] float[] outboundReturnSeconds = { 30f, 25f, 20f, 15f };

@@ -25,8 +25,8 @@ MonoBehaviour:
   truckModels:
   - {fileID: 919132149155446097, guid: 2bb102c9453d84c4a9364a72972f75e8, type: 3}
   - {fileID: 919132149155446097, guid: a6431e747c4e52e4689da218a4aaf86e, type: 3}
-  - {fileID: 919132149155446097, guid: 2926e474f65385043b58d361359a0c77, type: 3}
-  - {fileID: 919132149155446097, guid: 6f992122d30fcf145ab5b17ae7593505, type: 3}
+  - {fileID: 919132149155446097, guid: a6431e747c4e52e4689da218a4aaf86e, type: 3}
+  - {fileID: 919132149155446097, guid: a6431e747c4e52e4689da218a4aaf86e, type: 3}
   contractUnitPrice: 15
   outboundCapacity: 190000001e0000002800000032000000
   outboundReturnSeconds:

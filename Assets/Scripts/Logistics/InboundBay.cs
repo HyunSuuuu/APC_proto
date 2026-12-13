@@ -128,12 +128,38 @@ namespace APC.Logistics
             }
         }
 
+        // 주차한 트럭 자리 기즈모 (2026-12-13 사용자): 빨간 선 = 뒷면 끝점(짐칸 문, 후진이 멈추는 곳), 주황 상자 = 차체(흰 하차 트럭 Level2 크기 `임시`).
+        // 뒷면 끝 = ParkPoint + 앞 × TruckRig.BackZ — 끝점을 옮기려면 ParkPoint를 옮긴다
+        static readonly Vector2 TruckFootprint = new(4.72f, 9.26f); // Truck_White_Level2 (폭, 길이) — 피벗 = 뒤쪽 가운데
+
         void OnDrawGizmos()
         {
             if (parkPoint == null || spawnPoint == null) return;
             Gizmos.color = new Color(1f, 0.6f, 0.2f, 0.9f);
             Gizmos.DrawLine(spawnPoint.position + Vector3.up * 0.5f, parkPoint.position + Vector3.up * 0.5f);
             Gizmos.DrawWireSphere(spawnPoint.position + Vector3.up * 0.5f, 0.4f);
+
+            var backZ = truckPrefab != null && truckPrefab.TryGetComponent<TruckRig>(out var rig) ? rig.BackZ : 0f;
+            var forward = parkPoint.forward;
+            var right = parkPoint.right;
+            var rear = parkPoint.position + forward * backZ + Vector3.up * 0.1f;
+            var half = TruckFootprint.x * 0.5f;
+            // 차체
+            var a = rear - right * half;
+            var b = rear + right * half;
+            var c = b + forward * TruckFootprint.y;
+            var d = a + forward * TruckFootprint.y;
+            Gizmos.DrawLine(b, c);
+            Gizmos.DrawLine(c, d);
+            Gizmos.DrawLine(d, a);
+            // 뒷면 끝점
+            Gizmos.color = Color.red;
+            Gizmos.DrawLine(a, b);
+            Gizmos.DrawLine(a + Vector3.up * 0.05f, b + Vector3.up * 0.05f);
+            Gizmos.DrawSphere(rear, 0.25f);
+#if UNITY_EDITOR
+            UnityEditor.Handles.Label(rear + Vector3.up * 1.5f, "하차 트럭 뒷면 끝");
+#endif
         }
     }
 }
