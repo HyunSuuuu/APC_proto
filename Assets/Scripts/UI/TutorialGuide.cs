@@ -73,6 +73,9 @@ namespace APC.UI
         static readonly Vector2Int BossCell = new(2, 3); // 가운데 아래 (SiteLayout BossRoom)
 
         public bool Running => stepIndex >= 0;
+
+        /// <summary>튜토리얼 · 열림 안내가 화면에 떠 있는가 — 그동안 보관함이 넘쳐도 안 터진다 (StorageOverflow, 2026-12-12 사용자: 수리비가 안내의 돈 계산을 깨지 않게).</summary>
+        public static bool Guiding => Instance != null && (Instance.stepIndex >= 0 || Instance.currentUnlock != null);
         public int StepIndex => stepIndex;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

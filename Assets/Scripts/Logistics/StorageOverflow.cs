@@ -160,13 +160,14 @@ namespace APC.Logistics
             if (capacity <= 0) return; // 고장 중 (용량 0)
             var config = GameManager.Instance.Database.Logistics;
             var stored = storage.Stored;
+            var guiding = UI.TutorialGuide.Guiding; // 안내 중엔 시간 · 확률 판정을 멈춘다 (경고 흔들림은 그대로) — 2026-12-12 사용자
             var limit = storage is Shelf shelf ? shelf.Limit : storage is SharedStorage shared ? shared.Limit : capacity;
             if (limit > capacity)
             {
-                RollUpdate(config, stored, capacity, limit);
+                RollUpdate(config, stored, capacity, limit, guiding);
                 return;
             }
-            fullFor = stored >= capacity ? fullFor + Time.deltaTime : 0f;
+            fullFor = stored < capacity ? 0f : guiding ? fullFor : fullFor + Time.deltaTime;
             if (fullFor >= config.OverflowBurstDelay)
             {
                 Burst();
@@ -178,7 +179,7 @@ namespace APC.Logistics
         }
 
         // 선반 · 하차 팔레트 (2026-12-12 사용자): 정량까지는 안 터짐, 정량 × 1.5까지 더 넣을 수 있고 넘은 동안 10초마다 확률(넘친 비율)로 터짐. 정량 이하로 내려가면 시간 처음부터
-        void RollUpdate(Data.LogisticsConfig config, int stored, int capacity, int limit)
+        void RollUpdate(Data.LogisticsConfig config, int stored, int capacity, int limit, bool guiding)
         {
             if (stored <= capacity)
             {
@@ -189,7 +190,7 @@ namespace APC.Logistics
                 return;
             }
             var over = limit > capacity ? Mathf.Clamp01((float)(stored - capacity) / (limit - capacity)) : 1f;
-            fullFor += Time.deltaTime;
+            if (!guiding) fullFor += Time.deltaTime;
             if (fullFor >= config.ShelfBurstRollInterval)
             {
                 fullFor = 0f;
