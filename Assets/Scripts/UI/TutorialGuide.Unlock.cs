@@ -105,7 +105,11 @@ namespace APC.UI
             stepIndex = -1;
             ShowGlow(null);
             ModulePanel.ClearDragHint();
-            if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
+            if (ContractPopup.Instance != null)
+            {
+                ContractPopup.Instance.SetTutorialTab(null);
+                ContractPopup.Instance.SetCloseForMoney(false); // 디버그로 단계 중간에 끊긴 경우
+            }
             UnlockCameraButtons();
             GuideArrow.TutorialTarget = null;
             bannerOn = false;
@@ -188,7 +192,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         DeskStep("선반을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
-                        new() { Message = "선반마다 따로 올려요 — 선반 하나를 [올리기]", Done = () => UpgradedShelf() != null },
+                        new() { Message = "선반마다 따로 올려요 — 선반 하나를 [올리기]", Done = () => UpgradedShelf() != null, Cost = () => db.Economy.ShelfStageCosts[0] },
                         TapStep("상자가 더 많이 들어가요 (화면을 누르세요)", UpgradedShelf),
                     },
                 },
@@ -200,7 +204,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         DeskStep("사장님도 강해질 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
-                        new() { Message = "한 번에 더 많이 들어요 — [힘]을 올려요", Done = BossUpgraded },
+                        new() { Message = "한 번에 더 많이 들어요 — [힘]을 올려요", Done = BossUpgraded, Cost = () => db.Player.CarrySteps[0].cost },
                         TapStep("걷기 · 일 속도도 올릴 수 있어요 (화면을 누르세요)", null),
                     },
                 },
@@ -223,6 +227,7 @@ namespace APC.UI
                                 Message = "능력치를 보고 골라요 — 1명을 고용해요",
                                 Begin = () => hired = staff.Workers.Count,
                                 Done = () => staff.Workers.Count > hired,
+                                Cost = CheapestCandidate,
                             },
                             new()
                             {
@@ -253,6 +258,7 @@ namespace APC.UI
                             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => !Placing() && PlacedObject.CountPlaced("Sofa") > 0,
+                            Cost = () => db.Objects.Get("Sofa").price,
                         },
                         TapStep("일하면 스트레스가 쌓여요 (화면을 누르세요)", NewestWorker),
                         TapStep("쉬면 다시 줄어요 (화면을 누르세요)", () => Find<Staff.RestArea>(_ => true)),
@@ -266,7 +272,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         DeskStep("휴게실 물건도 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
-                        new() { Message = "[설비]에서 휴게 물건 하나를 올려요", Done = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null },
+                        new() { Message = "[설비]에서 휴게 물건 하나를 올려요", Done = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null, Cost = () => db.Economy.RestStageCosts[0] },
                     },
                 },
 
@@ -356,6 +362,7 @@ namespace APC.UI
                             Message = "하차에서 분류 대기 칸까지 이어요",
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => Logistics.ConveyorBelt.All.Count > 0 && !Placing(),
+                            Cost = () => BeltPrice,
                         },
                         new()
                         {
@@ -374,7 +381,7 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         DeskStep("트럭을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
-                        new() { Message = "트럭은 색마다 따로 올려요 — 빨강 [강화]", Done = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2 },
+                        new() { Message = "트럭은 색마다 따로 올려요 — 빨강 [강화]", Done = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2, Cost = () => db.Player.TruckSteps[1].cost },
                         TapStep("더 많이 싣고 더 빨리 와요 (화면을 누르세요)", () => Find<Logistics.OutboundBay>(_ => true)),
                     },
                 },
@@ -413,6 +420,7 @@ namespace APC.UI
                             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Zone),
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => SiteExpansion.Instance.Forklifts > 0,
+                            Cost = () => SiteExpansion.Instance.ForkliftCost,
                         },
                         DeskStep("지게차는 알바만 몰아요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Roster),
                         new()
@@ -560,6 +568,16 @@ namespace APC.UI
             return true;
         }
 
+        /// <summary>지금 후보 중 가장 싼 고용금 (후보가 없으면 0 — 닫기를 풀지 않음).</summary>
+        static int CheapestCandidate()
+        {
+            var staff = Staff.StaffService.Instance;
+            if (staff == null || staff.Candidates.Count == 0) return 0;
+            var min = int.MaxValue;
+            foreach (var c in staff.Candidates) min = Mathf.Min(min, staff.GetHireCost(c));
+            return min;
+        }
+
         static int CheapestDecor()
         {
             var min = int.MaxValue;
@@ -598,6 +616,7 @@ namespace APC.UI
             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
             Done = () => !Placing() && Find<Logistics.Shelf>(s => s.Item == Region(region).Items[0]) != null,
+            Cost = () => ShelfPrice(region),
         };
 
         /// <summary>새로 열린 빈 칸을 반짝이고 누르면 끝.</summary>
@@ -652,6 +671,7 @@ namespace APC.UI
             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Zone),
             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
             Done = () => Owns(id) || Built(id),
+            Cost = () => ModuleCost(id),
         };
 
         /// <summary>사장실 컴퓨터 [배치]에서 놓는다 — 엑셀 자리를 반짝인다.</summary>

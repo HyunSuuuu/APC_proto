@@ -34,6 +34,7 @@ namespace APC.UI
             public Func<Transform> Target; // null이면 강조 · 화살표 없음 (대상이 아직 없으면 생길 때까지 기다림)
             public Func<bool> Done;
             public Action Begin; // 단계가 시작할 때 한 번
+            public Func<int> Cost; // 이 단계에서 살 것의 값 — 돈이 모자라면 컴퓨터 닫기를 풀어 줌 (null = 사는 단계 아님)
         }
 
         public static TutorialGuide Instance { get; private set; }
@@ -202,6 +203,7 @@ namespace APC.UI
                 var stepStart = Time.unscaledTime;
                 while (!skipStep && !step.Done())
                 {
+                    if (ContractPopup.Instance != null) ContractPopup.Instance.SetCloseForMoney(step.Cost != null && GameManager.Instance.Wallet.Cash.CurrentValue < step.Cost());
                     if (step.Target != null) target = step.Target() ?? target;
                     GuideArrow.TutorialTarget = Placing() || BeltPlacing() ? null : target; // 오브젝트 · 벨트를 놓는 동안엔 화살표 없음 (컴퓨터를 가리켜 거기 놓으라는 것처럼 보임)
                     if (!spotlit && target != null && GameManager.Instance.State.CurrentValue == GameState.Playing
@@ -219,6 +221,7 @@ namespace APC.UI
                     }
                     yield return null;
                 }
+                if (ContractPopup.Instance != null) ContractPopup.Instance.SetCloseForMoney(false);
                 stepDone?.Invoke(stepIndex + 1, steps.Count);
             }
             stepIndex = -1;

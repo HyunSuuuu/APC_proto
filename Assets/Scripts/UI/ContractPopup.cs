@@ -202,13 +202,23 @@ namespace APC.UI
             if (tab is { } t && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0) SelectTab(t, false);
         }
 
+        /// <summary>안내 단계에서 살 돈이 모자라면 true — 탭 잠금은 두고 닫기만 풀어 돈을 벌러 갈 수 있게 (2026-12-13 사용자, 옛: 못 사고 못 닫아 갇힘).</summary>
+        public static bool CloseForMoney { get; private set; }
+
+        public void SetCloseForMoney(bool value)
+        {
+            if (CloseForMoney == value) return;
+            CloseForMoney = value;
+            if (IsOpen) ApplyTutorialLock();
+        }
+
         bool LockedHere() => TutorialTab is { } t && shownTabs != null && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0;
 
         void ApplyTutorialLock()
         {
             var locked = LockedHere();
             foreach (var t in tabs) t.interactable = !locked || t == tabs[(int)TutorialTab];
-            closeButton.interactable = !locked;
+            closeButton.interactable = !locked || CloseForMoney;
         }
 
         void Open(Desk desk, Tab tab)
