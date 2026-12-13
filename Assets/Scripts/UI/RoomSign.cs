@@ -6,7 +6,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 방 이름 매달린 안내판 (2026-12-11 사용자, 시안 02 '천장 매달린 안내판'): 방 가운데 위, 천장에 와이어로 매달린 3D 판.
-    /// 세워진 판(빌보드 아님) — 기본 시점에서 앞면이 화면 우하단, 시점을 돌려도 판은 안 돌고 뒷면에 같은 내용(Back)이 있어 읽힌다. 판은 와이어 끝(위 가운데)을 축으로 살짝 흔들리고,
+    /// 세워진 판(빌보드 아님) — 앞면이 문 쪽(Walls 로컬 −z), 시점을 돌려도 판은 안 돌고 뒷면에 같은 내용(Back)이 있어 읽힌다. 판은 와이어 끝(위 가운데)을 축으로 살짝 흔들리고,
     /// 플레이어가 방 안에 들어오면 반투명해진다 (그동안만 재질을 반투명 복사본으로 — 평소엔 공용 불투명 재질).
     /// 빌더 = `RoomSignBuilder` (OfficeWalls가 방을 세울 때 · 메뉴 `APC/UI/Build Room Signs`).
     /// </summary>
@@ -19,7 +19,6 @@ namespace APC.UI
         [SerializeField, Tooltip("흔들림 각도 (도) `임시`")] float swingDegrees = 1.2f;
         [SerializeField, Min(0.1f), Tooltip("흔들림 한 번 (초) `임시`")] float swingPeriod = 3.6f;
 
-        public const float FaceOffset = 45f; // 빌더: 기본 시점(카메라 yaw)에서 앞면이 화면 우하단이 되게 판 yaw = 카메라 yaw − 45°
 
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int SrcBlend = Shader.PropertyToID("_SrcBlend");
@@ -28,6 +27,7 @@ namespace APC.UI
         Transform module;
         float phase;
         float alpha = 1f;
+        bool hidden;
         MeshRenderer[] meshes;
         Material[] opaque;   // 공용 재질 (되돌릴 때)
         Material[] faded;    // 반투명 복사본 (처음 흐려질 때 만듦)
@@ -43,10 +43,15 @@ namespace APC.UI
 
         void Start()
         {
-            // 월드 yaw를 한 번만 맞춘다 — 모듈 회전(예: 270°)과 상관없이 기본 시점에서 앞면이 화면 우하단. 이후 시점 회전은 안 따라감 (뒷면이 대신 읽힘)
-            var gm = APC.Core.GameManager.Instance;
-            if (gm != null && gm.Database != null)
-                transform.rotation = Quaternion.Euler(0f, gm.Database.Controls.Yaw - FaceOffset, 0f);
+            // 앞면(로컬 −z)이 문 쪽 — 문은 Walls 로컬 −z 가운데 (OfficeWalls). 모듈을 돌려도 문과 같은 방향 (2026-12-13 사용자)
+            var walls = transform.parent != null ? transform.parent.Find("Walls") : null;
+            if (walls != null) transform.rotation = Quaternion.Euler(0f, walls.eulerAngles.y, 0f);
+        }
+
+        // 오브젝트 배치 화면 동안 판을 숨긴다 — 화면을 가리지 않게 (2026-12-13 사용자). 자기 자신은 켜 둬야 LateUpdate가 돈다
+        void SetShown(bool show)
+        {
+            for (var i = 0; i < transform.childCount; i++) transform.GetChild(i).gameObject.SetActive(show);
         }
 
         void OnDestroy()
@@ -57,6 +62,10 @@ namespace APC.UI
 
         void LateUpdate()
         {
+            var placing = ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive;
+            if (placing != hidden) SetShown(!(hidden = placing));
+            if (hidden) return;
+
             if (board != null)
                 board.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin((Time.time + phase) * Mathf.PI * 2f / swingPeriod) * swingDegrees);
 
