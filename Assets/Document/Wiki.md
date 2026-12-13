@@ -2515,7 +2515,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **튜토리얼 파트** (2026-11-20): 트럭 꺼내기 단계에서 `PartService.BeginTutorialPart()`(시계 없는 1파트), 선반 단계 = 선반 위 상자 합계가 `PartService.TutorialBoxes`(5)가 되면 `ShiftTutorial()`(2파트 + 교대 배너). 돈 줍기 다음 단계 `2파트(상차)가 끝났어요. 정산을 확인하세요`가 `EndPart()` → 튜토리얼 정산 → [확인] 뒤 진짜 1파트면 끝.
 
-- **바뀜 (2026-12-13 사용자)**: `Step.Cost`(사는 단계의 값) — `RunSteps`가 매 프레임 `돈 < Cost`면 `ContractPopup.SetCloseForMoney(true)`(닫기 버튼만 풂, 탭 잠금 유지), 단계가 끝나면 false. Cost가 있는 단계: `BuyModuleStep`(구역 값) · `ShelfStep` · E03 선반 · E04 힘 · E05 고용(`CheapestCandidate`) · E06 소파 · E07 휴게 물건 · E16 벨트(`BeltPrice` 대략) · E17 트럭 · E21 지게차. static `Guiding` = 넘침 멈춤용.
+- **삭제 (2026-12-14 사용자)**: 닫기 잠금 — 옛 `Step.Cost` · `ContractPopup.SetCloseForMoney`(2026-12-13, 돈이 모자라면 닫기만 풂) · `CheapestCandidate` 모두 뺌. 컴퓨터 X는 늘 눌린다(탭 잠금만 남음). static `Guiding` = 넘침 멈춤용.
 - **동작**: 단계 14개(GDD 13 단계 표, M16-6 — 시작 발판 건물 · `In1` · `StoreA1` · `Out1`(`StartPadStep`) → 트럭에서 꺼내기 → 선반 → 상차 → 돈 줍기(현금 존이 비면 끝) → 사무실 발판 → 무료 하차 알바 → 한 명 더 고용(알바 2 또는 팝업 열었다 닫음) → 정산 → B보관 → Ret1)를 처음부터(빈 땅) 0.2초(실제 시간)마다 완료 조건으로 확인. 단계 대상이 생기고 게임이 `Playing`이고 단계 시작 뒤 `spotlightDelay`(1초, 해금 팝 연출이 멈춘 채 작게 남지 않게)가 지나면 한 번 강조: `GameManager.OpenPopup`(멈춤) → `CameraRig.Spotlight` → `holdTime` 1.8초 `임시` 또는 탭(`Pointer.press`) → `EndSpotlight` · `ClosePopup`. 그 뒤로 `GuideArrow.TutorialTarget` = 대상. 고용 단계에서는 `StaffService.OfferFreeCandidate(Unload, 속도 1 · 적재 3)`를 계속 확인해 넣는다.
 
 - **연결**: 배너는 실행 중 만든 오버레이 캔버스(sortingOrder 49, 레이캐스트 안 막음). `ApplyBannerLayout(portrait)`가 화면 방향 플래그(`ScreenLayout.Portrait`, M21-1)로 배치를 고른다 — 가로 1920×1080 높이 기준 · 가운데 너비 1100 · y -110, 세로 1080×2340 너비 기준 · 좌우 여백 20 늘림 · 중심이 화면 위에서 1/5(앵커 y 0.8) `임시`. `Update`에서 방향이 바뀌면 다시 적용(자동회전 대비) — 팝업(`GameState.Popup`)이 열리면 숨김, 강조 중에는 보임. 디버그 메뉴 `SkipStep` · `Stop`, static `Disabled`.
@@ -2733,7 +2733,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### ContractPopup
 
 - **M48-1 (2026-12-11)**: 잠금 탭이 **있는 컴퓨터면 어느 방이든** 그 탭으로 열고 잠금(`LockedHere`, 옛: 사장실만), 그 탭이 없는 컴퓨터는 안 잠금(갇히지 않게). `OpenedDesk` 공개.
-- **M46-11 (2026-12-11)**: `Tab` public, 튜토리얼 잠금 `TutorialTab` · `SetTutorialTab(tab)` — 정하면 사장실은 그 탭으로 열리고 다른 탭 · 닫기 버튼 `interactable` false(`ApplyTutorialLock`, `ShowView` · 열린 채 바꾸면 바로 그 탭). 씬 트럭 탭 `Row0Name` 글자 `하차 트럭` → `상차 트럭`(가로 · 세로).
+- **M46-11 (2026-12-11)**: `Tab` public, 튜토리얼 잠금 `TutorialTab` · `SetTutorialTab(tab)` — 정하면 사장실은 그 탭으로 열리고 다른 탭 `interactable` false(`ApplyTutorialLock`, 닫기 버튼 잠금은 2026-12-14 삭제 — `ShowView` · 열린 채 바꾸면 바로 그 탭). 씬 트럭 탭 `Row0Name` 글자 `하차 트럭` → `상차 트럭`(가로 · 세로).
 - **M46-2 (2026-12-11)**: 사는 곳 = 사장실 — 사장실 `스탯 | 구역 | 배치 | (벨트) | 오브젝트`, 사무실 `설비 | 트럭`(강화만). `구역`(`Tab.Zone`, 제목 `구역 구매`, 페이지 `ZoneShopPage`)은 `배치` 탭 버튼을 `Wire`에서 복제한 `ContractPopupView.ZoneTab`(씬엔 없음), `배치`(`Tab.Module`) = 늘 칸 지도. `placementMode` 삭제, [오브젝트 배치]는 사장실에서만.
 - **M31-4 (2026-11-30)**: 탭 8번째 `Object`(`objectTab` · `objectPage` = `ObjectShopPanel`, 제목 `오브젝트 구매`) — 사무실 컴퓨터 탭 = `설비 | 트럭 | 구역 | (벨트) | 오브젝트`(최대 5개, 가로 탭 자리 `TabY` 5칸).
 - **M30-2 (2026-11-30)**: `Open(Desk)` — 인사 담당실 `고용 | 명부`, 사무실 `설비 | 트럭 | 구역 | 벨트`, 사장실 `스탯`(옛 `Open(deskB)` A · B책상).

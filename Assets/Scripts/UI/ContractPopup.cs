@@ -184,11 +184,11 @@ namespace APC.UI
         /// <summary>사무실 방 3개 (M30-2, 2026-11-30): 방마다 컴퓨터, 여는 탭이 다르다.</summary>
         public enum Desk { Hr, Office, Boss }
 
-        /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭 | 구역 | 벨트 | 오브젝트`, 사장실 = `스탯 | 배치`(M33-1).</param>
+        /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭`, 사장실 = `스탯 | 구역 | 배치 | 벨트(Lv.2~) | 오브젝트 | 트럭(선물 받기 전)` (ShowView · BossTabs).</param>
         public void Open(Desk desk) => Open(desk, desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
 
         /// <summary>
-        /// 튜토리얼(M46-11) · 열림 안내(M48): 정해 두면 그 탭이 있는 컴퓨터는 그 탭으로 열리고 다른 탭 · 닫기를 못 누른다.
+        /// 튜토리얼(M46-11) · 열림 안내(M48): 정해 두면 그 탭이 있는 컴퓨터는 그 탭으로 열리고 다른 탭을 못 누른다. 닫기(X)는 늘 된다 (2026-12-14 사용자 — 닫기 잠금 삭제, 갇히는 문제가 많았다).
         /// 그 탭이 없는 컴퓨터는 잠그지 않는다 (잘못 연 컴퓨터에 갇히지 않게). null = 보통.
         /// </summary>
         public static Tab? TutorialTab { get; private set; }
@@ -202,23 +202,12 @@ namespace APC.UI
             if (tab is { } t && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0) SelectTab(t, false);
         }
 
-        /// <summary>안내 단계에서 살 돈이 모자라면 true — 탭 잠금은 두고 닫기만 풀어 돈을 벌러 갈 수 있게 (2026-12-13 사용자, 옛: 못 사고 못 닫아 갇힘).</summary>
-        public static bool CloseForMoney { get; private set; }
-
-        public void SetCloseForMoney(bool value)
-        {
-            if (CloseForMoney == value) return;
-            CloseForMoney = value;
-            if (IsOpen) ApplyTutorialLock();
-        }
-
         bool LockedHere() => TutorialTab is { } t && shownTabs != null && System.Array.IndexOf(shownTabs, tabs[(int)t]) >= 0;
 
         void ApplyTutorialLock()
         {
             var locked = LockedHere();
             foreach (var t in tabs) t.interactable = !locked || t == tabs[(int)TutorialTab];
-            closeButton.interactable = !locked || CloseForMoney;
         }
 
         void Open(Desk desk, Tab tab)

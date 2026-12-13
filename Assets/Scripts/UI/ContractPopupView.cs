@@ -23,7 +23,7 @@ namespace APC.UI
         [SerializeField, Tooltip("B책상 `설비` (선반 단계)")] Button facilityTab;
         [SerializeField, Tooltip("B책상 `트럭` (트럭 단계)")] Button truckTab;
         [SerializeField, Tooltip("B책상 `벨트` (컨베이어 벨트 설치)")] Button beltTab;
-        [SerializeField, Tooltip("사무실 컴퓨터 `오브젝트` (오브젝트 구매, M31-4)")] Button objectTab;
+        [SerializeField, Tooltip("사장실 컴퓨터 `오브젝트` (오브젝트 구매, M31-4)")] Button objectTab;
 
         [Header("페이지")]
         [SerializeField] GameObject hirePage;
