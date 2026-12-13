@@ -35,6 +35,7 @@ namespace APC.UI
             public Func<bool> Done;
             public Action Begin; // 단계가 시작할 때 한 번
             public Func<int> Cost; // 이 단계에서 살 것의 값 — 돈이 모자라면 컴퓨터 닫기를 풀어 줌 (null = 사는 단계 아님)
+            public bool NoSpotlight; // 줌인 강조 없이 화살표 · 배너만 (바로 앞 단계에 이어 하던 일을 끊지 않게)
         }
 
         public static TutorialGuide Instance { get; private set; }
@@ -196,7 +197,7 @@ namespace APC.UI
 
                 // 대상이 생길 때까지 기다렸다가, 화면이 비어 있을 때(팝업 · 연출 없음) 한 번 강조한다
                 Transform target = null;
-                spotlit = step.Target == null || (!spotlightEach && stepIndex > 0);
+                spotlit = step.Target == null || step.NoSpotlight || (!spotlightEach && stepIndex > 0);
                 var stepStart = Time.unscaledTime;
                 while (!skipStep && !step.Done())
                 {
@@ -381,6 +382,7 @@ namespace APC.UI
                 {
                     Message = $"{PartService.TutorialBoxes}개를 채우면 트럭이 떠나요",
                     Target = () => Find<Shelf>(s => s.Item != null),
+                    NoSpotlight = true, // 1개 싣자마자 선반으로 줌인하면 나르던 흐름이 끊김 (2026-12-13 사용자)
                     Done = () => Cash() != null,
                 },
                 // 첫 돈
