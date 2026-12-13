@@ -17,6 +17,7 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("끌어 옮기기 감도")] float panSpeed = 1f;
         [SerializeField, Min(0f), Tooltip("고른 구역으로 옮겨 가는 시간 (초)")] float moveDuration = 0.35f;
         [SerializeField, Range(10f, 90f), Tooltip("원근 카메라 시야각")] float fieldOfView = 40f;
+        [SerializeField, Min(1f), Tooltip("배치 화면을 열 때 한눈에 담는 넓이 (모듈 칸 수, 1 = 가까운 구역 1칸만). 크면 더 줌아웃 (2026-12-13 사용자, 2 임시)")] float startModules = 2f;
 
         public float Pitch => pitch;
         public float Yaw => yaw;
@@ -27,6 +28,7 @@ namespace APC.Data
         public float PanSpeed => panSpeed;
         public float MoveDuration => moveDuration;
         public float FieldOfView => fieldOfView;
+        public float StartModules => startModules;
 
         /// <summary>구역 가운데(focus)를 보는 카메라 자리 · 회전.</summary>
         public void Pose(Vector3 focus, float distanceNow, out Vector3 position, out Quaternion rotation)

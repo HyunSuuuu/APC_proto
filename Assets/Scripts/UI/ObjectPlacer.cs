@@ -208,6 +208,7 @@ namespace APC.UI
                 }
                 if (best != null) point = best.transform.position;
             }
+            size *= GameManager.Instance.Database.PlacementCamera.StartModules; // 줌아웃해서 시작 (2026-12-13 사용자)
             return new Bounds(new Vector3(point.x, 0f, point.z), new Vector3(size, 0f, size));
         }
 

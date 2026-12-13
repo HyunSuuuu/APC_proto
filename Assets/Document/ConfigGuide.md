@@ -177,7 +177,7 @@
 ### 3.7 ControlsConfig · PlacementCameraConfig · ObjectCatalog
 
 - **ControlsConfig** — 튜토리얼 강조(줌인 시간 · 비추는 시간 · 확대 · 건너뛰는 거리, 2026-12-13), 조이스틱 반경, 카메라 Pitch · Yaw · Focus Height · Follow Damping, 렌즈(직교 · 시야각), 줌(Default / Min / Max Distance, Label Hide Distance), 자유 이동 복귀 시간. `Yaw`를 바꾸면 바닥 글자 방향이 어긋난다 — 프로그래머에게 알린다.
-- **PlacementCameraConfig** — 배치 화면(모듈 · 물건 놓기) 카메라 각도 · 거리 · 줌 · 끌기 감도.
+- **PlacementCameraConfig** — 배치 화면(모듈 · 물건 놓기) 카메라 각도 · 거리 · 줌 · 끌기 감도. **Start Modules**(2) = 오브젝트 배치 화면을 열 때 한눈에 담는 넓이(모듈 칸 수) — 키우면 더 줌아웃해서 시작.
 - **ObjectCatalog** — 배치 탭 물건 목록. 크기 · 가격 · 해금 레벨 · 최대 개수 `임시`. `Prefab` 칸은 바꾸지 않는다.
 
 ### 3.8 연출 설정
