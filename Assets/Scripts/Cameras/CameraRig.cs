@@ -59,6 +59,12 @@ namespace APC.Cameras
 
         const float RotateDuration = 0.3f; // `임시` (GDD 3.2)
 
+        // 알바 끌기 화면 이동 (2026-12-13 사용자): 손가락이 화면 가장자리 띠에 들어가면 그쪽으로 민다 `임시`
+        const float EdgeBand = 0.12f;     // 띠 두께 = 화면 짧은 변 × 이 값
+        const float EdgePanSpeed = 18f;   // 띠 맨 끝에서 초당 m (기본 거리 기준, 줌아웃하면 비례해 빨라짐)
+        bool dragPan;     // 알바를 끄는 중 — 추적 카메라도 플레이어를 따라가지 않는다
+        bool dragPanned;  // 이번 끌기에서 실제로 밀었나 (놓으면 추적 모드는 플레이어로 돌아옴)
+
         public ReadOnlyReactiveProperty<CameraMode> Mode => mode;
 
         /// <summary>카메라 Yaw. 조이스틱 입력을 화면 기준 방향으로 바꿀 때 쓴다.</summary>
@@ -171,7 +177,7 @@ namespace APC.Cameras
             {
                 HandleFreeInput();
             }
-            else if (returnTween == null && !spotlight && !topDown)
+            else if (returnTween == null && !spotlight && !topDown && !dragPan)
             {
                 distance = config.DefaultDistance;
                 if (target != null) focus = Vector3.SmoothDamp(focus, target.position, ref focusVelocity, config.FollowDamping);
@@ -316,6 +322,61 @@ namespace APC.Cameras
             var startBlend = topDownBlend;
             DOVirtual.Float(startBlend, 0f, config.ReturnDuration, t => topDownBlend = t).SetUpdate(true).SetLink(gameObject);
             ReturnToFollow();
+        }
+
+        /// <summary>
+        /// 알바를 끄는 동안 매 프레임 (StaffDragger): 손가락이 화면 가장자리 띠 안이면 그쪽으로 화면을 민다 (깊이 들어갈수록 빠르게).
+        /// 그 방향 화면 끝의 바닥이 부지(열린 칸) 밖 반 칸(6m)을 넘으면 더 안 민다.
+        /// </summary>
+        public void DragEdgePan(Vector2 pointer)
+        {
+            if (config == null || spotlight || topDown) return;
+            if (!dragPan)
+            {
+                dragPan = true;
+                dragPanned = false;
+                returnTween?.Kill();
+                returnTween = null;
+            }
+            var size = new Vector2(Screen.width, Screen.height);
+            var band = Mathf.Min(size.x, size.y) * EdgeBand;
+            var push = new Vector2(EdgePush(pointer.x, size.x, band), EdgePush(pointer.y, size.y, band)); // −1 ~ 1
+            if (push == Vector2.zero) return;
+            // 화면 방향 → 바닥 방향 (카메라 오른쪽 · 위를 바닥에 눕힘)
+            var right = Vector3.ProjectOnPlane(transform.right, Vector3.up).normalized;
+            var up = Vector3.ProjectOnPlane(transform.up, Vector3.up).normalized;
+            var move = (right * push.x + up * push.y) * (EdgePanSpeed * distance / config.DefaultDistance * Time.unscaledDeltaTime);
+            // 미는 쪽 화면 끝의 바닥 지점이 부지 + 반 칸 밖으로 나가지 않게
+            var grid = Site.SiteGrid.Instance;
+            var edgeScreen = new Vector2(push.x > 0f ? size.x : push.x < 0f ? 0f : pointer.x, push.y > 0f ? size.y : push.y < 0f ? 0f : pointer.y);
+            if (grid != null && grid.TryGetOpenRect(out var site) && TryGroundPoint(edgeScreen, out var edge))
+            {
+                var margin = grid.CellSize * 0.5f;
+                var limit = Rect.MinMaxRect(site.xMin - margin, site.yMin - margin, site.xMax + margin, site.yMax + margin);
+                move.x = move.x > 0f ? Mathf.Min(move.x, Mathf.Max(0f, limit.xMax - edge.x)) : Mathf.Max(move.x, Mathf.Min(0f, limit.xMin - edge.x));
+                move.z = move.z > 0f ? Mathf.Min(move.z, Mathf.Max(0f, limit.yMax - edge.z)) : Mathf.Max(move.z, Mathf.Min(0f, limit.yMin - edge.z));
+            }
+            move.y = 0f;
+            if (move.sqrMagnitude < 1e-8f) return;
+            focus += move;
+            dragPanned = true;
+        }
+
+        // 띠 안 깊이: 왼쪽 · 아래 끝 = −1, 오른쪽 · 위 끝 = 1, 띠 밖 = 0
+        static float EdgePush(float p, float length, float band)
+        {
+            if (p < band) return -Mathf.Clamp01((band - p) / band);
+            if (p > length - band) return Mathf.Clamp01((p - (length - band)) / band);
+            return 0f;
+        }
+
+        /// <summary>알바를 놓거나 끌기가 끝남: 추적 모드에서 화면을 밀었으면 플레이어로 돌아온다.</summary>
+        public void EndDragPan()
+        {
+            if (!dragPan) return;
+            dragPan = false;
+            if (dragPanned && mode.Value == CameraMode.Follow && !spotlight && !topDown) ReturnToFollow();
+            dragPanned = false;
         }
 
         /// <summary>화면 위치 → 바닥(y = 0) 지점.</summary>

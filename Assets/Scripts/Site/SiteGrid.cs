@@ -310,6 +310,28 @@ namespace APC.Site
         /// <summary>칸 중심 월드 위치.</summary>
         public Vector3 CellCenter(Vector2Int cell) => layout.CellCenter(cell.y, cell.x);
 
+        /// <summary>한 칸 길이 (m).</summary>
+        public float CellSize => layout.CellSize;
+
+        /// <summary>열린 칸 전체를 감싸는 바닥 사각형 (x · z, 월드). 열린 칸이 없으면 false.</summary>
+        public bool TryGetOpenRect(out Rect rect)
+        {
+            rect = default;
+            if (openCells.Count == 0) return false;
+            var half = layout.CellSize * 0.5f;
+            float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
+            foreach (var cell in openCells)
+            {
+                var c = CellCenter(cell);
+                minX = Mathf.Min(minX, c.x - half);
+                maxX = Mathf.Max(maxX, c.x + half);
+                minZ = Mathf.Min(minZ, c.z - half);
+                maxZ = Mathf.Max(maxZ, c.z + half);
+            }
+            rect = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+            return true;
+        }
+
         /// <summary>
         /// 지금 그 칸에 있는 모듈 (켜진 것만, 1칸 모듈 기준 — 재배치로 config 칸과 다를 수 있어 실제 위치로 찾는다). 없으면 null.
         /// </summary>

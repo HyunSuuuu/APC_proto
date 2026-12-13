@@ -250,6 +250,7 @@ namespace APC.Controls
                 Drop();
                 return;
             }
+            if (Cameras.CameraRig.Instance != null) Cameras.CameraRig.Instance.DragEdgePan(pointer.Position); // 화면 가장자리면 화면을 민다 (2026-12-13 사용자)
             lift = Mathf.MoveTowards(lift, LiftHeight, LiftHeight / LiftSeconds * Time.unscaledDeltaTime);
             // 손가락 광선이 높이 lift 평면과 만나는 곳에 알바를 둔다 (화면에서 손가락 = 알바). 놓을 존은 그 바로 아래 바닥
             if (TryGround(pointer.Position, lift, out var air))
@@ -285,6 +286,7 @@ namespace APC.Controls
             dragged = null;
             pointerId = NoPointer;
             HideRing();
+            if (Cameras.CameraRig.Instance != null) Cameras.CameraRig.Instance.EndDragPan();
         }
 
         void Cancel()
@@ -292,6 +294,7 @@ namespace APC.Controls
             if (dragged == null) return;
             dragged.DragTo(startPosition);
             dragged.EndDrag();
+            if (Cameras.CameraRig.Instance != null) Cameras.CameraRig.Instance.EndDragPan();
             dragged = null;
             pointerId = NoPointer;
             HideRing();
