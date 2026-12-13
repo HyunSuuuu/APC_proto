@@ -24,4 +24,10 @@ MonoBehaviour:
   minDistance: 1
   maxDistance: 60
   scrollZoomStep: 2
+  labelHideDistance: 40
   returnDuration: 0.4
+  spotlightFlyDuration: 0.4
+  spotlightHoldTime: 1
+  spotlightZoom: 0.7
+  spotlightDelay: 1
+  spotlightSkipDistance: 15

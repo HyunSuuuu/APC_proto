@@ -26,7 +26,7 @@ MonoBehaviour:
   repairSeconds: 60
   truckReverseDuration: 2
   truckLeaveDuration: 3
-  inboundArrivalInterval: 30
+  inboundArrivalInterval: 60
   inboundQueueSize: 3
   outboundReverseDuration: 3
   outboundLeaveDuration: 1.5

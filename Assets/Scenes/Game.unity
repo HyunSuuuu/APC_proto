@@ -18451,6 +18451,7 @@ MonoBehaviour:
   holdTime: 1.8
   zoom: 0.7
   spotlightDelay: 1
+  spotlightSkipDistance: 15
   glowColor: {r: 1, g: 0.85, b: 0.2, a: 0.6}
   banner: {fileID: 702229590}
   bannerRoot: {fileID: 148948144}
