@@ -499,7 +499,9 @@ namespace APC.UI
                 else if (c.z > center.y) maxZ = c.z - RoomWallHalf;
                 else minZ = c.z + RoomWallHalf;
             }
-            room = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+            // 벽 안쪽 면(예: 44.05)은 격자선(44)에서 0.05 안 — 그대로면 벽 안 가장자리 한 줄이 막혀 가까운 격자선에 맞춘다 (2026-12-13 사용자)
+            static float Grid(float v) => Mathf.Round(v); // 배치 격자 = 1m (CellSize는 구역 칸)
+            room = Rect.MinMaxRect(Grid(minX), Grid(minZ), Grid(maxX), Grid(maxZ));
             return count >= 4 && room.width > 0f && room.height > 0f;
         }
 
