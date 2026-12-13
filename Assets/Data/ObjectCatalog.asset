@@ -160,7 +160,7 @@ MonoBehaviour:
   - id: VendingMachine
     displayName: "\uC790\uD310\uAE30"
     kind: 0
-    size: {x: 1, y: 1}
+    size: {x: 2, y: 1}
     zones: 32
     required: 0
     price: 150

@@ -15,7 +15,7 @@ OfficeComputer,사무실 컴퓨터,Function,2|3,Office,true,0,1,1,0,0,,OfficeCom
 HrDesk,인사 담당 책상,Function,3|3,Office,true,0,1,1,0,0,,HrDesk
 PiggyBank,확장 저금통,Function,2|2,Office,true,0,1,1,0,0,,PiggyBankObject
 Sofa,휴게실 의자 (2자리),Function,3|1,Rest,false,150,12,4,0,0,,RestSofa
-VendingMachine,자판기 (1자리),Function,1|1,Rest,false,200,12,4,0,0,,RestVending
+VendingMachine,자판기 (1자리),Function,2|1,Rest,false,200,12,4,0,0,,RestVending
 TrashBin,쓰레기통,Function,1|1,Rest,false,60,12,2,0,0,,RestTrashBin
 DecorSofa,소파,Decor,3|2,All,false,60,1,8,0,0,,Decor_Sofa
 DecorSofaTable,소파 탁자,Decor,2|1,All,false,30,1,8,0,0,,Decor_SofaTable
