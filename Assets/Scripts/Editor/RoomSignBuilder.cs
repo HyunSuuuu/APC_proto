@@ -146,6 +146,7 @@ namespace APC.EditorTools
         }
 
         const string StandName = "RestStatusStand";
+        const float StandGap = 0.85f; // 입간판 발 ~ 문 바깥 면 (m) — 0.25면 휴식 인원 글자가 벽에 가려 띄움 (2026-12-13 사용자) `임시`
         const float StandW = 0.8f, StandL = 1.3f, StandTilt = 14f, StandThick = 0.05f, StandHeader = 0.26f; // 입간판 치수 (m · 도) `임시`
 
         /// <summary>
@@ -164,7 +165,7 @@ namespace APC.EditorTools
             var root = new GameObject(StandName, typeof(RestStatusStand)).transform;
             root.SetParent(module, false);
             var footZ = StandL * Mathf.Sin(StandTilt * Mathf.Deg2Rad);
-            root.localPosition = module.InverseTransformPoint(walls.TransformPoint(new Vector3(b.max.x + StandW * 0.5f + 0.35f, 0f, b.min.z - footZ - 0.25f)));
+            root.localPosition = module.InverseTransformPoint(walls.TransformPoint(new Vector3(b.max.x + StandW * 0.5f + 0.35f, 0f, b.min.z - footZ - StandGap)));
             root.localRotation = walls.localRotation;
 
             var top = StandL * Mathf.Cos(StandTilt * Mathf.Deg2Rad);
