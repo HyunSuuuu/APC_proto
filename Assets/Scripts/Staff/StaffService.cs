@@ -305,11 +305,7 @@ namespace APC.Staff
         public bool Assign(StaffWorker worker, StaffRole role)
         {
             if (role == StaffRole.Idle) return MoveToReserve(worker);
-            var part = CurrentPart;
-            if (part >= 1) return AssignRole(worker, part, role);
-            var ok = false;
-            for (var p = 1; p <= PartService.PartsPerDay; p++) ok |= AssignRole(worker, p, role);
-            return ok;
+            return AssignRole(worker, Mathf.Max(1, CurrentPart), role); // 사무실 전(파트 0)이면 오전 칸 (M50-3, 옛: 세 파트 모두)
         }
 
         /// <summary>열쇠 수 = 가진 지게차 대수 (열쇠, 2026-12-10).</summary>
@@ -374,6 +370,11 @@ namespace APC.Staff
                 if (!IsRoleOpen(role.Value)) return false;
                 if (worker.GetRoleForPart(part) != role && !HasSlot(role.Value, part)) return false; // 자리 꽉 참 (M50-2)
                 Assigned++;
+                // 알바 1명 = 칸 1개 = 파트 1개 (M50-3): 다른 파트 칸에서 뺀다
+                var workingNow = part == CurrentPart && worker.GetRoleForPart(part) != null && !worker.OffDuty && worker.gameObject.activeSelf;
+                for (var p = 1; p <= PartService.PartsPerDay; p++) if (p != part) worker.SetRoleForPart(p, null);
+                // 오늘 이미 일한 알바를 오늘 남은 파트 칸에 놓으면 내일부터 (지금 그 파트에서 일하는 중이면 직무만 바뀜)
+                if (part >= CurrentPart && CurrentPart >= 1 && worker.WorkedToday && !workingNow) worker.StartsTomorrow = true;
             }
             worker.SetRoleForPart(part, role);
             ApplyPart(worker, CurrentPart);
@@ -410,13 +411,14 @@ namespace APC.Staff
         {
             if (worker == null || worker.Fired) return;
             var role = worker.InReserve ? StaffRole.Idle : worker.GetRoleForPart(part);
-            if (role == null)
+            if (role == null || (worker.StartsTomorrow && role != StaffRole.Idle)) // 내일부터 (M50-3)
             {
                 SetDuty(worker, false);
                 return;
             }
             if (worker.Role != role.Value) worker.Assign(role.Value);
             SetDuty(worker, true);
+            if (part >= 1 && role != StaffRole.Idle) worker.DayShare = 1f; // 오늘 일함 — 일급 하루 1번 (M50-3)
         }
 
         public bool IsInReserve(StaffWorker worker) => worker != null && !worker.Fired && worker.InReserve;
@@ -502,7 +504,7 @@ namespace APC.Staff
             if (worker != null) worker.Fire(); // Remove가 명단에서 뺀다
         }
 
-        /// <summary>오늘 알바비 = 파트 시급 × 오늘 근무한 파트 수(고용한 파트는 남은 시간 비율), 올림 (M26-4).</summary>
+        /// <summary>오늘 알바비 = 일급 × (오늘 일했으면 1) (M50-3, 옛 M26-4: 파트 수 × 남은 시간 비율).</summary>
         public int GetDayWage(StaffWorker worker)
             => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
 
@@ -512,9 +514,9 @@ namespace APC.Staff
             var day = PartService.Instance != null ? PartService.Instance.Day : 0;
             foreach (var worker in new List<StaffWorker>(workers)) // 퇴사하면 명단에서 빠진다
             {
-                if (!worker.OffDuty)
+                if (!worker.OffDuty && worker.Role != StaffRole.Idle)
                 {
-                    worker.DayShare += worker.PartShare;
+                    worker.DayShare = 1f; // 일급 하루 1번 (M50-3, 옛: 파트 수 × 비율)
                     if (worker.JudgeQuit(day)) // 이 파트를 일한 알바만 퇴사 판정 (M44-6)
                     {
                         PartService.Instance?.ReportStressQuit(worker.DisplayName);
@@ -528,7 +530,11 @@ namespace APC.Staff
         /// <summary>영수증 [확인] 뒤: 오늘 근무를 0으로.</summary>
         public void ResetDay()
         {
-            foreach (var worker in workers) worker.DayShare = 0f;
+            foreach (var worker in workers)
+            {
+                worker.DayShare = 0f;
+                worker.StartsTomorrow = false; // 다음 날 그 칸으로 출근 (M50-3)
+            }
             workersChanged.OnNext(Unit.Default);
         }
 

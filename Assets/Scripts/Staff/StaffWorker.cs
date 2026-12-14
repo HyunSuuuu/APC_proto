@@ -108,8 +108,14 @@ namespace APC.Staff
         /// <summary>이번 파트에 낼 시급 비율. 고용한 파트는 고용 때 남은 시간 비율, 파트가 끝나면 1.</summary>
         public float PartShare { get; internal set; } = 1f;
 
-        /// <summary>오늘 근무한 파트 수 (고용한 파트는 비율). 알바비 = 파트 시급 × 이 값 (M26-4), 영수증 뒤 0.</summary>
+        /// <summary>오늘 일했으면 1, 아니면 0 (M50-3 — 알바 1명 = 파트 1개, 일급 하루 1번. 옛: 근무한 파트 수). 알바비 = 일급 × 이 값, 영수증 뒤 0.</summary>
         public float DayShare { get; internal set; }
+
+        /// <summary>오늘 이미 일했다 (출근한 적 있음).</summary>
+        public bool WorkedToday => DayShare > 0f;
+
+        /// <summary>오늘 이미 일한 뒤 남은 파트 칸에 놓임 → 내일부터 출근 (M50-3). 영수증 뒤 꺼짐.</summary>
+        public bool StartsTomorrow { get; internal set; }
 
         // 스트레스 · 휴게 (M27)
         float stress;
