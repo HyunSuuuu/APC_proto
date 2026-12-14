@@ -325,12 +325,12 @@ namespace APC.Cameras
         }
 
         /// <summary>
-        /// 알바를 끄는 동안 매 프레임 (StaffDragger): 손가락이 화면 가장자리 띠 안이면 그쪽으로 화면을 민다 (깊이 들어갈수록 빠르게).
+        /// 알바를 끄는 동안(StaffDragger) · 벨트를 끌어 그리는 동안(BeltPlacer, M50-11) 매 프레임: 손가락이 화면 가장자리 띠 안이면 그쪽으로 화면을 민다 (깊이 들어갈수록 빠르게).
         /// 그 방향 화면 끝의 바닥이 부지(열린 칸) 밖 반 칸(6m)을 넘으면 더 안 민다.
         /// </summary>
         public void DragEdgePan(Vector2 pointer)
         {
-            if (config == null || spotlight || topDown) return;
+            if (config == null || spotlight || (topDown && returnTween != null)) return; // 위에서 보기로 올라가는 중이면 끝난 뒤부터
             if (!dragPan)
             {
                 dragPan = true;
