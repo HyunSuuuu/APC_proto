@@ -100,7 +100,7 @@ namespace APC.Site
         /// <summary>모듈 하나를 붙이고 칸을 연다. 이미 열려 있거나 config에 없으면 false.</summary>
         bool Attach(string id)
         {
-            var entry = FindOrAdd(id);
+            var entry = Find(id);
             if (entry == null || entry.instance != null) return false;
 
             if (!layout.TryGetPlacement(id, out var placement))
@@ -150,7 +150,7 @@ namespace APC.Site
         /// </summary>
         public bool Place(string id, Vector2Int cell, int yaw)
         {
-            var entry = FindOrAdd(id);
+            var entry = Find(id);
             if (entry == null || entry.instance != null || !layout.TryGetPlacement(id, out var placement) || placement.module == null) return false;
             if (!IsEmptyTile(cell)) return false;
             HideEmptyTiles(new List<Vector2Int> { cell });
@@ -265,7 +265,7 @@ namespace APC.Site
         /// </summary>
         public void RestoreModule(string id, Vector2Int cell, int yaw, bool active)
         {
-            var entry = FindOrAdd(id);
+            var entry = Find(id);
             if (entry == null) return;
             var position = CellCenter(cell);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -471,14 +471,6 @@ namespace APC.Site
         void OpenCells(SiteLayout.ModulePlacement placement)
         {
             foreach (var cell in SiteLayout.GetCells(placement)) openCells.Add(cell);
-        }
-
-        // Awake 뒤 config에 생긴 배치(공식 장 빈 공간 칸 · 종류별 최대 개수 추가분, 2026-12-14)도 목록에 넣는다
-        Entry FindOrAdd(string id)
-        {
-            var entry = Find(id);
-            if (entry == null && layout.TryGetPlacement(id, out _)) entries.Add(entry = new Entry { id = id });
-            return entry;
         }
 
         Entry Find(string id)
