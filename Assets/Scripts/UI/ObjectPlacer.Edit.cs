@@ -160,6 +160,7 @@ namespace APC.UI
             var bestArea = float.MaxValue;
             foreach (var placed in PlacedObject.All)
             {
+                if (placed.Fixed) continue;
                 var rect = BodyOf(placed);
                 if (!rect.Contains(point) || rect.width * rect.height >= bestArea) continue;
                 best = placed;

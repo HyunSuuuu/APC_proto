@@ -2257,6 +2257,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/PlacedObject.cs](../Scripts/Site/PlacedObject.cs)
 
+- **M51-1 (2026-12-14)**: `fixedInPlace` · `Fixed` — 켜면 `ObjectPlacer.PickAt`이 건너뜀(못 옮김 · 못 돌림). 겹침 검사에는 그대로 들어감. 사장실 왼쪽 · 오른쪽 테이블에만 켬.
 - **역할**: 부지에 놓인 오브젝트 표시 (M31-3). `Assets/Prefabs/Objects/*` 23종 뿌리에 붙어 `ObjectCatalog` id를 든다. 켜져 있는 동안 static `All`에 등록, `CountPlaced(id)`. `Stage` = 선반이면 `Shelf.Stage`, 아니면 1.
 
 #### ExpansionPad
