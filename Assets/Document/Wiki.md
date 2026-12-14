@@ -719,8 +719,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteLayout (자세히)
 
 - **역할**: 부지의 설계도. 모듈 하나마다 `ModulePlacement`가 있다.
-- **종류별 최대 개수 (2026-12-14 사용자)**: `moduleLimits`(id 앞부분 `Store` · `In` · `Out` · `Rest` · `Scan` · `ForkliftZone` · `Office` · `HrRoom`, `IsKind` = 앞부분 뒤가 숫자거나 없음) — 표보다 많으면 마지막 단계를 복사한 추가분(`Store10` …, 가격 = 앞 단계 × `costGrowth`, 레벨 같음, `IsExtraTier`)을 실행 중 만들어 `Modules`에 넣고, 적으면 해금 레벨 높은 표 배치를 `IsOverLimit`(상점에서 뺌, 이미 산 것은 그대로). 목록에 없는 종류는 표만큼. 에셋 값은 지금 표 개수 그대로(3 · 4 · 9 · 2 · 1 · 1 · 1 · 1). `SiteGrid.FindOrAdd` — Awake 뒤 생긴 id도 해금 · 배치 · 불러오기.
-- **공식 장 (2026-12-14 사용자)**: `Stages` = 표(`stages`, `maxSize`를 넘는 장은 뺌) + `maxSize`(기본 300 × 300, `MaxSiteSize` 상한)까지 공식으로 만든 장 — 오른쪽 한 줄 · 위 한 줄 번갈아, 비용 · 누적 조건 = 앞 장 × `stageCostGrowth` · `stageEarnedGrowth`(1.5 `임시`, int 상한에서 멈춤 — 약 33장부터 ₩21억). 공식 장 범위 `StageBounds` = 표 마지막 장에서 크기만큼(열 +, 행 −). 빈 공간 칸 배치는 `EnsureStageCells(stage)`가 실행 중에만 만들고(에셋 저장 안 함, id `Empty_R{행}C{열}`) `Modules`가 표 + 그것을 돌려준다. `TableStageCount` = 표 장 수(치트 [Lv.5] · [최종 형태]가 여기까지만).
 - **위 · 오른쪽으로 넓어짐 (2026-12-11, 사용자)**: 3 · 5장 빈 칸(`Empty_R4C*` · `Empty_R5C*`, id는 옛 이름 그대로)과 그 줄 기본 자리 모듈이 4 → **0행**, 5 → **−1행**. 칸 범위는 `StageBounds(장)` = 장 1 ~ n 배치 칸을 감싼 `RectInt` — `Stage.size`(1행부터 셈)로 범위를 구하지 않는다.
 
 
@@ -1480,7 +1478,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작** (2026-11-25 **바뀜**: 한 줄 → 하차 칸마다 칸 앞 줄): 도착 루프 = 줄 합계가 `InboundQueueSize` 미만이고 선반 있는 입고 색이 있고 받을 칸이 있을 때 트럭 생성 → `InboundArrivalInterval` 대기. 받을 칸(`PickBay`) = 줄이 몫(합계 ÷ 칸 수, 올림)보다 짧은 칸 중 (줄 + 주차 중 1)이 가장 적은 칸 — 비어 기다리는 칸이면 칸 앞에서 바로 넘기고, 아니면 그 칸 줄 끝(`InboundBay.LineSlot`)에 팝. `Request(bay)` = 그 칸 줄 맨 앞을 넘기고 나머지를 당김 (0.6초). **바뀜 (2026-12-10)**: 한 시계 + `PickBay`(동점이면 늘 첫 칸 → 한 하차장에만 옴) 삭제 → 칸마다 `nextArrival` 시각. 매 프레임 칸을 돌며 시각이 지났고 줄이 몫보다 짧으면 `Arrive(칸)`, 다음 = 지금 + 간격 × 0.7 ~ 1.3 `임시`(줄이 차 있으면 시각만 미룸). 처음 시각 = 무작위 0 ~ 간격(첫 트럭은 0), `Cancel`이 지움. 대기 자리 표시(반투명 판 `TruckWaitSlot_칸_n`)는 칸마다 줄이 처음 그 길이가 될 때 만든다 — 재질은 에셋 `markerMaterial`(`Art/Materials/M_TruckWaitSlot`, URP Unlit 반투명).
 
-- **바로 채우기** (2026-11-25, TycoonTest): `FillAtOnce`(TycoonTest가 켬, 이 오브젝트가 사라지면 꺼짐)면 도착 간격 대신 한 프레임에 한 대 — 줄을 바로 채우고 빠지면 바로 보충, `OnShift` 때 줄을 돌려보내지 않는다. TycoonTest 줄 40 = 8칸 × 5대.
+- **바로 채우기** (2026-11-25, TycoonTest): `FillAtOnce`(TycoonTest가 켬, 이 오브젝트가 사라지면 꺼짐)면 도착 간격 대신 한 프레임에 한 대 — 줄을 바로 채우고 빠지면 바로 보충, `OnShift` 때 줄을 돌려보내지 않는다. TycoonTest 줄 75 = 15칸 × 5대 (2026-12-14, 옛 8칸 40대).
 
 - **풀** (2026-11-23): 트럭은 `TruckPool.Get`으로 꺼내고 회차 · 하차 후 `TruckPool.Release`로 돌려준다(Destroy 안 함). 시작 때 `Prewarm(InboundQueueSize + 하차 칸 수)`(2026-11-25 — 동시에 나오는 최대, 확장으로 는 칸은 도중에 만듦).
 
@@ -1739,6 +1737,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **판단 분산 · 대기 위치 재시도** (2026-11-25, 알바 100명 프로파일): 판단 타이머는 고용 때 무작위로 시작하고 되감을 때 위상을 지킨다(긴 프레임 한 번에 전원이 같은 프레임에 판단하게 굳던 문제). `Park`가 대기 위치를 못 찾으면 1초(`ParkRetryDelay` `임시`) 동안 다시 찾지 않는다 — 일 찾기(`Find`)는 그대로 0.25초마다. 후보 목록 · 정렬은 정적으로 재사용.
 
 - **알바 최적화** (2026-11-26, 브랜치 `proto-optimize`): ① 예약은 람다 대신 필드(`Reservation` 종류 · `reservedTruck` · `reservedItem` · `reservedCount` · 알바마다 `reservedPlan` Dictionary 재사용) — `StillValid`가 판단마다 풀고 다시 잡아 클로저 · Dictionary가 쌓이던 것. ② 경고 로그 2개(길 없음 · 존 밖)는 `EditorWarning`(`[Conditional("UNITY_EDITOR")]`) — 빌드에선 문자열 · 스택트레이스 없음. ③ `FinishWork` · `Abort`는 다음 판단을 0 ~ 간격 절반 뒤로 흩는다(`ScatterNextThink`, 같은 프레임에 끝난 알바끼리 위상이 묶이던 것). ④ 바닥 붙이기 `TrySnapWalkable`: A*면 격자 칸 하나(장애물을 알바 반경만큼 키워 구웠으므로 소품 검사 포함 — `SamplePosition` · `CheckCapsule` 없음), NavMesh면 `SamplePosition` + `ClearOfProps`(=`IsClear`)를 다른 알바 검사 **뒤에**. ⑤ 대기 위치로 가다 부분 경로로 못 닿았어도 존 근처(`NearAnyZone`)가 아니면 그 자리에서 `Parked`(예전엔 멈췄다 다시 골라 또 걸어감), 존 근처면 `Hold` + 1초 쉬기. ⑥ 측정용 `PathPending` · `Parking` · `TakeMaxThinksPerFrame()`(`PerformanceHUD`). ⑦ (2026-11-26 오후) 판단 예산 `TakeThinkBudget` — 한 프레임에 `StaffRules.maxThinksPerFrame`(15 `임시`)명까지만 판단, 넘으면 다음 프레임(Update 순서가 앞인 알바 우선 — `shortcut`). ⑧ 할 일 없음(대기 중 · 들고 있는데 배달할 곳 없음)이면 다음 판단을 `idleThinkMultiplier`(4 `임시`) × 간격 × 0.75~1.25 뒤로(`IdleBackoff`). ⑨ (2026-11-27) 직무별 존 목록 `RoleZones`(StaffRole 순서) · 배달용 `DropZones`(슬롯 있는 CargoZone) — `InteractionZone.ListVersion`(존 켜기 · 끄기마다 +1)이 바뀔 때만 다시 나눔(`RefreshZoneLists`). 나누기는 종류만 보는 `CouldBeRoleZone`(IsRoleZone을 바꾸면 같이), 지금 상태 조건(반품 focus · 랙 품목)은 `Find`에서 IsRoleZone이 그대로 본다.
+- **판단 차례 큐** (2026-12-14): 한 프레임 판단 수가 `maxThinksPerFrame`(15)를 넘으면 `ThinkQueue`에 서고, 다음 프레임 예산은 먼저 선 알바부터 받는다(`TakeThinkBudget`). 옛 방식은 Update 순서가 앞인 알바가 늘 먼저 써서 TycoonTest 100명 · 20FPS 아래에서 뒤쪽 상차 알바가 영영 판단을 못 했다. 상한 안이면 예전과 같다.
 
 - **동작**: 상태 `Phase` = `Idle / Moving / Working / Parked / Waiting`. 집는 곳은 직무로 정한다 (하차 `TruckPickupZone`, 보관(`Sort`) `StorageZone` 중 Pallet · Repacked, 상차(`Pick`) `ShelfZone`, 반품 = Returns · Trash `StorageZone` + 재포장 테이블). **반품 알바**(M13-12, `ReturnsWork`): 막히는 곳부터 — `TrashFull`이면 쓰레기 출력에서 줍기 → 재포장(`TryGauge`: 가장 가까운 `RepackTable.HasWork` 테이블 슬롯으로 가서 `gauge`로 두고, `HasWork`인 동안 서 있음) → 반품 팔레트에서 줍기 → 쓰레기 줍기 (`ReturnsFocus`로 `IsRoleZone`을 좁힘). 적재 = `StaffRules.returnsCarry` 12 (스탯 무관, `SetRole`에서). 내려놓는 곳은 들고 있는 화물을 받는 존(`CargoZone.CanReceiveAny`)이라서, 역할을 바꿔도 화물은 원래 목적지로 간다. 가장 가까운 빈 `WorkSlot`을 출발할 때 예약하고, 도착하면 `Interactor.Target`을 그 존으로 두고 `AllowDrop` · `AllowPick`을 작업에 맞춘다. 옮길 것이 `workIdleTimeout`(0.5초) 동안 없거나 가득 · 빈손이 되면 작업을 끝낸다. 예약은 3역할 공통 ([GDD 8.4](GDD.md#84-수요-계산)): 출발할 때 가져갈 만큼 `Reserve()`로 잡고, 출발할 때 잡은 예약은 **도착 뒤에도 유지**하고 집은 만큼만 줄인다(`ConsumeReservation`). 존은 내줄 때 남의 예약만 빼고 보도록 `Interactor.Reserved(존, 품목)`(=`OwnReservation`)을 더한다 (2026-11-26 — 도착 즉시 풀면 집기 전 0.5초 사이 다른 알바가 가져가 둘 다 헛걸음 · 상차 정지). 남은 것은 `ReleaseAll` → `ReleaseReservation()`. 해제는 `reserved` 종류별 switch (2026-11-26, 예전 `releaseReservation` 람다). 하차 = `InboundTruck.Reserve`, 분류 = `Warehouse.ReserveShelfSpace` + `SharedStorage.ReserveBoxes`(`PlanForShelves` 품목별, 상자를 잡은 더미는 `reservedStorage`), 피킹 = `OrderService.Reserve`.
 
@@ -1748,9 +1747,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - 가는 중 대상이 사라지면 예약을 풀고, `thinkInterval`(0.25초)마다 다시 고른다. 가는 중 확인(`StillValid`)은 예약을 그대로 두고 확인한다(존이 자기 예약을 더함).
 
-  - **알바 상호작용 개편** (2026-11-19): 작업 자리(`WorkSlot`)는 예약하지 않는다 — 존 안에서 멈추면 일한다(플레이어와 같음). 존 고르기 `Find` = 서는 위치 후보까지 거리 + 그 존에 가고 있거나 일하는 같은 직무 수 × `crowdPenalty`(4m), 인원 상한 없음. 서는 위치 `ChooseStand` = 후보 중 덜 붐비는 곳 → 다 차면 `standSpacing`(0.5m)씩 넓혀 존 안 · 네비메시 위 빈 곳, 가장자리에서 `zoneEdgeMargin`(0.3m) 안. 재포장 테이블만 1명(`RepackTable.TryClaim`). 화물 예약(트럭 · 선반 빈자리 · 주문 수요)은 그대로.
+  - **알바 상호작용 개편** (2026-11-19): 작업 자리(`WorkSlot`)는 예약하지 않는다 — 존 안에서 멈추면 일한다(플레이어와 같음). 존 고르기 `Find` = 서는 위치 후보까지 거리 + 그 존을 맡은 같은 직무 수 × 벌점, 인원 상한 없음. 벌점 = 집을 때 `workCrowdPenalty`(24m `임시`, M50-7 2026-12-14) · 내려놓을 때 `crowdPenalty`(4m). 집을 때는 거기서 집어 나르는 중인 알바(`pickZone`)도 맡은 것으로 센다. 분류 알바(`NearestScanStation`)도 같은 벌점. 서는 위치 `ChooseStand` = 후보 중 덜 붐비는 곳 → 다 차면 `standSpacing`(0.5m)씩 넓혀 존 안 · 네비메시 위 빈 곳, 가장자리에서 `zoneEdgeMargin`(0.3m) 안. 재포장 테이블만 1명(`RepackTable.TryClaim`). 화물 예약(트럭 · 선반 빈자리 · 주문 수요)은 그대로.
 
-  - 할 일이 없으면 `Park` — 마지막 일한 존 가장자리에서 바깥으로 `waitOffset`(0.6m) 비켜 선 곳(겹치면 변을 따라 `waitSpacing` 0.6m씩 옆으로, 일한 적 없으면 생성 지점 근처)에서 `Parked`. 대기 중엔 아무 존도 막지 않는다.
+  - 할 일이 없으면 `Park` — **기다리는 알바가 가장 적은 작업 구역**(`QuietestWaitZone`, 같으면 가까운 곳 — 그 직무 구역부터, M50-8 2026-12-14. 대기실 알바는 화면에 없어 해당 없음) 가장자리에서 바깥으로 `waitOffset`(0.6m) 비켜 선 곳(겹치면 변을 따라 `waitSpacing` 0.6m씩 옆으로)에서 `Parked`. 구역 3곳을 봐도 자리가 없으면 생성 지점 근처, 길이 없던 구역은 다음 고르기에서 뺀다. 대기 중엔 아무 존도 막지 않는다.
 
   - 도착 후 3초 + 대기 시간 동안 존이 잡히지 않으면 경고 로그 `작업 지점 … 밖에 있습니다`.
 
@@ -1762,7 +1761,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - 알바비 · 근무 (M26 · 2026-12-01 개편): `PartShare`(이번 파트 비율, 고용 파트는 남은 시간 비율) · `DayShare`(오늘 근무 파트 수) · `partRoles`(`StaffRole?[3]`, 오전·오후·새벽 파트별 직무 또는 `null` 보관함). `GetRoleForPart(part)` / `SetRoleForPart(part, role)` / `ApplyRole(role)`. `SetOffDuty(true)` = 퇴근(생성 지점 복귀 후 비활성), `false` = 켜고 팝 연출 · 다시 판단. 보관함 대기 중(`null`)일 때도 비활성이지만 일급은 동일하게 정산(`CountPartWorked`). `Quit()` = 탈주 · 퇴사. **M44-6 퇴사 판정**: `QuitStreak`(최대치로 파트를 끝낸 연속 일) · `Discontent`(= min(3, 연속)) · `JudgeQuit(날)` = 최대치면 그날 처음일 때만 연속 +1 → 연속 ≥ `StaffRules.quitStreakDays`(4) 확정 또는 확률 연속 × `quitChancePerDay`(0.2), 최대치 아니면 0. 세이브 `StaffSave.quitStreak` · `quitDay`.
 
-  - 후보 및 고용 (2026-12-01 개편): `Candidates`(`StaffCandidate` — 초기/추천 직무 없이 스탯 + `Costume` + `Hired` + `Free`). `TryHire(candidate, out block)` = 막히지 않으면 `StaffRole.Idle`(대기실 = 명부 보관함)로 생성, 인사실 근처에서 기다림. **파트별 직무 (M37, 2026-12-03)**: `AssignRole(worker, part, role)` = 그 파트 칸만 바꿈(null = 그 파트 퇴근, 잠긴 직무 · 그 파트 빈 지게차 없음이면 false), `Assign(worker, role)` = 지금 파트 칸(끌어서 배치 · 튜토리얼, 사무실 전이면 세 파트, Idle = 보관함), `MoveToReserve` = 세 칸 비움. `ApplyPart(worker, part)` = 보관함 → Idle 출근(인사실 근처) · 그 파트 직무 → 그 직무로 출근(`StaffWorker.Assign`) · 없음 → 퇴근, 파트가 바뀌면 `ApplyDuty`가 모두에게. `SetShift`(디버그) = 그 파트 칸 켜기(지금 직무) · 끄기. `IsInReserve` · `CountReserve` · `CountReserveForPart`(그 파트 칸이 빈 수) · `CountRoleForPart` · `HasFreeForkliftForPart`. 고용(`Spawn`)은 지금 파트 칸에만 직무(Idle이면 보관함).
+  - 후보 및 고용 (2026-12-01 개편): `Candidates`(`StaffCandidate` — 초기/추천 직무 없이 스탯 + `Costume` + `Hired` + `Free`). `TryHire(candidate, out block)` = 막히지 않으면 `StaffRole.Idle`(대기실 = 명부 보관함)로 생성, **화면에 없음**(`HideInReserve` = 퇴근 + 꺼짐, 2026-12-14 사용자) — 직무를 받으면 `ApplyPart` → `SetDuty`가 인사 담당실 생성 지점에서 켠다. `MoveToReserve`는 배달 뒤 걸어 나가 사라짐. 대기실 일급은 `CountPartWorked`가 `InReserve`면 퇴근 상태여도 센다. **파트별 직무 (M37, 2026-12-03)**: `AssignRole(worker, part, role)` = 그 파트 칸만 바꿈(null = 그 파트 퇴근, 잠긴 직무 · 그 파트 빈 지게차 없음이면 false), `Assign(worker, role)` = 지금 파트 칸(끌어서 배치 · 튜토리얼, 사무실 전이면 세 파트, Idle = 보관함), `MoveToReserve` = 세 칸 비움. `ApplyPart(worker, part)` = 보관함 → Idle 출근(인사실 근처) · 그 파트 직무 → 그 직무로 출근(`StaffWorker.Assign`) · 없음 → 퇴근, 파트가 바뀌면 `ApplyDuty`가 모두에게. `SetShift`(디버그) = 그 파트 칸 켜기(지금 직무) · 끄기. `IsInReserve` · `CountReserve` · `CountReserveForPart`(그 파트 칸이 빈 수) · `CountRoleForPart` · `HasFreeForkliftForPart`. 고용(`Spawn`)은 지금 파트 칸에만 직무(Idle이면 보관함).
 
   - 프리팹에 충돌체가 없고 회피를 끈다 (`StaffWorkerPrefab`, 머리 위 `UnpaidIcon` 꺼진 채). 플레이어 · 알바와 겹쳐 지나간다.
 
@@ -2189,7 +2188,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
-- **공식 장 (2026-12-14 사용자)**: `Expand`가 넓히기 전에 `SiteLayout.EnsureStageCells(다음 장)` — 표 뒤 장의 빈 공간 칸 배치를 그때 만든다. `OpenCells` 범위 = 다음 장까지(최대 300 × 300 전체를 돌지 않게). 레벨 = 장이라 6장부터 Lv.6+.
 - **2026-12-11**: 위로 넓어지므로 `ShiftEdgeLots`는 오른쪽만(아래 · 남 270 분기 삭제), `OpenCells` 범위 = `StageBounds(마지막 장)` ± 1.
 - **M46-3 (2026-12-11)**: `startOwned`(기본 In1 · Store1 · Out1) = 새 게임에 산 것으로 보관함에(세이브를 불러오면 `Restore`가 덮음). 씬 시작 구역은 사장실 하나(아래 가운데).
 
@@ -2229,8 +2227,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/ObjectInventory.cs](../Scripts/Site/ObjectInventory.cs)
 
-- **바뀜 (2026-12-14 사용자)**: `MaxOf` = `ObjectDefinition.limitModule`(배치 id 앞부분) 모듈 수(`ModuleCount` = 산 것 + 지은 것) × `perModule`, 없으면 `maxCount`. `maxPerLevel` 삭제. `ObjectShopPanel`은 `SiteExpansion.OnShopChanged`에도 다시 그림. 레벨업 배너 '선반 +n'(`TutorialGuide.Gains`) = 그 레벨 모듈 수 × `perModule`.
-- **M46-10 (2026-12-11, 옛)**: `MaxOf(definition)` = 지금 레벨의 `ObjectDefinition.maxPerLevel`(없으면 `maxCount`), `OwnedForLimit` = 같은 `limitGroup` 합(선반 4색 = `Shelf`). `CanBuy` · 상점 카드 `가진 개수 n/최대`가 이 둘을 씀
+- **M46-10 (2026-12-11)**: `MaxOf(definition)` = 지금 레벨의 `ObjectDefinition.maxPerLevel`(없으면 `maxCount`), `OwnedForLimit` = 같은 `limitGroup` 합(선반 4색 = `Shelf`). `CanBuy` · 상점 카드 `가진 개수 n/최대`가 이 둘을 씀
 - **역할**: 오브젝트 보관함 (M31-3, 2026-11-30, GDD 19b). 산 · 배치에서 뺀 오브젝트를 **종류 + 단계별 개수**로 든다(칸 제한 없음 · 판매 없음). `GameManager.Objects`(MonoBehaviour 아님, `Wallet`처럼). 새 게임은 카탈로그 `startCount`만큼 들고 시작(갈색 선반 4, M33-3) — 세이브를 불러오면 `Import`가 덮음.
 
 - **동작**: `Count(id, 단계)` · `CountAll(id)` · `Owned(id)` = 보관함 + 놓인 것(`PlacedObject.CountPlaced`). `CanBuy(id)` → `BuyBlock`(None · Unknown · Locked 해금 레벨 · Max 최대 개수 · NoMoney). `Buy(id)` = 돈 내고 +1(1단계). `Add(id, 단계)` · `Take(id, 단계)`(배치에서 뺌 · 놓음). `Entries()` = 0개 아닌 (정의 · 단계 · 개수). `Changed`(R3). `Export()` · `Import(json)`(JsonUtility, 목록에 없는 id는 버림) — 세이브(M31-9)용.
@@ -2644,18 +2641,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### CountPips
-
-[UI/CountPips.cs](../Scripts/UI/CountPips.cs)
-
-- **역할**: 산 개수 5칸 색 (2026-12-14 사용자). 1개마다 한 칸씩 다음 색 — 0 ~ 5 흰 → 빨강, 6 ~ 10 빨강 → 노랑, 초록 · 파랑 · 보라, 다시 빨강.
-- **동작**: `ColorOf(count, slot)`, `Paint(images, count)`(테두리 붙임 — 흰 칸이 크림색 카드에서 보이게). 에디터 로드 때 `SelfCheck` assert.
-- **연결**: `ZoneShopPanel.UpdateDots`(점 5칸 + `Count` 글자 `n/최대`), `ObjectShopPanel.OwnedRow`(`가진 개수` 자리에 5칸 + `n/최대`).
-
 #### ZoneShopPanel
 
-- **바뀜 (2026-12-14)**: 점 = 단계 수만큼 → `CountPips` 5칸 + `n/최대` 글자(`Dots/Count`). `dotEmptyColor` 삭제.
-- **최대 개수 (2026-12-14)**: 카드 단계 = `SiteExpansion.Catalog`(종류별 최대 개수 적용). `Office*` · `HrRoom*`도 앞부분으로 가름(추가분 `Office2` …).
 [UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
 - **M46-3 (2026-12-11)**: 사무실 · 인사 담당실 카드(`ZoneGroupKind.Office` · `Hr`, 아이콘 `officeIcon` — 비우면 없음).
 - **M46-2 (2026-12-11)**: 사장실 `구역` 탭. 레벨마다 최대 개수 = 배치 항목의 해금 레벨(예: 보관 Lv.1 1 · Lv.2 3 · Lv.3 5 · Lv.4 6 · Lv.5 9 — `Store7~9` 추가, `In4` 삭제), 값은 종류마다 하나(하차 · 상차 ₩450 · 보관 ₩200 · 휴게실 ₩400 · 분류 ₩600 · 지게차 구역 ₩2,200).
@@ -2665,7 +2652,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ObjectShopPanel
 
-- **바뀜 (2026-12-14)**: 카드 `가진 개수 n/최대` → `OwnedRow` = 같은 자리 가로 줄(`CountPips` 5칸 + `n/최대`), 잠기면 칸 숨김.
 [UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)
 - **역할**: 사무실 컴퓨터 `오브젝트` 탭 = 오브젝트 구매 페이지 (M31-4, 2026-11-30, GDD 19b). 하위 탭 [기능] [꾸미기](`functionTab` · `decorTab`, 고른 쪽 `tabOn` 색) + 스크롤 카드 격자. 필수 오브젝트는 안 보임, 열리는 레벨 · 가격 순.
 - **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
@@ -2879,7 +2865,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **주의**: 탭이 꺼지면 확인 창과 `InspectOverlay`도 닫힌다.
 
-- **대기실 연결** (M35-1 + UI 개편 머지, 2026-12-02 → **바뀜 M37 2026-12-03**): 보관함 = 어느 파트에도 직무가 없는 알바(인사실 근처 대기, `StaffRole.Idle`). 파트 탭은 그 파트 직무 칸(`StaffWorker.GetRoleForPart`)으로 보여 주고, 파트 탭에서 직무에 놓으면 `StaffService.AssignRole` = **그 파트 칸만** 바뀜, 보관함에 놓으면 `MoveToReserve` = 세 칸 비움. 칸 고르고 누르기(`SelectCard` → `SelectColumn`)와 끌어 놓기 둘 다 된다.
+- **대기실 연결** (M35-1 + UI 개편 머지, 2026-12-02 → **바뀜 M37 2026-12-03**): 보관함 = 어느 파트에도 직무가 없는 알바(화면에 없음 — `StaffWorker.HideInReserve`, 2026-12-14, `StaffRole.Idle`). 파트 탭은 그 파트 직무 칸(`StaffWorker.GetRoleForPart`)으로 보여 주고, 파트 탭에서 직무에 놓으면 `StaffService.AssignRole` = **그 파트 칸만** 바뀜, 보관함에 놓으면 `MoveToReserve` = 세 칸 비움. 칸 고르고 누르기(`SelectCard` → `SelectColumn`)와 끌어 놓기 둘 다 된다.
 
 
 
@@ -3100,6 +3086,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `BlobShadow.Attach`, `StaffWorker.Awake`(`body` 원판).
 - **주의**: Play 중이 아니거나 재질이 없으면 null(부르는 쪽이 옛 방식으로). `_VERTEX_COLOR`는 `shader_feature_local`이라 `M_RoleRing` 에셋이 켜 두어야 빌드에 들어간다. 측정(줌아웃, 알바 40명, 같은 프레임): 옛 원판 404 Batches · SetPass 77 → 382 · 51.
 
+#### Footprints (2026-12-14)
+
+[Visuals/Footprints.cs](../Scripts/Visuals/Footprints.cs) · 재질 `Art/VFX/Footprint/M_Footprint`(`APC/ParticleFlat`) · 그림 `T_Footprint.png`
+
+- **역할**: 플레이어 · 걷는 알바의 발자국 (2026-12-14, 사용자). **Game 씬에만** 있는 `Footprints` 오브젝트(ParticleSystem 하나를 모두가 같이 씀 = 드로 1).
+- **동작**: `LateUpdate`에서 `StaffWorker.All`과 플레이어가 `stride`(0.7m) 움직일 때마다 왼 · 오른쪽(`side` 0.2m) 번갈아 `Emit` 1개, 방향 = 움직인 방향. 지게차를 탔거나(`Riding`) 끌려가는 중(`Dragged`) · 2.8m 넘게 순간이동이면 안 찍음. **LOD**: 걸음마다 화면 안인지 재서 밖이면 안 찍고, `CameraRig.ZoomedOut`(40m 넘음 — 외곽선 · 용량 글자와 같은 기준)이면 아무도 안 찍음.
+- **연결**: 수명 1초 · 크기 0.7 · 색 · 옅어짐(0.3초 뒤부터)은 같은 오브젝트의 ParticleSystem 인스펙터에서.
+- **주의**: TycoonTest는 Game 씬을 복사해 만들므로 `TycoonTestBuilder.BuildScene`이 지운다. 걷는 먼지(`VFX_WalkDust`, 캐릭터마다 붙음)는 따로, 그대로.
+
 #### BakedShadows (2026-11-27)
 
 - **거의 수직** (M50-6, 2026-12-14 사용자 — 천장 빛): `Bake`가 씬 빛의 방위(y)만 쓰고 기울기는 `SunTilt` 10° `임시`로 바꿔 찍는다. 물체 셰이딩 방향(`_APC_ShadeDir`)은 그대로.
@@ -3318,7 +3313,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 타이쿤 시험 씬 `Scenes/TycoonTest.unity` 전용 (2026-11-20). Game 씬에는 두지 않는다. `Site/Logistics`에 붙음.
 
-- **동작**: Start에 `PartService.AlwaysOpen` 켬 → `targetLevel`(5, 회사 4곳 전부)까지 레벨업 → 지갑에 `startCash`(100,000) → 네비메시가 생기면 직무별 수(인스펙터, 기본 0)만큼 `StaffService.Spawn`을 `spawnInterval`(0.1초) 간격으로 (고용금 · 최대 인원 무시). **바뀜 (2026-11-20)**: 자동 78명 → 기본 0명, 알바는 고용 탭이나 DEBUG Staff 버튼으로 직접 (최적화 시험용).
+- **동작**: Start에 `PartService.AlwaysOpen` 켬 → `targetLevel`(5, 회사 4곳 전부)까지 레벨업 → 지갑에 `startCash`(100,000) → 네비메시가 생기면 직무별 수(인스펙터, 기본 0)만큼 `StaffService.Spawn`을 `spawnInterval`(0.1초) 간격으로 (고용금 · 최대 인원 무시). **바뀜 (2026-11-20)**: 자동 78명 → 기본 0명, 알바는 고용 탭이나 DEBUG Staff 버튼으로 직접 (최적화 시험용). **바뀜 (M50-9, 2026-12-14)**: 빌더가 자동 100명(하차 15 · 스캔 15 · 분류 35 · 상차 35)을 넣고, 시작할 때 상차 트럭을 색마다 최대 대수 · 최대 단계로 준다(트럭은 사야 오므로). `AlwaysOpen`이면 `PartService` 시계가 멈춘다 — 흐르면 180초 뒤 교대 때 1파트 직무만 있는 알바가 모두 퇴근했다.
 
 - **연결**: 씬 · 데이터는 `TycoonTestBuilder`가 만든다.
 
@@ -3499,7 +3494,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 메뉴는 바로 끝나고 다음 에디터 틱(`delayCall`)에 빌드. Game = 지금 패키지 ID · 이름 그대로, Tycoon = ID + `.tycoon` · 이름 + ` Tycoon`. 씬은 빌드 설정 목록과 상관없이 하나씩 넘긴다. 끝나면 ID · 이름을 되돌린다. 결과 `Builds/Android/APC_Game.apk` · `APC_Tycoon.apk`(git 제외), 콘솔 `[AndroidBuilds]` 줄. 메뉴 `APC > Build > Android — GameVertical` = GameVertical 씬 하나만 `APC_Vertical.apk`(ID + `.vertical`, 이름 + ` Vertical`) (2026-11-27).
 
 - **Windows 측정 빌드** (2026-12-04): 메뉴 `APC > Build > Windows — RenderingTest (Development)` = RenderingTest 씬 하나만 Windows 64 Development(렌더 카운터가 나오게) → `Builds/Windows/RenderingTest/APC_RenderingTest.exe`. 에디터 탓인지 가르는 용도 — 실행 인수 · F5는 `RenderingProbe` 항목.
-- **주의**: 메뉴를 스크립트 컴파일 · 다시 불러오기 도중에 부르면 `delayCall` 예약이 사라져 빌드가 안 돈다(콘솔에 `[AndroidBuilds]` 줄이 안 나옴) → 끝난 뒤 다시 부른다. TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 8x8`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
+- **주의**: 메뉴를 스크립트 컴파일 · 다시 불러오기 도중에 부르면 `delayCall` 예약이 사라져 빌드가 안 돈다(콘솔에 `[AndroidBuilds]` 줄이 안 나옴) → 끝난 뒤 다시 부른다. TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 15x15`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
 
 
 
@@ -3513,7 +3508,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 | `APC > Setup > Build Site` | [SiteBuilder](../Scripts/Editor/SiteBuilder.cs) | `Site` 오브젝트를 지우고 config대로 다시 만든다: 프리팹 확인 → 빈 모듈 참조 채우기 → Ground(네비메시 제외) · NavMeshSurface · Logistics(Warehouse · ContractService · OrderService · StaffService) → 시작 모듈 인스턴스 + SiteUnlocker → HUD(레벨 · 현금 · 레벨업 배너 + 색종이 · (옛 주문서 큐는 지움) · 계약 PC 팝업(고용 · 배치 · 업그레이드 · 모듈 탭) · 정산 팝업 · 현금 아이콘 층 `CashFly`, 자식은 꺼진 채 저장 + `UiBootstrap`) → 플레이어 위치 + CashCollector → 씬 저장 |
 
-| `APC > Test > Build Tycoon 8x8 (TycoonTest 씬 덮어쓰기)` | [TycoonTestBuilder](../Scripts/Editor/TycoonTestBuilder.cs) | 타이쿤 시험 (2026-11-20). 데이터 복사본 `Assets/Data/Tycoon/*_Tycoon`(GameDatabase · SiteLayout · LogisticsConfig · LevelTable · ControlsConfig — 없을 때만 복사, 원본 안 바꿈)에 8 × 8 배치(1열 하차장 8 · 회전 0, 8열 상차장 8 · 회전 180, 가운데 = 사무실 (1,2) + 보관 A~D 대각선 섞기 47칸, 하나만 id `StoreD`), 주차 칸 배경, 트럭 간격 2초 · 줄 30, 최대 알바 999, 카메라 최대 거리 120 → `Game.unity`를 `TycoonTest.unity`로 복사 → GameManager 데이터 교체, `StartSequence` · `TutorialGuide` 제거, 모듈 64개 배치, 대기 줄(부지 아래, 남쪽으로) · 바닥(줄 끝까지) · 플레이어 자리, `TycoonTest` · 성능 패널(`PerformanceHUD`) 추가 → 저장 |
+| `APC > Test > Build Tycoon 15x15 (TycoonTest 씬 덮어쓰기)` | [TycoonTestBuilder](../Scripts/Editor/TycoonTestBuilder.cs) | 타이쿤 시험 (2026-11-20). 데이터 복사본 `Assets/Data/Tycoon/*_Tycoon`(GameDatabase · SiteLayout · LogisticsConfig · LevelTable · ControlsConfig — 빌드마다 원본 내용으로 다시 채움, 원본 안 바꿈)에 **15 × 15 배치**(M50-9 2026-12-14, 옛 8 × 8 — 한 변 = `Size`. 1열 하차장 15 · 회전 0, 15열 상차장 15 · 회전 180, 2열 = 사무실 · 인사 담당실 · 사장실 + 스캔 12, 가운데 = 보관 A~D 대각선 섞기 180칸, 하나만 id `StoreD`), 주차 칸 배경, 트럭 간격 2초 · 줄 75, 카메라 최대 거리 225, 장 = 같은 크기 5개(장 수 = 최대 레벨), 넘침 터짐 끔(`overflowBurstDelay` · `shelfBurstRollInterval` 1e9) → `Game.unity`를 `TycoonTest.unity`로 복사 → GameManager 데이터 교체, `StartSequence` · `SiteExpansion` · `TutorialGuide` · `GameSave`(사용자 세이브를 안 건드리게) 제거, 모듈 225개 배치, 대기 줄(부지 아래, 남쪽으로) · 바닥(줄 끝까지) · 플레이어 자리, `TycoonTest` · 성능 패널(`PerformanceHUD`) 추가 → 저장 |
 | `APC > Test > 글자 밀어내기 자가 점검` | [LabelSpreadSelfTest](../Scripts/Editor/LabelSpreadSelfTest.cs) | 용량 글자 밀어내기(`Billboard.Separate`) 점검 (M50-4) |
 
 | `APC > Test > Nav Benchmark (A* vs NavMesh)` | [NavBenchmarkMenu](../Scripts/Editor/NavBenchmarkMenu.cs) | TycoonTest 씬에서 Play를 시작하고 `NavBenchmark`를 붙임 (2026-11-24, 씬 파일 안 고침). Deep Profile이 켜져 있으면 측정 동안 끄고 Play가 끝나면 다시 켬. 약 7분, 콘솔 `[NavBench] 끝` |

@@ -120,8 +120,6 @@
 ### 3.2 SiteLayout · LevelTable — 모듈 · 장(레벨)
 
 - **레벨 = 장** (M46-1). 장을 넘어가는 조건 · 비용 · 부지 크기는 `SiteLayout` → `Stages`: `Element 0` = 1장. `Earned Required`(누적 번 돈) · `Cost`(사장실 저금통에 넣을 돈) · `Size`(열 × 행).
-- **모듈 최대 개수 (2026-12-14)**: `SiteLayout` → `Module Limits` 한 줄 = 종류 하나(`Id Prefix` `Store` · `In` · `Out` · `Rest` · `Scan` · `ForkliftZone` · `Office` · `HrRoom`). `Max Count`가 `Modules` 표에 적힌 개수보다 크면 나머지는 마지막 줄을 복사해 자동(가격 = 앞 단계 × `Cost Growth`), 작으면 해금 레벨 높은 것부터 상점에서 빠진다(이미 산 것은 그대로).
-- **표 뒤 장 (2026-12-14)**: `Max Size`(최대 부지, 300 × 300까지)가 표 마지막 크기보다 크면 그 뒤 장을 자동으로 만든다 — 오른쪽 한 줄 · 위 한 줄 번갈아, 비용 · 누적 조건은 앞 장 × `Stage Cost Growth` · `Stage Earned Growth`. `Max Size`가 표보다 작으면 넘는 장은 빠진다. 수백 칸 넘게 넓히면 휴대폰이 느려진다(큰 맵 최적화 안 함).
 - `Modules` 한 줄 = 모듈 하나. **`Unlock Level` · `Cost`만** 바꾼다. `Id` · `Module` · `Row` · `Column` · `Rotation`은 배치라 프로그래머와 같이.
 - `Unlock With`에 다른 배치 id를 적으면 그 배치와 같이 해금된다.
 - 레벨업 배너 해금 메모는 `Assets/Data/Tables/LevelTable.csv`의 `unlockNote` 열. Project 창에서 CSV 오른쪽 클릭 → `CSV 표로 편집`으로 고치고 저장하면 `LevelTable.asset`이 자동으로 다시 읽는다 (`LevelTable.asset` 인스펙터는 보기 전용).
@@ -168,7 +166,7 @@
 | 스탯 생성 | Stat Min / Max, Accuracy Min, Stress Max Min / Max |
 | 스탯 효과 | Base Move Speed · Move Speed Per Point, Pick Interval, Forklift Carry Multiplier |
 | 작업 | Interaction Delay, Work Idle Timeout, Think Interval (판단 간격) |
-| 서는 위치 · 대기 | Crowd Penalty, Stand Spacing 등 — 알바가 몰리거나 겹쳐 설 때 |
+| 서는 위치 · 대기 | **Work Crowd Penalty**(일감 몰림 벌점 24m — 클수록 알바가 먼 일감까지 퍼지고 더 많이 걷는다, 2026-12-14) · Crowd Penalty(내려놓을 곳), Stand Spacing 등 — 알바가 몰리거나 겹쳐 설 때 |
 | 스트레스 · 휴게실 | Stress Tick Seconds · Stress Per Tick, Rest Wait Seconds, Unpaid Stress Ratio, Quit Chance Per Day · Quit Streak Days |
 | 고용 | Candidate Count, Candidate Refresh Seconds, Manual Refresh Cost (Step) |
 | 비용 | Hire Cost Per Stat (고용비 = 스탯 합 × 값), Wage Per Stat (알바비) |
@@ -180,7 +178,7 @@
 
 - **ControlsConfig** — 튜토리얼 강조(줌인 시간 · 비추는 시간 · 확대 · 건너뛰는 거리, 2026-12-13), 조이스틱 반경, 카메라 Pitch · Yaw · Focus Height · Follow Damping, 렌즈(직교 · 시야각), 줌(Default / Min / Max Distance, Label Hide Distance), 자유 이동 복귀 시간. `Yaw`를 바꾸면 바닥 글자 방향이 어긋난다 — 프로그래머에게 알린다.
 - **PlacementCameraConfig** — 배치 화면(모듈 · 물건 놓기) 카메라 각도 · 거리 · 줌 · 끌기 감도. **Start Modules**(2) = 오브젝트 배치 화면을 열 때 한눈에 담는 넓이(모듈 칸 수) — 키우면 더 줌아웃해서 시작.
-- **ObjectCatalog** — 배치 탭 물건 목록. 크기 · 가격 · 해금 레벨 · 최대 개수 `임시`. 최대 개수(2026-12-14): `Limit Module`(모듈 id 앞부분, 예 `Store` · `Rest`)이 있으면 그 모듈 수 × `Per Module`, 비우면 `Max Count`. `Prefab` 칸은 바꾸지 않는다.
+- **ObjectCatalog** — 배치 탭 물건 목록. 크기 · 가격 · 해금 레벨 · 최대 개수 `임시`. `Prefab` 칸은 바꾸지 않는다.
 
 ### 3.8 연출 설정
 
