@@ -323,7 +323,7 @@ namespace APC.Staff
             }
         }
 
-        /// <summary>보관함(대기실)으로 돌린다 = 모든 파트에서 뺌 → 인사실 근처에서 대기.</summary>
+        /// <summary>보관함(대기실)으로 돌린다 = 모든 파트에서 뺌 → 퇴근해 화면에서 사라진다.</summary>
         public bool MoveToReserve(StaffWorker worker)
         {
             if (worker == null || worker.Fired || !workers.Contains(worker) || worker.InReserve) return false;
@@ -334,14 +334,16 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 그 파트에 맞춰 알바를 둔다: 보관함 = 대기(Idle) 출근(인사실 근처), 그 파트 직무가 있으면 그 직무로 출근, 없으면 퇴근.
+        /// 그 파트에 맞춰 알바를 둔다: 그 파트 직무가 있으면 그 직무로 출근(인사 담당실에서 나옴), 없으면 퇴근.
+        /// 보관함(대기실) 알바도 퇴근 = 화면에 없음 (2026-12-14 사용자, 옛: 작업 구역 옆에서 대기). 일급은 그대로 나간다 (CountPartWorked).
         /// </summary>
         internal void ApplyPart(StaffWorker worker, int part)
         {
             if (worker == null || worker.Fired) return;
-            var role = worker.InReserve ? StaffRole.Idle : worker.GetRoleForPart(part);
+            var role = worker.GetRoleForPart(part);
             if (role == null)
             {
+                if (worker.InReserve && worker.Role != StaffRole.Idle) worker.Assign(StaffRole.Idle);
                 SetDuty(worker, false);
                 return;
             }
@@ -421,7 +423,8 @@ namespace APC.Staff
                     if (p != parts.Part.CurrentValue) worker.SetRoleForPart(p, null);
             }
             workers.Add(worker);
-            FacilityPop.Play(worker.transform);
+            if (worker.InReserve) worker.HideInReserve(); // 직무를 받을 때까지 화면에 없다 (2026-12-14)
+            else FacilityPop.Play(worker.transform);
             workersChanged.OnNext(Unit.Default);
             return worker;
         }
@@ -442,7 +445,7 @@ namespace APC.Staff
             var day = PartService.Instance != null ? PartService.Instance.Day : 0;
             foreach (var worker in new List<StaffWorker>(workers)) // 퇴사하면 명단에서 빠진다
             {
-                if (!worker.OffDuty)
+                if (!worker.OffDuty || worker.InReserve) // 대기실 알바는 화면에 없어도 일급이 나간다 (M35-1)
                 {
                     worker.DayShare += worker.PartShare;
                     if (worker.JudgeQuit(day)) // 이 파트를 일한 알바만 퇴사 판정 (M44-6)

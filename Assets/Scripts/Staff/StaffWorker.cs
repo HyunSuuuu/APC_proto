@@ -63,7 +63,9 @@ namespace APC.Staff
         InteractionZone scanStation; // 하차 알바가 서서 스캔하는 자리 (IScanStation — 스캔 팔레트 · 벨트 스캔 구역, zone 대신)
         bool hasStand;
         Vector3 standLocal; // 서는 위치 (대상 존 로컬 — 모듈이 옮겨져도 같이 따라간다)
-        InteractionZone lastZone; // 마지막으로 일한 존 (대기 위치 기준)
+        CargoZone pickZone; // 마지막으로 집은 존 — 나르는 동안에도 그 존의 담당으로 센다 (CountSameRoleAt, M50-7)
+        CargoZone waitZone; // 옆에서 기다리는 작업 구역 (hasWait일 때만 유효, M50-8)
+        CargoZone unreachableWait; // 길이 없던 대기 구역 — 다음 고르기에서 뺀다
         bool hasWait;
         Vector3 waitPoint; // 대기 위치 (월드)
         bool dropping;
@@ -238,6 +240,13 @@ namespace APC.Staff
             Abort();
         }
 
+        /// <summary>막 고용해 직무가 없는 알바: 걸어 나가지 않고 바로 화면에서 뺀다. 직무를 받으면 SetOffDuty(false)로 출근.</summary>
+        internal void HideInReserve()
+        {
+            OffDuty = true; // 먼저 켜야 OnDisable이 명단에서 빼지 않는다
+            gameObject.SetActive(false);
+        }
+
         /// <summary>
         /// 이 알바가 차지하는(차지할) 바닥 위치: 가는 중 · 일하는 중이면 서는 위치, 대기하러 가는 중 · 대기 중이면 대기 위치, 아니면 지금 위치.
         /// 다른 알바가 서는 · 대기 위치를 고를 때 겹치지 않게 쓴다 (예약 아님).
@@ -260,6 +269,7 @@ namespace APC.Staff
             PathRequests = NoPathCount = 0;
             thinkFrame = budgetFrame = -1;
             budgetUsed = 0;
+            ThinkQueue.Clear();
             thinksThisFrame = maxThinksPerFrame = 0;
             ThinkScale = 1f;
             zoneListVersion = -1;
@@ -548,7 +558,7 @@ namespace APC.Staff
         /// </summary>
         void ApplyRepath()
         {
-            var reference = TargetZone != null ? TargetZone : lastZone;
+            var reference = TargetZone != null ? TargetZone : waitZone;
             if (reference != null && reference.isActiveAndEnabled && !IsSettled(reference)) return; // 팝 연출이 끝난 뒤에
             repathPending = false;
             if (leaving || !OnNav) return;
@@ -585,6 +595,7 @@ namespace APC.Staff
             crowdId = -1;
             ReleaseAll();
             AllWorkers.Remove(this);
+            thinkQueued = thinkTurn = false;
             if (StaffService.Instance != null && !OffDuty) StaffService.Instance.Remove(this); // 퇴근해 꺼진 알바는 명단에 남는다 (M26-2)
         }
 
@@ -633,7 +644,7 @@ namespace APC.Staff
         public void Assign(StaffRole role)
         {
             SetRole(role);
-            lastZone = null; // 대기 위치를 옛 직무 존 옆에서 고르지 않게
+            pickZone = null; // 옛 직무 때 집던 존의 담당으로 세지 않게
             if (leaving || State == Phase.Resting) return;
             Abort();
             thinkTimer = 0f;
@@ -679,8 +690,7 @@ namespace APC.Staff
             if (think) thinkTimer = ThinkInterval - Mathf.Repeat(-thinkTimer, ThinkInterval);
             if (think && !TakeThinkBudget())
             {
-                // shortcut: Update 순서가 앞인 알바가 먼저 예산을 쓴다 — 미룬 알바가 계속 밀리면 차례 큐로 바꾼다
-                thinkTimer = 0f; // 다음 프레임에 다시
+                thinkTimer = 0f; // 다음 프레임에 다시 (차례 큐에서 기다림)
                 think = false;
             }
             if (think && repathPending) ApplyRepath();
@@ -827,7 +837,10 @@ namespace APC.Staff
         /// <summary>할 일이 없을 때 다음 판단을 `idleThinkMultiplier`배 뒤로 (2026-11-26). 대기 알바가 0.25초마다 존 전체를 훑던 것.</summary>
         void IdleBackoff() => thinkTimer = ThinkInterval * rules.IdleThinkMultiplier * (0.75f + 0.5f * Random.value); // 흩어서 위상이 묶이지 않게
 
-        /// <summary>이번 프레임 판단 예산 (`maxThinksPerFrame`). 쓰면 true.</summary>
+        /// <summary>
+        /// 이번 프레임 판단 예산 (`maxThinksPerFrame`). 쓰면 true. 못 쓰면 차례 큐에 서고, 다음 프레임 예산은 먼저 선 알바부터 —
+        /// 옛: Update 순서가 앞인 알바가 늘 먼저 써서 100명 · 20FPS 아래면 뒤쪽 알바(상차)가 영영 판단을 못 했다 (2026-12-14).
+        /// </summary>
         bool TakeThinkBudget()
         {
             var frame = Time.frameCount;
@@ -835,13 +848,39 @@ namespace APC.Staff
             {
                 budgetFrame = frame;
                 budgetUsed = 0;
+                while (budgetUsed < rules.MaxThinksPerFrame && ThinkQueue.Count > 0)
+                {
+                    var next = ThinkQueue.Dequeue();
+                    if (next == null || !next.thinkQueued) continue; // 꺼지거나 사라진 알바
+                    next.thinkQueued = false;
+                    next.thinkTurn = true;
+                    budgetUsed++;
+                }
             }
-            return ++budgetUsed <= rules.MaxThinksPerFrame;
+            if (thinkTurn)
+            {
+                thinkTurn = false;
+                return true;
+            }
+            if (thinkQueued) return false;
+            if (budgetUsed < rules.MaxThinksPerFrame)
+            {
+                budgetUsed++;
+                return true;
+            }
+            thinkQueued = true;
+            ThinkQueue.Enqueue(this);
+            return false;
         }
+
+        static readonly Queue<StaffWorker> ThinkQueue = new();
+        bool thinkQueued; // 차례 큐에 서 있음
+        bool thinkTurn; // 이번 프레임 차례를 받음
 
         /// <summary>
         /// 갈 존 고르기 (2026-11-19). drop = 들고 있는 화물을 받는 존, 아니면 할 일이 있는 역할 존.
-        /// 점수 = 가장 가까운 서는 위치 후보까지 거리 + 그 존에 가고 있거나 일하는 같은 직무 수 × 몰림 벌점. 동시 인원 상한은 없다.
+        /// 점수 = 가장 가까운 서는 위치 후보까지 거리 + 그 존을 맡은 같은 직무 수 × 몰림 벌점. 동시 인원 상한은 없다.
+        /// 집을 때 벌점(`WorkCrowdPenalty`)은 내려놓을 때(`CrowdPenalty`)보다 크다 — 먼 일감도 비지 않게 (M50-7).
         /// </summary>
         bool Find(bool drop, out CargoZone bestZone)
         {
@@ -859,7 +898,7 @@ namespace APC.Staff
                     : IsRoleZone(cargoZone) && HasWork(cargoZone);
                 if (!ok) continue;
 
-                var score = NearestSlotDistance(cargoZone, from) + CountSameRoleAt(cargoZone) * rules.CrowdPenalty;
+                var score = NearestSlotDistance(cargoZone, from) + CountSameRoleAt(cargoZone, drop) * (drop ? rules.CrowdPenalty : rules.WorkCrowdPenalty);
                 if (score >= bestScore) continue;
                 bestZone = cargoZone;
                 bestScore = score;
@@ -910,13 +949,14 @@ namespace APC.Staff
             return best < float.MaxValue ? best : FlatDistance(target.transform.position, from);
         }
 
-        /// <summary>그 존에 가고 있거나 일하는 같은 직무 알바 수 (나 빼고).</summary>
-        int CountSameRoleAt(InteractionZone target)
+        /// <summary>그 존에 가고 있거나 일하는 같은 직무 알바 수 (나 빼고). 집을 존이면 거기서 집어 나르는 중인 알바도 센다.</summary>
+        int CountSameRoleAt(CargoZone target, bool drop)
         {
             var n = 0;
             foreach (var other in AllWorkers)
             {
-                if (other != this && other.Role == Role && other.TargetZone == target) n++;
+                if (other == this || other.Role != Role) continue;
+                if (other.TargetZone == target || (!drop && other.pickZone == target && other.stack.Count.CurrentValue > 0)) n++;
             }
             return n;
         }
@@ -999,7 +1039,7 @@ namespace APC.Staff
             {
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
                 if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners) continue;
-                var distance = NearestSlotDistance(candidate, from);
+                var distance = NearestSlotDistance(candidate, from) + ScanTakersOther(candidate) * rules.WorkCrowdPenalty; // 빈 분류대부터 (M50-7)
                 if (distance >= bestDistance) continue;
                 best = candidate;
                 bestDistance = distance;
@@ -1160,8 +1200,8 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 할 일이 없을 때 기다리러 간다 (2026-11-19). 마지막 일한 존 가장자리에서 바깥으로 `waitOffset` 비켜 선 곳,
-        /// 다른 알바와 겹치면 변을 따라 `waitSpacing`씩 옆으로. 일한 적이 없으면 생성 지점 근처. 대기 중엔 아무 존도 막지 않는다.
+        /// 할 일이 없을 때 기다리러 간다 (2026-11-19). 기다리는 알바가 가장 적은 작업 구역(M50-8) 가장자리에서 바깥으로 `waitOffset` 비켜 선 곳,
+        /// 다른 알바와 겹치면 변을 따라 `waitSpacing`씩 옆으로. 작업 구역이 없으면 생성 지점 근처. 대기 중엔 아무 존도 막지 않는다.
         /// 마땅한 곳이 없으면 그 자리에서 멈춘다.
         /// </summary>
         void Park()
@@ -1176,10 +1216,12 @@ namespace APC.Staff
             // 막 생성된 프레임 등 에이전트가 아직 네비메시에 없으면 길을 못 잡는다 → 그 자리에서 기다렸다가 다음 판단 때 다시
             if (!OnNav || !TryChooseWaitPoint(out var point) || !SetPath(point))
             {
+                unreachableWait = pathFailed ? waitZone : null;
                 Hold();
                 parkRetryAt = Time.time + ParkRetryDelay;
                 return;
             }
+            unreachableWait = null;
             waitPoint = point;
             hasWait = true;
             parking = true;
@@ -1189,57 +1231,108 @@ namespace APC.Staff
 
         bool TryChooseWaitPoint(out Vector3 point)
         {
-            var candidates = WaitCandidates;
-            candidates.Clear();
-            var from = transform.position;
-            point = default;
-            if (Role != StaffRole.Idle && lastZone != null && lastZone.isActiveAndEnabled && !IsSettled(lastZone)) return false; // 팝 연출 중 → 잠깐 그 자리에서, 다음 판단 때 다시
-            if (Role != StaffRole.Idle && lastZone != null && lastZone.isActiveAndEnabled) // 대기실 알바는 늘 인사실(생성 지점) 근처 (M35-1)
+            RefreshZoneLists();
+            TriedWaitZones.Clear();
+            if (unreachableWait != null) TriedWaitZones.Add(unreachableWait);
+            for (var i = 0; i < WaitZoneTries; i++)
             {
-                // 존 네 변 바깥 (내 위치에서 가장 가까운 변 위 점부터), 변을 따라 waitSpacing씩 옆으로
-                var t = lastZone.transform;
-                var half = lastZone.Size * 0.5f;
-                var local = t.InverseTransformPoint(from);
-                var offset = rules.WaitOffset;
-                var spacing = rules.WaitSpacing;
-                for (var side = 0; side < 4; side++)
-                {
-                    var alongX = side < 2; // 0 · 1 = 앞뒤 변(z = ±), 2 · 3 = 좌우 변(x = ±)
-                    var sign = side % 2 == 0 ? 1f : -1f;
-                    var along = alongX ? Mathf.Clamp(local.x, -half.x, half.x) : Mathf.Clamp(local.z, -half.y, half.y);
-                    var extent = alongX ? half.x : half.y;
-                    var steps = Mathf.CeilToInt((extent * 2f + offset) / spacing) + 1;
-                    for (var k = -steps; k <= steps; k++)
-                    {
-                        var a = along + k * spacing;
-                        var p = alongX
-                            ? new Vector3(a, 0f, sign * (half.y + offset))
-                            : new Vector3(sign * (half.x + offset), 0f, a);
-                        candidates.Add(t.TransformPoint(p));
-                    }
-                }
-            }
-            else
-            {
-                var spawn = StaffSpawnPoint.Current;
-                var center = spawn != null ? spawn.transform.position : from;
-                candidates.Add(center);
-                var spacing = rules.WaitSpacing;
-                for (var ring = 1; ring <= 4; ring++)
-                {
-                    var count = ring * 8;
-                    for (var i = 0; i < count; i++)
-                    {
-                        var angle = i * Mathf.PI * 2f / count;
-                        candidates.Add(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (spacing * ring));
-                    }
-                }
-                from = center;
+                waitZone = QuietestWaitZone();
+                if (waitZone == null) break;
+                TriedWaitZones.Add(waitZone);
+                CollectEdgePoints(waitZone);
+                if (TryNearestWaitPoint(transform.position, out point)) return true;
             }
 
-            sortOrigin = from;
-            candidates.Sort(ByOriginDistance);
-            foreach (var candidate in candidates)
+            waitZone = null; // 작업 구역이 없거나 둘레가 꽉 참 → 생성 지점 근처
+            var spawn = StaffSpawnPoint.Current;
+            var center = spawn != null ? spawn.transform.position : transform.position;
+            WaitCandidates.Clear();
+            WaitCandidates.Add(center);
+            for (var ring = 1; ring <= 4; ring++)
+            {
+                var count = ring * 8;
+                for (var i = 0; i < count; i++)
+                {
+                    var angle = i * Mathf.PI * 2f / count;
+                    WaitCandidates.Add(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (rules.WaitSpacing * ring));
+                }
+            }
+            return TryNearestWaitPoint(center, out point);
+        }
+
+        static readonly List<CargoZone> TriedWaitZones = new(); // 이번 고르기에서 이미 본 구역 (메인 스레드 · 재진입 없음)
+        const int WaitZoneTries = 3; // 구역마다 후보 수십 곳을 보므로 몇 곳만 (붐빌 때 프레임 튐 방지)
+
+        /// <summary>기다리는 알바가 가장 적은 작업 구역, 같으면 가까운 곳 (M50-8). 자기 직무 구역부터 본다.</summary>
+        CargoZone QuietestWaitZone()
+        {
+            CargoZone best = null;
+            var bestRank = int.MaxValue;
+            var bestDistance = float.MaxValue;
+            foreach (var candidate in DropZones)
+            {
+                if (!IsSettled(candidate) || TriedWaitZones.Contains(candidate)) continue;
+                var rank = WaitersAt(candidate) + (WaitsAt(candidate) ? 0 : 10000);
+                if (rank > bestRank) continue;
+                var distance = FlatDistance(candidate.transform.position, transform.position);
+                if (rank == bestRank && distance >= bestDistance) continue;
+                best = candidate;
+                bestRank = rank;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        bool WaitsAt(CargoZone candidate) => Role switch
+        {
+            StaffRole.Scan => candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Scan,
+            _ => CouldBeRoleZone(Role, candidate),
+        };
+
+        /// <summary>그 구역 옆에서 기다리거나 기다리러 가는 다른 알바 수 (직무 상관없음).</summary>
+        int WaitersAt(CargoZone target)
+        {
+            var n = 0;
+            foreach (var other in AllWorkers)
+            {
+                if (other != this && other.hasWait && other.waitZone == target) n++;
+            }
+            return n;
+        }
+
+        /// <summary>존 네 변 바깥 (내 위치에서 가장 가까운 변 위 점부터), 변을 따라 waitSpacing씩 옆으로 → WaitCandidates.</summary>
+        void CollectEdgePoints(CargoZone target)
+        {
+            WaitCandidates.Clear();
+            var t = target.transform;
+            var half = target.Size * 0.5f;
+            var local = t.InverseTransformPoint(transform.position);
+            var offset = rules.WaitOffset;
+            var spacing = rules.WaitSpacing;
+            for (var side = 0; side < 4; side++)
+            {
+                var alongX = side < 2; // 0 · 1 = 앞뒤 변(z = ±), 2 · 3 = 좌우 변(x = ±)
+                var sign = side % 2 == 0 ? 1f : -1f;
+                var along = alongX ? Mathf.Clamp(local.x, -half.x, half.x) : Mathf.Clamp(local.z, -half.y, half.y);
+                var extent = alongX ? half.x : half.y;
+                var steps = Mathf.CeilToInt((extent * 2f + offset) / spacing) + 1;
+                for (var k = -steps; k <= steps; k++)
+                {
+                    var a = along + k * spacing;
+                    if (Mathf.Abs(a) > extent + offset) continue; // 변 밖으로 벗어난 점은 그 구역 옆이 아니다
+                    var p = alongX
+                        ? new Vector3(a, 0f, sign * (half.y + offset))
+                        : new Vector3(sign * (half.x + offset), 0f, a);
+                    WaitCandidates.Add(t.TransformPoint(p));
+                }
+            }
+        }
+
+        bool TryNearestWaitPoint(Vector3 origin, out Vector3 point)
+        {
+            sortOrigin = origin;
+            WaitCandidates.Sort(ByOriginDistance);
+            foreach (var candidate in WaitCandidates)
             {
                 if (IsGoodWaitPoint(candidate, out point)) return true;
             }
@@ -1298,7 +1391,7 @@ namespace APC.Staff
             interactor.AllowPick = !dropping && !scanning && !repairing;
             interactor.AllowScan = scanning;
             interactor.Target = TargetZone;
-            lastZone = TargetZone;
+            if (!dropping && !scanning && !repairing) pickZone = zone;
             workTime = 0f;
             idleTime = 0f;
             lastCount = stack.Count.CurrentValue;

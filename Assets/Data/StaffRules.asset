@@ -27,6 +27,7 @@ MonoBehaviour:
   maxThinksPerFrame: 15
   idleThinkMultiplier: 4
   crowdPenalty: 4
+  workCrowdPenalty: 24
   standSpacing: 0.5
   zoneEdgeMargin: 0.3
   waitOffset: 0.6
