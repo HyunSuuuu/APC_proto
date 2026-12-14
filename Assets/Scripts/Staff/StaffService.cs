@@ -31,7 +31,7 @@ namespace APC.Staff
     }
 
     /// <summary>고용할 수 없는 이유.</summary>
-    public enum HireBlock { None, Hired, Cash, NoForklift }
+    public enum HireBlock { None, Hired, Cash, NoForklift, Full } // Full = 알바 자리 수 × 3 (M50-4)
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
@@ -130,6 +130,20 @@ namespace APC.Staff
             }
             return n;
         }
+
+        /// <summary>뽑을 수 있는 수 = 알바 자리 수 × 3파트 (대기 명단 포함, M50-4). 부지가 없는 씬은 제한 없음.</summary>
+        public static int HireLimit
+        {
+            get
+            {
+                var n = 0L;
+                foreach (var role in SlotRoles) n += SlotCount(role);
+                return (int)System.Math.Min(int.MaxValue, n * PartService.PartsPerDay);
+            }
+        }
+
+        /// <summary>한도에 닿음 — 고용 버튼 회색 (옛 세이브가 넘었으면 내보내지 않고 고용만 막음).</summary>
+        public bool HireFull => workers.Count >= HireLimit;
 
         /// <summary>그 파트에 그 직무 빈자리가 있는가.</summary>
         public bool HasSlot(StaffRole role, int part) => CountRoleForPart(role, part) < SlotCount(role);
@@ -261,6 +275,7 @@ namespace APC.Staff
         public HireBlock GetBlock(StaffCandidate candidate)
         {
             if (candidate.Hired) return HireBlock.Hired;
+            if (HireFull) return HireBlock.Full;
             return GameManager.Instance.Wallet.Cash.CurrentValue < GetHireCost(candidate) ? HireBlock.Cash : HireBlock.None;
         }
 
@@ -273,8 +288,10 @@ namespace APC.Staff
             if (block != HireBlock.None) return false;
 
             var gm = GameManager.Instance;
-            var worker = Spawn(StaffRole.Idle, candidate.Stats, candidate.Costume); // 새 알바는 대기실로 → 명부에서 배치 (M35-1)
+            var worker = Spawn(StaffRole.Idle, candidate.Stats, candidate.Costume); // 새 알바는 대기 명단으로 → 배치 (M35-1 → M50-4)
             if (worker == null) return false;
+            worker.gameObject.SetActive(false); // 대기 명단 = 맵에 없음 (M50-4) — 놓으면 생성 지점에서 나온다
+            ApplyPart(worker, CurrentPart);
 
             var cost = GetHireCost(candidate);
             gm.Wallet.TrySpend(cost);
@@ -394,7 +411,7 @@ namespace APC.Staff
             workersChanged.OnNext(Unit.Default);
         }
 
-        /// <summary>보관함(대기실)으로 돌린다 = 모든 파트에서 뺌 → 인사실 근처에서 대기.</summary>
+        /// <summary>대기 명단으로 돌린다 = 모든 파트에서 뺌 → 퇴근하듯 나가 맵에서 사라짐 (M50-4, 옛 대기실).</summary>
         public bool MoveToReserve(StaffWorker worker)
         {
             if (worker == null || worker.Fired || !workers.Contains(worker) || worker.InReserve) return false;
@@ -410,8 +427,8 @@ namespace APC.Staff
         internal void ApplyPart(StaffWorker worker, int part)
         {
             if (worker == null || worker.Fired) return;
-            var role = worker.InReserve ? StaffRole.Idle : worker.GetRoleForPart(part);
-            if (role == null || (worker.StartsTomorrow && role != StaffRole.Idle)) // 내일부터 (M50-3)
+            var role = worker.GetRoleForPart(part);
+            if (role == null || worker.StartsTomorrow) // 대기 명단 = 맵에 없음 (M50-4, 옛 대기실) · 내일부터 (M50-3)
             {
                 SetDuty(worker, false);
                 return;

@@ -150,7 +150,9 @@ namespace APC.UI
             var canUseAd = bankrupt && (AdService.Instance == null || AdService.Instance.CanUseReliefToday(parts.Day));
             var showAdRelief = canUseAd && adReliefButton != null;
 
-            if (staffCountLabel != null) staffCountLabel.text = $"{staff.Workers.Count}"; // 최대 알바 제한 없음 (M46-1)
+            var limit = StaffService.HireLimit;
+            var countText = limit == int.MaxValue ? $"{staff.Workers.Count}" : $"{staff.Workers.Count}/{limit}"; // 뽑기 한도 = 자리 × 3 (M50-4, 옛 M46-1 제한 없음)
+            if (staffCountLabel != null) staffCountLabel.text = countText;
             if (cashLabel != null) cashLabel.text = bankrupt ? $"<color=#D92626>-₩{Mathf.Max(0, -cash):N0}</color>" : $"{cash:N0}";
 
             if (headerLabel != null)
@@ -165,7 +167,7 @@ namespace APC.UI
                     headerLabel.gameObject.SetActive(true);
                     headerLabel.text = bankrupt
                         ? $"<color=#D92626>파산 중 (부채 ₩{Mathf.Max(0, -cash):N0}) · 빚을 다 갚으면 불이 켜져요</color>"
-                        : $"알바 {staff.Workers.Count}   ·   보유 재화 {cash:N0}";
+                        : $"알바 {countText}   ·   보유 재화 {cash:N0}";
                 }
             }
 
@@ -192,7 +194,7 @@ namespace APC.UI
                 cards[i].gameObject.SetActive(visible);
                 if (!visible) continue;
                 var candidate = staff.Candidates[i];
-                cards[i].Bind(i + 1, candidate, gm.Database.Staff, cash >= staff.GetHireCost(candidate));
+                cards[i].Bind(i + 1, candidate, gm.Database.Staff, cash >= staff.GetHireCost(candidate) && !staff.HireFull, staff.HireFull);
             }
         }
     }
