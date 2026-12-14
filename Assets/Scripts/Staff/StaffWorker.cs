@@ -122,9 +122,10 @@ namespace APC.Staff
         float queueUntil;   // 자리가 없어 기다리는 끝 시각 (M44-3)
         bool restGaveUp;    // 기다리다 돌아왔다 — 빈 자리가 날 때까지 가득 찬 채 일한다
         Transform snackPoint; // 들를 간식 자리 (없으면 간식 없이 쉼, M44-4)
-        float snackRate;    // 꺼낸 간식의 초당 회복
+        float snackRelief;  // 꺼낸 간식을 먹으면 바로 줄어드는 양 (M50-8)
         RestArea restArea;
         Transform restSeat; // 잡은 휴게실 자리 (M31-2: 자리 = 오브젝트의 점). 빈 의자가 없어 서서 쉬면 null
+        RestSeat restSofa;  // 그 자리의 소파 (단계 배율, M50-8)
         bool hasSeat;       // 의자를 잡았다 (의자가 치워지면 다시 찾음)
         Vector3 restSpot;   // 쉬는 자리 = 의자 점 또는 방 안 바닥 (2026-12-11 사용자)
         bool goingToRest; // 자리로 가는 중
@@ -1438,9 +1439,10 @@ namespace APC.Staff
             queueing = false;
             restGaveUp = false;
             restSeat = seat;
+            restSofa = seat != null ? seat.GetComponentInParent<RestSeat>() : null;
             hasSeat = seat != null;
             restSpot = spot;
-            snackPoint = area.TakeSnack(out snackRate);
+            snackPoint = area.TakeSnack(out snackRelief);
             goingToRest = true;
             SetPath(snackPoint != null ? snackPoint.position : spot);
             State = Phase.Moving;
@@ -1472,8 +1474,8 @@ namespace APC.Staff
                 Abort();
                 return;
             }
-            var rate = restArea.RecoverRate(snackPoint != null ? snackRate : 0f, seated && hasSeat); // 소파에 앉으면 20% 빠르게 (2026-12-11 사용자)
-            stress = Mathf.Max(0f, stress - rate * deltaTime);
+            var sofa = seated && restSofa != null ? restSofa.SofaMultiplier : 1f; // 소파 단계 배율 (M50-8)
+            stress = Mathf.Max(0f, stress - restArea.RecoverRate(sofa) * deltaTime);
             if (stress <= 0f)
             {
                 if (snackPoint != null) restArea.DropTrash(); // 확률로 휴게실 바닥에 쓰레기 (M49-1 · 2)
@@ -1485,6 +1487,7 @@ namespace APC.Staff
                 vendTimer -= deltaTime;
                 if (vendTimer > 0f) return;
                 vended = true;
+                stress = Mathf.Max(0f, stress - snackRelief); // 먹으면 바로 (M50-8)
                 SetPath(restSpot);
                 return;
             }
@@ -1517,6 +1520,7 @@ namespace APC.Staff
             if (restArea != null) restArea.ReleaseSeat(this);
             restArea = null;
             restSeat = null;
+            restSofa = null;
             hasSeat = false;
             snackPoint = null;
             goingToRest = false;

@@ -31,7 +31,6 @@ namespace APC.Staff
         [SerializeField, Min(1), Tooltip("정원 — 이 휴게실에서 동시에 쉬는 알바 최대 (2026-12-11 사용자 `임시`)")] int capacity = 10;
         [SerializeField, Min(1), Tooltip("쓰레기 최대 — 차면 휴게실 못 씀 (M49-2 `임시`)")] int trashCapacity = 50;
         [SerializeField, Min(0.01f), Tooltip("기본 회복 — 간식 없이 쉴 때 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
-        [SerializeField, Min(1f), Tooltip("소파에 앉아 있으면 회복 배율 — 기본(간식이면 간식 속도)보다 20% 빠르게 (2026-12-11 사용자)")] float sofaMultiplier = 1.2f;
 
         /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M49-2, 인스펙터).</summary>
         public int TrashCapacity => trashCapacity;
@@ -249,10 +248,10 @@ namespace APC.Staff
             return true;
         }
 
-        /// <summary>재고 있는 간식(자판기 · 간식 바구니) 중 무작위 하나에서 1개를 꺼낸다 → 서는 자리 · 회복 속도. 다 비었으면 null (간식 없이 쉼, M44-4).</summary>
-        public Transform TakeSnack(out float recoverPerSecond)
+        /// <summary>재고 있는 간식(자판기 · 간식 바구니) 중 무작위 하나에서 1개를 꺼낸다 → 서는 자리 · 먹으면 바로 줄어드는 양(M50-8). 다 비었으면 null (간식 없이 쉼, M44-4).</summary>
+        public Transform TakeSnack(out float relief)
         {
-            recoverPerSecond = 0f;
+            relief = 0f;
             RestSeat pick = null;
             var count = 0;
             foreach (var seat in Seats)
@@ -261,7 +260,7 @@ namespace APC.Staff
                 if (Random.Range(0, ++count) == 0) pick = seat; // 저수지 뽑기 = 고르게 무작위
             }
             if (pick == null || !pick.TakeOne()) return null;
-            recoverPerSecond = pick.RecoverPerSecond;
+            relief = pick.SnackRelief;
             return pick.Points[0];
         }
 
@@ -276,9 +275,8 @@ namespace APC.Staff
             if (mine != null) taken.Remove(mine);
         }
 
-        /// <summary>초당 회복 — 기본(간식을 먹었으면 그 속도, 아니면 `standRecoverPerSecond`) × 소파에 앉아 있으면 `sofaMultiplier`(1.2).</summary>
-        public float RecoverRate(float snackRate, bool onSofa)
-            => (snackRate > 0f ? snackRate : standRecoverPerSecond) * (onSofa ? sofaMultiplier : 1f);
+        /// <summary>초당 회복 = `standRecoverPerSecond` × 소파 배율 (M50-8: 소파 단계 1.0 · 1.2 · 1.4, 서서 쉬면 1). 간식은 먹을 때 바로 줄어 따로.</summary>
+        public float RecoverRate(float sofaMultiplier) => standRecoverPerSecond * sofaMultiplier;
 
         /// <summary>줄 서는 자리 = from에서 가장 가까운 자판기 자리 앞 (줄마다 조금씩 비켜 섬). 자리가 없으면 휴게실 가운데.</summary>
         public Vector3 QueuePosition(int number, Vector3 from)
