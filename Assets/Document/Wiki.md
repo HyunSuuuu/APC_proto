@@ -719,6 +719,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteLayout (자세히)
 
 - **역할**: 부지의 설계도. 모듈 하나마다 `ModulePlacement`가 있다.
+- **공식 장 (2026-12-14 사용자)**: `Stages` = 표(`stages`, `maxSize`를 넘는 장은 뺌) + `maxSize`(기본 300 × 300, `MaxSiteSize` 상한)까지 공식으로 만든 장 — 오른쪽 한 줄 · 위 한 줄 번갈아, 비용 · 누적 조건 = 앞 장 × `stageCostGrowth` · `stageEarnedGrowth`(1.5 `임시`, int 상한에서 멈춤 — 약 33장부터 ₩21억). 공식 장 범위 `StageBounds` = 표 마지막 장에서 크기만큼(열 +, 행 −). 빈 공간 칸 배치는 `EnsureStageCells(stage)`가 실행 중에만 만들고(에셋 저장 안 함, id `Empty_R{행}C{열}`) `Modules`가 표 + 그것을 돌려준다. `TableStageCount` = 표 장 수(치트 [Lv.5] · [최종 형태]가 여기까지만).
 - **위 · 오른쪽으로 넓어짐 (2026-12-11, 사용자)**: 3 · 5장 빈 칸(`Empty_R4C*` · `Empty_R5C*`, id는 옛 이름 그대로)과 그 줄 기본 자리 모듈이 4 → **0행**, 5 → **−1행**. 칸 범위는 `StageBounds(장)` = 장 1 ~ n 배치 칸을 감싼 `RectInt` — `Stage.size`(1행부터 셈)로 범위를 구하지 않는다.
 
 
@@ -2184,6 +2185,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
+- **공식 장 (2026-12-14 사용자)**: `Expand`가 넓히기 전에 `SiteLayout.EnsureStageCells(다음 장)` — 표 뒤 장의 빈 공간 칸 배치를 그때 만든다. `OpenCells` 범위 = 다음 장까지(최대 300 × 300 전체를 돌지 않게). 레벨 = 장이라 6장부터 Lv.6+.
 - **2026-12-11**: 위로 넓어지므로 `ShiftEdgeLots`는 오른쪽만(아래 · 남 270 분기 삭제), `OpenCells` 범위 = `StageBounds(마지막 장)` ± 1.
 - **M46-3 (2026-12-11)**: `startOwned`(기본 In1 · Store1 · Out1) = 새 게임에 산 것으로 보관함에(세이브를 불러오면 `Restore`가 덮음). 씬 시작 구역은 사장실 하나(아래 가운데).
 

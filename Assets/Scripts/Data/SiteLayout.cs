@@ -61,15 +61,126 @@ namespace APC.Data
 
         [SerializeField, Tooltip("장 목록 (M28-1). 비어 있으면 장 확장 없음 (옛 부지)")] List<Stage> stages = new();
 
-        public IReadOnlyList<Stage> Stages => stages;
+        /// <summary>최대 부지 한 변 (칸). 칸마다 모듈 오브젝트가 있어 수백 칸이 넘으면 기기가 느려진다 (2026-12-14 사용자 — 상한만, 큰 맵 최적화는 안 함).</summary>
+        public const int MaxSiteSize = 300;
+
+        [Header("장 자동 확장 (2026-12-14 사용자)")]
+        [SerializeField, Tooltip("최대 부지 크기 (x = 열, y = 행, 최대 300 × 300). 장 표 마지막 크기보다 크면 그 뒤 장을 공식으로 만든다 — 오른쪽 한 줄 · 위 한 줄 번갈아. 표보다 작으면 넘는 장을 뺀다")]
+        Vector2Int maxSize = new(MaxSiteSize, MaxSiteSize);
+        [SerializeField, Min(1f), Tooltip("표 뒤 장마다 확장 비용 배율 (앞 장 × 이 값) `임시`")] float stageCostGrowth = 1.5f;
+        [SerializeField, Min(1f), Tooltip("표 뒤 장마다 누적 번 돈 조건 배율 (앞 장 × 이 값) `임시`")] float stageEarnedGrowth = 1.5f;
+
+        // 실행 중 만든 것 — 에셋에 저장 안 함
+        [NonSerialized] List<Stage> allStages;
+        [NonSerialized] (int count, Vector2Int max, float cost, float earned) stagesKey;
+        [NonSerialized] int tableStages; // allStages 중 표에서 온 장 수
+        [NonSerialized] readonly List<ModulePlacement> generated = new(); // 표 뒤 장의 빈 공간 칸
+        [NonSerialized] int generatedUpTo;
+        [NonSerialized] List<ModulePlacement> combined;
+
+        /// <summary>장 목록 = 표(최대 크기 넘는 장은 뺌) + 최대 크기까지 공식으로 만든 장.</summary>
+        public IReadOnlyList<Stage> Stages
+        {
+            get
+            {
+                EnsureStages();
+                return allStages;
+            }
+        }
+
+        /// <summary>표에 적힌 장 수 (공식 장 제외) — 치트 [Lv.5] · [최종 형태]가 여기까지만 넓힌다.</summary>
+        public int TableStageCount
+        {
+            get
+            {
+                EnsureStages();
+                return tableStages;
+            }
+        }
+
+        /// <summary>최대 부지 크기 (1 ~ 300으로 자름).</summary>
+        public Vector2Int MaxSize => new(Mathf.Clamp(maxSize.x, 1, MaxSiteSize), Mathf.Clamp(maxSize.y, 1, MaxSiteSize));
+
+        void EnsureStages()
+        {
+            var key = (stages.Count, maxSize, stageCostGrowth, stageEarnedGrowth);
+            if (allStages != null && stagesKey == key) return;
+            stagesKey = key;
+            allStages = new List<Stage>();
+            generated.Clear();
+            generatedUpTo = 0;
+            combined = null;
+            var max = MaxSize;
+            foreach (var s in stages)
+            {
+                if (allStages.Count > 0 && (s.size.x > max.x || s.size.y > max.y)) break; // 첫 장은 늘 남김
+                allStages.Add(s);
+            }
+            tableStages = allStages.Count;
+            if (allStages.Count == 0) return; // 장 없는 옛 부지
+            var last = allStages[^1];
+            while (last.size.x < max.x || last.size.y < max.y)
+            {
+                var size = last.size;
+                if (size.y >= max.y || (size.x <= size.y && size.x < max.x)) size.x++; // 표와 같은 차례: 오른쪽 → 위
+                else size.y++;
+                last = new Stage { size = size, cost = Grow(last.cost, stageCostGrowth), earnedRequired = Grow(last.earnedRequired, stageEarnedGrowth) };
+                allStages.Add(last);
+            }
+        }
+
+        // shortcut: int 상한에서 멈춤 — 장이 아주 많으면 뒤 장 값이 모두 int.MaxValue, 그때는 공식(더하기 등)을 바꾼다
+        static int Grow(int value, float rate) => (int)Math.Min(int.MaxValue, Math.Ceiling(Math.Max(1, value) * (double)rate));
+
+        /// <summary>
+        /// 그 장까지 공식 장의 빈 공간 칸 배치를 만든다 (실행 중만, id = Empty_R{행}C{열}). 넓힐 때(SiteExpansion.Expand) 부른다 —
+        /// 300 × 300 칸을 한꺼번에 만들지 않게 필요한 장까지만.
+        /// </summary>
+        public void EnsureStageCells(int stage)
+        {
+            EnsureStages();
+            stage = Mathf.Min(stage, allStages.Count);
+            if (stage <= generatedUpTo) return;
+            SiteModule empty = null;
+            foreach (var m in modules)
+                if (m.module != null && m.module.Kind == SiteModule.ModuleKind.Empty) { empty = m.module; break; }
+            for (var s = Mathf.Max(generatedUpTo + 1, tableStages + 1); s <= stage; s++)
+            {
+                var before = StageBounds(s - 1);
+                var after = StageBounds(s);
+                for (var y = after.yMin; y < after.yMax; y++)
+                for (var x = after.xMin; x < after.xMax; x++)
+                {
+                    if (before.Contains(new Vector2Int(x, y))) continue;
+                    generated.Add(new ModulePlacement { id = $"Empty_R{y}C{x}", module = empty, row = y, column = x, unlockLevel = 1, stage = s });
+                }
+            }
+            generatedUpTo = stage;
+            combined = null;
+        }
 
         public float CellSize => cellSize;
-        public IReadOnlyList<ModulePlacement> Modules => modules;
+
+        /// <summary>배치 목록 = 에셋 표 + 실행 중 만든 공식 장 빈 공간 칸.</summary>
+        public IReadOnlyList<ModulePlacement> Modules
+        {
+            get
+            {
+                if (generated.Count == 0) return modules;
+                if (combined == null || combined.Count != modules.Count + generated.Count)
+                {
+                    combined = new List<ModulePlacement>(modules.Count + generated.Count);
+                    combined.AddRange(modules);
+                    combined.AddRange(generated);
+                }
+                return combined;
+            }
+        }
         public IReadOnlyList<BackgroundPlacement> Background => background;
 
         public bool TryGetPlacement(string id, out ModulePlacement placement)
         {
-            foreach (var m in modules)
+            foreach (var m in Modules)
             {
                 if (m.id != id) continue;
                 placement = m;
@@ -127,6 +238,14 @@ namespace APC.Data
         /// </summary>
         public RectInt StageBounds(int stage)
         {
+            EnsureStages();
+            if (stage > tableStages && tableStages > 0)
+            {
+                // 공식 장: 표 마지막 장에서 오른쪽(열 +) · 위(행 −)로 크기만큼
+                var table = StageBounds(tableStages);
+                var size = allStages[Mathf.Min(stage, allStages.Count) - 1].size;
+                return new RectInt(table.xMin, table.yMax - size.y, size.x, size.y);
+            }
             int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
             foreach (var placement in modules)
             {

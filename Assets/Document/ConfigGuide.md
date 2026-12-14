@@ -120,6 +120,7 @@
 ### 3.2 SiteLayout · LevelTable — 모듈 · 장(레벨)
 
 - **레벨 = 장** (M46-1). 장을 넘어가는 조건 · 비용 · 부지 크기는 `SiteLayout` → `Stages`: `Element 0` = 1장. `Earned Required`(누적 번 돈) · `Cost`(사장실 저금통에 넣을 돈) · `Size`(열 × 행).
+- **표 뒤 장 (2026-12-14)**: `Max Size`(최대 부지, 300 × 300까지)가 표 마지막 크기보다 크면 그 뒤 장을 자동으로 만든다 — 오른쪽 한 줄 · 위 한 줄 번갈아, 비용 · 누적 조건은 앞 장 × `Stage Cost Growth` · `Stage Earned Growth`. `Max Size`가 표보다 작으면 넘는 장은 빠진다. 수백 칸 넘게 넓히면 휴대폰이 느려진다(큰 맵 최적화 안 함).
 - `Modules` 한 줄 = 모듈 하나. **`Unlock Level` · `Cost`만** 바꾼다. `Id` · `Module` · `Row` · `Column` · `Rotation`은 배치라 프로그래머와 같이.
 - `Unlock With`에 다른 배치 id를 적으면 그 배치와 같이 해금된다.
 - 레벨업 배너 해금 메모는 `Assets/Data/Tables/LevelTable.csv`의 `unlockNote` 열. Project 창에서 CSV 오른쪽 클릭 → `CSV 표로 편집`으로 고치고 저장하면 `LevelTable.asset`이 자동으로 다시 읽는다 (`LevelTable.asset` 인스펙터는 보기 전용).

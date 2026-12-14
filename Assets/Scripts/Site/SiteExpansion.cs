@@ -231,6 +231,7 @@ namespace APC.Site
             pad = null;
 
             var before = layout.Stages[stage.Value - 1].size;
+            layout.EnsureStageCells(stage.Value + 1); // 공식 장(표 뒤)의 빈 공간 칸 배치를 이때 만든다
             stage.Value++;
             GameManager.Instance.Level.ReachLevel(stage.Value);
             var after = layout.Stages[stage.Value - 1].size;
@@ -259,7 +260,7 @@ namespace APC.Site
         HashSet<Vector2Int> OpenCells()
         {
             var result = new HashSet<Vector2Int>();
-            var bounds = layout.StageBounds(layout.Stages.Count);
+            var bounds = layout.StageBounds(Mathf.Min(stage.Value + 1, layout.Stages.Count)); // 다음 장까지만 (최대 300 × 300 전체를 돌지 않게)
             for (var x = bounds.xMin - 1; x <= bounds.xMax; x++)
             for (var y = bounds.yMin - 1; y <= bounds.yMax; y++)
             {

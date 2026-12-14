@@ -101,6 +101,7 @@ namespace APC.Site
         bool Attach(string id)
         {
             var entry = Find(id);
+            if (entry == null && layout.TryGetPlacement(id, out _)) entries.Add(entry = new Entry { id = id }); // 공식 장 빈 공간 칸 (Awake 뒤 SiteLayout.EnsureStageCells가 만듦)
             if (entry == null || entry.instance != null) return false;
 
             if (!layout.TryGetPlacement(id, out var placement))
