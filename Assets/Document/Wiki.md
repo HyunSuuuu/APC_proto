@@ -798,6 +798,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
+- **M50-14 (2026-12-14)**: 짧게 탭 = `TrackHold`에서 꾹 누르기(0.35초) 전에 안 움직이고(20px) 떼면 `StaffInfoSheet.Show`. 겹치면 가장 가까운 알바(기존 `TryBegin` 그대로).
 - **주차 지게차에 놓기 — 바뀜 (M50-1)**: 지게차 직무 대신 **열쇠**(`StaffService.ToggleKey`, 직무 그대로). `CanBoardForklift` = 지금 보관 · 상차 + 열쇠 없음 + 빈 열쇠. 머리 위 글 `지게차 열쇠`.
 - **화면 가장자리 이동** (2026-12-13 사용자): `Track`이 매 프레임 `CameraRig.DragEdgePan(손가락)`, 놓기 · 취소 때 `EndDragPan`. CameraRig: 띠 `EdgeBand` 0.12 · 속도 `EdgePanSpeed` 18m/s(× 거리 ÷ 기본 거리), 끄는 동안 추적 멈춤(`dragPan`), 미는 쪽 화면 끝 바닥이 `SiteGrid.TryGetOpenRect` + 반 칸(`CellSize` × 0.5)을 넘지 않게 축마다 자름. 밀었으면 놓을 때 `ReturnToFollow`(추적 모드만).
 
@@ -2893,6 +2894,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: Screen Space Overlay 캔버스 기준 (월드 좌표 = 화면 좌표). 스프라이트는 Multiple 모드여도 Build Site의 `LoadSprite`가 첫 스프라이트를 쓴다. MCP 스크린샷은 찍는 순간 Game 뷰 해상도를 바꾸므로, 자동 테스트에서 드롭 좌표는 같은 호출 안에서 구한다.
 
 
+
+#### StaffInfoSheet
+
+[UI/StaffInfoSheet.cs](../Scripts/UI/StaffInfoSheet.cs)
+
+- **역할**: 알바 정보 시트, 보기만 (M50-14, GDD 11). 이름 · 직무(색) · 열쇠 · 이동 속도 · 정확도 · 힘 · 일급 · 밀린 일급(₩ · 일) · 스트레스(쉬어야 하면 빨강).
+- **동작**: 처음 `Show` 때 오버레이 캔버스(정렬 450)를 코드로 만든다. 화면 아래 가운데 960 × 280 `임시`, 기준 해상도는 화면 방향마다(세로 1080 × 1920 · 가로 1920 × 1080). 게임은 안 멈추고 매 프레임 글 갱신.
+- **주의**: 다음 탭(`PointerInput` Began) · 팝업(`IsGameplayInputBlocked`) · 해고 · 퇴근이면 닫힘. 레이캐스트 안 받음 — 탭은 게임으로 간다.
 
 #### RosterPanel
 

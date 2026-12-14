@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace APC.Controls
 {
     /// <summary>
-    /// 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 꾹 누르면(0.35초, 머리 위 링이 참 — 2026-12-01) 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
+    /// 짧게 탭 = 정보 시트(`StaffInfoSheet`, M50-14). 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 꾹 누르면(0.35초, 머리 위 링이 참 — 2026-12-01) 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
     /// 하차 팔레트 · 트럭 옆 = 하차, 스캔 작업대 · 벨트 스캔 구역 = 스캔, 분류대 = 운반, 선반 = 검수 (M25-2), 중간 공간 · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
     /// 작업 존이 아닌 곳에 놓으면 원래 자리로 돌아가고 직무는 그대로. 알바를 잡은 손가락은 조이스틱이 쓰지 않는다 (`ClaimsPointer`).
     /// M35-1에서 지웠다가 되살림 (2026-12-02, 사용자) — 명부 배치와 함께 쓴다. 직무 바꾸기는 `StaffService.Assign`(명부와 같은 길).
@@ -90,6 +90,14 @@ namespace APC.Controls
         /// <summary>누른 채 버티면 링이 차고, 다 차면 잡는다. 움직이거나 떼면 취소.</summary>
         void TrackHold()
         {
+            // 짧게 탭 (안 움직이고 떼면) = 정보 시트, 보기만 (M50-14)
+            if (PointerInput.TryGet(holdPointer, out var tap) && tap.IsEnding && holdWorker != null && holdTime < HoldSeconds
+                && Vector2.Distance(tap.Position, holdStart) <= HoldSlopPx)
+            {
+                APC.UI.StaffInfoSheet.Show(holdWorker);
+                CancelHold();
+                return;
+            }
             if (!PointerInput.TryGet(holdPointer, out var pointer) || pointer.IsEnding || holdWorker == null || holdWorker.Fired || holdWorker.OffDuty
                 || Vector2.Distance(pointer.Position, holdStart) > HoldSlopPx)
             {
