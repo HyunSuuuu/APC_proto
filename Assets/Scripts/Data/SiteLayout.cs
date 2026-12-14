@@ -70,6 +70,19 @@ namespace APC.Data
         [SerializeField, Min(1f), Tooltip("표 뒤 장마다 확장 비용 배율 (앞 장 × 이 값) `임시`")] float stageCostGrowth = 1.5f;
         [SerializeField, Min(1f), Tooltip("표 뒤 장마다 누적 번 돈 조건 배율 (앞 장 × 이 값) `임시`")] float stageEarnedGrowth = 1.5f;
 
+        /// <summary>모듈 종류별 최대 구매 개수 (2026-12-14 사용자). 같은 id 앞부분 = 같은 종류 (컴퓨터 `구역` 탭 카드 하나).</summary>
+        [Serializable]
+        public struct ModuleLimit
+        {
+            [Tooltip("배치 id 앞부분 — Store · In · Out · Rest · Scan · ForkliftZone · Office · HrRoom. 뒤는 숫자거나 없음 (Store3 · Scan)")] public string idPrefix;
+            [Min(0), Tooltip("최대 개수 (시작 세트로 받는 것 포함). 표(Modules)에 적힌 것보다 많으면 나머지는 마지막 줄을 복사해 만든다, 적으면 해금 레벨 낮은 것부터 이만큼만 판다")] public int maxCount;
+            [Min(1f), Tooltip("표 뒤 추가분 가격 = 앞 단계 가격 × 이 값 `임시`")] public float costGrowth;
+        }
+
+        [SerializeField, Tooltip("모듈 종류별 최대 개수 (2026-12-14). 목록에 없는 종류는 표에 적힌 만큼")] List<ModuleLimit> moduleLimits = new();
+
+        public IReadOnlyList<ModuleLimit> ModuleLimits => moduleLimits;
+
         // 실행 중 만든 것 — 에셋에 저장 안 함
         [NonSerialized] List<Stage> allStages;
         [NonSerialized] (int count, Vector2Int max, float cost, float earned) stagesKey;
@@ -77,6 +90,72 @@ namespace APC.Data
         [NonSerialized] readonly List<ModulePlacement> generated = new(); // 표 뒤 장의 빈 공간 칸
         [NonSerialized] int generatedUpTo;
         [NonSerialized] List<ModulePlacement> combined;
+        [NonSerialized] readonly List<ModulePlacement> extraTiers = new(); // 종류별 최대 개수까지 표 뒤 추가분 (Store10 …)
+        [NonSerialized] readonly HashSet<string> overLimit = new(); // 최대 개수를 넘어 안 파는 표 배치
+        [NonSerialized] readonly HashSet<string> extraIds = new();
+
+        /// <summary>종류(id 앞부분)가 같은가 — 앞부분 뒤는 숫자거나 없음.</summary>
+        public static bool IsKind(string id, string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix) || id == null || !id.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            for (var i = prefix.Length; i < id.Length; i++) if (!char.IsDigit(id[i])) return false;
+            return true;
+        }
+
+        /// <summary>최대 개수를 넘어 상점에서 안 파는 배치인가.</summary>
+        public bool IsOverLimit(string id)
+        {
+            EnsureStages();
+            return overLimit.Contains(id);
+        }
+
+        /// <summary>표에 없고 최대 개수 때문에 실행 중 만든 추가분인가 (치트 [최종 형태]는 안 지음).</summary>
+        public bool IsExtraTier(string id)
+        {
+            EnsureStages();
+            return extraIds.Contains(id);
+        }
+
+        // 종류별 최대 개수 → 추가분 · 넘는 것 (상점에 파는 배치 = 시작 구역 · 묶음 · 빈 공간이 아닌 것, SiteExpansion.Catalog와 같은 조건)
+        void BuildTiers()
+        {
+            extraTiers.Clear();
+            overLimit.Clear();
+            extraIds.Clear();
+            foreach (var limit in moduleLimits)
+            {
+                var tiers = new List<ModulePlacement>();
+                foreach (var m in modules)
+                    if (IsKind(m.id, limit.idPrefix) && !m.isStartArea && !m.IsLinked && m.module != null && m.module.Kind != SiteModule.ModuleKind.Empty) tiers.Add(m);
+                if (tiers.Count == 0) continue;
+                tiers.Sort((a, b) => a.unlockLevel.CompareTo(b.unlockLevel)); // List.Sort는 안정 정렬이 아니지만 같은 레벨 순서는 상점도 같은 Sort라 같음
+                for (var i = limit.maxCount; i < tiers.Count; i++) overLimit.Add(tiers[i].id);
+                var last = tiers[^1];
+                var number = 1;
+                for (var n = tiers.Count; n < limit.maxCount; n++)
+                {
+                    string id;
+                    do id = limit.idPrefix + ++number; while (TryGetTable(id, out _) || extraIds.Contains(id));
+                    last.id = id;
+                    last.cost = Grow(last.cost, Mathf.Max(1f, limit.costGrowth));
+                    last.content = null;
+                    extraTiers.Add(last);
+                    extraIds.Add(id);
+                }
+            }
+        }
+
+        bool TryGetTable(string id, out ModulePlacement placement)
+        {
+            foreach (var m in modules)
+            {
+                if (m.id != id) continue;
+                placement = m;
+                return true;
+            }
+            placement = default;
+            return false;
+        }
 
         /// <summary>장 목록 = 표(최대 크기 넘는 장은 뺌) + 최대 크기까지 공식으로 만든 장.</summary>
         public IReadOnlyList<Stage> Stages
@@ -110,6 +189,7 @@ namespace APC.Data
             generated.Clear();
             generatedUpTo = 0;
             combined = null;
+            BuildTiers();
             var max = MaxSize;
             foreach (var s in stages)
             {
@@ -166,11 +246,13 @@ namespace APC.Data
         {
             get
             {
-                if (generated.Count == 0) return modules;
-                if (combined == null || combined.Count != modules.Count + generated.Count)
+                EnsureStages();
+                if (generated.Count == 0 && extraTiers.Count == 0) return modules;
+                if (combined == null || combined.Count != modules.Count + extraTiers.Count + generated.Count)
                 {
-                    combined = new List<ModulePlacement>(modules.Count + generated.Count);
+                    combined = new List<ModulePlacement>(modules.Count + extraTiers.Count + generated.Count);
                     combined.AddRange(modules);
+                    combined.AddRange(extraTiers);
                     combined.AddRange(generated);
                 }
                 return combined;
@@ -291,6 +373,7 @@ namespace APC.Data
         /// <summary>unlockWith에 없는 id나 자기 자신을 적으면 알린다.</summary>
         void OnValidate()
         {
+            allStages = null; // 인스펙터에서 바꾸면 공식 장 · 추가분을 다시 만든다
             foreach (var m in modules)
             {
                 if (!m.IsLinked) continue;

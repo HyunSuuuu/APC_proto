@@ -719,6 +719,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteLayout (자세히)
 
 - **역할**: 부지의 설계도. 모듈 하나마다 `ModulePlacement`가 있다.
+- **종류별 최대 개수 (2026-12-14 사용자)**: `moduleLimits`(id 앞부분 `Store` · `In` · `Out` · `Rest` · `Scan` · `ForkliftZone` · `Office` · `HrRoom`, `IsKind` = 앞부분 뒤가 숫자거나 없음) — 표보다 많으면 마지막 단계를 복사한 추가분(`Store10` …, 가격 = 앞 단계 × `costGrowth`, 레벨 같음, `IsExtraTier`)을 실행 중 만들어 `Modules`에 넣고, 적으면 해금 레벨 높은 표 배치를 `IsOverLimit`(상점에서 뺌, 이미 산 것은 그대로). 목록에 없는 종류는 표만큼. 에셋 값은 지금 표 개수 그대로(3 · 4 · 9 · 2 · 1 · 1 · 1 · 1). `SiteGrid.FindOrAdd` — Awake 뒤 생긴 id도 해금 · 배치 · 불러오기.
 - **공식 장 (2026-12-14 사용자)**: `Stages` = 표(`stages`, `maxSize`를 넘는 장은 뺌) + `maxSize`(기본 300 × 300, `MaxSiteSize` 상한)까지 공식으로 만든 장 — 오른쪽 한 줄 · 위 한 줄 번갈아, 비용 · 누적 조건 = 앞 장 × `stageCostGrowth` · `stageEarnedGrowth`(1.5 `임시`, int 상한에서 멈춤 — 약 33장부터 ₩21억). 공식 장 범위 `StageBounds` = 표 마지막 장에서 크기만큼(열 +, 행 −). 빈 공간 칸 배치는 `EnsureStageCells(stage)`가 실행 중에만 만들고(에셋 저장 안 함, id `Empty_R{행}C{열}`) `Modules`가 표 + 그것을 돌려준다. `TableStageCount` = 표 장 수(치트 [Lv.5] · [최종 형태]가 여기까지만).
 - **위 · 오른쪽으로 넓어짐 (2026-12-11, 사용자)**: 3 · 5장 빈 칸(`Empty_R4C*` · `Empty_R5C*`, id는 옛 이름 그대로)과 그 줄 기본 자리 모듈이 4 → **0행**, 5 → **−1행**. 칸 범위는 `StageBounds(장)` = 장 1 ~ n 배치 칸을 감싼 `RectInt` — `Stage.size`(1행부터 셈)로 범위를 구하지 않는다.
 
@@ -2640,6 +2641,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### ZoneShopPanel
+
+- **최대 개수 (2026-12-14)**: 카드 단계 = `SiteExpansion.Catalog`(종류별 최대 개수 적용). `Office*` · `HrRoom*`도 앞부분으로 가름(추가분 `Office2` …).
 [UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
 - **M46-3 (2026-12-11)**: 사무실 · 인사 담당실 카드(`ZoneGroupKind.Office` · `Hr`, 아이콘 `officeIcon` — 비우면 없음).
 - **M46-2 (2026-12-11)**: 사장실 `구역` 탭. 레벨마다 최대 개수 = 배치 항목의 해금 레벨(예: 보관 Lv.1 1 · Lv.2 3 · Lv.3 5 · Lv.4 6 · Lv.5 9 — `Store7~9` 추가, `In4` 삭제), 값은 종류마다 하나(하차 · 상차 ₩450 · 보관 ₩200 · 휴게실 ₩400 · 분류 ₩600 · 지게차 구역 ₩2,200).

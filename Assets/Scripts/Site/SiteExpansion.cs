@@ -60,7 +60,7 @@ namespace APC.Site
         /// <summary>산 구역 · 보관함이 바뀌었다 (구역 탭 · 배치 화면이 다시 그린다).</summary>
         public Observable<Unit> OnShopChanged => shopChanged;
 
-        /// <summary>파는 구역 = 시작 세트 · 빈 공간이 아닌 배치 (PPT 레벨표 항목, 각각 한 번).</summary>
+        /// <summary>파는 구역 = 시작 세트 · 빈 공간이 아닌 배치 (PPT 레벨표 항목, 각각 한 번). 종류별 최대 개수(SiteLayout.moduleLimits, 2026-12-14)를 넘는 표 배치는 빼고, 모자라면 실행 중 만든 추가분이 들어 있다.</summary>
         public IEnumerable<SiteLayout.ModulePlacement> Catalog
         {
             get
@@ -68,6 +68,7 @@ namespace APC.Site
                 foreach (var placement in layout.Modules)
                 {
                     if (placement.isStartArea || placement.IsLinked || placement.module == null || placement.module.Kind == SiteModule.ModuleKind.Empty) continue;
+                    if (layout.IsOverLimit(placement.id)) continue;
                     yield return placement;
                 }
             }

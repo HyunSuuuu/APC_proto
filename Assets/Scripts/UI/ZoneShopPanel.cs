@@ -196,8 +196,8 @@ namespace APC.UI
             if (id.StartsWith("Store")) return ZoneGroupKind.Storage;
             if (id.StartsWith("Rest")) return ZoneGroupKind.Rest;
             if (id.StartsWith("Scan")) return ZoneGroupKind.Scan;
-            if (id == "Office") return ZoneGroupKind.Office; // M46-3: 처음엔 사장실만, 사무실 · 인사 담당실은 사서 놓음
-            if (id == "HrRoom") return ZoneGroupKind.Hr;
+            if (id.StartsWith("Office")) return ZoneGroupKind.Office; // M46-3: 처음엔 사장실만, 사무실 · 인사 담당실은 사서 놓음 (Office2 … = 최대 개수 추가분, 2026-12-14)
+            if (id.StartsWith("HrRoom")) return ZoneGroupKind.Hr;
             return ZoneGroupKind.Forklift;
         }
 

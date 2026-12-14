@@ -120,6 +120,7 @@
 ### 3.2 SiteLayout · LevelTable — 모듈 · 장(레벨)
 
 - **레벨 = 장** (M46-1). 장을 넘어가는 조건 · 비용 · 부지 크기는 `SiteLayout` → `Stages`: `Element 0` = 1장. `Earned Required`(누적 번 돈) · `Cost`(사장실 저금통에 넣을 돈) · `Size`(열 × 행).
+- **모듈 최대 개수 (2026-12-14)**: `SiteLayout` → `Module Limits` 한 줄 = 종류 하나(`Id Prefix` `Store` · `In` · `Out` · `Rest` · `Scan` · `ForkliftZone` · `Office` · `HrRoom`). `Max Count`가 `Modules` 표에 적힌 개수보다 크면 나머지는 마지막 줄을 복사해 자동(가격 = 앞 단계 × `Cost Growth`), 작으면 해금 레벨 높은 것부터 상점에서 빠진다(이미 산 것은 그대로).
 - **표 뒤 장 (2026-12-14)**: `Max Size`(최대 부지, 300 × 300까지)가 표 마지막 크기보다 크면 그 뒤 장을 자동으로 만든다 — 오른쪽 한 줄 · 위 한 줄 번갈아, 비용 · 누적 조건은 앞 장 × `Stage Cost Growth` · `Stage Earned Growth`. `Max Size`가 표보다 작으면 넘는 장은 빠진다. 수백 칸 넘게 넓히면 휴대폰이 느려진다(큰 맵 최적화 안 함).
 - `Modules` 한 줄 = 모듈 하나. **`Unlock Level` · `Cost`만** 바꾼다. `Id` · `Module` · `Row` · `Column` · `Rotation`은 배치라 프로그래머와 같이.
 - `Unlock With`에 다른 배치 id를 적으면 그 배치와 같이 해금된다.

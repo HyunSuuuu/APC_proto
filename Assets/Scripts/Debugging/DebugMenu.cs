@@ -493,6 +493,7 @@ namespace APC.Debugging
             while (!expansion.IsMaxStage && expansion.Stage.CurrentValue < table) expansion.Expand();
             foreach (var zone in expansion.Catalog)
             {
+                if (gm.Database.Site.IsExtraTier(zone.id)) continue; // 최대 개수 추가분(Store10 …)은 정해진 자리(FinalLayout)가 없음
                 if (!grid.IsUnlocked(zone.id)) grid.Unlock(zone.id);
             }
             ArrangeFinal(gm, grid);
