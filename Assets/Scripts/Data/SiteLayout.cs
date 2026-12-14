@@ -316,17 +316,17 @@ namespace APC.Data
 
         /// <summary>
         /// 그 장까지 열리는 칸 범위 (x = 열, y = 행) = 장 1 ~ stage 배치의 칸을 모두 감싼 사각형.
-        /// 부지는 위 · 오른쪽으로 넓어져 행이 0 · −1까지 간다 (2026-12-11 사용자, 옛 아래 · 오른쪽) — 범위를 size로 계산하지 않는다.
+        /// 부지는 오른쪽 · 아래로 넓어진다 (M52-4, 2026-12-15 사용자 — 맨 위 행 = 3 × 1 사무실. 2026-12-11 ~ 12-15는 위 · 오른쪽) — 범위를 size로 계산하지 않는다.
         /// </summary>
         public RectInt StageBounds(int stage)
         {
             EnsureStages();
             if (stage > tableStages && tableStages > 0)
             {
-                // 공식 장: 표 마지막 장에서 오른쪽(열 +) · 위(행 −)로 크기만큼
+                // 공식 장: 표 마지막 장에서 오른쪽(열 +) · 아래(행 +)로 크기만큼 (M52-4)
                 var table = StageBounds(tableStages);
                 var size = allStages[Mathf.Min(stage, allStages.Count) - 1].size;
-                return new RectInt(table.xMin, table.yMax - size.y, size.x, size.y);
+                return new RectInt(table.xMin, table.yMin, size.x, size.y);
             }
             int minX = int.MaxValue, minY = int.MaxValue, maxX = int.MinValue, maxY = int.MinValue;
             foreach (var placement in modules)

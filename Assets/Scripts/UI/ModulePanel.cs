@@ -22,7 +22,7 @@ namespace APC.UI
     /// </summary>
     public sealed partial class ModulePanel : MonoBehaviour
     {
-        // 칸 지도 범위 = 다음 장까지 열리는 칸 (M28-2 — 위로 넓어져 행이 1보다 작아짐, 2026-12-11). 장이 없으면 옛 6 × 4 (보관함은 독립 패널)
+        // 칸 지도 범위 = 다음 장까지 열리는 칸 (M28-2 — 오른쪽 · 아래로 넓어짐, M52-4). 장이 없으면 옛 6 × 4 (보관함은 독립 패널)
         // 바뀜 (2026-12-14): 마지막 장(최대 300 × 300) 전체 → 지금 장 + 1 — 장이 넓어지면 EnsureCells가 칸을 다시 만든다
         static RectInt SiteRect
         {

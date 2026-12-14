@@ -171,7 +171,7 @@ MonoBehaviour:
     stage: 2
   - id: Empty_R4C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 0
+    row: 4
     column: 1
     rotation: 0
     isStartArea: 0
@@ -182,7 +182,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 0
+    row: 4
     column: 2
     rotation: 0
     isStartArea: 0
@@ -193,7 +193,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 0
+    row: 4
     column: 3
     rotation: 0
     isStartArea: 0
@@ -204,7 +204,7 @@ MonoBehaviour:
     stage: 3
   - id: Empty_R4C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 0
+    row: 4
     column: 4
     rotation: 0
     isStartArea: 0
@@ -248,7 +248,7 @@ MonoBehaviour:
     stage: 4
   - id: Empty_R4C5
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 0
+    row: 4
     column: 5
     rotation: 0
     isStartArea: 0
@@ -259,7 +259,7 @@ MonoBehaviour:
     stage: 4
   - id: Empty_R5C1
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: -1
+    row: 5
     column: 1
     rotation: 0
     isStartArea: 0
@@ -270,7 +270,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: -1
+    row: 5
     column: 2
     rotation: 0
     isStartArea: 0
@@ -281,7 +281,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: -1
+    row: 5
     column: 3
     rotation: 0
     isStartArea: 0
@@ -292,7 +292,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: -1
+    row: 5
     column: 4
     rotation: 0
     isStartArea: 0
@@ -303,7 +303,7 @@ MonoBehaviour:
     stage: 5
   - id: Empty_R5C5
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: -1
+    row: 5
     column: 5
     rotation: 0
     isStartArea: 0
@@ -359,7 +359,7 @@ MonoBehaviour:
     stage: 0
   - id: Rest
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
-    row: 0
+    row: 4
     column: 1
     rotation: 270
     isStartArea: 0
@@ -382,7 +382,7 @@ MonoBehaviour:
     stage: 0
   - id: Out3
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
-    row: 0
+    row: 4
     column: 4
     rotation: 0
     isStartArea: 0
@@ -405,7 +405,7 @@ MonoBehaviour:
     stage: 0
   - id: Out4
     module: {fileID: 1742887013649320008, guid: 41f6f2f958a668e42a752d101e972e97, type: 3}
-    row: 0
+    row: 4
     column: 5
     rotation: 0
     isStartArea: 0
@@ -416,7 +416,7 @@ MonoBehaviour:
     stage: 0
   - id: Rest2
     module: {fileID: 603422459926453757, guid: 3ae82b0f1d9514d4cb09ec578e76da12, type: 3}
-    row: -1
+    row: 5
     column: 1
     rotation: 270
     isStartArea: 0
@@ -439,7 +439,7 @@ MonoBehaviour:
     stage: 0
   - id: Store6
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: 0
+    row: 4
     column: 2
     rotation: 0
     isStartArea: 0
@@ -451,7 +451,7 @@ MonoBehaviour:
     stage: 0
   - id: Store7
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: -1
+    row: 5
     column: 2
     rotation: 0
     isStartArea: 0
@@ -463,7 +463,7 @@ MonoBehaviour:
     stage: 0
   - id: Store8
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: -1
+    row: 5
     column: 3
     rotation: 0
     isStartArea: 0
@@ -475,7 +475,7 @@ MonoBehaviour:
     stage: 0
   - id: Store9
     module: {fileID: 2131418914713283060, guid: 3533e0f8628d5774f9efbbf9c5404ffd, type: 3}
-    row: -1
+    row: 5
     column: 4
     rotation: 0
     isStartArea: 0
@@ -510,35 +510,35 @@ MonoBehaviour:
     column: 6
     rotation: 90
   - prefab: {fileID: 891655034233498616, guid: 92d9261b5f138da408b33ce75b436005, type: 3}
-    row: 0
+    row: 4
     column: 0
     rotation: 0
   - prefab: {fileID: 891655034233498616, guid: ad5e35fe56a48064b9bd2b1dc1781aa8, type: 3}
-    row: 0
+    row: 4
     column: 1
     rotation: 270
   - prefab: {fileID: 891655034233498616, guid: ad5e35fe56a48064b9bd2b1dc1781aa8, type: 3}
-    row: 0
+    row: 4
     column: 2
     rotation: 270
   - prefab: {fileID: 891655034233498616, guid: ad5e35fe56a48064b9bd2b1dc1781aa8, type: 3}
-    row: 0
+    row: 4
     column: 3
     rotation: 270
   - prefab: {fileID: 891655034233498616, guid: ad5e35fe56a48064b9bd2b1dc1781aa8, type: 3}
-    row: 0
+    row: 4
     column: 4
     rotation: 270
   - prefab: {fileID: 891655034233498616, guid: f856342b1e7e1dc4aaeae7a0a22242bf, type: 3}
-    row: 0
+    row: 4
     column: 5
     rotation: 0
   - prefab: {fileID: 891655034233498616, guid: f856342b1e7e1dc4aaeae7a0a22242bf, type: 3}
-    row: 0
+    row: 4
     column: 6
     rotation: 180
   - prefab: {fileID: 891655034233498616, guid: c228bb5d8a507d74b88f3927b625c986, type: 3}
-    row: 0
+    row: 4
     column: 7
     rotation: 180
   - prefab: {fileID: 891655034233498616, guid: ad5e35fe56a48064b9bd2b1dc1781aa8, type: 3}
@@ -618,11 +618,11 @@ MonoBehaviour:
     column: 7
     rotation: 180
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: -1
+    row: 5
     column: -1
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: 0
+    row: 4
     column: -1
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
@@ -706,43 +706,43 @@ MonoBehaviour:
     column: 8
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: 0
+    row: 4
     column: 8
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: -1
+    row: 5
     column: 8
     rotation: 90
   - prefab: {fileID: 891655034233498616, guid: c228bb5d8a507d74b88f3927b625c986, type: 3}
-    row: -1
+    row: 5
     column: 7
     rotation: 180
   - prefab: {fileID: 891655034233498616, guid: f856342b1e7e1dc4aaeae7a0a22242bf, type: 3}
-    row: -1
+    row: 5
     column: 6
     rotation: 0
   - prefab: {fileID: 891655034233498616, guid: c228bb5d8a507d74b88f3927b625c986, type: 3}
-    row: -1
+    row: 5
     column: 5
     rotation: 0
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: -1
+    row: 5
     column: 4
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: -1
+    row: 5
     column: 3
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: -1
+    row: 5
     column: 2
     rotation: 90
   - prefab: {fileID: 4478490149136716647, guid: 32d0a6dd50126d1449b75142a377f001, type: 3}
-    row: -1
+    row: 5
     column: 1
     rotation: 90
   - prefab: {fileID: 891655034233498616, guid: ad5e35fe56a48064b9bd2b1dc1781aa8, type: 3}
-    row: -1
+    row: 5
     column: 0
     rotation: 180
   stages:

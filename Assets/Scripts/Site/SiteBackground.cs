@@ -72,7 +72,7 @@ namespace APC.Site
                 return;
             }
 
-            var bounds = layout.StageBounds(expansion.Stage.CurrentValue); // 위 · 오른쪽으로 넓어짐 — 행이 1보다 작아질 수 있다 (2026-12-11)
+            var bounds = layout.StageBounds(expansion.Stage.CurrentValue); // 오른쪽 · 아래로 넓어짐 (M52-4, 2026-12-11 ~ 12-15는 위 · 오른쪽)
             var lots = new System.Collections.Generic.Dictionary<Vector2Int, int>(); // 주차장 칸 → 회전
             var grid = SiteGrid.Instance;
             foreach (var entry in grid.Entries)

@@ -536,18 +536,18 @@ namespace APC.Debugging
             Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
         }
 
-        // [최종 형태] 구역 자리 (5 × 5, 위 = 행 −1) — 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류 · 아래 줄 방. "" = 빈 공간(가운데 통로)
+        // [최종 형태] 구역 자리 (5 × 5, 맨 위 = 행 1, M52-4 오른쪽 · 아래로 넓어짐) — 맨 위 줄 = 3 × 1 사무실(고정, 안 옮김) · 휴게실 2, 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류. "" = 빈 공간(가운데 통로)
         static readonly string[,] FinalLayout =
         {
-            { "Out4", "Store7", "Store8", "Store9", "ForkliftZone" },
-            { "Out3", "Store5", "", "Store6", "In3" },
+            { "BossRoom", "BossRoom", "BossRoom", "Rest", "Rest2" },
             { "Out1", "Store1", "Scan", "Store2", "In1" },
             { "Out2", "Store3", "", "Store4", "In2" },
-            { "", "Rest", "BossRoom", "", "Rest2" },
+            { "Out3", "Store5", "", "Store6", "In3" },
+            { "Out4", "Store7", "Store8", "Store9", "ForkliftZone" },
         };
-        static readonly string[] FinalShelves = { "ShelfPurple", "ShelfBlue", "ShelfBrown", "ShelfGreen" }; // 줄마다 그 줄 상차 색
+        static readonly string[] FinalShelves = { "", "ShelfBrown", "ShelfGreen", "ShelfBlue", "ShelfPurple" }; // 줄마다 그 줄 상차 색
 
-        static Vector2Int FinalCell(int row, int col) => new(col + 1, row - 1);
+        static Vector2Int FinalCell(int row, int col) => new(col + 1, row + 1);
 
         /// <summary>지은 구역을 FinalLayout 자리로 옮긴다 (남는 빈 공간 타일은 "" 칸으로). 벨트는 자리가 어긋나므로 먼저 전액 환불, 플레이어는 사장실 문 앞으로.</summary>
         static void ArrangeFinal(GameManager gm, SiteGrid grid)
@@ -571,12 +571,16 @@ namespace APC.Debugging
             {
                 var id = FinalLayout[row, col];
                 var cell = FinalCell(row, col);
-                if (modules.TryGetValue(id, out var module)) arrangement[module] = (cell, id.StartsWith("In") || SiteWalls.IsRoom(module) ? 180 : 0); // 하차는 오른쪽 바깥, 방 문은 위로
+                if (modules.TryGetValue(id, out var module))
+                {
+                    if (module.Size != Vector2Int.one) continue; // 3 × 1 사무실은 고정 (M52-3)
+                    arrangement[module] = (cell, id.StartsWith("In") ? 180 : 0); // 하차는 오른쪽 바깥, 방 문은 아래(회전 0)
+                }
                 else if (empties.Count > 0) arrangement[empties.Dequeue()] = (cell, 0);
                 else Debug.LogWarning($"[DebugMenu] 최종 형태: '{id}' 구역이 없습니다.");
             }
             grid.ApplyArrangement(arrangement);
-            MovePlayer(grid.CellCenter(FinalCell(3, 2)));
+            MovePlayer(grid.CellCenter(FinalCell(1, 1))); // 사무실 문 앞
         }
 
         const int CrewPerPart = 20; // 40은 S20에서 너무 무겁다 (2026-12-03)
