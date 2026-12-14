@@ -10,7 +10,7 @@ namespace APC.Debugging
 {
     /// <summary>
     /// 테스트용 메뉴 (GDD 14.5). 에디터 · Development 빌드, 그리고 `releaseBuild`가 켜져 있으면 일반 빌드에서도 동작한다 (2026-11-20).
-    /// 왼쪽 아래 버튼 두 개로 나눠 연다 (2026-11-29): [CHEAT] = 게임 진행을 바꾸는 것(돈 · 레벨 · 무료 알바 · 해금 · 파트 종료 · 오프라인 지급),
+    /// 왼쪽 아래 작은 톱니 버튼을 누르면 버튼 두 개가 펼쳐진다 (2026-12-14). 둘로 나눠 연다 (2026-11-29): [CHEAT] = 게임 진행을 바꾸는 것(돈 · 레벨 · 무료 알바 · 해금 · 파트 종료 · 오프라인 지급),
     /// [DEBUG](F1) = 진행은 그대로인 확인 · 측정 도구(배속 · 일시정지 · 튜토리얼 · 시작 건너뛰기 · 제자리 복귀 · 성능 토글 · 알바 목록). 한 번에 하나만 열린다.
     /// 마일스톤마다 항목을 추가한다.
     /// </summary>
@@ -33,7 +33,9 @@ namespace APC.Debugging
         enum Tab { None, Cheat, Debug }
 
         Tab tab;
+        bool expanded; // 톱니 버튼으로 [DEBUG] [CHEAT]를 펼쳤다
         Vector2 scroll;
+        Texture2D gearIcon;
         GUIStyle labelStyle;
         GUIStyle buttonStyle;
         GUIStyle headerStyle;
@@ -64,17 +66,49 @@ namespace APC.Debugging
             }
             active = this;
             tab = openOnStart ? Tab.Debug : Tab.None;
+            expanded = openOnStart;
+        }
+
+        /// <summary>톱니 그림 (그림 파일 없이 코드로 한 번 그린다).</summary>
+        Texture2D GearIcon
+        {
+            get
+            {
+                if (gearIcon != null) return gearIcon;
+                const int size = 64;
+                gearIcon = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+                var pixels = new Color32[size * size];
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = x - size * 0.5f + 0.5f;
+                    var dy = y - size * 0.5f + 0.5f;
+                    var r = Mathf.Sqrt(dx * dx + dy * dy) / (size * 0.5f);
+                    var tooth = Mathf.Cos(Mathf.Atan2(dy, dx) * 8f) > 0.3f; // 이 8개
+                    var outer = tooth ? 0.95f : 0.72f;
+                    var on = r <= outer && r >= 0.3f;
+                    pixels[y * size + x] = on ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 0);
+                }
+                gearIcon.SetPixels32(pixels);
+                gearIcon.Apply();
+                return gearIcon;
+            }
         }
 
         void OnDestroy()
         {
             if (active == this) active = null;
+            if (gearIcon != null) Destroy(gearIcon);
         }
 
         void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame) Toggle(Tab.Debug);
+            if (keyboard != null && keyboard[toggleKey].wasPressedThisFrame)
+            {
+                expanded = true;
+                Toggle(Tab.Debug);
+            }
         }
 
         void OnGUI()
@@ -83,19 +117,26 @@ namespace APC.Debugging
             var scale = Screen.height / ReferenceHeight;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
 
-            // 왼쪽 아래 (오른쪽 위는 주문서 큐, 왼쪽 위는 현금, 오른쪽 아래는 카메라 버튼). [CHEAT]는 [DEBUG] 바로 위 (오른쪽 옆은 PERF)
-            var toggleRect = new Rect(12f, ReferenceHeight - 68f, 128f, 56f);
-            var cheatRect = new Rect(12f, ReferenceHeight - 132f, 128f, 56f);
+            // 왼쪽 아래 구석에 작은 톱니 그림 버튼 하나 — 누르면 오른쪽에 [DEBUG] [CHEAT]가 펼쳐진다 (2026-12-14 사용자: 큰 버튼 둘이 보관함을 가림)
+            var iconRect = new Rect(8f, ReferenceHeight - 60f, 52f, 52f);
+            var toggleRect = new Rect(68f, ReferenceHeight - 60f, 128f, 52f);
+            var cheatRect = new Rect(204f, ReferenceHeight - 60f, 128f, 52f);
             if (Event.current.type == EventType.Repaint)
             {
-                toggleScreenRect = ToScreenRect(toggleRect, scale);
-                cheatToggleScreenRect = ToScreenRect(cheatRect, scale);
+                toggleScreenRect = ToScreenRect(iconRect, scale);
+                cheatToggleScreenRect = expanded ? ToScreenRect(new Rect(toggleRect.x, toggleRect.y, cheatRect.xMax - toggleRect.x, toggleRect.height), scale) : default;
             }
+            if (GUI.Button(iconRect, GearIcon, buttonStyle))
+            {
+                expanded = !expanded;
+                if (!expanded) tab = Tab.None;
+            }
+            if (!expanded) return;
             if (GUI.Button(toggleRect, tab == Tab.Debug ? "CLOSE" : "DEBUG", buttonStyle)) Toggle(Tab.Debug);
             if (GUI.Button(cheatRect, tab == Tab.Cheat ? "CLOSE" : "CHEAT", buttonStyle)) Toggle(Tab.Cheat);
             if (tab == Tab.None) return;
 
-            var area = new Rect(12f, 130f, PanelWidth, ReferenceHeight - 274f); // [CHEAT] 버튼 위에서 끝남
+            var area = new Rect(12f, 130f, PanelWidth, ReferenceHeight - 202f); // 아래 버튼 줄 위에서 끝남
             // 아래가 잘리므로 드래그(마우스 · 터치) · 휠로 스크롤. 버튼 위에서 끌어도 스크롤된다
             var e = Event.current;
             if (e.type == EventType.MouseDrag && area.Contains(e.mousePosition))
