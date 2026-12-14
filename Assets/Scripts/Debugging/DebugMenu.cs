@@ -252,6 +252,11 @@ namespace APC.Debugging
                 if (GUILayout.Button("Save now", buttonStyle)) save.Save();
                 if (GUILayout.Button("세이브 지우고 다시 시작", buttonStyle)) save.DeleteAndRestart();
                 GUILayout.EndHorizontal();
+                if (GUILayout.Button("튜토리얼 다시 (세이브 지움)", buttonStyle)) // M51-4: 첫 튜토리얼은 꺼져 있음
+                {
+                    APC.UI.TutorialGuide.ReplayFirst = true;
+                    save.DeleteAndRestart();
+                }
             }
             var tutorial = APC.UI.TutorialGuide.Instance; // 튜토리얼 (GDD 13)
             if (tutorial != null && tutorial.Running)

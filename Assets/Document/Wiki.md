@@ -2548,6 +2548,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **M51-4 (2026-12-14)**: 첫 튜토리얼 끔 — 정적 `ReplayFirst`가 true일 때만(`HoldForTutorial` · `Run`), 새 게임도 세이브 이어 하기처럼 바로 `RunUnlocks`(열림 안내는 그대로). `Run` 시작 때 false로 돌림. 시작 세트(하차 · 보관 · 상차 · 갈색 선반 1)는 보관함, 첫 트럭 ₩0이라 막히지 않음.
 - **2026-12-14 (사용자)**: ① 상자 8개 단계 = `ShelvedCount() + Loaded()`(또는 돈이 나옴) — 선반만 세어 먼저 상차하면 멈추던 버그. 다음 '꺼내요' 단계도 이미 상차했으면 넘어감. `CashZone.Hold`는 이 단계 `Begin`부터 ② `Step.PlaceId` = 놓을 오브젝트 → `RunSteps`가 `ObjectPlacer.HintId`에 넣음(`Finish` · `EndUnlock`에서 비움) ③ 돈을 주운 뒤 `Pad()`(돼지 저금통) 강조 단계.
 - **2026-12-13 (사용자)**: 강조 값(`flyDuration` · `holdTime` · `zoom` · `spotlightDelay` · `spotlightSkipDistance`)을 씬 컴포넌트에서 `ControlsConfig` `튜토리얼 강조`(`Spotlight*`)로 옮김 — `Spot` 프로퍼티로 읽음. 값은 그대로.
 - **2026-12-12 (사용자: 줌인이 너무 잦음)**: `RunSteps`가 강조 전 `NearPlayer` — 대상이 플레이어(`StaffWorker` 없는 `Interactor`)에게서 바닥 기준 `spotlightSkipDistance`(15m `임시`) 안이면 `Spotlight`(멈춤 · 줌인) 건너뜀, 화살표 · 배너만.
@@ -3312,6 +3313,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Debugging/DebugMenu.cs](../Scripts/Debugging/DebugMenu.cs)
 
+- **M51-4 (2026-12-14)**: [튜토리얼 다시 (세이브 지움)] = `TutorialGuide.ReplayFirst` 켜고 `GameSave.DeleteAndRestart`.
 - **역할**: 치트 메뉴 (IMGUI). 에디터 · Development 빌드에서 동작하고, `releaseBuild`(기본 켬, 2026-11-20)면 일반 빌드에서도 동작한다 — 출시 전에 끈다. **왼쪽 아래** `DEBUG` 버튼 또는 F1.
 
 - **여는 버튼** (2026-12-14 사용자: 큰 버튼 둘이 보관함을 가림): 왼쪽 아래 구석에 작은 톱니 그림 버튼(52px, `GearIcon` — 그림 파일 없이 코드로 그림) 하나. 누르면 오른쪽에 `[DEBUG]` `[CHEAT]`가 펼쳐지고, 다시 누르면 패널까지 닫힌다. F1은 펼치고 DEBUG를 연다.

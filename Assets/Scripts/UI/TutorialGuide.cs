@@ -43,6 +43,9 @@ namespace APC.UI
         /// <summary>디버그 메뉴: 시작할 때 튜토리얼을 건너뛴다.</summary>
         public static bool Disabled;
 
+        /// <summary>첫 튜토리얼은 기획안이 올 때까지 끔 (M51-4, 2026-12-14 사용자) — 디버그 [튜토리얼 다시]가 켜고 새 게임으로 다시 시작. 열림 안내는 그대로.</summary>
+        public static bool ReplayFirst;
+
         [SerializeField, Tooltip("끄면 튜토리얼 없이 시작")] bool runOnStart = true;
         // 강조(줌인) 시간 · 확대 · 건너뛰는 거리 = ControlsConfig `튜토리얼 강조` (2026-12-13 사용자 — 옛: 이 컴포넌트 씬 값)
         static Data.ControlsConfig Spot => GameManager.Instance.Database.Controls;
@@ -81,13 +84,14 @@ namespace APC.UI
         static void ResetStatics()
         {
             Instance = null;
+            ReplayFirst = false;
             doneGuides.Clear();
         }
 
         void Awake()
         {
             Instance = this;
-            if (runOnStart && !Disabled) StartSequence.HoldForTutorial(); // 컴퓨터를 닫을 때까지 시계 · 트럭 멈춤 (세이브를 이어 하면 Start에서 풂)
+            if (runOnStart && ReplayFirst && !Disabled) StartSequence.HoldForTutorial(); // 컴퓨터를 닫을 때까지 시계 · 트럭 멈춤 (세이브를 이어 하면 Start에서 풂)
         }
 
         void OnDestroy()
@@ -128,12 +132,13 @@ namespace APC.UI
                 if (who.GetComponent<StaffWorker>() == null) player = who;
             }
             var loaded = Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded;
-            if (loaded || Disabled)
+            if (loaded || Disabled || !ReplayFirst) // M51-4: 새 게임도 튜토리얼 없이
             {
                 if (loaded) StartSequence.ReleaseTutorial(); // 세이브를 이어 하면 튜토리얼 없음 (M31-9)
                 yield return RunUnlocks(); // Disabled(디버그) 동안은 열림 안내도 쉰다 — 풀면 시작
                 yield break;
             }
+            ReplayFirst = false; // 한 번만
             SiteGrid.Instance?.Park(BossId); // 사장실은 3단계에서 플레이어가 놓는다 (칸은 열린 채)
             LockCameraButtons();
             yield return Run();
