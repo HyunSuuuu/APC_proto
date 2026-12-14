@@ -771,7 +771,7 @@ namespace APC.UI
         }
 
         /// <summary>끌 수 있는 모듈: 모두 (M28-2 — 사무실 칸도 따로). 장이 없으면 옛 규칙(보관 · 스캔 · 빈 공간 · 하차장).</summary>
-        static bool CanMove(SiteModule module) => HasShop || module.Kind != SiteModule.ModuleKind.Fixed || IsInbound(module);
+        static bool CanMove(SiteModule module) => module.Size == Vector2Int.one && (HasShop || module.Kind != SiteModule.ModuleKind.Fixed || IsInbound(module)); // 여러 칸 = 3 × 1 사무실, 못 옮기고 못 돌림 (M52-3)
 
         static bool IsInbound(SiteModule module) => module != null && module.GetComponentInChildren<InboundBay>(true) != null;
 

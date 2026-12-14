@@ -72,7 +72,7 @@ namespace APC.UI
 
         const string BossId = "BossRoom";
         static readonly Vector2Int WalkCell = new(2, 2); // 3×3 가운데 (보관 자리, 튜토리얼_1 `범위`)
-        static readonly Vector2Int BossCell = new(2, 3); // 가운데 아래 (SiteLayout BossRoom)
+        static readonly Vector2Int BossCell = new(2, 1); // 맨 위 가운데 = 3 × 1 사무실 가운데 칸 (SiteLayout BossRoom, M52-3)
 
         public bool Running => stepIndex >= 0;
 

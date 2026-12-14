@@ -15,15 +15,15 @@ MonoBehaviour:
   cellSize: 12
   modules:
   - id: BossRoom
-    module: {fileID: 6676918541067930893, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
-    row: 3
-    column: 2
-    rotation: 180
+    module: {fileID: 6676918541067930893, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+    row: 1
+    column: 1
+    rotation: 0
     isStartArea: 1
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uC0AC\uC7A5\uC2E4 (\uC2A4\uD0EF \uAC15\uD654 \xB7 \uD655\uC7A5 \uC800\uAE08\uD1B5)"
+    content: "\uC0AC\uBB34\uC2E4 3 \u00D7 1 (\uC0AC\uC7A5\uC2E4 \u00B7 \uC0AC\uBB34\uC2E4 \u00B7 \uC778\uC0AC \uB2F4\uB2F9\uC2E4, \uACE0\uC815)"
     stage: 1
   - id: In1
     module: {fileID: 5740824032745028593, guid: 8e547ddb107c7634991b1d8e5a618413, type: 3}
@@ -70,17 +70,6 @@ MonoBehaviour:
     unlockWith: 
     content: "\uC0C1\uCC28 \uBE68\uAC15 (\uD2B8\uB7ED\uC740 \uC544\uB798\uC5D0\uC11C)"
     stage: 1
-  - id: Empty_R1C3
-    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 1
-    column: 3
-    rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
-    unlockWith: 
-    content: "\uBE48 \uACF5\uAC04"
-    stage: 1
   - id: Empty_R3C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 3
@@ -96,17 +85,6 @@ MonoBehaviour:
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 2
     column: 2
-    rotation: 0
-    isStartArea: 1
-    unlockLevel: 1
-    cost: 0
-    unlockWith: 
-    content: "\uBE48 \uACF5\uAC04"
-    stage: 1
-  - id: Empty_R1C1
-    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 1
-    column: 1
     rotation: 0
     isStartArea: 1
     unlockLevel: 1
@@ -136,9 +114,9 @@ MonoBehaviour:
     unlockWith: 
     content: "\uBE48 \uACF5\uAC04"
     stage: 1
-  - id: Empty_R1C2
+  - id: Empty_R3C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
-    row: 1
+    row: 3
     column: 2
     rotation: 0
     isStartArea: 1
