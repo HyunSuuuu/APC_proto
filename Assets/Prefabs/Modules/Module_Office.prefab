@@ -454,7 +454,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4280825674
   m_fontColor: {r: 0.2901961, g: 0.21568628, b: 0.15686275, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -3234,7 +3234,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4283986058
   m_fontColor: {r: 0.5411765, g: 0.4392157, b: 0.34509805, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -4572,7 +4572,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4280825674
   m_fontColor: {r: 0.2901961, g: 0.21568628, b: 0.15686275, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -4753,7 +4753,7 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
+    rgba: 4283986058
   m_fontColor: {r: 0.5411765, g: 0.4392157, b: 0.34509805, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
@@ -12414,7 +12414,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2953356807283976660, guid: 1f666f8ac9b130b498c7bcc3415547bb, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 1.5
+      value: 2.047
       objectReference: {fileID: 0}
     - target: {fileID: 2953356807283976660, guid: 1f666f8ac9b130b498c7bcc3415547bb, type: 3}
       propertyPath: m_LocalPosition.y
@@ -12422,7 +12422,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2953356807283976660, guid: 1f666f8ac9b130b498c7bcc3415547bb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -3
+      value: -2.8
       objectReference: {fileID: 0}
     - target: {fileID: 2953356807283976660, guid: 1f666f8ac9b130b498c7bcc3415547bb, type: 3}
       propertyPath: m_LocalRotation.w

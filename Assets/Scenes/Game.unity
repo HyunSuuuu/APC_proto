@@ -18447,11 +18447,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.TutorialGuide
   runOnStart: 1
-  flyDuration: 0.6
-  holdTime: 1.8
-  zoom: 0.7
-  spotlightDelay: 1
-  spotlightSkipDistance: 15
   glowColor: {r: 1, g: 0.85, b: 0.2, a: 0.6}
   banner: {fileID: 702229590}
   bannerRoot: {fileID: 148948144}
@@ -32017,7 +32012,7 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
+  near clip plane: -50
   far clip plane: 1000
   field of view: 60
   orthographic: 1
@@ -50958,7 +50953,7 @@ MonoBehaviour:
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 0
+  m_MatchWidthOrHeight: 1
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -78780,6 +78775,9 @@ MonoBehaviour:
   depthSoftness: 0.8
   padRadius: 1.6
   padHeight: 0.3
+  shelfRadius: 3.4
+  shelfSoftness: 1.2
+  shelfDepthSoftness: 0.3
 --- !u!1 &1153428291
 GameObject:
   m_ObjectHideFlags: 0
