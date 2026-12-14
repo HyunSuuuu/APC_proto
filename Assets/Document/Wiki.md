@@ -1724,6 +1724,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 알바 1명. 플레이어와 같은 `Interactor` · `CarryStack`을 쓰고, 이동은 부지 A* 격자(`StaffNav` · `NavCrowd`)로 한다 — 2026-11-26 NavMeshAgent 삭제 ([GDD 11](GDD.md#11-알바생)).
 
+- **M50-12 해고 정산**: `StaffService.Fire(worker)` → bool, `CanFire` = 재화 ≥ 밀린 일급 — 내고 해고.
 - **M50-11 밀린 일급**: `UnpaidWage` · `UnpaidDays`(세이브 `unpaid` · `unpaidDays`) · `RollUnpaidRunaway()` = 날 수 ≥ `StaffRules.UnpaidRunawayDays`(2)면 확정, 아니면 `UnpaidRunawayChance`(0.5 `임시`). 부르는 곳 = `StaffService.TickArrivals`(파트 시작 출근 줄) — 세이브 불러오기 · 대기 명단에서 놓기는 안 굴림. 도망 = `Quit`(밀린 일급 사라짐). 옛 `AddUnpaidStress` · `unpaidStressRatio` 삭제. `StressGauge` 주황 `₩ n일`.
 - **M50-10 못 쉬면 도망**: ~~`restGaveUp` · `queueUntil` · `restWaitSeconds`(10초 뒤 가득 찬 채 일하러)~~ 삭제. `GoRest` = `RestArea.Nearest`(자리 있음 > 쓸 수 있음(정원만 참) > 쓰레기 가득) → 쓰레기 가득이면 `WaitAngry` = 앞 줄 자리(`QueueAt`)에서 `blockedSince`부터 `StaffRules.RestRunawaySeconds`(30 `임시`) 지나면 `Quit`(도망 = 명단에서 빠짐, 열쇠도 같이). 정원만 찼으면 시간 안 세고 기다림. 쓸 수 있게 되면(사장이 치움) 0 + 바로 쉼, 퇴근 · 출근(`SetOffDuty`) · 쉴 필요가 없어지면 0. `RestBlocked`: 쉬던 중 쓰레기 가득 → 덜 쉬었으면 일하러, 가득이면 `WaitAngry`. `RunawayRemaining`(−1 = 아님) → `StressGauge` 빨간 `화남 n초`.
 - **M50-7 스트레스 규칙**: ~~`TickStress`~~ 삭제 → `AddStress` — `TickWork`에서 배달로 든 상자가 0이 되면(한 번 옮기기) `StaffRules.StressPerTrip`(3), 지게차를 타고 있으면 `StressPerForkliftTrip`(5), 분류는 `interactor.Worked`(스캔 자리 `NotifyWork`)를 `OnWorked`가 `scanning` 중에만 세어 `SortsPerStress`(3)개마다 `StressPerSort`(1) `임시`. 휴게실이 없으면 안 오름(옛 그대로). `SetOffDuty(false)`(출근) = 0. 옛 연속 퇴사 `JudgeQuit` · `QuitStreak` · `Discontent`(+ 세이브 `quitStreak` · `quitDay`) 삭제.
@@ -2885,6 +2886,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### RosterPanel
 
+- **M50-12**: `AskFire` 확인 글자에 밀린 일급이 있으면 `밀린 일급 N원을 함께 내요`. `StaffService.Fire`가 밀린 일급을 내고 해고(모자라면 false).
+
 [UI/RosterPanel.cs](../Scripts/UI/RosterPanel.cs)
 
 - **역할**: 클립보드 책상 팝업의 `명부` 탭 (2026-12-01 인덱스 개편). 상단 `PartTabs`(오전·오후·새벽) 아래 직무별 인덱스 `RoleIndexBar`(`RosterRoleTab` × 6: 하차·분류·운반·상차·검수·지게차 — M45-2에서 `RoleTab_Inspect` · `Column_Inspect`는 씬에서 꺼 둠)를 두고, 선택된 직무 칸(`PartBox/List`)만 표시한다. 보관함(`Column_Reserve`)은 파트 구분 없이 미배치 알바(`StaffService.IsInReserve`)를 이름 사각형(`RosterReserveChip`)으로 표시하며, 클릭(터치) 시 동일 가로의 스테이터스 팝업(`InspectOverlay` + `InspectCard`)을 연다.
@@ -2900,6 +2903,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### RosterCard
+
+- **M50-11 · 12**: 이름 뒤 주황 `₩N 밀림`, [해고] = `StaffService.CanFire`(밀린 일급을 낼 재화가 없으면 회색).
 
 [UI/RosterCard.cs](../Scripts/UI/RosterCard.cs)
 

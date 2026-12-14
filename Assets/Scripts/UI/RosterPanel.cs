@@ -256,7 +256,8 @@ namespace APC.UI
             if (worker == null) return;
             if (inspectOverlay != null && inspectOverlay.activeSelf) inspectOverlay.SetActive(false);
             pendingFire = worker;
-            confirmLabel.text = $"{worker.DisplayName}을(를) 해고할까요?\n<size=75%>고용금은 돌려받지 않습니다</size>";
+            var unpaid = worker.UnpaidWage > 0 ? $"\n밀린 일급 {worker.UnpaidWage:N0}원을 함께 내요" : ""; // M50-12
+            confirmLabel.text = $"{worker.DisplayName}을(를) 해고할까요?\n<size=75%>고용금은 돌려받지 않습니다{unpaid}</size>";
             confirm.SetActive(true);
         }
 

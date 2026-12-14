@@ -537,11 +537,18 @@ namespace APC.Staff
             return worker;
         }
 
-        /// <summary>해고 (배치 탭, GDD 11.3). 고용금은 돌려받지 않는다.</summary>
-        public void Fire(StaffWorker worker)
+        /// <summary>해고 (배치 탭, GDD 11.3). 고용금은 돌려받지 않는다. 밀린 일급(`UnpaidWage`)을 함께 낸다 — 재화가 모자라면 해고 못 함(false, M50-12).</summary>
+        public bool Fire(StaffWorker worker)
         {
-            if (worker != null) worker.Fire(); // Remove가 명단에서 뺀다
+            if (worker == null || !CanFire(worker)) return false;
+            if (worker.UnpaidWage > 0) GameManager.Instance.Wallet.TrySpend(worker.UnpaidWage);
+            worker.Fire(); // Remove가 명단에서 뺀다
+            return true;
         }
+
+        /// <summary>해고할 수 있다 = 밀린 일급을 낼 재화가 있다 (M50-12, 해고 버튼 회색).</summary>
+        public bool CanFire(StaffWorker worker)
+            => worker != null && (worker.UnpaidWage <= 0 || GameManager.Instance.Wallet.Cash.CurrentValue >= worker.UnpaidWage);
 
         /// <summary>오늘 알바비 = 일급 × (오늘 일했으면 1) (M50-3, 옛 M26-4: 파트 수 × 남은 시간 비율). 밀린 일급(`UnpaidWage`)은 따로.</summary>
         public int GetDayWage(StaffWorker worker)
