@@ -18,7 +18,7 @@ namespace APC.UI
     /// 컨베이어 벨트 설치 상태 (GDD 7.10, M18-3). B책상 `벨트` 탭 [설치]로 들어온다.
     /// 게임 멈춤 + 카메라 위에서 내려다보기 · 열린 칸(옅게) · 시설 · 벨트 · 존 자리(붉게) → Start 존 누르기(파랑) → 가로 · 세로로 0.5m씩 늘인 미리보기를
     /// 눌러 꺾임 점 → End 존 위에 오면 축에 맞춘 연결 구간을 자동으로 붙여 초록 → [저장] = 길이(m, 올림) × beltCostPerMeter 지불 · 벨트 생성.
-    /// M20-4: 격자 없음 · 시설 바로 옆 허용 · 다른 벨트와 교차 금지 · 길 막힘 검사(막으면 빨강 + [저장] 꺼짐) · 저장 때 벨트 자리 사람 밀어내기.
+    /// M20-4: 격자 없음 · 시설 바로 옆 허용 · 다른 벨트와 교차 금지 · 저장 때 벨트 자리 사람 밀어내기.
     /// Start · End 끝은 존 중심을 지나는 가로 · 세로 축 위에서 존 변에 붙는다 (Start는 첫 구간이 존 중심에서 나가므로 저절로, End는 가까운 변으로 꺾임 자동 추가).
     /// PC: 마우스 이동 = 미리보기, 클릭 = 점, 끌기 = 화면 이동, 휠 = 줌. 모바일: 한 손가락 끌기 = 미리보기, 떼기 = 점, 두 손가락 = 이동 · 줌.
     /// [나가기](옛 [취소]) = 저장 안 한 것 버리고 나감, [저장]해도 설치 화면은 남는다 (M20-5).
@@ -73,8 +73,6 @@ namespace APC.UI
         readonly List<Vector3> path = new();   // 지금 보이는 경로 (Start 변에서 시작, 미리보기 · 연결 구간 포함)
         readonly List<Vector3> samples = new();
         readonly List<Rect> blockRects = new();
-        readonly List<Vector3> checkedPath = new(); // 길 막힘 검사를 마친 경로 (같으면 다시 안 함)
-        bool pathBlocked;                           // 저장하면 존 · 열린 칸에 못 가게 막는가 (M20-4)
         const float EndStraight = 1f;               // 존에 붙는 끝 곧은 길이 m (M40-9 `임시`, 타일 1칸)
         Bounds siteArea;
         readonly List<Vector3> tail = new();
@@ -215,7 +213,7 @@ namespace APC.UI
         /// <summary>[저장] = 그린 벨트 설치, 설치 화면은 그대로 (M20-5). 게이트는 누를 때 바로 설치.</summary>
         void Save()
         {
-            if (gateMode || removeMode || !done || pathBlocked) return;
+            if (gateMode || removeMode || !done) return;
             var cost = Cost;
             if (!GameManager.Instance.Wallet.TrySpend(cost)) return;
             var from = startTap is { } s ? MakeJunction(s) : start;
@@ -253,8 +251,7 @@ namespace APC.UI
             shownReason = null;
             start = null;
             end = null;
-            pathValid = done = pathBlocked = false;
-            checkedPath.Clear();
+            pathValid = done = false;
             dragging = multiTouch = pressOverUi = false;
         }
 
@@ -401,7 +398,7 @@ namespace APC.UI
             if (end != null || endTap != null)
             {
                 done = true;
-                Hint(pathBlocked ? "길이 막힙니다 — 다른 길로 이어 주세요" : "[저장]을 누르면 설치돼요");
+                Hint("[저장]을 누르면 설치돼요");
                 return;
             }
             points.Add(path[^1]);
@@ -545,7 +542,6 @@ namespace APC.UI
                     pathValid = true;
                 }
                 TrimStart(path);
-                if (end != null) CheckBlocked();
                 Reason(bent, drawHint);
                 return;
             }
@@ -562,7 +558,6 @@ namespace APC.UI
                         path.AddRange(tail);
                         pathValid = true;
                         TrimStart(path);
-                        CheckBlocked();
                         Reason(null, drawHint);
                         return;
                     }
@@ -859,130 +854,9 @@ namespace APC.UI
 
         bool IsOpen(Vector2 xz) => openCells.Contains(SiteGrid.Instance.WorldToCell(new Vector3(xz.x, 0f, xz.y)));
 
-        // ── 길 막힘 검사 · 밀어내기 (M20-4) ─────────────────────
+        // ── 밀어내기 (M20-4) — 길 막힘 검사는 삭제 (2026-12-14 사용자: 길을 막아도 설치) ──
 
-        const float WalkStep = 0.5f;
-        readonly List<Rect> walkBlockers = new();
-        readonly Queue<int> walkQueue = new();
-        int[] walkLabels;
-        bool[] walkFree;
-        HashSet<int> reachableBefore;
-
-        /// <summary>경로가 바뀌었으면 다시 검사: 이 벨트를 놓으면 전에 갈 수 있던 존 · 열린 칸 중 하나라도 못 가게 되는가.</summary>
-        void CheckBlocked()
-        {
-            if (checkedPath.Count == path.Count)
-            {
-                var same = true;
-                for (var i = 0; i < path.Count && same; i++) same = checkedPath[i] == path[i];
-                if (same) return;
-            }
-            checkedPath.Clear();
-            checkedPath.AddRange(path);
-            reachableBefore ??= ReachableTargets(null); // 설치 상태 동안 시설은 그대로 (철거하면 CollectArea가 비움)
-            var before = reachableBefore;
-            var after = ReachableTargets(path);
-            pathBlocked = false;
-            foreach (var target in before) pathBlocked |= !after.Contains(target);
-        }
-
-        /// <summary>
-        /// 0.5m 격자로 사람이 설 수 있는 자리(열린 칸 · 시설 · 깔린 벨트 + 사람 반지름 밖)를 이어 가장 큰 덩어리를 찾고,
-        /// 그 덩어리에 닿는 목표(존 i = i, 열린 칸 = 존 수 + 칸 순서)를 돌려준다. extra = 새로 놓을 벨트 경로.
-        /// </summary>
-        HashSet<int> ReachableTargets(IReadOnlyList<Vector3> extra)
-        {
-            var r = Config.BeltWalkerRadius;
-            walkBlockers.Clear();
-            foreach (var rect in facilityRects) walkBlockers.Add(Rect.MinMaxRect(rect.xMin - r, rect.yMin - r, rect.xMax + r, rect.yMax + r));
-            if (extra != null) ConveyorBelt.BlockRects(extra, r, walkBlockers);
-
-            var min = siteArea.min;
-            var nx = Mathf.CeilToInt(siteArea.size.x / WalkStep);
-            var nz = Mathf.CeilToInt(siteArea.size.z / WalkStep);
-            var count = nx * nz;
-            if (walkFree == null || walkFree.Length != count)
-            {
-                walkFree = new bool[count];
-                walkLabels = new int[count];
-            }
-            for (var z = 0; z < nz; z++)
-            for (var x = 0; x < nx; x++)
-                walkFree[z * nx + x] = IsOpen(new Vector2(min.x + (x + 0.5f) * WalkStep, min.z + (z + 0.5f) * WalkStep));
-            foreach (var rect in walkBlockers) // 막는 사각형을 격자에 칠함
-            {
-                var x0 = Mathf.Max(0, Mathf.CeilToInt((rect.xMin - min.x) / WalkStep - 0.5f));
-                var x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((rect.xMax - min.x) / WalkStep - 0.5f));
-                var z0 = Mathf.Max(0, Mathf.CeilToInt((rect.yMin - min.z) / WalkStep - 0.5f));
-                var z1 = Mathf.Min(nz - 1, Mathf.FloorToInt((rect.yMax - min.z) / WalkStep - 0.5f));
-                for (var z = z0; z <= z1; z++)
-                for (var x = x0; x <= x1; x++)
-                    walkFree[z * nx + x] = false;
-            }
-
-            // 덩어리 나누기 (4방향)
-            System.Array.Fill(walkLabels, -1);
-            int best = -1, bestSize = 0, label = 0;
-            for (var i = 0; i < count; i++)
-            {
-                if (!walkFree[i] || walkLabels[i] >= 0) continue;
-                var size = 0;
-                walkLabels[i] = label;
-                walkQueue.Enqueue(i);
-                while (walkQueue.Count > 0)
-                {
-                    var c = walkQueue.Dequeue();
-                    size++;
-                    var cx = c % nx;
-                    var cz = c / nx;
-                    if (cx > 0) Visit(c - 1, label);
-                    if (cx < nx - 1) Visit(c + 1, label);
-                    if (cz > 0) Visit(c - nx, label);
-                    if (cz < nz - 1) Visit(c + nx, label);
-                }
-                if (size > bestSize)
-                {
-                    bestSize = size;
-                    best = label;
-                }
-                label++;
-            }
-
-            var reached = new HashSet<int>();
-            var zones = InteractionZone.Active;
-            for (var i = 0; i < zones.Count; i++)
-            {
-                if (Touches(zones[i].WorldRect, best, min, nx, nz)) reached.Add(i);
-            }
-            var cellIndex = 0;
-            var cellSize = GameManager.Instance.Database.Site.CellSize;
-            foreach (var cell in openCells)
-            {
-                var c = SiteGrid.Instance.CellCenter(cell);
-                if (Touches(new Rect(c.x - cellSize * 0.5f, c.z - cellSize * 0.5f, cellSize, cellSize), best, min, nx, nz)) reached.Add(zones.Count + cellIndex);
-                cellIndex++;
-            }
-            return reached;
-        }
-
-        void Visit(int index, int label)
-        {
-            if (!walkFree[index] || walkLabels[index] >= 0) return;
-            walkLabels[index] = label;
-            walkQueue.Enqueue(index);
-        }
-
-        bool Touches(Rect rect, int label, Vector3 min, int nx, int nz)
-        {
-            var x0 = Mathf.Max(0, Mathf.FloorToInt((rect.xMin - min.x) / WalkStep));
-            var x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((rect.xMax - min.x) / WalkStep));
-            var z0 = Mathf.Max(0, Mathf.FloorToInt((rect.yMin - min.z) / WalkStep));
-            var z1 = Mathf.Min(nz - 1, Mathf.FloorToInt((rect.yMax - min.z) / WalkStep));
-            for (var z = z0; z <= z1; z++)
-            for (var x = x0; x <= x1; x++)
-                if (walkLabels[z * nx + x] == label) return true;
-            return false;
-        }
+        const float WalkStep = 0.5f; // 밀어낼 빈 바닥을 찾는 간격 (m)
 
         /// <summary>저장한 벨트 자리에 선 플레이어 · 알바를 가장 가까운 빈 바닥으로 옮긴다 (들고 있던 상자는 그대로, GDD 7.10 M20-4).</summary>
         void PushPeopleOff(IReadOnlyList<Vector3> beltPath)
@@ -1078,8 +952,6 @@ namespace APC.UI
         {
             openCells.Clear();
             facilityRects.Clear();
-            reachableBefore = null;
-            checkedPath.Clear();
             var grid = SiteGrid.Instance;
             var moduleSize = GameManager.Instance.Database.Site.CellSize;
             area = default;
@@ -1166,7 +1038,7 @@ namespace APC.UI
             var cost = Cost;
             var affordable = GameManager.Instance.Wallet.Cash.CurrentValue >= cost;
             var ending = end != null || endTap != null;
-            var color = !affordable || (ending && pathBlocked) ? noMoneyColor : ending ? endColor : previewColor;
+            var color = !affordable ? noMoneyColor : ending ? endColor : previewColor;
             var width = ConveyorBelt.Width;
             for (var i = 1; i < path.Count; i++) AddSegment(path[i - 1], path[i], width, color);
             if (selected != null)
@@ -1191,7 +1063,7 @@ namespace APC.UI
                 costLabel.color = affordable ? Color.white : noMoneyColor;
                 costLabel.transform.position = (Vector2)cam.WorldToScreenPoint(path[^1]) + costOffset;
             }
-            saveButton.interactable = !gateMode && !removeMode && done && affordable && !pathBlocked;
+            saveButton.interactable = !gateMode && !removeMode && done && affordable;
             undoButton.interactable = !gateMode && !removeMode && Started;
             beltModeButton.interactable = gateMode || removeMode;   // 지금 모드 버튼은 눌린 채(꺼짐)
             gateModeButton.interactable = !gateMode;
