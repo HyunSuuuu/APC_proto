@@ -173,10 +173,10 @@ namespace APC.UI
                 new()
                 {
                     Id = "E02", // 사무실 (자세히)
-                    Opened = () => true, // M51-2: 사무실 모듈 삭제 — 사장실 테이블이 처음부터 있음
+                    Opened = () => true, // M52: 사무실은 3 × 1 사무실 모듈에 처음부터 있음 — 컴퓨터 안내만
                     Steps = () => new List<Step>
                     {
-                        DeskStep("여기서 물건을 키워요 — 사장실 오른쪽 테이블 앞에 서세요", ContractPopup.Desk.Office),
+                        DeskStep("여기서 물건을 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office),
                     },
                 },
                 new()
@@ -186,7 +186,7 @@ namespace APC.UI
                     Owned = () => UpgradedShelf() != null,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("선반을 키울 수 있어요 — 사장실 오른쪽 테이블 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
+                        DeskStep("선반을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
                         new() { Message = "선반마다 따로 올려요 — 선반 하나를 [올리기]", Done = () => UpgradedShelf() != null },
                         TapStep("상자가 더 많이 들어가요 (화면을 누르세요)", UpgradedShelf),
                     },
@@ -198,7 +198,7 @@ namespace APC.UI
                     Owned = BossUpgraded,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("사장님도 강해질 수 있어요 — 사장실 가운데 테이블 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
+                        DeskStep("사장님도 강해질 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
                         new() { Message = "한 번에 더 많이 들어요 — [힘]을 올려요", Done = BossUpgraded },
                         TapStep("걷기 · 일 속도도 올릴 수 있어요 (화면을 누르세요)", null),
                     },
@@ -206,7 +206,7 @@ namespace APC.UI
                 new()
                 {
                     Id = "E05", // 인사 담당실 · 알바 고용 (자세히)
-                    Opened = () => CashAtLeast(db.Staff.GetHireCost(12)), // 고용금 = 능력치 합 평균 12 기준 (레벨디자인 '알바 고용금 (평균)'). M51-2: 인사 담당실 모듈 삭제
+                    Opened = () => CashAtLeast(db.Staff.GetHireCost(12)), // 고용금 = 능력치 합 평균 12 기준 (레벨디자인 '알바 고용금 (평균)'). M52: 인사 담당실도 3 × 1 사무실에 처음부터 있음
                     Owned = () => staff != null && staff.Workers.Count > 0,
                     Steps = () =>
                     {
@@ -214,7 +214,7 @@ namespace APC.UI
                         var assigned = 0;
                         return new List<Step>
                         {
-                            DeskStep("후보 3명이 와요 — 사장실 왼쪽 테이블 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
+                            DeskStep("후보 3명이 와요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
                             new()
                             {
                                 Message = "능력치를 보고 골라요 — 1명을 고용해요",
@@ -263,7 +263,7 @@ namespace APC.UI
                     Owned = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("휴게실 물건도 키워요 — 사장실 오른쪽 테이블 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
+                        DeskStep("휴게실 물건도 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
                         new() { Message = "[설비]에서 휴게 물건 하나를 올려요", Done = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null },
                     },
                 },
@@ -276,7 +276,7 @@ namespace APC.UI
                     Owned = () => startStage >= 2, // 이번 실행 전에 Lv.2가 됨 (옛 세이브)
                     Steps = () => new List<Step>
                     {
-                        DeskStep("놓인 것을 옮길 수 있어요 — 사장실 가운데 테이블 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Module),
+                        DeskStep("놓인 것을 옮길 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Module),
                         new()
                         {
                             Message = "옮기는 건 무료예요 — 끌어서 옮기고 [적용] (안 옮기려면 닫기)",
@@ -348,7 +348,7 @@ namespace APC.UI
                     Owned = () => Logistics.ConveyorBelt.All.Count > 0,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("상자를 나르는 벨트예요 — 사장실 가운데 테이블 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Belt),
+                        DeskStep("상자를 나르는 벨트예요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Belt),
                         new()
                         {
                             Message = "하차에서 분류 대기 칸까지 이어요",
@@ -371,7 +371,7 @@ namespace APC.UI
                     Owned = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("트럭을 키울 수 있어요 — 사장실 오른쪽 테이블 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
+                        DeskStep("트럭을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
                         new() { Message = "트럭은 색마다 따로 올려요 — 빨강 [강화]", Done = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2 },
                         TapStep("더 많이 싣고 더 빨리 와요 (화면을 누르세요)", () => Find<Logistics.OutboundBay>(_ => true)),
                     },
@@ -383,7 +383,7 @@ namespace APC.UI
                     Owned = () => DecorPlaced(),
                     Steps = () => new List<Step>
                     {
-                        DeskStep("센터를 꾸며 봐요 — 사장실 가운데 테이블 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Object),
+                        DeskStep("센터를 꾸며 봐요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Object),
                         new()
                         {
                             Message = "보기만 하는 물건이에요 — 놓거나 닫아요",

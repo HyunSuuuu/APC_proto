@@ -2555,7 +2555,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
-- **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. `DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`.
+- **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. ~~`DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`~~ → M52-5(2026-12-15): `사무실 · 사장실 · 인사 담당실 컴퓨터` (E02 · E05 컴퓨터 안내만은 그대로).
 - **M51-4 (2026-12-14)**: 첫 튜토리얼 끔 — 정적 `ReplayFirst`가 true일 때만(`HoldForTutorial` · `Run`), 새 게임도 세이브 이어 하기처럼 바로 `RunUnlocks`(열림 안내는 그대로). `Run` 시작 때 false로 돌림. 시작 세트(하차 · 보관 · 상차 · 갈색 선반 1)는 보관함, 첫 트럭 ₩0이라 막히지 않음.
 - **2026-12-14 (사용자)**: ① 상자 8개 단계 = `ShelvedCount() + Loaded()`(또는 돈이 나옴) — 선반만 세어 먼저 상차하면 멈추던 버그. 다음 '꺼내요' 단계도 이미 상차했으면 넘어감. `CashZone.Hold`는 이 단계 `Begin`부터 ② `Step.PlaceId` = 놓을 오브젝트 → `RunSteps`가 `ObjectPlacer.HintId`에 넣음(`Finish` · `EndUnlock`에서 비움) ③ 돈을 주운 뒤 `Pad()`(돼지 저금통) 강조 단계.
 - **2026-12-13 (사용자)**: 강조 값(`flyDuration` · `holdTime` · `zoom` · `spotlightDelay` · `spotlightSkipDistance`)을 씬 컴포넌트에서 `ControlsConfig` `튜토리얼 강조`(`Spotlight*`)로 옮김 — `Spot` 프로퍼티로 읽음. 값은 그대로.

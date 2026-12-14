@@ -652,7 +652,7 @@ namespace APC.UI
             if ((zones & ObjectZone.Outbound) != 0) names.Add("상차");
             if ((zones & ObjectZone.Scan) != 0) names.Add("분류");
             if ((zones & ObjectZone.Storage) != 0) names.Add("보관");
-            if ((zones & ObjectZone.Office) != 0) names.Add("사장실");
+            if ((zones & ObjectZone.Office) != 0) names.Add("사무실");
             if ((zones & ObjectZone.Rest) != 0) names.Add("휴게실");
             if ((zones & ObjectZone.Forklift) != 0) names.Add("지게차");
             if ((zones & ObjectZone.Empty) != 0) names.Add("빈 칸");
