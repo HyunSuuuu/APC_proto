@@ -121,7 +121,8 @@ namespace APC.UI
                 var m = GetComponentInParent<Site.SiteModule>();
                 module = m != null ? m.transform : transform.parent;
             }
-            var local = module.InverseTransformPoint(Logistics.CashCollector.All[0].transform.position);
+            // 판 자리 기준 — 3 × 1 사무실(M52-2)은 방마다 판이 가운데에서 ±12m
+            var local = module.InverseTransformPoint(Logistics.CashCollector.All[0].transform.position) - module.InverseTransformPoint(transform.position);
             return Mathf.Abs(local.x) <= roomHalf && Mathf.Abs(local.z) <= roomHalf;
         }
     }

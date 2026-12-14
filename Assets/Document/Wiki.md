@@ -2091,7 +2091,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - 빈 공간: `Unlock`이 붙일 모듈의 칸에 있는 `Empty` 모듈을 **끈다** (`SetActive(false)`, instance는 남아 해금된 것으로 침 → 바닥 충돌체가 빠져 네비메시에서도 빠짐). 빈 공간 칸에 놓이는 1칸 모듈은 처음 칸이 차 있으면 `TryFindEmptyCell`(가장 가까운 빈 공간)에 붙는다 — 발판 자리와 같은 규칙.
 
-  - 칸 조회는 **모듈 실제 위치**로 한다 (재배치 뒤 config `row` · `column`과 다름): `WorldToCell`, `CellCenter(cell)`, `ModuleAt(cell)`(켜진 모듈), `IsEmptyTile(cell)`, `TryFindEmptyCell(preferred)`, `IdOf(module)`. `OpenedCells` = 열린 칸 전부 (`SiteWalls`가 씀).
+  - 칸 조회는 **모듈 실제 위치**로 한다 (재배치 뒤 config `row` · `column`과 다름): `WorldToCell`, `CellCenter(cell)`, `ModuleAt(cell)`(켜진 모듈 — 여러 칸 모듈은 차지한 칸 모두, M52-2), `Footprint(module)`(차지한 칸 RectInt, 회전 반영 · 홀수 크기만), `IsEmptyTile(cell)`, `TryFindEmptyCell(preferred)`, `IdOf(module)`. `OpenedCells` = 열린 칸 전부 (`SiteWalls`가 씀).
 
   - `ApplyArrangement(모듈 → (칸, yaw))`: 자리나 방향이 바뀐 모듈만 옮기고 돌림 + 팝, 하나라도 바뀌면 `OnMoved`. `YawOf(module)` = Y 회전을 0 / 90 / 180 / 270으로 (M20-3).
 
@@ -2116,6 +2116,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜** (2026-12-12 사용자 — 서쪽 벽 윗면이 뚫림): 외벽 컷아웃 제외 = **북 · 서쪽 변**(`cutout = !back`, 전엔 북쪽만). 시점 회전 기준이라 `Quarter`가 바뀌면 다시 정한다.
 
 - **주의**: 색은 `.linear`로 바꿔 넘긴다 — `Shader.SetGlobalColor`는 `Material.SetColor`와 달리 sRGB → 선형 변환을 안 해서, 그냥 넘기면 밝고 흐리게 나온다 (2026-11-24 측정으로 확인). 화면 색은 조명을 받아 바뀐다: 해가 비치는 북쪽 벽은 넣은 색과 거의 같고(파랑만 약 8 낮음), 동쪽 벽처럼 해 반대쪽은 어둡다.
+
+- **여러 칸 방** (M52-2, 2026-12-15): 사무실 3 × 1(`Module_OfficeSuite`) — `IsOuterSide` = 그 변 바깥 칸(`Footprint` 둘레)이 **모두** 닫혀야 바깥 벽(일부만 열리면 방 벽 남김), `LinkTouchingSides`는 변 바깥 칸마다 `ModuleAt`으로 옆 방을 찾음.
 
 - **방 판정** (2026-12-11 사용자): `IsRoom`(public) = `Walls/OfficeWall_side_N`이 있는 모듈 — 휴게실 포함, `ModulePanel.IsRoom`도 이걸 씀(**바뀜**: 옛 판정 = 계약 PC 있는 모듈). 같은 날 넣은 구역 노란 선(`BuildZoneLines`)은 사용자 요청으로 지움.
 - **사무실 방 컷아웃** (M41-3, 2026-12-07 사용자): `MarkOfficeWalls`는 Build마다 열린 사무실 방과 그 `OfficeWall_` 조각(렌더러 · 변 비트 `PieceBits` · 모서리면 `CornerCollider_` 곡선 충돌체)을 모으고, `UpdateOfficeWalls`가 `LateUpdate` 맨 앞에서 **매 프레임** 카메라 → 플레이어 몸 점 `OfficeBodySamples` 4개(CharacterController 발 ~ 머리) 선분을 켜진 조각마다 시험 — 곧은 조각 = 렌더러 경계 상자 `IntersectRay`, 모서리 = 그 뒤 `OfficeCurveHit`(보이는 메시 로컬 좌표 그대로 충돌체 공간으로 옮겨 `Collider.Raycast` — 충돌체는 같은 곡선을 높이 3m로 줄인 것이라 보이는 벽 3.46m와 같은 판정). **반 이상(2점) 가려질 때만** 닿은 조각의 변 비트(cap = 그 변, 모서리 = 두 변, 문 = S)를 뚫음, 방 안 · 밖 구분 없음. 이어 `LinkTouchingSides` — 뚫는 변 너머 칸에 다른 사무실 방이 붙어 있으면 그 방의 마주 보는 변도 뚫음(맞닿은 두 겹 = 한 벽, 원래 컷만 보고 한 번 옮김). 비트가 바뀐 방만 `ShowOfficeWalls(…, cut)` → `WallCutout.Force`. **바뀜** (2026-12-07 사용자): 같은 날 오전의 낮은 벽(`OfficeLow_`)과 방별 비교(`OfficeMode`)는 삭제. 첫 컷아웃 판정(칸 테두리 직선 + 끝 1.5m 여유 + 몸 가운데 한 점)은 둥근 모서리 빈 자리 · 방 밖 연장선도 벽으로 쳐(사장실 동남 구석에서 안 가리는 사무실 벽 6조각이 뚫림) 실제 벽 모양 판정으로 바꿈.
@@ -3016,6 +3018,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 방(사장실 · 사무실 · 인사 담당실 · 휴게실) 이름 매달린 **3D** 안내판 — 방 모듈 바로 아래 `RoomSign`(상자 메시 + TextMeshPro 3D + 아이콘 SpriteRenderer, `Walls` 밖이라 벽 판정 · 그림자 · 컷아웃에 안 잡힘). 옛 `Walls/RoomLabel` 떠 있는 TMP 글자를 대체. 방 가운데 위, 세워진 판 — `Start`에서 한 번 월드 yaw = 기본 시점 yaw(`Controls.Yaw`) − `FaceOffset` 45°(모듈 회전과 상관없이 기본 시점에서 앞면이 화면 우하단), 시점을 돌려도 판은 안 돎 — 판 뒤쪽에 같은 내용(`Board/Back` = `Front` 180° 복사)이 있어 반대 시점에서도 읽힘. (2026-12-11 사용자: 문 위 → 방 가운데, 빌보드 → 세운 판, 캔버스 → 3D, 시점 따라 돎 → 고정 + 앞뒤 양면)
 - **동작**: `board`(피벗 위 가운데)를 ±`swingDegrees` 1.2° · `swingPeriod` 3.6초로 흔듦(방마다 위상 다름). 플레이어(`CashCollector.All[0]`)가 방 안(모듈 로컬 |x|, |z| ≤ `roomHalf`)이면 알파 → `insideAlpha` 0.15, `fadeSeconds` 0.25초 (모두 `임시`). 흐린 동안만 메시 재질을 반투명 복사본(APC/Flat `_SrcBlend` SrcAlpha, ZWrite 켠 채 Transparent 큐)으로 바꾸고 다 돌아오면 공용 재질로. 글자 `TMP_Text.alpha` · 스프라이트 색 알파도 같이.
+- **바뀜** (M52-2): 방 안 판정 = 판 자리 기준(모듈 가운데 아님) — 3 × 1 사무실은 판이 방마다 ±12m. `RoomSignBuilder.Build`에 오브젝트 이름 인자(기본 `RoomSign`).
 - **연결**: 만드는 곳 = `RoomSignBuilder`. (옛 `StatusAnchor` 휴게실 상태 아이콘 자리는 삭제 — 문 옆 입간판 `RestStatusStand`로, 2026-12-11 사용자)
 
 
@@ -3520,6 +3523,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜** (2026-12-11 (10) 사용자 — 바닥 규칙 4): 늘림 벽 밑 `OfficeHalfFloor_cap_X_Y`(변 줄 Wall_curve 밑 ~ 칸 경계, ShowOfficeWalls가 cap 벽처럼 줄임), 둥근 타일 밑 같은 방향 반쪽 타일. 타일 위치는 `MeshBounds`(메시 상자 × 변환) — `Renderer.bounds`는 막 연 프리팹에서 틀려 사장실 바닥이 떠 있었다. `Merge`는 있던 메시 에셋에 Mesh API로 다시 합침(`CopySerialized`는 GPU 메시가 안 바뀜) + 메뉴 끝 `SaveAssets`.
 - **바뀜** (2026-12-11 (9) 사용자 — 벽 밑 바닥 Floor_half): `P4FloorArt`가 벽 밑 줄(방 경계 안 1m) 타일 위에 `Floor_half`(어두운 반 = 바깥) · 모서리 칸 `Floor_half_curve`를 `CurveLift` 띄워 walls 아래에 깔고 위 벽과 같은 이름 꼬리로 합침 → `OfficeHalfFloor_side_X` · `OfficeHalfFloor_corner_XY`(Wall_curve 밑 2칸 + 모서리). 휴게실(`Module_Rest`)도 `Rooms`에 들어감. 아래 (5)의 `OfficeCurveFloor_`(Floor_inside_curve)는 이것으로 바뀜.
 - **바뀜** (2026-12-11 (5) 사용자 — `Floor_inside_curve`는 `Wall_curve`를 쓸 때만, 바깥 벽에 붙으면 안 씀): `P4FloorArt`가 `FloorArt`를 모두 `Floor_inside`로 깔고, 방 네 모서리 칸에 `Floor_inside_curve`를 `CurveLift` 0.01m 띄워 `Walls` 아래 `OfficeCurveFloor_corner_XY`(모서리 벽과 같은 꼬리)로 따로 합친다 → `ShowOfficeWalls`가 모서리 벽과 같이 켜고 끄고 같이 옮긴다(옛 '방이 옮겨 가면 둥근 바닥은 제자리' shortcut 해결). 그림자 끔.
+- **여러 칸 방** (M52-2, 2026-12-15 사용자): `Rooms`에 `Module_OfficeSuite`(이름 `사장실|사무실|인사 담당실`). 방 반 크기 = 모듈 `Size` × 칸 반 − 1m를 x · z 따로(`BuildRoom` · `BuildRoomFloor`가 `Vector2`), 문은 앞 가운데 하나, 이름 판은 `|`로 나눠 칸마다 `RoomSign_i`. 1칸 P4 방만 `P4Room` 메시를 같이 쓰고 여러 칸은 프리팹 이름(`Module_OfficeSuite_*`). `TurnSceneRooms`는 1칸 방만 돌림.
 - **연결**: `SiteWalls.ShowOfficeWalls`가 이름 꼬리(side_X · corner_XY · cap_X_Y)로 켜고 끄고, 머리 `OfficeWall_`인 조각만 뚫음 — 이름 규칙을 바꾸면 둘 다 고칠 것.
 - **바닥 구역** (**바뀜** 2026-12-09): `StripFloor`가 방 바닥을 타일 **가운데**(`bounds.center` — 피벗은 모서리라 반 칸 밀렸음) 기준 축마다 5구간(`Zone`: 띠 W · E / S · N, 가장자리 줄 L · R / D · U, 안쪽 0)으로 나눠 안쪽 8 × 8만 `FloorArt`에 두고 나머지 24구역을 `OfficeFloor_floor_{x}{z}` · `OfficeFloor_basic_{x}{z}`로 굽는다(옛 `floor_N` 등 8묶음 대체). 처음엔 띠만 basic. 글자는 대소문자만 다르면 안 됨 — 메시 파일 이름이 Windows에서 겹쳐 서로 덮어써 구역 절반이 빈 메시였다(2026-12-09 처음 구움 → 같은 날 고침, 방 안 빠진 줄 · 바닥 틈). 옛 `Module_*_floor_N` · `basic_N` 등 메시 48개는 아무 데서도 안 쓰지만 아직 지우지 않음.
 - **주의**: 이름이 `wall_`로 시작하면 `WallCutout` 스캔이 컷아웃 재질로 바꾼다 — 방 벽에 `wall_`을 쓰지 말 것.

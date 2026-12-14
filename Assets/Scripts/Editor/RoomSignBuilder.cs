@@ -75,16 +75,16 @@ namespace APC.EditorTools
         }
 
         /// <summary>walls 옆(모듈 바로 아래)에 `RoomSign`. wallTop = 방 가운데 · 벽 윗면 높이 (walls 로컬), roomHalf = 방 반 크기 (방 안 판정). 옛 것(`RoomSign` · `Walls/RoomLabel`)은 지운다.</summary>
-        public static RoomSign Build(Transform walls, string label, Vector3 wallTop, float roomHalf)
+        public static RoomSign Build(Transform walls, string label, Vector3 wallTop, float roomHalf, string objectName = SignName)
         {
             var module = walls.parent;
-            foreach (var old in new[] { module.Find(SignName), walls.Find("RoomLabel") })
+            foreach (var old in new[] { module.Find(objectName), walls.Find("RoomLabel") })
                 if (old != null) Object.DestroyImmediate(old.gameObject);
 
             var info = Rooms.FirstOrDefault(r => r.ko == label);
             if (info.ko == null) info = (label, "", "#8A7058", "#EFE4D2", null);
 
-            var root = new GameObject(SignName, typeof(RoomSign)).transform;
+            var root = new GameObject(objectName, typeof(RoomSign)).transform;
             root.SetParent(module, false);
             root.localPosition = module.InverseTransformPoint(walls.TransformPoint(wallTop + Vector3.up * Lift)); // 판 아래끝
             root.localScale = Vector3.one * SignScale; // 판 아래끝(피벗)은 그대로, 위로 커짐
