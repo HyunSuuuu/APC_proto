@@ -1296,7 +1296,7 @@
 | 사무실 추가 장식 | `Printer` · `Scaner` · `Small_Clip_Board` (책상 위, 아래 위치 표) |
 | 보관 구역 표지판 | **바뀜** `확정` (2026-11-19): A~D = `sign_brown` · `sign_green` · `sign_blue` · `sign_purple`, 보관 모듈 로컬 **(-4, 1.5)**에 세움(바닥 글자는 그대로). **반품 · 쓰레기장은 표지판 없음**, `sign_yellow` 안 씀 |
 | 사무실 장식 위치 `확정` (2026-11-19) | B책상(컴퓨터)에 `Printer` · `Scaner`, A책상(클립보드)에 `Small_Clip_Board` |
-| 배경 · 바깥 | 나무 `tree_L` · `tree_s` · `tree_plam`, 꽃 `tulip`, `street_lamp`, `vending_machine`, 바닥 `floor_green1~4` · `floor_grass` · `floor_daisy` · `floor_basic5~7` · `floor_road7` · `floor_crosswalk1~3` (칠하기 팔레트에 추가) |
+| 배경 · 바깥 | 나무 `tree_L` · `tree_s` · `tree_plam`(잔디 모듈 나무는 2026-12-14부터 `Prop_4` 3종, 칸마다 랜덤 배치 `확정`), 꽃 `tulip`, `street_lamp`, `vending_machine`, 바닥 `floor_green1~4` · `floor_grass` · `floor_daisy` · `floor_basic5~7` · `floor_road7` · `floor_crosswalk1~3` (칠하기 팔레트에 추가) |
 | 벽 · 출입구 | 바깥 `wall_outside` · `window_outside`, 안쪽 `wall_inside` · `window_inside` · `pillar_inside`, 블라인드 `blind`, `exit_seal`, 주차장 셔터 `truck_parking` · `truck_parking1~2` `임시` |
 | 크기 `확정` (2026-11-18) | 모델은 **캐릭터에 맞춘 크기**이므로 상자 · 선반 등 **모두 모델 기본 크기 그대로** 쓴다 (지금 상자 크기에 맞춰 늘리지 않음). 키우거나 늘려야 할 때는 **사용자에게 먼저 알린다**. D 상자는 **세로 한 줄로 쌓는다** (들기 · 랙) |
 | 쓰지 않음 | `Blue_Big_Box` · `Blue_Big_Open_Box` · `Blue_Big_Return_Box`(C 큰 상자 생기면), `Ladder`(정전 삭제), 옛 `Box` · `Truck` · `Shelf`(교체 뒤 남겨 둠) |

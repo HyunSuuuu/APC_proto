@@ -2128,7 +2128,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 배경 모듈 (M14-7). `SiteLayout.background` 표(프리팹 · 행 · 열 · 회전)대로 부지 밖 칸에 장식을 `Start`에서 놓는다 (`Background` 자식).
 - **바뀜 (2026-12-12, 최적화 3차 V1)**: `SimplifyForFar` 바닥 — 윗면이 한 팔레트 칸이 아닌 타일(차선 · 연석 `floor_road2~6`)은 판 1장 대신 `FloorTops.Of` 윗면 삼각형을 묶음에 넣는다. 전엔 이런 타일이 하나라도 있으면 도로 · 주차장 모듈이 통째로 원본(모듈 1개 6,096 · 7,814정점)이었다. 처리한 모듈은 `ModuleFloor.FarByBackground` = true.
 
-- **연결**: Build Site가 `SiteGrid` 오브젝트에 붙인다. 지금 표 30칸 = 주차장 바닥 `Module_BgParking` × 3 — (4,1) 회전 0 · (2,5) 180 · (2,6) 90 (그 칸을 쓰는 하차 · 상차 모듈과 같은 회전) + 도로 `Module_BgRoad` × 17 + 잔디 `Module_BgGrass` × 10 (6 × 4 바깥 한 줄 + 안의 빈 칸 (1,4~6)). 프리팹은 `Prefabs/Modules/Background/`, 모두 `SiteModule` + `ModuleFloor`(인스펙터로 칠함). 행 · 열은 0 · 7까지 쓴다(부지 밖). 장식(2026-11-19): 잔디 `Decor`에 화분 2 · `tree_L` · `tree_s` ×2 · `tulip` ×3, 도로 `Decor`에 `street_lamp` — 잔디 칸은 표에서 칸마다 회전이 달라 반복이 덜 보임. 장식에 충돌체 없음.
+- **연결**: Build Site가 `SiteGrid` 오브젝트에 붙인다. 지금 표 30칸 = 주차장 바닥 `Module_BgParking` × 3 — (4,1) 회전 0 · (2,5) 180 · (2,6) 90 (그 칸을 쓰는 하차 · 상차 모듈과 같은 회전) + 도로 `Module_BgRoad` × 17 + 잔디 `Module_BgGrass` × 10 (6 × 4 바깥 한 줄 + 안의 빈 칸 (1,4~6)). 프리팹은 `Prefabs/Modules/Background/`, 모두 `SiteModule` + `ModuleFloor`(인스펙터로 칠함). 행 · 열은 0 · 7까지 쓴다(부지 밖). 장식(2026-11-19): 잔디 `Decor`에 화분 2 · 나무 3(**바뀜** 2026-12-14: `tree_L` · `tree_s` ×2 → `Prop_4` `tree_p4_a/b/c` + `RandomScatter`로 칸마다 랜덤) · `tulip` ×3, 도로 `Decor`에 `street_lamp` — 잔디 칸은 표에서 칸마다 회전이 달라 반복이 덜 보임. 장식에 충돌체 없음.
 
 - **주의**: 하차 · 상차 모듈은 문 · 지붕 · 기둥(`Content/TruckDock/Parking/TruckParking`)만 갖고 바닥은 여기서 깔린다 — 두 모듈이 한 주차 칸을 같이 써도 바닥이 안 겹친다. 충돌체 · 해금 없음.
 - **배치 줄이기 (2026-12-01)**: 모듈은 `Background/Chunk_r_c`(3×3칸 묶음) 아래 놓이고, 묶음마다 머티리얼별로 합친 메시(`BgMerged_*`, 나무 · 가로등은 원본 이름)를 만든다(`ModuleFloor.Combine`). `CameraRig.ZoomedOut`이면 합친 메시, 아니면 원본 렌더러를 켠다(가까이선 원본이 컬링에 유리). 장식 fbx는 Read/Write가 켜져 있어야 합쳐진다. 합친 메시는 `WallCutout.Scan`보다 먼저 만들어져야 컷아웃 재질로 바뀐다(같은 Start/Rebuild 프레임).
@@ -2136,6 +2136,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 - **먼 묶음 가볍게** (2026-12-05, 최적화 2차 V2 · V3, `SimplifyForFar`): 묶음을 합치기 전에 ① 모듈 바닥 타일이 전부 윗면 한 팔레트 칸이면 타일마다 윗면 판 1장(4정점)으로 `BgFloorFar_<재질>`을 만들어 멀리서만 켜고(타일 · `FloorArt_*`는 가까이서만), 아니면(도로 · 주차) 그 모듈 바닥은 늘 켠다 ② 꽃(`floor_tulip` · `daisy` · `floor_grass` 메시)은 합치기에서 빼고 가까이서만. 배경 바닥 정점 544,684 → 29,952(모듈 72 중 52). 멀리서 구운 그림자를 구우면 꽃은 다음 굽기까지 그림자 없음.
+
+#### RandomScatter
+
+[Site/RandomScatter.cs](../Scripts/Site/RandomScatter.cs)
+
+- **역할**: 배경 모듈 장식(`targets`)을 칸마다 다르게 흩는다 (2026-12-14, 잔디 모듈 나무 3그루).
+- **동작**: `Awake`에서 월드 위치로 시드 → x · z ±`range`(4.5m) 안, 서로 `minGap`(2.2m) 떨어진 자리(12번 시도) · 회전 0~360 · 크기 `scale`(0.85~1.15).
+- **주의**: 같은 칸이면 `SiteBackground.Rebuild` 뒤에도 같은 자리. `Awake`가 `MergeChunks`보다 먼저라 줌아웃 합친 메시에도 반영. 다른 장식(튤립 · 꽃)과는 안 피한다.
 
 #### RoomFloor
 - **역할**: 방(사무실 · 사장실 · 인사 담당실 · 휴게실) 바닥 한 층 (2026-12-11 사용자). 방 프리팹 루트 자식 `RoomFloor`.
