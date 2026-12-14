@@ -61,7 +61,7 @@ namespace APC.Data
 
         [Header("스탯 효과")]
         [SerializeField, Min(0.1f), Tooltip("이동 스탯이 최솟값일 때 알바 이동 속도 (m/s)")] float baseMoveSpeed = 2.5f;
-        [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율 (0.111 = 10에서 약 2배)")] float moveSpeedPerPoint = 0.111f;
+        [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율 (0.1 = 1 ~ 5에서 배율 1.0 ~ 1.4, M50-6)")] float moveSpeedPerPoint = 0.1f;
         [SerializeField, Min(0.01f), Tooltip("집기/내려놓기 간격 (초)")] float pickInterval = 0.25f;
         [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 = 힘 적재량 × 이 배수 (2026-12-09 `임시`, 옛 4개 고정)")] int forkliftCarryMultiplier = 4;
 
