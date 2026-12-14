@@ -37,7 +37,6 @@ namespace APC.EditorTools
         {
             ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실"),
             ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실"),
-            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실"),
             ("Assets/Prefabs/Modules/Module_Rest.prefab", "휴게실"),
         };
 

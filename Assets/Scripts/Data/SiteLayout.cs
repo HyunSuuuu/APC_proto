@@ -74,7 +74,7 @@ namespace APC.Data
         [Serializable]
         public struct ModuleLimit
         {
-            [Tooltip("배치 id 앞부분 — Store · In · Out · Rest · Scan · ForkliftZone · Office · HrRoom. 뒤는 숫자거나 없음 (Store3 · Scan)")] public string idPrefix;
+            [Tooltip("배치 id 앞부분 — Store · In · Out · Rest · Scan · ForkliftZone. 뒤는 숫자거나 없음 (Store3 · Scan)")] public string idPrefix;
             [Min(0), Tooltip("최대 개수 (시작 세트로 받는 것 포함). 표(Modules)에 적힌 것보다 많으면 나머지는 마지막 줄을 복사해 만든다, 적으면 해금 레벨 낮은 것부터 이만큼만 판다")] public int maxCount;
             [Min(1f), Tooltip("표 뒤 추가분 가격 = 앞 단계 가격 × 이 값 `임시`")] public float costGrowth;
         }

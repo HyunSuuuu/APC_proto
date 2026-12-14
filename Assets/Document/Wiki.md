@@ -617,6 +617,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### GameSave
 
+- **M51-2 (2026-12-14)**: `Version` 4 → 5 — 인사 담당실 · 사무실 모듈 삭제로 옛 세이브는 안 읽고 새로 시작.
 - **M48-1 (2026-12-11)**: `ProgressData.guides` = 끝낸 열림 안내 키(`TutorialGuide.ExportGuides` · `RestoreGuides`). `SaveColumns`엔 안 넣음(뒤끝 테이블 컬럼이 없음 — 서버에서 불러오면 빈 목록, 가진 것 = 해 본 것으로 대부분 건너뜀). `workStep`도 서버 컬럼 없음(M46-7부터).
 - **M45-6 (2026-12-10)**: `MigrateShelves` — 옛 세이브에서 구역마다 선반 1개만(가장 많이 놓인 색 하나를 정가운데로), 나머지는 단계 그대로 보관함(`ObjectInventory.Add`).
 
@@ -2671,6 +2672,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ZoneShopPanel
 
+- **M51-2 (2026-12-14)**: 사무실 · 인사 담당실 묶음(`ZoneGroupKind.Office` · `Hr`) · `officeIcon` 삭제 — 모듈이 없어짐.
 - **바뀜 (2026-12-14)**: 점 = 단계 수만큼 → `CountPips` 5칸 + `n/최대` 글자(`Dots/Count`). `dotEmptyColor` 삭제.
 - **최대 개수 (2026-12-14)**: 카드 단계 = `SiteExpansion.Catalog`(종류별 최대 개수 적용). `Office*` · `HrRoom*`도 앞부분으로 가름(추가분 `Office2` …).
 [UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
@@ -3483,7 +3485,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **바뀜** (2026-12-02): `FloorY` −0.4 → −0.04(바닥 윗면 −0.02 아래), 늘림 조각 `cap_*` 끝을 바깥 벽 속으로 `CapSink` 0.1m — 끝면이 바깥 벽 안쪽 면과 같은 평면이라 z-fighting.
 - **바뀜** (2026-12-08, M42-6 사용자): 방 크기 `RoomSize` 10m(칸 12m에서 사방 1m 안쪽, 처음 11m) — 벽 · 모서리는 반 변 5, `cap_`은 칸 기준 `cellHalf − 0.35 + CapSink`(바깥 벽 안쪽 면 속)까지. 막기 상자는 벽 두께만 — 방 밖 1m 띠 · 붙은 방 사이 2m 틈은 걸어 다님. **방 밖 바닥 띠** `StripFloor`: `FloorArt`에서 방(반 변) 밖 타일 렌더러를 꺼 `ModuleFloor` 합치기에서 빼고, 복사본을 변 · 모서리별 묶음 `floor_{N|S|E|W|NE…}`으로 `Merge`(M_Prop, 그림자 끔) → `OfficeFloor_floor_X`, 처음엔 꺼 둠. 같은 자리에 `Module_Empty`(`BasicFloorModule`) 같은 칸 이름(`_x_z`) 타일(floor_basic8, 회전 그대로) 복사본을 `basic_{변들}`로 합침 → `OfficeFloor_basic_X`(floor_와 반대로 켜짐, 처음엔 켬). 다시 실행해도 같음(꺼진 타일도 복사 원본).
-- **역할**: 메뉴 `APC/Setup/Office Walls (벽 비교)` — 사무실 방 3 프리팹(`Module_BossRoom` OPS · `Module_Office` DEV · `Module_HrRoom` HR)의 `Walls`를 비우고 다시 세운다 (M36-2 D2).
+- **역할**: 메뉴 `APC/Setup/Office Walls (벽 비교)` — 사무실 방 프리팹(`Module_BossRoom` OPS · `Module_Office` DEV, `Module_HrRoom` HR은 M51-2에서 삭제)의 `Walls`를 비우고 다시 세운다 (M36-2 D2).
 
 - **동작**: 직선 · 모서리 · 문 fbx를 놓아 경계 상자를 잰 뒤, 바깥 면이 칸 경계(±CellSize/2)에 닿게 모서리 4개(회전 0 = +x+z) → 변마다 직선 조각 하나를 길이만큼 늘임(**바뀜** 2026-12-06 사용자: 1m 조각을 이으면 조각마다 막힌 끝면이 컷아웃 구멍 안에 세로 줄로 보였다 — 바깥 벽 `wall_outside_L`은 끝면이 없음) → 앞(−z) 가운데 `Wall_door`(묶음 `side_S_door` — 이름에 side_S가 있어 그 변과 같이 켜고 꺼지고 뚫림) → 문 위 `RoomLabel`(BuildKit.BillboardLabel). ~~바닥 `RoomFloorLabel`~~ 뺌(2026-12-08 사용자, 세 방 프리팹에서도 지움). 막기 = 변마다 높이 3m `Blocker` 상자 + 모서리 = 합친 곡선 메시 `MeshCollider`(바닥 y −0.4 기준으로 3m까지 늘림). 조각은 변 · 모서리별로 합친 메시(`Art/Model/OfficeWalls`)로 바꾸고 지운다 — 이름 `OfficeWall_{묶음}`, 재질 M_Prop. **바뀜** (2026-12-07): 그날 만든 낮은 세트(`OfficeLow_`)는 M41-3에서 메시 · 코드 모두 삭제 — 방 벽은 `SiteWalls`가 걸린 변만 컷아웃. 열린 씬의 세 방을 회전 270(문 = 동쪽)으로 돌림(씬 저장은 사람이). 변마다 양 끝 늘림 조각 `cap_{변}_{쪽}`(모서리 안쪽 끝 ~ 칸 경계 − 바깥 벽 반두께 0.35)도 만들어 꺼 둔다. 막기 이름 = `Blocker_{묶음}` · `CornerCollider_{묶음}`.
 - **그라데이션** (2026-12-07 사용자, M41-8): 벽 재질 = `M_OfficeWall`(`WallMaterial()` — 없으면 M_Prop 복사 + `_WALL_GRADIENT`로 만듦). `Merge`가 합친 메시마다 `AddGradientHeights` — uv1 = ((정점 y − FloorY) × `OuterFaceTop` 7.39 / 벽 높이, 2 + 면 여부) → APC/Flat 합친 벽 형식이라 `SiteWalls` 전역 그라데이션(0 ~ 6.8m)을 바깥 벽과 같은 비율로 씀 `임시`. 면 여부 1 = 옆을 보는 면 중 팔레트 u < 0.1(벽 면 칸 u ≈ 0.05)만, 윗면 · 문틀(u 0.17)은 원래 색. 안 · 밖 양쪽 면. 기존 메시 51개 · 세 프리팹 벽 재질은 같은 함수로 한 번 적용(메뉴 다시 실행 안 함).

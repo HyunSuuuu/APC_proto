@@ -538,7 +538,7 @@ namespace APC.Debugging
             { "Out3", "Store5", "", "Store6", "In3" },
             { "Out1", "Store1", "Scan", "Store2", "In1" },
             { "Out2", "Store3", "", "Store4", "In2" },
-            { "HrRoom", "Rest", "BossRoom", "Office", "Rest2" },
+            { "", "Rest", "BossRoom", "", "Rest2" },
         };
         static readonly string[] FinalShelves = { "ShelfPurple", "ShelfBlue", "ShelfBrown", "ShelfGreen" }; // 줄마다 그 줄 상차 색
 

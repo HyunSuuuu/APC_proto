@@ -14,18 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.SiteLayout
   cellSize: 12
   modules:
-  - id: Office
-    module: {fileID: 6676918541067930893, guid: 4f7eac6a3c902d94e8fde7a217ab200f, type: 3}
-    row: 2
-    column: 1
-    rotation: 270
-    isStartArea: 0
-    unlockLevel: 1
-    cost: 200
-    unlockWith: 
-    content: "\uC0AC\uBB34\uC2E4 (\uAD6C\uC5ED \xB7 \uC124\uBE44 \xB7 \uD2B8\uB7ED
-      \xB7 \uBCA8\uD2B8 \uAD6C\uB9E4)"
-    stage: 1
   - id: BossRoom
     module: {fileID: 6676918541067930893, guid: 99664802fbe8a1f4c82819c7b6089327, type: 3}
     row: 3
@@ -36,17 +24,6 @@ MonoBehaviour:
     cost: 0
     unlockWith: 
     content: "\uC0AC\uC7A5\uC2E4 (\uC2A4\uD0EF \uAC15\uD654 \xB7 \uD655\uC7A5 \uC800\uAE08\uD1B5)"
-    stage: 1
-  - id: HrRoom
-    module: {fileID: 6676918541067930893, guid: cd7dfa7e1ef6d5548b050e715dcdf9b3, type: 3}
-    row: 3
-    column: 1
-    rotation: 270
-    isStartArea: 0
-    unlockLevel: 1
-    cost: 200
-    unlockWith: 
-    content: "\uC778\uC0AC \uB2F4\uB2F9\uC2E4 (\uC54C\uBC14 \uACE0\uC6A9 \xB7 \uBA85\uBD80)"
     stage: 1
   - id: In1
     module: {fileID: 5740824032745028593, guid: 8e547ddb107c7634991b1d8e5a618413, type: 3}
@@ -826,11 +803,5 @@ MonoBehaviour:
     maxCount: 1
     costGrowth: 1.5
   - idPrefix: ForkliftZone
-    maxCount: 1
-    costGrowth: 1.5
-  - idPrefix: Office
-    maxCount: 1
-    costGrowth: 1.5
-  - idPrefix: HrRoom
     maxCount: 1
     costGrowth: 1.5

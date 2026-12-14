@@ -173,19 +173,16 @@ namespace APC.UI
                 new()
                 {
                     Id = "E02", // 사무실 (자세히)
-                    Opened = () => CashAtLeast(ModuleCost("Office")),
-                    Owned = () => Owns("Office"),
+                    Opened = () => true, // M51-2: 사무실 모듈 삭제 — 사장실 테이블이 처음부터 있음
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep("업그레이드하는 곳이에요 — [구역]에서 사무실을 사요", "Office"),
-                        PlaceModuleStep("사무실을 끌어 놓고 [적용]", "Office"),
                         DeskStep("여기서 물건을 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office),
                     },
                 },
                 new()
                 {
                     Id = "E03", // 선반 강화 (자세히)
-                    Opened = () => Built("Office") && Find<Logistics.Shelf>(_ => true) != null && CashAtLeast(db.Economy.ShelfStageCosts[0]),
+                    Opened = () => Find<Logistics.Shelf>(_ => true) != null && CashAtLeast(db.Economy.ShelfStageCosts[0]),
                     Owned = () => UpgradedShelf() != null,
                     Steps = () => new List<Step>
                     {
@@ -209,16 +206,14 @@ namespace APC.UI
                 new()
                 {
                     Id = "E05", // 인사 담당실 · 알바 고용 (자세히)
-                    Opened = () => CashAtLeast(ModuleCost("HrRoom") + db.Staff.GetHireCost(12)), // 고용금 = 능력치 합 평균 12 기준 (레벨디자인 '알바 고용금 (평균)')
-                    Owned = () => Owns("HrRoom"),
+                    Opened = () => CashAtLeast(db.Staff.GetHireCost(12)), // 고용금 = 능력치 합 평균 12 기준 (레벨디자인 '알바 고용금 (평균)'). M51-2: 인사 담당실 모듈 삭제
+                    Owned = () => staff != null && staff.Workers.Count > 0,
                     Steps = () =>
                     {
                         var hired = 0;
                         var assigned = 0;
                         return new List<Step>
                         {
-                            BuyModuleStep("알바를 뽑는 곳이에요 — [구역]에서 인사 담당실을 사요", "HrRoom"),
-                            PlaceModuleStep("인사 담당실을 끌어 놓고 [적용]", "HrRoom"),
                             DeskStep("후보 3명이 와요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
                             new()
                             {
