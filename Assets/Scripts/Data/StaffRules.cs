@@ -84,7 +84,7 @@ namespace APC.Data
         [SerializeField, Min(1), Tooltip("분류한 상자 이만큼마다 스트레스 +stressPerSort (M50-7 임시)")] int sortsPerStress = 3;
         [SerializeField, Min(0f), Tooltip("분류 sortsPerStress개마다 오르는 스트레스 (M50-7 임시)")] float stressPerSort = 1f;
         [SerializeField, Min(0f), Tooltip("지게차로 한 번 옮기기마다 오르는 스트레스 (M50-7 임시)")] float stressPerForkliftTrip = 5f;
-        [SerializeField, Min(0f), Tooltip("휴게실에 빈 자리가 없을 때 앞에서 기다리는 시간 (초) — 지나면 가득 찬 채 일하러 (M44-3 임시, 옛 60초 도망 대체)")] float restWaitSeconds = 10f;
+        [SerializeField, Min(1f), Tooltip("휴게실이 쓰레기 가득이라 못 쉬면 앞에서 이만큼(초) 기다리다 도망 (M50-10 임시). 정원이 차서 기다리는 시간은 안 셈")] float restRunawaySeconds = 30f;
         [SerializeField, Range(0f, 1f), Tooltip("알바비 미납 때 한 번에 오르는 스트레스 = 최대치 × 이 비율 (M44-2 임시)")] float unpaidStressRatio = 0.5f;
 
         [Header("고용 (계약 PC 고용 탭)")]
@@ -112,7 +112,7 @@ namespace APC.Data
         public int SortsPerStress => sortsPerStress;
         public float StressPerSort => stressPerSort;
         public float StressPerForkliftTrip => stressPerForkliftTrip;
-        public float RestWaitSeconds => restWaitSeconds;
+        public float RestRunawaySeconds => restRunawaySeconds;
         public float UnpaidStressRatio => unpaidStressRatio;
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;

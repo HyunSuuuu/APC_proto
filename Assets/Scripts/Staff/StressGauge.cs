@@ -4,7 +4,7 @@ namespace APC.Staff
 {
     /// <summary>
     /// 알바 머리 위 스트레스 게이지 (M27-2): 검은 바탕 + 채움 막대(초록 → 노랑 → 빨강). 휴게실이 있고 스트레스가 있을 때만 보인다.
-    /// 불만 단계(M44-6)가 있으면 막대 위에 `!`를 단계 수만큼(노랑 · 주황 · 빨강) 띄운다(처음 필요할 때 TMP를 만듦). 실행 때 알바마다 만든다 (스프라이트 2장, 그림자 없음).
+    /// 휴게실이 쓰레기 가득이라 못 쉬면 막대 위에 빨간 `화남 n초`(도망까지 남은 시간, M50-10 — 처음 필요할 때 TMP를 만듦). 실행 때 알바마다 만든다 (스프라이트 2장, 그림자 없음).
     /// </summary>
     public sealed class StressGauge : MonoBehaviour
     {
@@ -20,6 +20,8 @@ namespace APC.Staff
         GameObject back;
         float shown = -1f;
         bool visible = true; // 막대 둘이 켜져 있나 (만들 때 켜짐)
+        TMPro.TextMeshPro angry; // `화남 n초` (M50-10)
+        int shownSeconds = -1;
 
         public static StressGauge Attach(StaffWorker worker)
         {
@@ -61,9 +63,11 @@ namespace APC.Staff
                 back.SetActive(show);
                 fill.gameObject.SetActive(show);
             }
-            if (!show) return;
+            UpdateAngry();
+            if (!show && shownSeconds < 0) return;
             var camera = Camera.main;
             if (camera != null) transform.rotation = camera.transform.rotation; // 화면을 본다
+            if (!show) return;
             if (!Mathf.Approximately(shown, ratio))
             {
                 shown = ratio;
@@ -71,6 +75,32 @@ namespace APC.Staff
             }
             var color = ratio < 0.5f ? Color.Lerp(Color.green, Color.yellow, ratio * 2f) : Color.Lerp(Color.yellow, Color.red, ratio * 2f - 1f);
             if (fillRenderer.color != color) fillRenderer.color = color;
+        }
+
+        void UpdateAngry()
+        {
+            var remaining = worker.RunawayRemaining;
+            var seconds = remaining < 0f ? -1 : Mathf.CeilToInt(remaining);
+            if (seconds == shownSeconds) return;
+            shownSeconds = seconds;
+            if (angry == null)
+            {
+                if (seconds < 0) return;
+                angry = new GameObject("Angry").AddComponent<TMPro.TextMeshPro>();
+                angry.transform.SetParent(transform, false);
+                angry.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+                var font = Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Logistics.ScanFont : null;
+                if (font != null) angry.font = font;
+                angry.fontSize = 3f;
+                angry.fontStyle = TMPro.FontStyles.Bold;
+                angry.alignment = TMPro.TextAlignmentOptions.Center;
+                angry.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                angry.outlineWidth = 0.25f;
+                angry.outlineColor = Color.black;
+                angry.color = new Color(0.95f, 0.2f, 0.15f);
+            }
+            angry.gameObject.SetActive(seconds >= 0);
+            if (seconds >= 0) angry.text = $"화남 {seconds}초";
         }
     }
 }

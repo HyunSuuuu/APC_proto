@@ -119,8 +119,7 @@ namespace APC.Staff
 
         // 스트레스 · 휴게 (M27)
         float stress;
-        float queueUntil;   // 자리가 없어 기다리는 끝 시각 (M44-3)
-        bool restGaveUp;    // 기다리다 돌아왔다 — 빈 자리가 날 때까지 가득 찬 채 일한다
+        float blockedSince = -1f; // 쓰레기 가득으로 못 쉬기 시작한 시각 (M50-10, −1 = 아님)
         Transform snackPoint; // 들를 간식 자리 (없으면 간식 없이 쉼, M44-4)
         float snackRelief;  // 꺼낸 간식을 먹으면 바로 줄어드는 양 (M50-8)
         RestArea restArea;
@@ -247,12 +246,14 @@ namespace APC.Staff
             strandedSince = -1f;
             if (off)
             {
+                blockedSince = -1f; // 파트가 끝나 퇴근하면 못 쉰 시간 0 (M50-10)
                 if (!gameObject.activeSelf) return;
                 if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort(); // 배달 중이면 끝내고 퇴근
                 return;
             }
             leaving = false;
             stress = 0f; // 출근하면 0 (M50-7)
+            blockedSince = -1f; // 못 쉰 시간도 0 (M50-10)
             sortedBoxes = 0;
             if (!gameObject.activeSelf)
             {
@@ -529,8 +530,11 @@ namespace APC.Staff
             && (riding ? !HasKey || Fired || OffDuty || WantsRest
                        : HasKey && !Fired && !OffDuty && !WantsRest);
 
-        /// <summary>쉬러 갈 차례 (가득 참 — 기다리다 돌아왔으면 빈 자리가 날 때만, M44-3).</summary>
-        bool WantsRest => NeedsRest && (!restGaveUp || RestArea.AnyRoom);
+        /// <summary>쉬러 갈 차례 (가득 참). M50-10: 못 쉬어도 일하러 돌아가지 않고 휴게실 앞에서 기다린다.</summary>
+        bool WantsRest => NeedsRest;
+
+        /// <summary>휴게실을 못 써(쓰레기 가득) 도망가기까지 남은 초 (M50-10). 아니면 −1.</summary>
+        public float RunawayRemaining => blockedSince < 0f || rules == null ? -1f : Mathf.Max(0f, rules.RestRunawaySeconds - (Time.time - blockedSince));
 
         /// <summary>
         /// 해고 (GDD 11.3). 바로 명단에서 빠진다 (빈자리는 다시 고용 가능).
@@ -787,7 +791,8 @@ namespace APC.Staff
                 Leave();
                 return;
             }
-            if (NeedsRest && stack.Count.CurrentValue == 0 && (!restGaveUp || RestArea.AnyRoom)) // 배달을 끝낸 뒤 휴게실로 (M27-2). 기다리다 돌아왔으면 빈 자리가 날 때만 (M44-3)
+            if (!NeedsRest) blockedSince = -1f; // 못 쉰 시간은 쉬어야 할 때만 (M50-10)
+            if (NeedsRest && stack.Count.CurrentValue == 0) // 배달을 끝낸 뒤 휴게실로 (M27-2)
             {
                 GoRest();
                 return;
@@ -1400,44 +1405,37 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 휴게실로 (M44-3, 규칙 1210): 정원(10)에 들어 빈 의자(없으면 방 안 바닥 자리)를 잡고 → 재고 있는 간식에 들렀다가 → 자리로. 정원이 차면 휴게실 앞에서
-        /// `restWaitSeconds` 기다리고, 그래도 없으면 가득 찬 채 일하러 돌아간다(빈 자리가 나면 다시, Think). 휴게실이 없으면 그 자리에서 기다린다.
+        /// 휴게실로 (M44-3, 규칙 1210): 정원(10)에 들어 빈 의자(없으면 방 안 바닥 자리)를 잡고 → 재고 있는 간식에 들렀다가 → 자리로.
+        /// 정원이 차면 휴게실 앞에서 자리가 날 때까지 기다린다(시간 안 셈). 쓰레기 가득이면 앞에서 화난 채 기다리다 `RestRunawaySeconds` 지나면 도망 (M50-10,
+        /// 옛 10초 뒤 일하러 복귀 대체). 휴게실이 없으면 그 자리에서 기다린다.
         /// </summary>
         void GoRest()
         {
             if (State == Phase.Resting || goingToRest) return;
-            var area = queueing && restArea != null ? restArea : RestArea.Nearest(transform.position);
+            var area = RestArea.Nearest(transform.position); // 쓸 수 있고 정원이 남은 곳 먼저
             if (area == null)
             {
                 if (State != Phase.Waiting) Hold();
                 IdleBackoff();
                 return;
             }
-            if (!(queueing && restArea == area))
+            if (restArea != area)
             {
                 ReleaseAll();
                 restArea = area;
             }
-            if (RestBlocked()) return; // 쓰레기 가득 — 기다리지 않고 바로 일하러 (M49-3)
-            if (!area.Join(this, out var seat, out var spot)) // 정원(10)이 찼다
+            if (!area.Usable)
             {
-                if (!queueing)
-                {
-                    queueing = true;
-                    queueUntil = Time.time + rules.RestWaitSeconds;
-                    SetPath(area.QueuePosition(Number, transform.position));
-                    State = Phase.Moving;
-                }
-                else if (Time.time >= queueUntil) // 기다려도 자리가 없으면 일하러 (도망 없음)
-                {
-                    restGaveUp = true;
-                    ReleaseAll();
-                    Hold();
-                }
+                WaitAngry(area);
+                return;
+            }
+            blockedSince = -1f; // 사장이 치웠다 → 바로 쉼
+            if (!area.Join(this, out var seat, out var spot)) // 정원(10)이 찼다 — 앞에서 기다림 (시간 안 셈)
+            {
+                QueueAt(area);
                 return;
             }
             queueing = false;
-            restGaveUp = false;
             restSeat = seat;
             restSofa = seat != null ? seat.GetComponentInParent<RestSeat>() : null;
             hasSeat = seat != null;
@@ -1502,16 +1500,44 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 잡은 휴게실이 쓰레기 가득(빨강)이면 쉬던 · 가던 · 기다리던 알바를 내보낸다 (M49-3) — 자리 없이 기다리다 돌아갈 때처럼
-        /// 남은 스트레스를 가진 채 일하러, 빈 자리가 나면(쓰레기 50 아래) 다시 쉬러 온다 (WantsRest).
+        /// 잡은 휴게실이 쓰레기 가득(빨강)이면 쉬던 · 가던 알바를 내보내 앞에서 화난 채 기다리게 한다 (M49-3 → M50-10).
         /// </summary>
         bool RestBlocked()
         {
-            if (restArea == null || restArea.Usable) return false;
-            restGaveUp = true;
+            if (restArea == null || restArea.Usable || queueing) return false;
+            var area = restArea;
             ReleaseAll();
-            Hold();
+            if (!NeedsRest) // 덜 쉬었으면 남은 스트레스를 가진 채 일하러 (M49-3 그대로)
+            {
+                Hold();
+                return true;
+            }
+            restArea = area;
+            WaitAngry(area);
             return true;
+        }
+
+        // 휴게실 앞 줄 자리로 (이미 줄이면 그대로)
+        void QueueAt(RestArea area)
+        {
+            if (queueing) return;
+            queueing = true;
+            SetPath(area.QueuePosition(Number, transform.position));
+            State = Phase.Moving;
+        }
+
+        // 쓰레기 가득으로 못 쉼 (M50-10): 앞에서 화남 + 남은 시간(StressGauge), 다 지나면 도망 = 퇴사(명단에서 빠짐, 열쇠도 같이)
+        void WaitAngry(RestArea area)
+        {
+            if (blockedSince < 0f) blockedSince = Time.time;
+            if (RunawayRemaining <= 0f)
+            {
+                ReleaseAll();
+                blockedSince = -1f;
+                Quit();
+                return;
+            }
+            QueueAt(area);
         }
 
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>

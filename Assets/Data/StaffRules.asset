@@ -35,7 +35,7 @@ MonoBehaviour:
   sortsPerStress: 3
   stressPerSort: 1
   stressPerForkliftTrip: 5
-  restWaitSeconds: 10
+  restRunawaySeconds: 30
   unpaidStressRatio: 0.5
   candidateCount: 3
   candidateRefreshSeconds: 1800

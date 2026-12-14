@@ -209,34 +209,21 @@ namespace APC.Staff
         // 정원에 자리가 있다 (worker가 이미 들었으면 true). 쓰레기 50 = 못 씀 (M49-2)
         bool HasRoom(StaffWorker worker) => Usable && (members.Count < capacity || (worker != null && members.Contains(worker)));
 
-        /// <summary>어느 휴게실이든 정원에 자리가 있다 — 기다리다 돌아간 알바가 다시 쉬러 갈 때 (M44-3).</summary>
-        public static bool AnyRoom
-        {
-            get
-            {
-                foreach (var area in All)
-                {
-                    if (area.HasRoom(null)) return true;
-                }
-                return false;
-            }
-        }
-
-        /// <summary>가장 가까운 휴게실 — 정원에 자리가 있는 곳 먼저, 없으면 가장 가까운 곳(앞에서 기다림). 휴게실이 없으면 null.</summary>
+        /// <summary>가장 가까운 휴게실 — 정원에 자리가 있는 곳 먼저, 다음 쓸 수 있는(정원만 찬) 곳, 마지막 쓰레기 가득인 곳 (M50-10: 앞에서 기다림). 휴게실이 없으면 null.</summary>
         public static RestArea Nearest(Vector3 from)
         {
             RestArea best = null;
             var bestDistance = float.MaxValue;
-            var bestFree = false;
+            var bestRank = -1;
             foreach (var area in All)
             {
-                var free = area.HasRoom(null);
-                if (bestFree && !free) continue;
+                var rank = area.HasRoom(null) ? 2 : area.Usable ? 1 : 0;
+                if (rank < bestRank) continue;
                 var distance = (area.transform.position - from).sqrMagnitude;
-                if (free == bestFree && distance >= bestDistance) continue;
+                if (rank == bestRank && distance >= bestDistance) continue;
                 best = area;
                 bestDistance = distance;
-                bestFree = free;
+                bestRank = rank;
             }
             return best;
         }
