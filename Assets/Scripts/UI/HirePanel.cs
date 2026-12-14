@@ -48,7 +48,7 @@ namespace APC.UI
                 refreshButton.onClick.AddListener(() =>
                 {
                     var staff = StaffService.Instance;
-                    if (staff != null && staff.TryManualRefresh()) Refresh(); // 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
+                    if (staff != null && staff.TryPost()) Refresh(); // 공고 (M50-5). 돈이 모자라면 버튼이 꺼져 있어 오지 않는다
                 });
             }
             if (adReliefButton != null)
@@ -93,10 +93,10 @@ namespace APC.UI
         {
             if (timerLabel == null) return;
             var staff = StaffService.Instance;
-            var seconds = staff == null || staff.CandidateRefreshRemaining < 0f ? -1 : Mathf.CeilToInt(staff.CandidateRefreshRemaining);
-            if (seconds == shownSeconds) return;
-            shownSeconds = seconds;
-            timerLabel.text = seconds < 0 ? "계약 후 교체 시작" : $"다음 교체 {seconds / 60:00}:{seconds % 60:00}";
+            var posts = staff == null ? 0 : staff.PostsToday;
+            if (posts == shownSeconds) return;
+            shownSeconds = posts;
+            timerLabel.text = $"오늘 공고 {posts}번"; // M50-5 (옛 다음 교체 시계)
         }
 
         /// <summary>도장이 후보 카드에 찍혔다. 고용했으면 true.</summary>
@@ -171,13 +171,14 @@ namespace APC.UI
                 }
             }
 
-            var refreshCost = staff.ManualRefreshCost;
+            var refreshCost = staff.PostCost;
             if (refreshButton != null)
             {
                 refreshButton.gameObject.SetActive(!showAdRelief);
                 refreshButton.interactable = !bankrupt && cash >= refreshCost;
             }
-            if (refreshLabel != null) refreshLabel.text = $"새로고침 ₩{refreshCost:N0}";
+            if (refreshLabel != null) // 후보가 없으면 공고 올리기, 있으면 다시 공고 (M50-5)
+                refreshLabel.text = $"{(staff.Candidates.Count == 0 ? "공고 올리기" : "다시 공고")} · {(refreshCost == 0 ? "무료" : $"₩{refreshCost:N0}")}";
 
             if (adReliefButton != null)
             {

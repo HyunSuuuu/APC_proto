@@ -119,6 +119,8 @@ namespace APC.Core
             public List<StaffSave> staff;
             public List<CandidateSave> candidates;
             public int slotVersion; // 1 = 모듈별 알바 자리(M50-2) 뒤 저장. 0(옛 세이브)이면 배치를 모두 풀어 대기 명단으로
+            public int posts;       // 오늘 공고 수 (M50-5)
+            public int postDay = -1;
         }
 
         /// <summary>성장: 레벨 · 강화.</summary>
@@ -342,6 +344,7 @@ namespace APC.Core
             if (service == null) return data;
             data.staff = new List<StaffSave>();
             data.slotVersion = 1;
+            (data.posts, data.postDay) = service.SavePosts();
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
@@ -371,7 +374,8 @@ namespace APC.Core
             UI.TutorialGuide.RestoreGuides(progress.guides);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
-            if (data.candidates != null && data.candidates.Count > 0)
+            if (data.slotVersion >= 1) service.RestorePosts(data.posts, data.postDay); // M50-5
+            if (data.candidates != null && (data.candidates.Count > 0 || data.slotVersion >= 1)) // 새 세이브는 빈 후보도 그대로 (날이 바뀌어 사라짐)
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)

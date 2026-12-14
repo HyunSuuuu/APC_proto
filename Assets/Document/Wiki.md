@@ -1771,6 +1771,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Staff/StaffService.cs](../Scripts/Staff/StaffService.cs)
 
 - **대기 명단 · 뽑기 한도 (M50-4)**: `ApplyPart`는 그 파트 직무가 없으면 퇴근(대기 명단 = 맵에 없음, 옛 대기실 Idle 출근 삭제). `TryHire`가 만든 알바를 바로 꺼서 대기 명단으로. `HireLimit` = `SlotCount` 합 × 3, `HireFull` → `HireBlock.Full`(HireCard `자리 꽉 참` · `알바 자리가 꽉 찼어요`, HirePanel `알바 n/한도`). 옛 세이브가 넘으면 고용만 막음.
+- **공고 (M50-5)**: 자동 후보 교체 · `TryManualRefresh` · `CandidateRefreshRemaining` 삭제 → `TryPost()`(가격 `PostCost` = 그날 첫 0, 뒤로 `StaffRules.GetManualRefreshCost(n−1)` ₩20 · 30 …). `PartService.Part`를 구독해 `Day`가 바뀌면 `OnDayChanged` = 횟수 0 + 후보 비움. 세이브 `SavePosts` / `RestorePosts`(`StaffData.posts` · `postDay`).
 - **알바 1명 = 칸 1개 = 파트 1개 (M50-3)**: `AssignRole`이 직무를 정하면 다른 파트 칸을 비움. 지금 그 파트에서 일하는 중이 아닌데 오늘 이미 일했고(`WorkedToday` = `DayShare` > 0) 오늘 남은 파트면 `StartsTomorrow` → `ApplyPart`가 퇴근으로 둠, `ResetDay`가 끔. `DayShare` = 출근하거나 파트를 끝내면 1(일급 하루 1번, 대기실 제외). `Assign`은 파트 0이면 오전 칸.
 - **모듈별 알바 자리 (M50-2)**: `SlotCount(role)` = 놓인 모듈 수(`PlacedModules`, 보관함 안 셈) — 하차 `In` · 분류 = `Scan`이 있으면 `In` 수(최대 3) · 보관 `Store` · 상차 `Out`, 부지 없는 씬은 무제한. `HasSlot(role, part)`, `AssignRole`이 다른 직무에서 올 때 자리가 없으면 false. `EnforceSlots` = `SiteGrid.OnUnlocked` · `SiteExpansion.OnShopChanged` 때 넘친 직무를 뒤에 뽑은 알바부터 그 파트에서 뺌. `Spawn`(디버그 · 불러오기)은 검사 안 함.
 - **지게차 열쇠 — 바뀜 (M50-1)**: `FreeKeys` = `KeyCount` − `CountKeysForPart`, `KeysOpen`(구역 있음 + 지게차 1대 이상), `ToggleKey` = 지금 파트 열쇠만 켜고 끔(보관 · 상차 · 빈 열쇠일 때 줌, 직무 그대로), `ReturnAllKeys` = 열쇠만 모두 지움(직무 그대로), `GiveKeyAllParts`(디버그), `IsRoleOpen(Forklift)` = 늘 false. 옛 설명 — (2026-12-10, 사용자 — GDD 5.1 `지게차 열쇠`): `KeyCount` = 지게차 대수, `FreeKeys` = 지금 파트에 더 줄 수 있는 열쇠(`KeyCount` − 그 파트 지게차 직무 수). `ToggleKey(worker)` = 있으면 거둬 `KeyReturnRole`(받기 전 직무, 모르면 운반)로 · 없으면 줌(지금 파트만). `ReturnAllKeys` = 지게차 구역을 보관함으로 치울 때 모든 파트 지게차 알바를 대기실로. 고용금 = `StaffRules.GetHireCost(statTotal)` — 옛 지게차 추가금 +300 삭제 (2026-12-11).
@@ -2836,6 +2837,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 계약 PC 팝업의 고용 탭 (GDD 11.1). 위 왼쪽 `알바 n/최대 · 보유 재화`, 위 오른쪽 `다음 교체 mm:ss`(= `StaffService.CandidateRefreshRemaining`, 팝업 중에도 흐름, 1파트 전엔 안내 글자) + [새로고침](무료), 후보 카드 3장, 도장은 팝업에 하나(`Stamp`, 계약 탭과 같이 씀).
 
+- **M50-5**: 버튼 = `StaffService.TryPost`(`공고 올리기` / `다시 공고`, `무료` / `₩가격`), 위 오른쪽 글자 = `오늘 공고 n번`. 아래 M23-3 타이머 · 새로고침은 옛 내용.
 - **M23-3 (2026-11-28)**: [새로고침] = `StaffService.TryManualRefresh`, 버튼 글자 `새로고침 ₩가격`, 돈이 모자라면 꺼짐. 타이머 글자 = `CandidateRefreshRemaining`(옛: 파트 남은 시간을 보여 주던 것 수정).
 
 - **동작**: `StaffService.OnCandidatesChanged` · `Wallet.Cash`를 구독해 카드를 다시 그린다. `TryHire(card)`(`HireCard.TryStamp`가 부름) → `StaffService.TryHire` → 성공이면 `card.ShowHired()` 후 true, 실패면 `card.ShowBlocked(block)` 후 false.

@@ -89,9 +89,9 @@ namespace APC.Data
 
         [Header("고용 (계약 PC 고용 탭)")]
         [SerializeField, Min(1), Tooltip("고용 탭 후보 수. 자동 교체 · [새로고침]으로 다시 뽑는다")] int candidateCount = 3;
-        [SerializeField, Min(1f), Tooltip("후보 자동 교체 간격 (초). 엑셀 = 실제 30분 (M23-3). 파트와 따로 흐르고 팝업이 열려 있어도 멈추지 않는다 (일시정지에서만 멈춤)")] float candidateRefreshSeconds = 1800f;
-        [SerializeField, Min(0), Tooltip("수동 [새로고침] 첫 가격 (M23-3, 엑셀 예시 ₩20 임시)")] int manualRefreshCost = 20;
-        [SerializeField, Min(0), Tooltip("수동 [새로고침]을 누를 때마다 오르는 가격 (엑셀 예시 +₩10 임시). 자동 교체 때 처음 가격으로")] int manualRefreshCostStep = 10;
+        [SerializeField, Min(1f), Tooltip("안 씀 (M50-5 공고로 바뀜 — 옛 후보 자동 교체 간격 초)")] float candidateRefreshSeconds = 1800f;
+        [SerializeField, Min(0), Tooltip("공고 2번째 가격 (M50-5: 하루 첫 공고 무료 → 이 값 → +step … `임시`)")] int manualRefreshCost = 20;
+        [SerializeField, Min(0), Tooltip("공고를 올릴 때마다 오르는 가격 (+₩10 `임시`). 다음 날 처음으로 (M50-5)")] int manualRefreshCostStep = 10;
 
         [Header("비용")]
         [SerializeField, Min(0), Tooltip("고용비 = 스탯 합 × 이 값 (무료 알바 제외)")] int hireCostPerStat = 15;

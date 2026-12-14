@@ -35,8 +35,7 @@ namespace APC.Staff
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
-    /// 후보는 자동 교체 타이머(StaffRules.CandidateRefreshSeconds, 30분)가 0이 될 때마다, 그리고 고용 탭 [새로고침](유료, 누를수록 비싸짐 · 자동 교체 때 초기화, M23-3)으로 다시 뽑는다. 고용금은 보유 재화에서만 낸다.
-    /// 자동 교체 타이머는 1파트가 시작된 뒤부터 파트와 따로 흐르고, 팝업이 열려 있어도 실제 시간으로 줄어든다 (일시정지에서만 멈춤, 2026-11-26).
+    /// 후보는 [공고]로만 다시 뽑는다 (M50-5: 하루 첫 공고 무료 · 뒤로 비싸짐, 날이 바뀌면 후보 사라짐 · 가격 처음으로 — 옛 30분 자동 교체 · 새로고침 삭제). 고용금은 보유 재화에서만 낸다.
     /// </summary>
     public sealed class StaffService : MonoBehaviour
     {
@@ -49,8 +48,8 @@ namespace APC.Staff
         readonly Subject<Unit> candidatesChanged = new();
         readonly Subject<Unit> workersChanged = new();
         int hireCount; // 알바 번호 (해고해도 다시 쓰지 않음)
-        float refreshRemaining = -1f; // 후보 자동 교체까지 (초). 음수 = 아직 시작 안 함 (1파트 전)
-        int manualRefreshes; // 이번 자동 교체 주기에 수동 새로고침한 횟수 (가격 계산)
+        int postsToday; // 오늘 올린 공고 수 (M50-5)
+        int postDay = -1; // postsToday를 센 날
 
         /// <summary>고용 순서대로 (시급 지급 순서, GDD 11.7).</summary>
         public IReadOnlyList<StaffWorker> Workers => workers;
@@ -63,19 +62,41 @@ namespace APC.Staff
         /// <summary>명단이 바뀌었다: 고용 · 해고 (배치 탭이 다시 그린다).</summary>
         public Observable<Unit> OnWorkersChanged => workersChanged;
 
-        /// <summary>후보 자동 교체까지 남은 초. 음수 = 아직 시작 안 함 (1파트 전).</summary>
-        public float CandidateRefreshRemaining => refreshRemaining;
+        // ── 공고 (M50-5, 알바 기획서 v1.7 3.1 — 옛 30분 자동 교체 · [새로고침] 대체) ──
 
-        /// <summary>지금 수동 [새로고침] 가격.</summary>
-        public int ManualRefreshCost => GameManager.Instance.Database.Staff.GetManualRefreshCost(manualRefreshes);
+        /// <summary>오늘 올린 공고 수 (다음 날 0).</summary>
+        public int PostsToday => postsToday;
 
-        /// <summary>고용 탭 [새로고침]: 가격을 내고 후보를 새로 뽑는다. 돈이 모자라면 false (M23-3).</summary>
-        public bool TryManualRefresh()
+        /// <summary>지금 공고 가격: 하루 첫 공고 무료, 뒤로 ₩20 · 30 · 40 … (`StaffRules` 새로고침 값 `임시`).</summary>
+        public int PostCost => postsToday == 0 ? 0 : GameManager.Instance.Database.Staff.GetManualRefreshCost(postsToday - 1);
+
+        /// <summary>[공고 올리기] · [다시 공고]: 가격을 내고 후보 3명을 새로 뽑는다. 돈이 모자라면 false.</summary>
+        public bool TryPost()
         {
-            if (!GameManager.Instance.Wallet.TrySpend(ManualRefreshCost)) return false;
-            manualRefreshes++;
+            if (!GameManager.Instance.Wallet.TrySpend(PostCost)) return false;
+            postsToday++;
             RefreshCandidates();
             return true;
+        }
+
+        /// <summary>날이 바뀌면: 공고 가격 처음으로 · 고르지 않은 후보 사라짐.</summary>
+        void OnDayChanged(int day)
+        {
+            if (day == postDay) return;
+            postDay = day;
+            postsToday = 0;
+            if (candidates.Count == 0) return;
+            candidates.Clear();
+            candidatesChanged.OnNext(Unit.Default);
+        }
+
+        /// <summary>세이브 (M50-5): 오늘 공고 수 · 그 날.</summary>
+        internal (int posts, int day) SavePosts() => (postsToday, postDay);
+
+        internal void RestorePosts(int posts, int day)
+        {
+            postsToday = Mathf.Max(0, posts);
+            postDay = day;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -94,8 +115,13 @@ namespace APC.Staff
 
         void Start()
         {
-            RefreshCandidates(); // 처음 후보
-            if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
+            RefreshCandidates(); // 새 게임 첫 후보 (튜토리얼 고용용, M50-5). 세이브가 있으면 불러오기가 덮어씀
+            if (PartService.Instance != null)
+            {
+                postDay = PartService.Instance.Day; // 첫 후보를 바로 지우지 않게
+                PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
+                PartService.Instance.Part.Subscribe(_ => OnDayChanged(PartService.Instance.Day)).AddTo(this); // 날이 바뀌면 공고 초기화 (M50-5)
+            }
             // 모듈을 놓거나 보관함으로 치우면 자리 수가 바뀐다 → 넘친 알바는 대기 명단 (M50-2)
             if (SiteGrid.Instance != null) SiteGrid.Instance.OnUnlocked.Subscribe(_ => EnforceSlots()).AddTo(this);
             if (SiteExpansion.Instance != null) SiteExpansion.Instance.OnShopChanged.Subscribe(_ => EnforceSlots()).AddTo(this);
@@ -221,23 +247,9 @@ namespace APC.Staff
             worker.SetOffDuty(!onDuty);
         }
 
-        // 후보 자동 교체: 1파트가 시작되면 타이머 시작. 팝업 중에도 실제 시간으로 흐르고, 일시정지에서만 멈춘다
         void Update()
         {
             TickArrivals();
-            var gm = GameManager.Instance;
-            var parts = PartService.Instance;
-            if (gm == null || parts == null || parts.Part.CurrentValue == 0) return;
-            var interval = gm.Database.Staff.CandidateRefreshSeconds;
-            if (refreshRemaining < 0f) refreshRemaining = interval;
-
-            var state = gm.State.CurrentValue;
-            if (state == GameState.Paused) return;
-            refreshRemaining -= state == GameState.Popup ? Time.unscaledDeltaTime : Time.deltaTime;
-            if (refreshRemaining > 0f) return;
-            refreshRemaining += interval;
-            manualRefreshes = 0; // 자동 교체 때 수동 가격 초기화 (엑셀: 30분마다)
-            RefreshCandidates();
         }
 
         void OnDestroy()
