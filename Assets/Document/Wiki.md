@@ -795,7 +795,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
-- **화면 가장자리 이동** (2026-12-13 사용자): `Track`이 매 프레임 `CameraRig.DragEdgePan(손가락)`, 놓기 · 취소 때 `EndDragPan`. CameraRig: 띠 `EdgeBand` 0.12 · 속도 `EdgePanSpeed` 18m/s(× 거리 ÷ 기본 거리), 끄는 동안 추적 멈춤(`dragPan`), 미는 쪽 화면 끝 바닥이 `SiteGrid.TryGetOpenRect` + 반 칸(`CellSize` × 0.5)을 넘지 않게 축마다 자름. 밀었으면 놓을 때 `ReturnToFollow`(추적 모드만).
+- **화면 가장자리 이동** (2026-12-13 사용자): `Track`이 매 프레임 `CameraRig.DragEdgePan(손가락)`, 놓기 · 취소 때 `EndDragPan`. CameraRig: 띠 `EdgeBand` 0.12 · 속도 `EdgePanSpeed` 18m/s(× 거리 ÷ 기본 거리), 끄는 동안 추적 멈춤(`dragPan`), 미는 쪽 화면 끝 바닥이 `SiteGrid.TryGetOpenRect` + 반 칸(`CellSize` × 0.5)을 넘지 않게 축마다 자름. 밀었으면 놓을 때 `ReturnToFollow`(추적 모드만). 벨트 끌어 그리기(위에서 보기, M50-11)도 같은 함수를 쓴다.
 
 - **되살림** (2026-12-02, 사용자): 명부 배치와 **함께** 쓴다. 놓으면 직무를 `StaffService.Assign`(명부와 같은 길 — 명부 갱신 · 빈 지게차 확인 · `Assigned` +1)으로 바꾸고, 못 바꾸거나(잠김 · 빈 지게차 없음) 작업 존이 아니면 제자리. 같은 직무 존에 놓으면 그 자리에서 다시 판단. `FloatingJoystick` · `CameraRig`의 손가락 양보(`ClaimsPointer`)도 되살림. 옛 정적 `StaffDragger.Assigned`는 없음(`StaffService.Assigned`).
 
@@ -1238,6 +1238,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
   - **주의**: 길이는 벨트 시작점(`TrimStart` 뒤, 존 변이 아니라 1m 칸 가운데 기준이라 존 안쪽 0.5m일 수 있음)에서 잼. 깔린 · 세이브된 벨트는 검사 안 함.
 
 - **M36-2 C (2026-12-07) 벨트 모델**: `ConveyorBelt.BuildPieces` — `LogisticsConfig.BeltPiece`(모델 + yaw 보정) 조각을 깐다. 꺾인 점 = 커브(`Cross(들어옴, 나감).y > 0` 우회전), 직선 = 1m 조각, 구간 남는 길이는 그 구간 조각들 z 배율로 고르게. 첫 칸 = 시작 끝(하차 팔레트 쪽, Start가 지점이면 아님) · 마지막 칸 = 도착 끝, 꺾인 점 · 지점 쪽은 반 칸 비움. `beltLine` 모델이 비면 옛 회색 판(`BeltPiece` 큐브). 겹친 점 · 안 꺾이는 점(꺾임 지정 뒤 일직선)은 모양에서만 빼고 직선 조각으로 깖 — `points`는 그대로. 그리기는 `BeltPlacer.OverlapsSelf`가 온 쪽으로 되돌아가기를 막아 꺾임 칸에서 세 방향만.
+- **M50-11 (2026-12-15) 끌어 그리기**: `BeltPlacer.ReadPointer` → `PressAt` · `DragTo`(손가락 · 마우스 공통). 문턱을 넘으면 `TryBeginStroke` — 시작 자리나 그리던 끝이면 그리기(`drawing`, `strokeKeep` = 끌기 전 점 수) + `CameraRig.DragEdgePan`, 아니면 `PanTopDown`. 두 손가락이면 `CancelStroke`.
+  - 그리는 동안 `Trace`(앞 프레임 → 지금 자리를 1/4칸 간격으로) → `Follow`가 지나간 칸을 `points`에 바로 넣는다. 그리던 길 위면 `Rewind`(그 뒤를 지움), 막힌 칸은 건너뜀. 끝 존 · 합류에 바로 안 붙으면 `ConnectBack`이 한 칸씩(최대 8) 되감으며 다시 붙여 본다.
+  - `TryRoute`(짧게 누르기 · 막힌 곳 돌아가기) = 1m 칸 × 4방향 최단 길(꺾기 벌점 `TurnCost`), 못 가는 칸이면 가장 가까운 칸까지. 가리키는 칸이 같으면 앞 결과(`routeKey`), 시작점이 같으면 막힌 칸 검사(`cellsKey`)를 다시 쓴다. 끝 존 · 합류는 옛 `TryConnect` · `TryConnectTap`이 먼저, 안 되면 `TryRoute`.
+  - **주의**: 존은 `ZoneAt`(벨트를 이을 수 있는 존만)으로 찾는다 — `InteractionZone.FindAt`은 겹친 존 중 하나만 줘서 트럭 픽업 존이 하차 팔레트를 가린다. `undoCounts` = 끌기마다 그 전 점 수([선택 취소]).
 - **흐르는 삼각형 (2026-12-13)**: `BuildArrows` = 경로를 따라 띠 메시 하나(꺾인 점은 반지름 0.5m 호, uv = 옆 거리 · 경로 거리 · 양 끝까지 거리, m) + `LogisticsConfig.BeltArrowMaterial`(`M_BeltArrow`, `APC/BeltArrow`) 사본. `Place`가 조각의 `*_Arrow` 자식을 지운다(재질을 비우면 옛 멈춘 삼각형 그대로). `FlowArrows` = `Update`에서 상자와 같은 거리만큼 `_Offset`을 올림 — `Halted`(게이트)거나 `Arrived`(맨 앞 상자가 기다림)거나 빈 벨트인데 `IBeltEnd.HasBeltSpace`가 거짓(스캔 작업대 = `BeltRoom` ≤ 0, 지점 = `RoomExcept(null)` ≤ 0)이면 안 올림. 지점 쪽 끝은 지붕 밑 0.3m에서 끝난다. 메시 · 재질 사본은 `OnDestroy`에서 지움.
   - **주의**: 커브는 경로 거리(1m)가 호 길이(0.79m)보다 길어 삼각형이 약 21% 짧고 느리다 — 상자 거리와 맞추려고 그대로 둠.
   - **주의**: 모델 앞(들어오는 쪽)이 +Z가 아니면 `yaw`로 맞춤 — 지금(2026-12-08 모델) 커브 우회전 `Curve_2` 90 · 좌회전 `Curve_1` 180(12-09 모양 180° 보정), 시작 끝 `Line_2` 0 · 도착 끝 `Line_3` 180. 조각 하나 = 오브젝트 하나(긴 벨트면 수십 개).
