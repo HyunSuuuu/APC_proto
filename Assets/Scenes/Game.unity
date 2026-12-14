@@ -78645,6 +78645,8 @@ MonoBehaviour:
   stack: {fileID: 1153428268}
   label: {fileID: 658829169}
   headHeight: 2.2
+  sideOffset: 0
+  towardCamera: 5
 --- !u!114 &1153428266
 MonoBehaviour:
   m_ObjectHideFlags: 0
