@@ -4,7 +4,8 @@ namespace APC.Staff
 {
     /// <summary>
     /// 알바 머리 위 스트레스 게이지 (M27-2): 검은 바탕 + 채움 막대(초록 → 노랑 → 빨강). 휴게실이 있고 스트레스가 있을 때만 보인다.
-    /// 휴게실이 쓰레기 가득이라 못 쉬면 막대 위에 빨간 `화남 n초`(도망까지 남은 시간, M50-10 — 처음 필요할 때 TMP를 만듦). 실행 때 알바마다 만든다 (스프라이트 2장, 그림자 없음).
+    /// 막대 위 글자(처음 필요할 때 TMP를 만듦): 휴게실이 쓰레기 가득이라 못 쉬면 빨간 `화남 n초`(도망까지 남은 시간, M50-10),
+    /// 아니면 일급이 밀렸을 때 주황 `₩ n일`(M50-11). 실행 때 알바마다 만든다 (스프라이트 2장, 그림자 없음).
     /// </summary>
     public sealed class StressGauge : MonoBehaviour
     {
@@ -20,8 +21,8 @@ namespace APC.Staff
         GameObject back;
         float shown = -1f;
         bool visible = true; // 막대 둘이 켜져 있나 (만들 때 켜짐)
-        TMPro.TextMeshPro angry; // `화남 n초` (M50-10)
-        int shownSeconds = -1;
+        TMPro.TextMeshPro angry; // `화남 n초` (M50-10) · `₩ n일` (M50-11)
+        int shownSeconds = -1;   // 보이는 글자 키: 화남 = 초, 밀린 일급 = 1000 + 날 수, 없음 = −1
 
         public static StressGauge Attach(StaffWorker worker)
         {
@@ -80,7 +81,7 @@ namespace APC.Staff
         void UpdateAngry()
         {
             var remaining = worker.RunawayRemaining;
-            var seconds = remaining < 0f ? -1 : Mathf.CeilToInt(remaining);
+            var seconds = remaining >= 0f ? Mathf.CeilToInt(remaining) : worker.UnpaidDays > 0 ? 1000 + worker.UnpaidDays : -1;
             if (seconds == shownSeconds) return;
             shownSeconds = seconds;
             if (angry == null)
@@ -97,10 +98,12 @@ namespace APC.Staff
                 angry.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
                 angry.outlineWidth = 0.25f;
                 angry.outlineColor = Color.black;
-                angry.color = new Color(0.95f, 0.2f, 0.15f);
             }
             angry.gameObject.SetActive(seconds >= 0);
-            if (seconds >= 0) angry.text = $"화남 {seconds}초";
+            if (seconds < 0) return;
+            var unpaid = seconds >= 1000;
+            angry.color = unpaid ? new Color(1f, 0.6f, 0.1f) : new Color(0.95f, 0.2f, 0.15f);
+            angry.text = unpaid ? $"₩ {seconds - 1000}일" : $"화남 {seconds}초";
         }
     }
 }

@@ -85,7 +85,8 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("분류 sortsPerStress개마다 오르는 스트레스 (M50-7 임시)")] float stressPerSort = 1f;
         [SerializeField, Min(0f), Tooltip("지게차로 한 번 옮기기마다 오르는 스트레스 (M50-7 임시)")] float stressPerForkliftTrip = 5f;
         [SerializeField, Min(1f), Tooltip("휴게실이 쓰레기 가득이라 못 쉬면 앞에서 이만큼(초) 기다리다 도망 (M50-10 임시). 정원이 차서 기다리는 시간은 안 셈")] float restRunawaySeconds = 30f;
-        [SerializeField, Range(0f, 1f), Tooltip("알바비 미납 때 한 번에 오르는 스트레스 = 최대치 × 이 비율 (M44-2 임시)")] float unpaidStressRatio = 0.5f;
+        [SerializeField, Range(0f, 1f), Tooltip("일급이 1일 밀린 알바가 출근 때 도망갈 확률 (M50-11 임시). 2일이면 확정")] float unpaidRunawayChance = 0.5f;
+        [SerializeField, Min(1), Tooltip("일급이 이만큼 밀리면 출근 때 반드시 도망 (M50-11)")] int unpaidRunawayDays = 2;
 
         [Header("고용 (계약 PC 고용 탭)")]
         [SerializeField, Min(1), Tooltip("고용 탭 후보 수. 자동 교체 · [새로고침]으로 다시 뽑는다")] int candidateCount = 3;
@@ -113,7 +114,8 @@ namespace APC.Data
         public float StressPerSort => stressPerSort;
         public float StressPerForkliftTrip => stressPerForkliftTrip;
         public float RestRunawaySeconds => restRunawaySeconds;
-        public float UnpaidStressRatio => unpaidStressRatio;
+        public float UnpaidRunawayChance => unpaidRunawayChance;
+        public int UnpaidRunawayDays => unpaidRunawayDays;
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;
 

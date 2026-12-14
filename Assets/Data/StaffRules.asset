@@ -36,7 +36,8 @@ MonoBehaviour:
   stressPerSort: 1
   stressPerForkliftTrip: 5
   restRunawaySeconds: 30
-  unpaidStressRatio: 0.5
+  unpaidRunawayChance: 0.5
+  unpaidRunawayDays: 2
   candidateCount: 3
   candidateRefreshSeconds: 1800
   manualRefreshCost: 20

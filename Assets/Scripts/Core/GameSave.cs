@@ -72,6 +72,8 @@ namespace APC.Core
             public int[] partRoles; // 오전 · 오후 · 새벽 직무 (−1 = 없음, M37). 옛 세이브는 비어 있음 → role + shifts로 채움
             public int keyParts; // 지게차 열쇠 파트 비트 (M50-1). 옛 세이브 0
             public bool tomorrow; // 내일부터 출근 (M50-3)
+            public int unpaid;     // 밀린 일급 (M50-11)
+            public int unpaidDays; // 못 받은 날 수
         }
 
         [Serializable]
@@ -346,7 +348,7 @@ namespace APC.Core
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), keyParts = w.KeyParts, tomorrow = w.StartsTomorrow });
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), keyParts = w.KeyParts, tomorrow = w.StartsTomorrow, unpaid = w.UnpaidWage, unpaidDays = w.UnpaidDays });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -396,7 +398,7 @@ namespace APC.Core
                     s.partRoles = new[] { -1, -1, -1 };
                     s.keyParts = 0;
                 }
-                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.keyParts);
+                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.keyParts, s.unpaid, s.unpaidDays);
                 worker.StartsTomorrow = s.tomorrow;
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }

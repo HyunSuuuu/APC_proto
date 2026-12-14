@@ -221,7 +221,17 @@ namespace APC.Staff
         {
             if (arrivals.Count == 0 || PartService.Instance == null) return;
             var part = PartService.Instance.Part.CurrentValue;
-            for (var i = 0; i < ArrivalsPerFrame && arrivals.Count > 0; i++) ApplyPart(arrivals.Dequeue(), part);
+            for (var i = 0; i < ArrivalsPerFrame && arrivals.Count > 0; i++)
+            {
+                var worker = arrivals.Dequeue();
+                // 일급이 밀렸으면 파트 시작 출근 때 도망 (M50-11) — 밀린 일급은 사라짐. 세이브 불러오기 · 대기 명단에서 놓기는 굴리지 않음
+                if (worker != null && !worker.Fired && worker.GetRoleForPart(part) != null && !worker.StartsTomorrow && worker.RollUnpaidRunaway())
+                {
+                    worker.Quit();
+                    continue;
+                }
+                ApplyPart(worker, part);
+            }
             if (arrivals.Count == 0) workersChanged.OnNext(Unit.Default);
         }
 
@@ -533,7 +543,7 @@ namespace APC.Staff
             if (worker != null) worker.Fire(); // Remove가 명단에서 뺀다
         }
 
-        /// <summary>오늘 알바비 = 일급 × (오늘 일했으면 1) (M50-3, 옛 M26-4: 파트 수 × 남은 시간 비율).</summary>
+        /// <summary>오늘 알바비 = 일급 × (오늘 일했으면 1) (M50-3, 옛 M26-4: 파트 수 × 남은 시간 비율). 밀린 일급(`UnpaidWage`)은 따로.</summary>
         public int GetDayWage(StaffWorker worker)
             => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
 

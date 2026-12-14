@@ -158,12 +158,15 @@ namespace APC.Staff
             sortedBoxes %= per;
         }
 
-        /// <summary>알바비 미납 사건: 최대치 × `unpaidStressRatio`만큼 한 번에 오름 (M44-2, 옛 탈주 대체).</summary>
-        internal void AddUnpaidStress()
-        {
-            if (Fired || rules == null) return;
-            stress = Mathf.Min(StressMax, stress + StressMax * rules.UnpaidStressRatio);
-        }
+        /// <summary>밀린 일급 (M50-11): 정산 때 못 받은 `밀린 + 오늘` 전부. 다음 정산에서 먼저 낸다. 옛 미납 스트레스(M44-2)는 삭제.</summary>
+        public int UnpaidWage { get; internal set; }
+
+        /// <summary>일급을 못 받은 날 수 (연속, 다 받으면 0). 출근 때 1일 = 확률, `UnpaidRunawayDays`일 = 도망.</summary>
+        public int UnpaidDays { get; internal set; }
+
+        /// <summary>출근할 때 밀린 일급으로 도망가는가 (M50-11). 부르는 쪽이 `Quit`.</summary>
+        internal bool RollUnpaidRunaway()
+            => UnpaidDays > 0 && rules != null && (UnpaidDays >= rules.UnpaidRunawayDays || Random.value < rules.UnpaidRunawayChance);
 
         /// <summary>
         /// 파트별 직무 (M37, 사용자 2026-12-03): [0] 오전 · [1] 오후 · [2] 새벽. null = 그 파트엔 일 안 함(퇴근).
@@ -618,7 +621,7 @@ namespace APC.Staff
         /// 세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트 출근 · 퇴근은 StaffService.ApplyPart가.
         /// 파트별 직무가 없는 옛 세이브(M37 전)는 '그때 직무 + 근무 파트 비트'로 채운다.
         /// </summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int savedKeyParts = 0)
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int savedKeyParts = 0, int unpaidWage = 0, int unpaidDays = 0)
         {
             for (var i = 0; i < partRoles.Length; i++)
             {
@@ -632,6 +635,8 @@ namespace APC.Staff
             for (var p = 1; p <= partRoles.Length; p++) SetKeyForPart(p, (savedKeyParts & (1 << (p - 1))) != 0);
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
+            UnpaidWage = Mathf.Max(0, unpaidWage);
+            UnpaidDays = Mathf.Max(0, unpaidDays);
         }
 
         /// <summary>세이브용 파트별 직무 (−1 = 없음).</summary>

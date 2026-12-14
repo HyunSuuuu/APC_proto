@@ -1724,6 +1724,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 알바 1명. 플레이어와 같은 `Interactor` · `CarryStack`을 쓰고, 이동은 부지 A* 격자(`StaffNav` · `NavCrowd`)로 한다 — 2026-11-26 NavMeshAgent 삭제 ([GDD 11](GDD.md#11-알바생)).
 
+- **M50-11 밀린 일급**: `UnpaidWage` · `UnpaidDays`(세이브 `unpaid` · `unpaidDays`) · `RollUnpaidRunaway()` = 날 수 ≥ `StaffRules.UnpaidRunawayDays`(2)면 확정, 아니면 `UnpaidRunawayChance`(0.5 `임시`). 부르는 곳 = `StaffService.TickArrivals`(파트 시작 출근 줄) — 세이브 불러오기 · 대기 명단에서 놓기는 안 굴림. 도망 = `Quit`(밀린 일급 사라짐). 옛 `AddUnpaidStress` · `unpaidStressRatio` 삭제. `StressGauge` 주황 `₩ n일`.
 - **M50-10 못 쉬면 도망**: ~~`restGaveUp` · `queueUntil` · `restWaitSeconds`(10초 뒤 가득 찬 채 일하러)~~ 삭제. `GoRest` = `RestArea.Nearest`(자리 있음 > 쓸 수 있음(정원만 참) > 쓰레기 가득) → 쓰레기 가득이면 `WaitAngry` = 앞 줄 자리(`QueueAt`)에서 `blockedSince`부터 `StaffRules.RestRunawaySeconds`(30 `임시`) 지나면 `Quit`(도망 = 명단에서 빠짐, 열쇠도 같이). 정원만 찼으면 시간 안 세고 기다림. 쓸 수 있게 되면(사장이 치움) 0 + 바로 쉼, 퇴근 · 출근(`SetOffDuty`) · 쉴 필요가 없어지면 0. `RestBlocked`: 쉬던 중 쓰레기 가득 → 덜 쉬었으면 일하러, 가득이면 `WaitAngry`. `RunawayRemaining`(−1 = 아님) → `StressGauge` 빨간 `화남 n초`.
 - **M50-7 스트레스 규칙**: ~~`TickStress`~~ 삭제 → `AddStress` — `TickWork`에서 배달로 든 상자가 0이 되면(한 번 옮기기) `StaffRules.StressPerTrip`(3), 지게차를 타고 있으면 `StressPerForkliftTrip`(5), 분류는 `interactor.Worked`(스캔 자리 `NotifyWork`)를 `OnWorked`가 `scanning` 중에만 세어 `SortsPerStress`(3)개마다 `StressPerSort`(1) `임시`. 휴게실이 없으면 안 오름(옛 그대로). `SetOffDuty(false)`(출근) = 0. 옛 연속 퇴사 `JudgeQuit` · `QuitStreak` · `Discontent`(+ 세이브 `quitStreak` · `quitDay`) 삭제.
 - **M27 (2026-11-29) 스트레스 · 휴게**: `Stress` · `StressMax`(스탯 단계 → `StaffRules.GetStressMax` 60 ~ 100, M46-9) · `NeedsRest`. ~~`interactor.Worked` → `AddStress`~~ → **바뀜 (M44-1, 2026-12-10)**: `TickStress` — `StaffRules.stressTickSeconds`(5초)마다 `stressPerTick`(2) `임시`, 해고 · 퇴근 · 대기실(`InReserve`) · 쉬는 중 · 휴게실 없음이면 멈춤. `Think`: 배달을 끝낸 뒤 가득이면 `GoRest` — 자리 잡으면 `goingToRest` → 도착 `Phase.Resting`(`TickRest`, 자리 회복 속도로 줄고 0이면 쓰레기통 +1 → `Abort`), 자리 없으면 `queueing`(줄 자리 → `Waiting`, 판단마다 다시 자리 잡기), 쓸 휴게실 없으면 그 자리에서 기다림. ~~`TickRunaway`(60초 도망)~~ 삭제 (M44-3). `ReleaseAll`이 자리를 푼다. ~~퇴근하면 0~~ → 퇴근해도 그대로 (M44-1).
@@ -1933,6 +1934,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### PartService
+
+- **M50-11 밀린 일급**: `BuildReceipt` 알바비 = 고용 순서로 `UnpaidWage + GetDayWage`를 전부 낼 수 있으면 내고(부분 없음, 뒤 알바는 받을 수 있음), 못 내면 `SettlementResult.Unpaid`(알바, 금액). `Confirm` = 다 받은 알바 0 · 못 받은 알바 `UnpaidWage` = 금액 · `UnpaidDays` +1. **삭제**: `Fines` · `RunawayFine`(EconomyConfig) · `Tickets`(세이브 `tickets`) · `AddUnpaidStress` 호출.
 
 [Economy/PartService.cs](../Scripts/Economy/PartService.cs)
 
@@ -2598,6 +2601,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### SettlementPopup
+
+- **M50-11**: `StaffText` 못 준 줄 = 알바마다 빨강 `이름 일급 N원 → 다음 날`(옛 `알바비 미납: … 스트레스 급등 · 벌금 · 딱지` 삭제), 공과금 아래 글자에서 벌금 삭제.
 
 [UI/SettlementPopup.cs](../Scripts/UI/SettlementPopup.cs)
 
