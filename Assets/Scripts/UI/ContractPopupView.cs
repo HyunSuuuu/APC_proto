@@ -53,6 +53,7 @@ namespace APC.UI
         internal float[] TabY;
         internal float TabX;
         internal Button ZoneTab; // 사장실 `구역`(구매) 탭 — `배치` 탭 버튼을 복제해 실행 중에 만든다 (M46-2)
+        internal Button ListTab; // 인사 담당실 `목록` 탭 — `배치`(옛 명부) 탭 버튼을 복제해 실행 중에 만든다, 페이지는 RosterPage를 같이 씀 (M50-13)
 
         public CanvasGroup Group => group;
         public RectTransform Panel => panel;

@@ -9,7 +9,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace APC.Controls
 {
     /// <summary>
-    /// 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 꾹 누르면(0.35초, 머리 위 링이 참 — 2026-12-01) 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
+    /// 짧게 탭 = 정보 시트(`StaffInfoSheet`, M50-14). 알바 끌어다 배치 (M24-5, 콘텐츠 기획 엑셀 '배치'): 게임 화면에서 알바를 꾹 누르면(0.35초, 머리 위 링이 참 — 2026-12-01) 들어 올려 끌고, 놓은 자리의 작업 존으로 직무를 바꾼다.
     /// 하차 팔레트 · 트럭 옆 = 하차, 스캔 작업대 · 벨트 스캔 구역 = 스캔, 분류대 = 운반, 선반 = 검수 (M25-2), 중간 공간 · 트럭 적재 = 상차, D 랙 = 지게차(열렸을 때).
     /// 작업 존이 아닌 곳에 놓으면 원래 자리로 돌아가고 직무는 그대로. 알바를 잡은 손가락은 조이스틱이 쓰지 않는다 (`ClaimsPointer`).
     /// M35-1에서 지웠다가 되살림 (2026-12-02, 사용자) — 명부 배치와 함께 쓴다. 직무 바꾸기는 `StaffService.Assign`(명부와 같은 길).
@@ -87,6 +87,14 @@ namespace APC.Controls
         /// <summary>누른 채 버티면 링이 차고, 다 차면 잡는다. 움직이거나 떼면 취소.</summary>
         void TrackHold()
         {
+            // 짧게 탭 (안 움직이고 떼면) = 정보 시트, 보기만 (M50-14)
+            if (PointerInput.TryGet(holdPointer, out var tap) && tap.IsEnding && holdWorker != null && holdTime < HoldSeconds
+                && Vector2.Distance(tap.Position, holdStart) <= HoldSlopPx)
+            {
+                APC.UI.StaffInfoSheet.Show(holdWorker);
+                CancelHold();
+                return;
+            }
             if (!PointerInput.TryGet(holdPointer, out var pointer) || pointer.IsEnding || holdWorker == null || holdWorker.Fired || holdWorker.OffDuty
                 || Vector2.Distance(pointer.Position, holdStart) > HoldSlopPx)
             {
@@ -209,14 +217,22 @@ namespace APC.Controls
         const float HeadHeight = 3.2f; // 직무 이름 아래끝 = 발에서 이만큼 위 — 손가락에 안 가리게 머리보다 위로 (2026-12-14 사용자, 옛 2m) `임시`
         const float RoleFontPx = 72f;  // 1920 높이 기준 직무 이름 크기 (2026-12-14 사용자, 옛 40) `임시`
         static readonly Color DropColor = new(0.3f, 1f, 0.4f, 0.95f);
+        static readonly Color FullColor = new(1f, 0.35f, 0.3f, 0.95f);
+
+        /// <summary>지금 파트(사무실 전이면 오전)에 그 직무 빈자리가 있는가.</summary>
+        static bool HasSlotNow(StaffRole role)
+        {
+            var part = APC.Economy.PartService.Instance != null ? Mathf.Max(1, APC.Economy.PartService.Instance.Part.CurrentValue) : 1;
+            return StaffService.Instance.HasSlot(role, part);
+        }
 
         /// <summary>끄는 동안: 지금 놓으면 일할 작업 존 위면 알바 머리 위에 초록 직무 이름, 아니면 숨김.</summary>
         void ShowDropTarget()
         {
             var role = RoleFor(InteractionZone.FindAt(lastGround), dragged);
-            if (role == null && CanBoardForklift(dragged) && ForkliftYard.CanBoard(lastGround)) role = StaffRole.Forklift;
-            ShowDropZones(role != null);
-            if (role == null)
+            var board = role == null && CanBoardForklift(dragged) && ForkliftYard.CanBoard(lastGround);
+            ShowDropZones(role != null || board);
+            if (role == null && !board)
             {
                 HideRing();
                 return;
@@ -225,14 +241,15 @@ namespace APC.Controls
             ring.gameObject.SetActive(false); // 링 없이 이름만 (2026-12-05 사용자)
             roleLabel.rectTransform.position = Camera.main.WorldToScreenPoint(dragged.transform.position + Vector3.up * HeadHeight);
             roleLabel.fontSize = RoleFontPx * Screen.height / 1920f;
-            roleLabel.color = DropColor;
-            roleLabel.text = APC.UI.HireCard.RoleName(role.Value);
+            var full = !board && role.Value != dragged.Role && !HasSlotNow(role.Value); // 자리 꽉 참 (M50-2) — 놓으면 제자리
+            roleLabel.color = full ? FullColor : DropColor;
+            roleLabel.text = board ? "지게차 열쇠" : full ? $"{APC.UI.HireCard.RoleName(role.Value)} 자리 없음" : APC.UI.HireCard.RoleName(role.Value);
             roleLabel.gameObject.SetActive(true);
         }
 
-        /// <summary>주차 지게차 위에 놓으면 지게차 직무로 바꿀 수 있는가 (M38-3).</summary>
+        /// <summary>주차 지게차 위에 놓으면 열쇠를 받을 수 있는가 (M38-3 → M50-1: 지금 보관 · 상차 알바이고 열쇠가 없고 빈 열쇠가 있을 때).</summary>
         static bool CanBoardForklift(StaffWorker worker) =>
-            worker != null && worker.Role != StaffRole.Forklift && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) && StaffService.Instance.HasFreeForklift;
+            worker != null && StaffWorker.CanHoldKey(worker.Role) && !worker.HasKey && StaffService.Instance.HasFreeForklift;
 
         static Sprite RingSprite()
         {
@@ -307,9 +324,8 @@ namespace APC.Controls
             var worker = dragged;
             var role = RoleFor(InteractionZone.FindAt(lastGround), worker);
             Transform forklift = null;
-            // 주차 지게차 위에 놓으면 지게차 직무 + 그 자리에서 탐 (M38-3, GDD 5.1)
-            if (role == null && CanBoardForklift(worker) && ForkliftYard.TryBoard(lastGround, out forklift))
-                role = StaffRole.Forklift;
+            // 주차 지게차 위에 놓으면 열쇠 + 그 자리에서 탐 (M38-3 → M50-1: 보관 · 상차 알바만, 직무 그대로)
+            var board = role == null && CanBoardForklift(worker) && ForkliftYard.TryBoard(lastGround, out forklift);
             if (worker != null)
             {
                 worker.DragTo(lastGround); // 당긴 자리에서 바닥으로 내려놓는다
@@ -320,7 +336,8 @@ namespace APC.Controls
                 }
                 worker.EndDrag();
                 // 명부와 같은 길로 바꾼다 (명부 갱신 · 빈 지게차 확인). 같은 직무면 그대로 일하러 간다
-                var assigned = role.HasValue && (role.Value == worker.Role || StaffService.Instance.Assign(worker, role.Value));
+                var assigned = board ? StaffService.Instance.ToggleKey(worker)
+                    : role.HasValue && (role.Value == worker.Role || StaffService.Instance.Assign(worker, role.Value));
                 if (!assigned) worker.DragTo(startPosition); // 작업 자리가 아니거나 못 바꾸면 제자리로
             }
             dragged = null;

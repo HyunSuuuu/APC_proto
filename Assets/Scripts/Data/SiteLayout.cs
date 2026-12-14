@@ -63,6 +63,14 @@ namespace APC.Data
 
         public IReadOnlyList<Stage> Stages => stages;
 
+        /// <summary>종류(id 앞부분)가 같은가 — 앞부분 뒤는 숫자거나 없음 (Store3 · Scan).</summary>
+        public static bool IsKind(string id, string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix) || id == null || !id.StartsWith(prefix, StringComparison.Ordinal)) return false;
+            for (var i = prefix.Length; i < id.Length; i++) if (!char.IsDigit(id[i])) return false;
+            return true;
+        }
+
         public float CellSize => cellSize;
         public IReadOnlyList<ModulePlacement> Modules => modules;
         public IReadOnlyList<BackgroundPlacement> Background => background;
@@ -123,7 +131,7 @@ namespace APC.Data
 
         /// <summary>
         /// 그 장까지 열리는 칸 범위 (x = 열, y = 행) = 장 1 ~ stage 배치의 칸을 모두 감싼 사각형.
-        /// 부지는 위 · 오른쪽으로 넓어져 행이 0 · −1까지 간다 (2026-12-11 사용자, 옛 아래 · 오른쪽) — 범위를 size로 계산하지 않는다.
+        /// 부지는 오른쪽 · 아래로 넓어진다 (M52-4, 2026-12-15 사용자 — 맨 위 행 = 3 × 1 사무실. 2026-12-11 ~ 12-15는 위 · 오른쪽) — 범위를 size로 계산하지 않는다.
         /// </summary>
         public RectInt StageBounds(int stage)
         {

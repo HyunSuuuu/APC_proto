@@ -31,12 +31,11 @@ namespace APC.Staff
     }
 
     /// <summary>고용할 수 없는 이유.</summary>
-    public enum HireBlock { None, Hired, Cash, NoForklift }
+    public enum HireBlock { None, Hired, Cash, NoForklift, Full } // Full = 알바 자리 수 × 3 (M50-4)
 
     /// <summary>
     /// 알바 명단 · 후보 · 고용 (GDD 11.1, 11.3). 씬에 하나 둔다 (Site/Logistics).
-    /// 후보는 자동 교체 타이머(StaffRules.CandidateRefreshSeconds, 30분)가 0이 될 때마다, 그리고 고용 탭 [새로고침](유료, 누를수록 비싸짐 · 자동 교체 때 초기화, M23-3)으로 다시 뽑는다. 고용금은 보유 재화에서만 낸다.
-    /// 자동 교체 타이머는 1파트가 시작된 뒤부터 파트와 따로 흐르고, 팝업이 열려 있어도 실제 시간으로 줄어든다 (일시정지에서만 멈춤, 2026-11-26).
+    /// 후보는 [공고]로만 다시 뽑는다 (M50-5: 하루 첫 공고 무료 · 뒤로 비싸짐, 날이 바뀌면 후보 사라짐 · 가격 처음으로 — 옛 30분 자동 교체 · 새로고침 삭제). 고용금은 보유 재화에서만 낸다.
     /// </summary>
     public sealed class StaffService : MonoBehaviour
     {
@@ -49,8 +48,8 @@ namespace APC.Staff
         readonly Subject<Unit> candidatesChanged = new();
         readonly Subject<Unit> workersChanged = new();
         int hireCount; // 알바 번호 (해고해도 다시 쓰지 않음)
-        float refreshRemaining = -1f; // 후보 자동 교체까지 (초). 음수 = 아직 시작 안 함 (1파트 전)
-        int manualRefreshes; // 이번 자동 교체 주기에 수동 새로고침한 횟수 (가격 계산)
+        int postsToday; // 오늘 올린 공고 수 (M50-5)
+        int postDay = -1; // postsToday를 센 날
 
         /// <summary>고용 순서대로 (시급 지급 순서, GDD 11.7).</summary>
         public IReadOnlyList<StaffWorker> Workers => workers;
@@ -63,19 +62,41 @@ namespace APC.Staff
         /// <summary>명단이 바뀌었다: 고용 · 해고 (배치 탭이 다시 그린다).</summary>
         public Observable<Unit> OnWorkersChanged => workersChanged;
 
-        /// <summary>후보 자동 교체까지 남은 초. 음수 = 아직 시작 안 함 (1파트 전).</summary>
-        public float CandidateRefreshRemaining => refreshRemaining;
+        // ── 공고 (M50-5, 알바 기획서 v1.7 3.1 — 옛 30분 자동 교체 · [새로고침] 대체) ──
 
-        /// <summary>지금 수동 [새로고침] 가격.</summary>
-        public int ManualRefreshCost => GameManager.Instance.Database.Staff.GetManualRefreshCost(manualRefreshes);
+        /// <summary>오늘 올린 공고 수 (다음 날 0).</summary>
+        public int PostsToday => postsToday;
 
-        /// <summary>고용 탭 [새로고침]: 가격을 내고 후보를 새로 뽑는다. 돈이 모자라면 false (M23-3).</summary>
-        public bool TryManualRefresh()
+        /// <summary>지금 공고 가격: 하루 첫 공고 무료, 뒤로 ₩20 · 30 · 40 … (`StaffRules` 새로고침 값 `임시`).</summary>
+        public int PostCost => postsToday == 0 ? 0 : GameManager.Instance.Database.Staff.GetManualRefreshCost(postsToday - 1);
+
+        /// <summary>[공고 올리기] · [다시 공고]: 가격을 내고 후보 3명을 새로 뽑는다. 돈이 모자라면 false.</summary>
+        public bool TryPost()
         {
-            if (!GameManager.Instance.Wallet.TrySpend(ManualRefreshCost)) return false;
-            manualRefreshes++;
+            if (!GameManager.Instance.Wallet.TrySpend(PostCost)) return false;
+            postsToday++;
             RefreshCandidates();
             return true;
+        }
+
+        /// <summary>날이 바뀌면: 공고 가격 처음으로 · 고르지 않은 후보 사라짐.</summary>
+        void OnDayChanged(int day)
+        {
+            if (day == postDay) return;
+            postDay = day;
+            postsToday = 0;
+            if (candidates.Count == 0) return;
+            candidates.Clear();
+            candidatesChanged.OnNext(Unit.Default);
+        }
+
+        /// <summary>세이브 (M50-5): 오늘 공고 수 · 그 날.</summary>
+        internal (int posts, int day) SavePosts() => (postsToday, postDay);
+
+        internal void RestorePosts(int posts, int day)
+        {
+            postsToday = Mathf.Max(0, posts);
+            postDay = day;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -94,16 +115,113 @@ namespace APC.Staff
 
         void Start()
         {
-            RefreshCandidates(); // 처음 후보
-            if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
+            RefreshCandidates(); // 새 게임 첫 후보 (튜토리얼 고용용, M50-5). 세이브가 있으면 불러오기가 덮어씀
+            if (PartService.Instance != null)
+            {
+                postDay = PartService.Instance.Day; // 첫 후보를 바로 지우지 않게
+                PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
+                PartService.Instance.Part.Subscribe(_ => OnDayChanged(PartService.Instance.Day)).AddTo(this); // 날이 바뀌면 공고 초기화 (M50-5)
+            }
+            // 모듈을 놓거나 보관함으로 치우면 자리 수가 바뀐다 → 넘친 알바는 대기 명단 (M50-2)
+            if (SiteGrid.Instance != null) SiteGrid.Instance.OnUnlocked.Subscribe(_ => EnforceSlots()).AddTo(this);
+            if (SiteExpansion.Instance != null) SiteExpansion.Instance.OnShopChanged.Subscribe(_ => EnforceSlots()).AddTo(this);
+        }
+
+        // ── 모듈별 알바 자리 (M50-2, 알바 기획서 v1.7 4.2): 파트마다 자리 1명. 일 범위는 같은 직무 존 어디서나 (자리 = 인원 한도) ──
+
+        const int MaxSortSlots = 3;
+
+        /// <summary>그 직무의 자리 수 (한 파트). 하차 = 놓인 하차 모듈 수 · 분류 = 분류 모듈이 있으면 하차 모듈 수(최대 3) · 보관 = 보관 모듈 수 · 상차 = 상차 모듈 수. 부지가 없는 씬은 제한 없음.</summary>
+        public static int SlotCount(StaffRole role)
+        {
+            if (SiteGrid.Instance == null || GameManager.Instance == null) return int.MaxValue;
+            return role switch
+            {
+                StaffRole.Unload => PlacedModules("In"),
+                StaffRole.Scan => PlacedModules("Scan") > 0 ? Mathf.Min(MaxSortSlots, PlacedModules("In")) : 0,
+                StaffRole.Sort => PlacedModules("Store"),
+                StaffRole.Pick => PlacedModules("Out"),
+                _ => 0,
+            };
+        }
+
+        /// <summary>놓인(지어진) 모듈 수 — 보관함에 든 것은 안 셈.</summary>
+        static int PlacedModules(string prefix)
+        {
+            var grid = SiteGrid.Instance;
+            var n = 0;
+            foreach (var placement in GameManager.Instance.Database.Site.Modules)
+            {
+                if (SiteLayout.IsKind(placement.id, prefix) && grid.IsUnlocked(placement.id)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>뽑을 수 있는 수 = 알바 자리 수 × 3파트 (대기 명단 포함, M50-4). 부지가 없는 씬은 제한 없음.</summary>
+        public static int HireLimit
+        {
+            get
+            {
+                var n = 0L;
+                foreach (var role in SlotRoles) n += SlotCount(role);
+                return (int)System.Math.Min(int.MaxValue, n * PartService.PartsPerDay);
+            }
+        }
+
+        /// <summary>한도에 닿음 — 고용 버튼 회색 (옛 세이브가 넘었으면 내보내지 않고 고용만 막음).</summary>
+        public bool HireFull => workers.Count >= HireLimit;
+
+        /// <summary>그 파트에 그 직무 빈자리가 있는가.</summary>
+        public bool HasSlot(StaffRole role, int part) => CountRoleForPart(role, part) < SlotCount(role);
+
+        static readonly StaffRole[] SlotRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick };
+
+        /// <summary>자리보다 많이 놓인 직무는 뒤에 뽑은 알바부터 그 파트에서 뺀다 (모듈을 치움 · 분류 자리가 줄어듦).</summary>
+        void EnforceSlots()
+        {
+            var changed = false;
+            for (var part = 1; part <= PartService.PartsPerDay; part++)
+            {
+                foreach (var role in SlotRoles)
+                {
+                    var excess = CountRoleForPart(role, part) - SlotCount(role);
+                    for (var i = workers.Count - 1; i >= 0 && excess > 0; i--)
+                    {
+                        if (workers[i].GetRoleForPart(part) != role) continue;
+                        workers[i].SetRoleForPart(part, null);
+                        excess--;
+                        changed = true;
+                    }
+                }
+            }
+            if (!changed) return;
+            foreach (var worker in workers) ApplyPart(worker, CurrentPart);
+            workersChanged.OnNext(Unit.Default);
         }
 
         /// <summary>
         /// 파트가 바뀌면: 알바마다 그 파트 직무로 바꿔 출근, 그 파트 직무가 없으면 퇴근 (M37 — 옛 M26-2 근무 파트 비트). 파트 0(사무실 전)은 첫 직무로 모두 근무.
         /// 꺼져 있던 알바의 출근(켜기 · 팝 · 첫 판단)은 줄을 세워 프레임마다 <see cref="ArrivalsPerFrame"/>명씩 (최적화 2차 4.5, 2026-12-05 — 교대 프레임에 몰려 끊겼다). 퇴근은 바로.
         /// </summary>
+        static string Msg(string key, params object[] args) => GameManager.Instance.Database.AlbaMessage(key, args); // M50-16 메시지 표
+
+        int dutyPart = -1; // 교대 Toast용 지난 파트 (처음 구독 = −1 → 안 띄움)
+
         void ApplyDuty(int part)
         {
+            // 교대 Toast (M50-16, 순위 4): 오전 → 오후 · 오후 → 새벽만 (새벽 끝 = 영수증). 1명 = 1파트(M50-3)라 퇴근 = 지난 파트 칸, 출근 = 이번 파트 칸
+            if (dutyPart >= 1 && part == dutyPart + 1)
+            {
+                int off = 0, on = 0;
+                foreach (var worker in workers)
+                {
+                    if (worker == null || worker.Fired) continue;
+                    if (worker.GetRoleForPart(dutyPart) != null) off++;
+                    if (worker.GetRoleForPart(part) != null && !worker.StartsTomorrow) on++;
+                }
+                UI.ToastQueue.Show(UI.ToastKind.Shift, Msg("msg_shift", PartService.PartName(part), off, on));
+            }
+            dutyPart = part;
             arrivals.Clear();
             foreach (var worker in workers)
             {
@@ -120,7 +238,18 @@ namespace APC.Staff
         {
             if (arrivals.Count == 0 || PartService.Instance == null) return;
             var part = PartService.Instance.Part.CurrentValue;
-            for (var i = 0; i < ArrivalsPerFrame && arrivals.Count > 0; i++) ApplyPart(arrivals.Dequeue(), part);
+            for (var i = 0; i < ArrivalsPerFrame && arrivals.Count > 0; i++)
+            {
+                var worker = arrivals.Dequeue();
+                // 일급이 밀렸으면 파트 시작 출근 때 도망 (M50-11) — 밀린 일급은 사라짐. 세이브 불러오기 · 대기 명단에서 놓기는 굴리지 않음
+                if (worker != null && !worker.Fired && worker.GetRoleForPart(part) != null && !worker.StartsTomorrow && worker.RollUnpaidRunaway())
+                {
+                    UI.ToastQueue.Show(UI.ToastKind.Runaway, Msg("msg_runaway", $"{worker.Number}번", Msg("msg_runaway_unpaid")), StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번"); // M50-15
+                    worker.Quit();
+                    continue;
+                }
+                ApplyPart(worker, part);
+            }
             if (arrivals.Count == 0) workersChanged.OnNext(Unit.Default);
         }
 
@@ -146,23 +275,9 @@ namespace APC.Staff
             worker.SetOffDuty(!onDuty);
         }
 
-        // 후보 자동 교체: 1파트가 시작되면 타이머 시작. 팝업 중에도 실제 시간으로 흐르고, 일시정지에서만 멈춘다
         void Update()
         {
             TickArrivals();
-            var gm = GameManager.Instance;
-            var parts = PartService.Instance;
-            if (gm == null || parts == null || parts.Part.CurrentValue == 0) return;
-            var interval = gm.Database.Staff.CandidateRefreshSeconds;
-            if (refreshRemaining < 0f) refreshRemaining = interval;
-
-            var state = gm.State.CurrentValue;
-            if (state == GameState.Paused) return;
-            refreshRemaining -= state == GameState.Popup ? Time.unscaledDeltaTime : Time.deltaTime;
-            if (refreshRemaining > 0f) return;
-            refreshRemaining += interval;
-            manualRefreshes = 0; // 자동 교체 때 수동 가격 초기화 (엑셀: 30분마다)
-            RefreshCandidates();
         }
 
         void OnDestroy()
@@ -200,7 +315,7 @@ namespace APC.Staff
         public HireBlock GetBlock(StaffCandidate candidate)
         {
             if (candidate.Hired) return HireBlock.Hired;
-            if (candidate.Role == StaffRole.Forklift && !HasFreeForklift) return HireBlock.NoForklift; // 지게차 대수만큼 (M28-5)
+            if (HireFull) return HireBlock.Full;
             return GameManager.Instance.Wallet.Cash.CurrentValue < GetHireCost(candidate) ? HireBlock.Cash : HireBlock.None;
         }
 
@@ -213,26 +328,25 @@ namespace APC.Staff
             if (block != HireBlock.None) return false;
 
             var gm = GameManager.Instance;
-            var worker = Spawn(StaffRole.Idle, candidate.Stats, candidate.Costume); // 새 알바는 대기실로 → 명부에서 배치 (M35-1)
+            var worker = Spawn(StaffRole.Idle, candidate.Stats, candidate.Costume); // 새 알바는 대기 명단으로 → 배치 (M35-1 → M50-4)
             if (worker == null) return false;
+            worker.gameObject.SetActive(false); // 대기 명단 = 맵에 없음 (M50-4) — 놓으면 생성 지점에서 나온다
+            ApplyPart(worker, CurrentPart);
 
             var cost = GetHireCost(candidate);
             gm.Wallet.TrySpend(cost);
             candidate.Hired = true;
+            UI.ToastQueue.Show(UI.ToastKind.Info, Msg("msg_alba_hired", $"{worker.Number}번")); // M50-15
             Server.Metrics.Log(Server.MetricEvents.Hire, ("role", candidate.Role.ToString()), ("cost", cost));
             candidatesChanged.OnNext(Unit.Default);
             return true;
         }
 
-        /// <summary>지게차 직무는 D보관(StoreD)을 지은 뒤에 열린다 (GDD 11.3).</summary>
-        // shortcut: `StoreD` id로만 본다 — 구역이 여러 종류가 되면 SiteGrid에서 Kind로 찾기
-        public bool IsRoleOpen(StaffRole role)
-        {
-            if (role != StaffRole.Forklift) return true;
-            if (!ForkliftYard.Open) return false; // 지게차 구역이 없거나 보관함으로 치우는 중 (2026-12-10 사용자)
-            if (SiteExpansion.Instance != null) return SiteExpansion.Instance.Forklifts > 0; // 지게차를 한 대라도 사면 (M28-5)
-            return SiteGrid.Instance != null && SiteGrid.Instance.IsUnlocked("StoreD");
-        }
+        /// <summary>직무가 열렸는가. 지게차 직무는 없어져(M50-1) 늘 false, 나머지는 늘 true.</summary>
+        public bool IsRoleOpen(StaffRole role) => role != StaffRole.Forklift;
+
+        /// <summary>열쇠를 줄 수 있는가: 지게차 구역이 있고(치우는 중 아님) 지게차를 한 대라도 샀다.</summary>
+        public bool KeysOpen => ForkliftYard.Open && (SiteExpansion.Instance == null || SiteExpansion.Instance.Forklifts > 0);
 
         /// <summary>명부에서 직무 칸에 배치한 횟수 (튜토리얼 '배치' 단계, M35-1 — 옛 StaffDragger.Assigned).</summary>
         public static int Assigned { get; private set; }
@@ -249,35 +363,48 @@ namespace APC.Staff
         public bool Assign(StaffWorker worker, StaffRole role)
         {
             if (role == StaffRole.Idle) return MoveToReserve(worker);
-            var part = CurrentPart;
-            if (part >= 1) return AssignRole(worker, part, role);
-            var ok = false;
-            for (var p = 1; p <= PartService.PartsPerDay; p++) ok |= AssignRole(worker, p, role);
-            return ok;
+            return AssignRole(worker, Mathf.Max(1, CurrentPart), role); // 사무실 전(파트 0)이면 오전 칸 (M50-3, 옛: 세 파트 모두)
         }
 
         /// <summary>열쇠 수 = 가진 지게차 대수 (열쇠, 2026-12-10).</summary>
         public int KeyCount => SiteExpansion.Instance != null ? SiteExpansion.Instance.Forklifts : 0;
 
         /// <summary>지금 파트에 더 줄 수 있는 열쇠 수 (HUD `n/전체`).</summary>
-        public int FreeKeys => Mathf.Max(0, KeyCount - CountRoleForPart(StaffRole.Forklift, CurrentPart));
+        public int FreeKeys => Mathf.Max(0, KeyCount - CountKeysForPart(CurrentPart));
 
-        /// <summary>
-        /// HUD 열쇠 모드 (GDD 18장 98): 열쇠가 있으면 거둬 받기 전 직무로(대기실이었으면 대기실, 모르면 운반), 없으면 준다(빈 열쇠가 있을 때).
-        /// 지금 파트만 — Assign과 같은 길. 타고 · 내리기는 알바가 지게차 구역에서 한다 (StaffWorker.GoYard).
-        /// </summary>
-        public bool ToggleKey(StaffWorker worker)
+        /// <summary>그 파트에 열쇠를 가진 알바 수.</summary>
+        public int CountKeysForPart(int part)
         {
-            if (worker == null) return false;
-            if (worker.Role == StaffRole.Forklift) return Assign(worker, worker.KeyReturnRole ?? StaffRole.Sort); // 모르면(불러온 뒤) 운반 — 대기실(Idle)은 모든 파트 직무를 지워서
-            return IsRoleOpen(StaffRole.Forklift) && Assign(worker, StaffRole.Forklift);
+            var n = 0;
+            foreach (var worker in workers) if (worker.HasKeyForPart(part)) n++;
+            return n;
         }
 
-        /// <summary>지게차 알바가 탈 빈 지게차가 있는가 (지게차 대수 − 지금 파트 지게차 알바 수, M28-5). 장 확장이 없는 씬은 늘 true.</summary>
-        public bool HasFreeForklift => HasFreeForkliftForPart(CurrentPart);
+        /// <summary>
+        /// 열쇠 주기 · 거두기 (M50-1, 알바 기획서 v1.7 4.4): 그 파트(0 = 지금 파트)의 보관 · 상차 알바에게만 — 직무는 그대로.
+        /// 키 1개 = 파트마다 1명이라 빈 열쇠가 있어야 준다. 타고 · 내리기는 알바가 지게차 구역에서 한다 (StaffWorker.GoYard). 배치 탭 열쇠 칸은 다른 파트도 (M50-13).
+        /// </summary>
+        public bool ToggleKey(StaffWorker worker, int part = 0)
+        {
+            if (part < 1) part = CurrentPart;
+            if (worker == null || worker.Fired || part < 1) return false;
+            var give = !worker.HasKeyForPart(part);
+            if (give && (!KeysOpen || KeyCount - CountKeysForPart(part) <= 0 || !StaffWorker.CanHoldKey(worker.GetRoleForPart(part)))) return false;
+            worker.SetKeyForPart(part, give);
+            if (part == CurrentPart) worker.KeyChanged();
+            workersChanged.OnNext(Unit.Default);
+            return true;
+        }
 
-        /// <summary>그 파트에 빈 지게차가 있는가 (지게차는 파트마다 다른 알바가 탈 수 있다, M37).</summary>
-        public bool HasFreeForkliftForPart(int part) => SiteExpansion.Instance == null || CountRoleForPart(StaffRole.Forklift, part) < SiteExpansion.Instance.Forklifts;
+        /// <summary>디버그 [최종 형태]: 세 파트 모두 열쇠 (빈 열쇠 확인 없음).</summary>
+        public void GiveKeyAllParts(StaffWorker worker)
+        {
+            for (var p = 1; p <= PartService.PartsPerDay; p++) worker.SetKeyForPart(p, true);
+            worker.KeyChanged();
+        }
+
+        /// <summary>지금 파트에 줄 수 있는 빈 열쇠가 있는가.</summary>
+        public bool HasFreeForklift => KeysOpen && FreeKeys > 0;
 
         public int CountRole(StaffRole role)
         {
@@ -299,31 +426,36 @@ namespace APC.Staff
             if (role != null)
             {
                 if (!IsRoleOpen(role.Value)) return false;
-                if (role == StaffRole.Forklift && worker.GetRoleForPart(part) != StaffRole.Forklift && !HasFreeForkliftForPart(part)) return false;
-                if (role == StaffRole.Forklift && worker.GetRoleForPart(part) != StaffRole.Forklift) worker.KeyReturnRole = worker.GetRoleForPart(part) ?? StaffRole.Idle; // 열쇠를 거두면 돌아갈 직무
+                if (worker.GetRoleForPart(part) != role && !HasSlot(role.Value, part)) return false; // 자리 꽉 참 (M50-2)
                 Assigned++;
+                // 알바 1명 = 칸 1개 = 파트 1개 (M50-3): 다른 파트 칸에서 뺀다
+                var workingNow = part == CurrentPart && worker.GetRoleForPart(part) != null && !worker.OffDuty && worker.gameObject.activeSelf;
+                for (var p = 1; p <= PartService.PartsPerDay; p++) if (p != part) worker.SetRoleForPart(p, null);
+                // 오늘 이미 일한 알바를 오늘 남은 파트 칸에 놓으면 내일부터 (지금 그 파트에서 일하는 중이면 직무만 바뀜)
+                if (part >= CurrentPart && CurrentPart >= 1 && worker.WorkedToday && !workingNow) worker.StartsTomorrow = true;
             }
+            var wasWorking = part == CurrentPart && worker.GetRoleForPart(part) != null && !worker.OffDuty && worker.gameObject.activeSelf;
             worker.SetRoleForPart(part, role);
             ApplyPart(worker, CurrentPart);
+            if (role != null && part == CurrentPart && !wasWorking && !worker.StartsTomorrow) // 지금 파트 빈자리에 놓아 바로 출근 (M50-15 msg_alba_placed)
+                UI.ToastQueue.Show(UI.ToastKind.Info, Msg("msg_alba_placed", $"{worker.Number}번"), StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번");
             workersChanged.OnNext(Unit.Default);
             return true;
         }
 
-        /// <summary>지게차 구역을 보관함으로 치울 때 (2026-12-10 사용자): 모든 열쇠 반납 — 어느 파트든 지게차 직무인 알바를 보관함(대기실)으로. 탄 알바는 배달 → 구역에 세운다.</summary>
+        /// <summary>지게차 구역을 보관함으로 치울 때 (2026-12-10 사용자): 모든 열쇠 반납 — 직무는 그대로 (M50-1). 탄 알바는 배달 → 구역에 세운다.</summary>
         public void ReturnAllKeys()
         {
-            foreach (var worker in workers.ToArray())
+            foreach (var worker in workers)
             {
-                for (var p = 1; p <= PartService.PartsPerDay; p++)
-                {
-                    if (worker.GetRoleForPart(p) != StaffRole.Forklift) continue;
-                    MoveToReserve(worker);
-                    break;
-                }
+                if (worker.KeyParts == 0) continue;
+                for (var p = 1; p <= PartService.PartsPerDay; p++) worker.SetKeyForPart(p, false);
+                worker.KeyChanged();
             }
+            workersChanged.OnNext(Unit.Default);
         }
 
-        /// <summary>보관함(대기실)으로 돌린다 = 모든 파트에서 뺌 → 퇴근해 화면에서 사라진다.</summary>
+        /// <summary>대기 명단으로 돌린다 = 모든 파트에서 뺌 → 퇴근하듯 나가 맵에서 사라짐 (M50-4, 옛 대기실).</summary>
         public bool MoveToReserve(StaffWorker worker)
         {
             if (worker == null || worker.Fired || !workers.Contains(worker) || worker.InReserve) return false;
@@ -335,13 +467,13 @@ namespace APC.Staff
 
         /// <summary>
         /// 그 파트에 맞춰 알바를 둔다: 그 파트 직무가 있으면 그 직무로 출근(인사 담당실에서 나옴), 없으면 퇴근.
-        /// 보관함(대기실) 알바도 퇴근 = 화면에 없음 (2026-12-14 사용자, 옛: 작업 구역 옆에서 대기). 일급은 그대로 나간다 (CountPartWorked).
+        /// 보관함(대기실) 알바도 퇴근 = 화면에 없음 (2026-12-14 사용자, 옛: 작업 구역 옆에서 대기).
         /// </summary>
         internal void ApplyPart(StaffWorker worker, int part)
         {
             if (worker == null || worker.Fired) return;
             var role = worker.GetRoleForPart(part);
-            if (role == null)
+            if (role == null || worker.StartsTomorrow) // 대기 명단 = 맵에 없음 (M50-4, 옛 대기실) · 내일부터 (M50-3)
             {
                 if (worker.InReserve && worker.Role != StaffRole.Idle) worker.Assign(StaffRole.Idle);
                 SetDuty(worker, false);
@@ -349,6 +481,7 @@ namespace APC.Staff
             }
             if (worker.Role != role.Value) worker.Assign(role.Value);
             SetDuty(worker, true);
+            if (part >= 1 && role != StaffRole.Idle) worker.DayShare = 1f; // 오늘 일함 — 일급 하루 1번 (M50-3)
         }
 
         public bool IsInReserve(StaffWorker worker) => worker != null && !worker.Fired && worker.InReserve;
@@ -429,30 +562,31 @@ namespace APC.Staff
             return worker;
         }
 
-        /// <summary>해고 (배치 탭, GDD 11.3). 고용금은 돌려받지 않는다.</summary>
-        public void Fire(StaffWorker worker)
+        /// <summary>해고 (배치 탭, GDD 11.3). 고용금은 돌려받지 않는다. 밀린 일급(`UnpaidWage`)을 함께 낸다 — 재화가 모자라면 해고 못 함(false, M50-12).</summary>
+        public bool Fire(StaffWorker worker)
         {
-            if (worker != null) worker.Fire(); // Remove가 명단에서 뺀다
+            if (worker == null || !CanFire(worker)) return false;
+            if (worker.UnpaidWage > 0) GameManager.Instance.Wallet.TrySpend(worker.UnpaidWage);
+            worker.Fire(); // Remove가 명단에서 뺀다
+            return true;
         }
 
-        /// <summary>오늘 알바비 = 파트 시급 × 오늘 근무한 파트 수(고용한 파트는 남은 시간 비율), 올림 (M26-4).</summary>
+        /// <summary>해고할 수 있다 = 밀린 일급을 낼 재화가 있다 (M50-12, 해고 버튼 회색).</summary>
+        public bool CanFire(StaffWorker worker)
+            => worker != null && (worker.UnpaidWage <= 0 || GameManager.Instance.Wallet.Cash.CurrentValue >= worker.UnpaidWage);
+
+        /// <summary>오늘 알바비 = 일급 × (오늘 일했으면 1) (M50-3, 옛 M26-4: 파트 수 × 남은 시간 비율). 밀린 일급(`UnpaidWage`)은 따로.</summary>
         public int GetDayWage(StaffWorker worker)
             => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
 
         /// <summary>파트가 끝날 때 (PartService): 근무 중인 알바는 이 파트 몫을 오늘 근무에 더한다.</summary>
         public void CountPartWorked()
         {
-            var day = PartService.Instance != null ? PartService.Instance.Day : 0;
-            foreach (var worker in new List<StaffWorker>(workers)) // 퇴사하면 명단에서 빠진다
+            foreach (var worker in workers)
             {
-                if (!worker.OffDuty || worker.InReserve) // 대기실 알바는 화면에 없어도 일급이 나간다 (M35-1)
+                if (!worker.OffDuty && worker.Role != StaffRole.Idle)
                 {
-                    worker.DayShare += worker.PartShare;
-                    if (worker.JudgeQuit(day)) // 이 파트를 일한 알바만 퇴사 판정 (M44-6)
-                    {
-                        PartService.Instance?.ReportStressQuit(worker.DisplayName);
-                        worker.Quit();
-                    }
+                    worker.DayShare = 1f; // 일급 하루 1번 (M50-3, 옛: 파트 수 × 비율). 옛 연속 스트레스 퇴사(M44-6)는 삭제 (M50-7)
                 }
                 worker.PartShare = 1f;
             }
@@ -461,7 +595,11 @@ namespace APC.Staff
         /// <summary>영수증 [확인] 뒤: 오늘 근무를 0으로.</summary>
         public void ResetDay()
         {
-            foreach (var worker in workers) worker.DayShare = 0f;
+            foreach (var worker in workers)
+            {
+                worker.DayShare = 0f;
+                worker.StartsTomorrow = false; // 다음 날 그 칸으로 출근 (M50-3)
+            }
             workersChanged.OnNext(Unit.Default);
         }
 

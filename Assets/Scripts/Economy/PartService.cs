@@ -25,17 +25,11 @@ namespace APC.Economy
         /// <summary>낸 알바비 (그날 근무한 파트 수 × 파트 시급).</summary>
         public int Wages { get; internal set; }
 
-        /// <summary>알바비를 못 받은 알바 (고용 순서로 낼 수 있는 만큼 내고 남은 사람). 탈주 대신 스트레스가 오른다 (M44-2, 옛 M26-5 탈주). 벌금 · 딱지는 그대로.</summary>
-        public List<StaffWorker> Unpaid { get; } = new();
-
-        /// <summary>오늘 스트레스로 퇴사한 알바 이름 (M44-6, 파트 끝 판정 — 이미 떠남).</summary>
-        public List<string> StressQuits { get; } = new();
-
-        /// <summary>불만 단계가 있는 알바 (영수증 표시, M44-6).</summary>
-        public List<StaffWorker> Discontented { get; } = new();
-
-        /// <summary>탈주 벌금 합 (공과금 청구에 합쳐 낸다).</summary>
-        public int Fines { get; internal set; }
+        /// <summary>
+        /// 일급을 못 받은 알바와 못 준 금액(`밀린 + 오늘`) (M50-11): 고용 순서로 전부 낼 수 있는 알바만 받고(부분 없음, 뒤 알바는 받을 수 있음),
+        /// 못 받으면 [확인] 때 밀린 일급 · 날 수 +1 → 출근 때 도망 확률. 옛 스트레스 급등(M44-2) · 벌금 · 고용청 딱지(M26-5)는 삭제.
+        /// </summary>
+        public List<(StaffWorker worker, int owed)> Unpaid { get; } = new();
 
         /// <summary>오늘 공과금 (공과금 날만, 밀린 것 빼고): 토지세 · 전기세 · 수도세.</summary>
         public int Land { get; internal set; }
@@ -43,7 +37,7 @@ namespace APC.Economy
         public int Water { get; internal set; }
         public int UtilityToday => Land + Electricity + Water;
 
-        /// <summary>오늘 청구 = (밀린 금액 + 이자) + 오늘 공과금 + 벌금. 0이면 낼 것 없음.</summary>
+        /// <summary>오늘 청구 = (밀린 금액 + 이자) + 오늘 공과금. 0이면 낼 것 없음.</summary>
         public int Charge { get; internal set; }
 
         /// <summary>청구를 다 냈다 (부분 납부 없음).</summary>
@@ -67,9 +61,6 @@ namespace APC.Economy
 
         /// <summary>파산 중 (이번에 됐거나 아직 못 갚음).</summary>
         public bool Bankrupt { get; internal set; }
-
-        /// <summary>고용청 딱지 누적 (탈주 1명당 1장, 연출만).</summary>
-        public int Tickets { get; internal set; }
 
         /// <summary>[확인] 뒤 보유 재화 (파산이면 음수).</summary>
         public int CashAfter { get; internal set; }
@@ -139,9 +130,6 @@ namespace APC.Economy
 
         /// <summary>파산 중 (M26-6): 재화가 0 이상이 될 때까지 불이 꺼져 있다.</summary>
         public bool Bankrupt { get; private set; }
-
-        /// <summary>고용청 딱지 수 (알바 탈주 1명당 1장, 연출만 — M26-5).</summary>
-        public int Tickets { get; private set; }
 
         /// <summary>밀린 공과금 (다음 영수증에 이자를 붙여 청구).</summary>
         public int Arrears => arrears;
@@ -267,10 +255,6 @@ namespace APC.Economy
         }
 
         /// <summary>파트를 지금 끝낸다 (디버그 'End Part'). 새벽(또는 튜토리얼 상차 파트)이면 하루 끝 영수증.</summary>
-        readonly List<string> dayStressQuits = new(); // 오늘 스트레스 퇴사 (M44-6, 저장 안 함)
-
-        public void ReportStressQuit(string name) => dayStressQuits.Add(name);
-
         public void EndPart()
         {
             if (!IsRunning) return;
@@ -322,36 +306,24 @@ namespace APC.Economy
             var utilityPaid = utilityCharge <= Mathf.Max(0, pool);
             if (utilityPaid) pool -= utilityCharge;
 
-            // 남은 돈으로 알바비 (고용 순서)
+            // 남은 돈으로 알바비 (고용 순서): 밀린 일급 + 오늘을 전부 낼 수 있을 때만 (M50-11)
             if (staff != null)
             {
                 foreach (var worker in staff.Workers)
                 {
-                    var wage = staff.GetDayWage(worker);
-                    if (wage <= Mathf.Max(0, pool))
+                    var owed = worker.UnpaidWage + staff.GetDayWage(worker);
+                    if (owed <= 0) continue;
+                    if (owed <= Mathf.Max(0, pool))
                     {
-                        pool -= wage;
-                        result.Wages += wage;
+                        pool -= owed;
+                        result.Wages += owed;
                     }
-                    else result.Unpaid.Add(worker);
+                    else result.Unpaid.Add((worker, owed));
                 }
             }
-            result.Fines = result.Unpaid.Count * economy.RunawayFine;
-            result.StressQuits.AddRange(dayStressQuits);
-            if (staff != null)
-            {
-                foreach (var worker in staff.Workers)
-                {
-                    if (worker.Discontent > 0) result.Discontented.Add(worker);
-                }
-            }
-
-            // 벌금은 마지막 — 모자라면 미납에 더한다
-            var finesPaid = result.Fines <= Mathf.Max(0, pool);
-            if (finesPaid) pool -= result.Fines;
-            result.Charge = utilityCharge + result.Fines;
-            result.ChargePaid = utilityPaid && finesPaid;
-            result.Arrears = (utilityPaid ? 0 : utilityCharge) + (finesPaid ? 0 : result.Fines);
+            result.Charge = utilityCharge;
+            result.ChargePaid = utilityPaid;
+            result.Arrears = utilityPaid ? 0 : utilityCharge;
             result.Misses = utilityPaid ? 0 : misses + (utilityDay ? 1 : 0);
 
             result.GoBankrupt = !Bankrupt && result.Misses >= economy.BankruptMisses;
@@ -364,7 +336,6 @@ namespace APC.Economy
             result.Bankrupt = Bankrupt || result.GoBankrupt;
             result.CashAfter = pool;
             result.Total = pool - wallet.Cash.CurrentValue;
-            result.Tickets = Tickets + result.Unpaid.Count;
 
             var interval = economy.UtilityIntervalDays;
             result.NextUtilityDays = interval - Day % interval;
@@ -402,17 +373,23 @@ namespace APC.Economy
             var staff = StaffService.Instance;
             if (staff != null)
             {
-                foreach (var worker in result.Unpaid)
+                foreach (var worker in staff.Workers) // 다 받은 알바는 0, 못 받은 알바는 밀린 일급 · 날 수 +1 (M50-11)
                 {
-                    if (worker != null) worker.AddUnpaidStress(); // 탈주 대신 스트레스 (M44-2)
+                    var owed = 0;
+                    foreach (var (who, amount) in result.Unpaid)
+                    {
+                        if (who == worker) owed = amount;
+                    }
+                    worker.UnpaidWage = owed;
+                    worker.UnpaidDays = owed > 0 ? worker.UnpaidDays + 1 : 0;
                 }
+                if (result.Unpaid.Count > 0 && !result.GoBankrupt) UI.ToastQueue.Show(UI.ToastKind.Unpaid, GameManager.Instance.Database.AlbaMessage("msg_unpaid", result.Unpaid.Count)); // 다음 날 시작 직후 (M50-15 · 16)
                 if (result.GoBankrupt)
                 {
                     foreach (var worker in new List<StaffWorker>(staff.Workers)) worker.Quit(); // 알바 0명 (M26-6)
                 }
                 staff.ResetDay();
             }
-            Tickets = result.Tickets;
             arrears = result.Arrears;
             misses = result.Misses;
             GameManager.Instance.Wallet.SettleDay(result.CashAfter);
@@ -425,7 +402,6 @@ namespace APC.Economy
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
             dayTrucks = dayBoxes = dayIncome = 0;
-            dayStressQuits.Clear();
             BeginPart(1);
             if (!result.Tutorial) shift.OnNext(Unit.Default);
         }
@@ -437,14 +413,14 @@ namespace APC.Economy
         [System.Serializable]
         public sealed class State
         {
-            public int settled, part, arrears, misses, tickets, dayIncome, dayTrucks, dayBoxes, lastSettlement;
+            public int settled, part, arrears, misses, dayIncome, dayTrucks, dayBoxes, lastSettlement;
             public float remaining;
             public bool bankrupt;
         }
 
         public State Capture() => new()
         {
-            settled = settled, part = part.Value, remaining = remaining.Value, arrears = arrears, misses = misses, tickets = Tickets,
+            settled = settled, part = part.Value, remaining = remaining.Value, arrears = arrears, misses = misses,
             dayIncome = dayIncome, dayTrucks = dayTrucks, dayBoxes = dayBoxes,
             lastSettlement = LastSettlement, bankrupt = Bankrupt,
         };
@@ -456,7 +432,6 @@ namespace APC.Economy
             settled = state.settled;
             arrears = state.arrears;
             misses = state.misses;
-            Tickets = state.tickets;
             dayIncome = state.dayIncome;
             dayTrucks = state.dayTrucks;
             dayBoxes = state.dayBoxes;

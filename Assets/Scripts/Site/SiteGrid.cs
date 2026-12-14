@@ -333,16 +333,24 @@ namespace APC.Site
         }
 
         /// <summary>
-        /// 지금 그 칸에 있는 모듈 (켜진 것만, 1칸 모듈 기준 — 재배치로 config 칸과 다를 수 있어 실제 위치로 찾는다). 없으면 null.
+        /// 지금 그 칸에 있는 모듈 (켜진 것만 — 재배치로 config 칸과 다를 수 있어 실제 위치로 찾는다). 여러 칸 모듈(사무실 3 × 1, M52-2)은 차지한 칸 모두. 없으면 null.
         /// </summary>
         public SiteModule ModuleAt(Vector2Int cell)
         {
             foreach (var entry in entries)
             {
                 if (entry.instance == null || !entry.instance.gameObject.activeSelf) continue;
-                if (WorldToCell(entry.instance.transform.position) == cell) return entry.instance;
+                if (Footprint(entry.instance).Contains(cell)) return entry.instance;
             }
             return null;
+        }
+
+        /// <summary>모듈이 차지한 칸 (x = 열, y = 행, 회전 반영). shortcut: 루트 = 가운데 칸이라 크기가 홀수일 때만 맞다 — 짝수 크기 모듈이 생기면 배치 칸을 저장해 쓴다.</summary>
+        public RectInt Footprint(SiteModule module)
+        {
+            var size = SiteLayout.RotatedSize(module.Size, YawOf(module));
+            var center = WorldToCell(module.transform.position);
+            return new RectInt(center.x - (size.x - 1) / 2, center.y - (size.y - 1) / 2, size.x, size.y);
         }
 
         /// <summary>칸이 열린 빈 공간(켜진 빈 공간 타일)인가.</summary>

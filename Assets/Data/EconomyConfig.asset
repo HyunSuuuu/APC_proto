@@ -35,7 +35,6 @@ MonoBehaviour:
   electricityPerBeltTile: 5
   beltTileLength: 1
   waterPerStaff: 20
-  runawayFine: 100
   arrearsInterest: 0.015
   bankruptMisses: 3
   bankruptLight: 0.3

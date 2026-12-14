@@ -38,6 +38,8 @@ namespace APC.EditorTools
             ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall", "Wall_curve", true),
             ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall", "Wall_curve", true),
             ("Assets/Prefabs/Modules/Module_Rest.prefab", "휴게실", "Wall", "Wall_curve", true), // 2026-12-11 사용자: 휴게실도 사무실 벽 규칙
+            // 3 × 1 사무실 (M52-2, 2026-12-15 사용자): 사장 | 사무 | 인사 담당실, 사이 벽 없음 · 바깥 둘레 하나 · 문은 가운데(사무실) 아래 하나. 이름 판은 방마다 (| 구분)
+            ("Assets/Prefabs/Modules/Module_OfficeSuite.prefab", "사장실|사무실|인사 담당실", "Wall", "Wall_curve", true),
         };
 
         // P4 (2026-12-10 사용자): 벽은 바깥 면이 방 경계(±5m)에서 P4Inset 안쪽 — fbx 피벗이 타일 경계, 몸체가 0.35 안. 팔레트는 background_pallet
@@ -59,8 +61,8 @@ namespace APC.EditorTools
         static void BuildPrefab(string prefab)
         {
             var room = System.Array.Find(Rooms, r => r.prefab == prefab);
-            var cellHalf = BuildKit.Database.Site.CellSize * 0.5f;
-            var half = Mathf.Min(RoomSize * 0.5f, cellHalf);
+            var cellSize = BuildKit.Database.Site.CellSize;
+            var margin = cellSize * 0.5f - Mathf.Min(RoomSize * 0.5f, cellSize * 0.5f); // 칸 경계 ~ 방 바깥 면 (1m 띠)
             var material = room.p4 ? P4Material(WallMaterialPath, "M_P4Wall") : WallMaterial();
             var floorMaterial = room.p4 ? P4Material("Assets/Art/Materials/M_Prop.mat", "M_P4") : AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/M_Prop.mat");
             var door = room.p4 ? Load(P4Root, "Wall_door") : Load("Wall_door");
@@ -69,6 +71,11 @@ namespace APC.EditorTools
                 var root = PrefabUtility.LoadPrefabContents(room.prefab);
                 try
                 {
+                    // 여러 칸 모듈(M52-2)은 칸 수만큼 긴 직사각형 방. x = 가로, y = 세로(z)
+                    var size = root.GetComponent<SiteModule>().Size;
+                    var cellHalf = new Vector2(size.x, size.y) * (cellSize * 0.5f);
+                    var half = cellHalf - Vector2.one * margin;
+                    var meshName = size != Vector2Int.one ? root.name : room.p4 ? P4MeshName : root.name; // 1칸 P4 방은 메시 한 벌을 같이 씀
                     var walls = root.transform.Find("Walls");
                     if (walls == null)
                     {
@@ -78,14 +85,14 @@ namespace APC.EditorTools
                     for (var i = walls.childCount - 1; i >= 0; i--) Object.DestroyImmediate(walls.GetChild(i).gameObject);
                     groups.Clear();
                     var model = room.p4 ? P4Root : ModelRoot;
-                    BuildRoom(walls, Load(model, room.straight), Load(model, room.curve), door, material, half - (room.p4 ? P4Inset : 0f), cellHalf, room.label, room.p4 ? 180f : 0f);
+                    BuildRoom(walls, Load(model, room.straight), Load(model, room.curve), door, material, half - Vector2.one * (room.p4 ? P4Inset : 0f), cellHalf, room.label, room.p4 ? 180f : 0f);
                     // 이름이 wall_로 시작하면 WallCutout 스캔이 컷아웃 재질로 바꾼다 — 방 벽은 SiteWalls가 걸린 변만 뚫는다 (WallCutout.Force, M41-3)
-                    Merge(walls, room.p4 ? P4MeshName : root.name, "OfficeWall_", material);
+                    Merge(walls, meshName, "OfficeWall_", material);
                     groups.Clear();
                     foreach (Transform child in walls)
                         if (child.name.Contains("cap_")) child.gameObject.SetActive(false);
                     if (room.label == "휴게실") RoomSignBuilder.BuildRestStand(walls); // 문 옆 상태 입간판 — 합친 문 메시 기준이라 Merge 뒤 (2026-12-11 사용자)
-                    BuildRoomFloor(root.transform, half, floorMaterial);
+                    BuildRoomFloor(root.transform, half, size, meshName, floorMaterial);
                     PrefabUtility.SaveAsPrefabAsset(root, room.prefab);
                     Debug.Log($"[OfficeWalls] {room.label} ← {room.straight} · {room.curve}: {walls.childCount}개");
                 }
@@ -103,7 +110,7 @@ namespace APC.EditorTools
             {
                 var source = PrefabUtility.GetCorrespondingObjectFromSource(module.gameObject);
                 var path = source != null ? AssetDatabase.GetAssetPath(source) : null;
-                if (System.Array.FindIndex(Rooms, r => r.prefab == path) < 0) continue;
+                if (System.Array.FindIndex(Rooms, r => r.prefab == path) < 0 || module.Size != Vector2Int.one) continue; // 3 × 1 사무실은 문이 아래(회전 0)
                 Undo.RecordObject(module.transform, "Office Walls");
                 module.transform.rotation = Quaternion.Euler(0f, RoomYaw, 0f);
                 EditorSceneManager.MarkSceneDirty(module.gameObject.scene);
@@ -119,7 +126,7 @@ namespace APC.EditorTools
         /// 칸마다: 방 안 = Floor_inside, 벽 밑 줄 = Floor_half(어두운 반 = 바깥), 둥근 모서리 밑 = Floor_half_curve(+ 틈 가림 Floor_half 밑에), 나머지 = Floor_store.
         /// 바깥 벽 쪽은 벽이 없어 방 안이 칸 끝까지 · 옆 변 벽 밑 줄도 끝까지 Floor_half (바닥 규칙 4). 옛 `FloorArt`(12 × 12)는 끈다 — ModuleFloor가 안 합침.
         /// </summary>
-        static void BuildRoomFloor(Transform root, float half, Material material)
+        static void BuildRoomFloor(Transform root, Vector2 half, Vector2Int size, string meshName, Material material)
         {
             var art = root.Find("FloorArt");
             var top = art != null ? art.localPosition.y : 0f; // 타일 윗면 = FloorArt 로컬 0 (BuildP4Floors와 같음)
@@ -130,7 +137,8 @@ namespace APC.EditorTools
             var edge = Load(P4Root, "Floor_half");
             var curve = Load(P4Root, "Floor_half_curve");
             var store = Load(P4Root, "Floor_store");
-            var cells = Mathf.RoundToInt(BuildKit.Database.Site.CellSize);
+            var cellsX = Mathf.RoundToInt(BuildKit.Database.Site.CellSize * size.x);
+            var cellsZ = Mathf.RoundToInt(BuildKit.Database.Site.CellSize * size.y);
             var meshes = new Mesh[9];
             var temp = new GameObject("RoomFloorTemp").transform;
             temp.SetParent(root, false);
@@ -138,13 +146,13 @@ namespace APC.EditorTools
                 for (var sx = -1; sx <= 1; sx++)
                 {
                     var combine = new List<CombineInstance>();
-                    for (var z = 0; z < cells; z++)
-                        for (var x = 0; x < cells; x++)
+                    for (var z = 0; z < cellsZ; z++)
+                        for (var x = 0; x < cellsX; x++)
                         {
-                            var cx = x - cells * 0.5f + 0.5f;
-                            var cz = z - cells * 0.5f + 0.5f;
-                            var ax = Axis(cx, sx, half);
-                            var az = Axis(cz, sz, half);
+                            var cx = x - cellsX * 0.5f + 0.5f;
+                            var cz = z - cellsZ * 0.5f + 0.5f;
+                            var ax = Axis(cx, sx, half.x);
+                            var az = Axis(cz, sz, half.y);
                             if (ax == 2 && az == 2) Lay(inside, 0f, 0f);
                             else if (ax != 2 && ax != 0 && az != 2 && az != 0)
                             {
@@ -168,7 +176,7 @@ namespace APC.EditorTools
                                         combine.Add(new CombineInstance { mesh = filter.sharedMesh, subMeshIndex = sub, transform = root.worldToLocalMatrix * filter.transform.localToWorldMatrix });
                             }
                         }
-                    meshes[(sx + 1) + (sz + 1) * 3] = SaveMesh($"{P4MeshName}_RoomFloor_{"W0E"[sx + 1]}{"S0N"[sz + 1]}", combine);
+                    meshes[(sx + 1) + (sz + 1) * 3] = SaveMesh($"{meshName}_RoomFloor_{"W0E"[sx + 1]}{"S0N"[sz + 1]}", combine);
                     for (var i = temp.childCount - 1; i >= 0; i--) Object.DestroyImmediate(temp.GetChild(i).gameObject);
                 }
             Object.DestroyImmediate(temp.gameObject);
@@ -372,47 +380,58 @@ namespace APC.EditorTools
             return go;
         }
 
-        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, float half, float cellHalf, string label, float cornerYaw)
+        /// <summary>half · cellHalf = (x, z) 반 크기 — 1칸 방은 같고, 3 × 1 사무실(M52-2)은 x가 3배. 문은 앞(−z) 가운데 하나.</summary>
+        static void BuildRoom(Transform walls, GameObject straight, GameObject curve, GameObject door, Material material, Vector2 half, Vector2 cellHalf, string label, float cornerYaw)
         {
             // 직선: 회전 0에서 길이 = x, 두께 = z. 바깥 면이 칸 경계에 닿도록 중심선 = half − 두께/2
             var size = Measure(walls, straight).size;
-            var line = half - size.z * 0.5f;
+            var lineX = half.x - size.z * 0.5f; // 동 · 서 변
+            var lineZ = half.y - size.z * 0.5f; // 북 · 남 변
 
             // 모서리: 회전 0 = +x+z. 바깥 끝이 칸 경계에 닿게 축 위치를 정하고, 안쪽 끝(min)에서 직선이 시작
             var c = Measure(walls, curve);
-            var pivot = half - c.max.x;
-            var end = pivot + c.min.x;
+            var pivotX = half.x - c.max.x;
+            var pivotZ = half.y - c.max.x;
+            var endX = pivotX + c.min.x;
+            var endZ = pivotZ + c.min.x;
             for (var i = 0; i < 4; i++)
             {
                 var yaw = i * 90f;
-                var turn = Quaternion.Euler(0f, yaw, 0f);
+                var s = Quaternion.Euler(0f, yaw, 0f) * new Vector3(1f, 0f, 1f); // 그 모서리 쪽 부호
                 // cornerYaw: P4 Wall_curve는 둥근 쪽이 옛 모델과 반대 (2026-12-10 사용자 — 180° 돌려야 바깥이 둥긂)
-                Add(Corners[i], Place(walls, curve, yaw + cornerYaw, turn * new Vector3(pivot, 0f, pivot), 1f, material));
+                Add(Corners[i], Place(walls, curve, yaw + cornerYaw, new Vector3(Mathf.Sign(s.x) * pivotX, 0f, Mathf.Sign(s.z) * pivotZ), 1f, material));
                 // 모서리 막기 = 합친 곡선 메시 그대로 MeshCollider (Merge). 상자 근사는 안 · 밖 구석에 파묻히거나 못 갔다 (2026-12-02 사용자)
             }
 
             var doorWidth = Measure(walls, door).size.x;
-            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -end, end, size, material, "side_N");   // 뒤 (+z)
-            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_E"); // 오른쪽 (+x)
-            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -end, end, size, material, "side_W");
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -end, -doorWidth * 0.5f, size, material, "side_S"); // 앞 (−z) 문 양옆
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, doorWidth * 0.5f, end, size, material, "side_S");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, lineZ), Vector3.right, -endX, endX, size, material, "side_N");   // 뒤 (+z)
+            Row(walls, straight, 90f, new Vector3(lineX, 0f, 0f), Vector3.forward, -endZ, endZ, size, material, "side_E"); // 오른쪽 (+x)
+            Row(walls, straight, 90f, new Vector3(-lineX, 0f, 0f), Vector3.forward, -endZ, endZ, size, material, "side_W");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -lineZ), Vector3.right, -endX, -doorWidth * 0.5f, size, material, "side_S"); // 앞 (−z) 문 양옆
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -lineZ), Vector3.right, doorWidth * 0.5f, endX, size, material, "side_S");
 
             // 늘림 조각 cap_{변}_{쪽}: 그 쪽 변이 바깥 벽에 닿아 꺼지면(SiteWalls.ShowOfficeWalls) 모서리 대신 바깥 벽 안쪽 면까지 잇는다. 처음엔 꺼 둠
-            var reach = cellHalf - OuterWallHalfDepth + CapSink; // 바깥 벽은 칸 경계에 선다 — 방이 10m여도 칸 기준 // 끝면이 바깥 벽 안쪽 면과 같은 평면이면 깜빡임(z-fighting) — 벽 속으로 묻는다
-            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, end, reach, size, material, "cap_N_E");
-            Row(walls, straight, 0f, new Vector3(0f, 0f, line), Vector3.right, -reach, -end, size, material, "cap_N_W");
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, end, reach, size, material, "cap_S_E");
-            Row(walls, straight, 0f, new Vector3(0f, 0f, -line), Vector3.right, -reach, -end, size, material, "cap_S_W");
-            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_E_N");
-            Row(walls, straight, 90f, new Vector3(line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_E_S");
-            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, end, reach, size, material, "cap_W_N");
-            Row(walls, straight, 90f, new Vector3(-line, 0f, 0f), Vector3.forward, -reach, -end, size, material, "cap_W_S");
-            var doorPiece = Place(walls, door, 0f, new Vector3(0f, 0f, -line), 1f, material);
+            var reachX = cellHalf.x - OuterWallHalfDepth + CapSink; // 바깥 벽은 칸 경계에 선다 — 방이 10m여도 칸 기준 // 끝면이 바깥 벽 안쪽 면과 같은 평면이면 깜빡임(z-fighting) — 벽 속으로 묻는다
+            var reachZ = cellHalf.y - OuterWallHalfDepth + CapSink;
+            Row(walls, straight, 0f, new Vector3(0f, 0f, lineZ), Vector3.right, endX, reachX, size, material, "cap_N_E");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, lineZ), Vector3.right, -reachX, -endX, size, material, "cap_N_W");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -lineZ), Vector3.right, endX, reachX, size, material, "cap_S_E");
+            Row(walls, straight, 0f, new Vector3(0f, 0f, -lineZ), Vector3.right, -reachX, -endX, size, material, "cap_S_W");
+            Row(walls, straight, 90f, new Vector3(lineX, 0f, 0f), Vector3.forward, endZ, reachZ, size, material, "cap_E_N");
+            Row(walls, straight, 90f, new Vector3(lineX, 0f, 0f), Vector3.forward, -reachZ, -endZ, size, material, "cap_E_S");
+            Row(walls, straight, 90f, new Vector3(-lineX, 0f, 0f), Vector3.forward, endZ, reachZ, size, material, "cap_W_N");
+            Row(walls, straight, 90f, new Vector3(-lineX, 0f, 0f), Vector3.forward, -reachZ, -endZ, size, material, "cap_W_S");
+            var doorPiece = Place(walls, door, 0f, new Vector3(0f, 0f, -lineZ), 1f, material);
             Add("side_S_door", doorPiece); // 문은 따로 묶음 — 이름에 side_S가 있어 변과 같이 켜고 꺼지고 뚫린다 (SiteWalls.ShowOfficeWalls)
 
             var top = BoundsOf(walls, doorPiece).max.y;
-            RoomSignBuilder.Build(walls, label, new Vector3(0f, top, 0f), half); // 매달린 안내판 — 방 가운데 위 (2026-12-11 사용자, 옛 떠 있는 글자 대체)
+            // 매달린 안내판 — 방 가운데 위 (2026-12-11 사용자, 옛 떠 있는 글자 대체). 3 × 1 사무실은 방(칸)마다 하나 (M52-2)
+            var labels = label.Split('|');
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var x = (i - (labels.Length - 1) * 0.5f) * cellHalf.x * 2f / labels.Length;
+                RoomSignBuilder.Build(walls, labels[i], new Vector3(x, top, 0f), half.y, labels.Length == 1 ? "RoomSign" : $"RoomSign_{i}");
+            }
             // 바닥 이름 글자(RoomFloorLabel)는 뺌 (2026-12-08 사용자)
         }
 

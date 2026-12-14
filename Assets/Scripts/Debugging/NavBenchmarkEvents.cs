@@ -46,7 +46,7 @@ namespace APC.Debugging
                 sections.Add("## 0. 보정 (실제 알바)\n\n- StaffService가 없어 건너뜀 (기본 길 요청 간격)");
                 yield break;
             }
-            var roles = new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
+            var roles = new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick, StaffRole.Sort }; // 4번째 = 옛 지게차 칸 → 보관 (M50-1)
             var counts = config.CalibrateRoles;
             var total = 0;
             var wait = new WaitForSecondsRealtime(config.CalibrateSpawnInterval);

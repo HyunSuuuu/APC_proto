@@ -512,12 +512,8 @@ namespace APC.UI
         static string BuildUtilitySubLabel(SettlementResult result, string interestNote)
         {
             var breakdown = "";
-            if (result.UtilityToday > 0 && result.Fines > 0)
-                breakdown = $"토지 ₩{result.Land:N0} · 전기 ₩{result.Electricity:N0} · 수도 ₩{result.Water:N0} · 벌금 ₩{result.Fines:N0}";
-            else if (result.UtilityToday > 0)
+            if (result.UtilityToday > 0)
                 breakdown = $"토지 ₩{result.Land:N0} · 전기 ₩{result.Electricity:N0} · 수도 ₩{result.Water:N0}";
-            else if (result.Fines > 0)
-                breakdown = $"벌금 ₩{result.Fines:N0}";
 
             if (result.GoBankrupt)
             {
@@ -696,27 +692,16 @@ namespace APC.UI
             if (on) shakeLoop = printer.DOShakeAnchorPos(1f, 1.6f, 25, 90f, false, false).SetLoops(-1).SetUpdate(true).SetLink(gameObject);
         }
 
-        /// <summary>안내 줄 (M26): 미납(M44-2) · 벌금 · 딱지 · 파산 팁.</summary>
+        /// <summary>안내 줄 (M26): 못 준 일급(M50-11) · 파산 팁.</summary>
         static string StaffText(SettlementResult result)
         {
             var lines = new List<string>();
             if (result.Unpaid.Count > 0)
             {
-                var names = new List<string>(result.Unpaid.Count);
-                for (var i = 0; i < result.Unpaid.Count; i++)
+                foreach (var (worker, owed) in result.Unpaid) // 못 준 줄 = 빨강 `이름 N원 → 다음 날` (M50-11)
                 {
-                    if (result.Unpaid[i] != null) names.Add(result.Unpaid[i].DisplayName);
+                    if (worker != null) lines.Add($"<color=#D9262B>{worker.DisplayName} 일급 {owed:N0}원 → 다음 날</color>");
                 }
-                if (names.Count > 0)
-                    lines.Add($"<color=#D9262B>알바비 미납: {string.Join(", ", names)}</color> — 스트레스 급등 · 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
-            }
-            if (result.StressQuits.Count > 0)
-                lines.Add($"<color=#D9262B>스트레스 퇴사: {string.Join(", ", result.StressQuits)}</color> — 휴게실을 늘려 주세요");
-            if (result.Discontented.Count > 0)
-            {
-                var unhappy = new List<string>(result.Discontented.Count);
-                foreach (var worker in result.Discontented) unhappy.Add($"{worker.DisplayName} {worker.Discontent}단계");
-                lines.Add($"<color=#E0662B>불만: {string.Join(", ", unhappy)}</color>");
             }
             if (result.GoBankrupt)
                 lines.Add($"<color=#D9262B>파산! 재화 ₩{result.CashAfter:N0} · 알바가 모두 떠났어요</color>\n빚을 다 갚으면 불이 다시 켜져요");

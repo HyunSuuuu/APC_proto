@@ -253,6 +253,11 @@ namespace APC.Debugging
                 if (GUILayout.Button("Save now", buttonStyle)) save.Save();
                 if (GUILayout.Button("세이브 지우고 다시 시작", buttonStyle)) save.DeleteAndRestart();
                 GUILayout.EndHorizontal();
+                if (GUILayout.Button("튜토리얼 다시 (세이브 지움)", buttonStyle)) // M51-4: 첫 튜토리얼은 꺼져 있음
+                {
+                    APC.UI.TutorialGuide.ReplayFirst = true;
+                    save.DeleteAndRestart();
+                }
             }
             var tutorial = APC.UI.TutorialGuide.Instance; // 튜토리얼 (GDD 13)
             if (tutorial != null && tutorial.Running)
@@ -403,8 +408,8 @@ namespace APC.Debugging
         }
 
         const int RowSize = 3;
-        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick, StaffRole.Forklift };
-        readonly bool[] stressPick = { true, true, true, true, false }; // StressRoles와 같은 길이. 기본 = 하차 · 분류 · 운반 · 상차 (지게차는 D보관을 지어야 일함)
+        static readonly StaffRole[] StressRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick };
+        readonly bool[] stressPick = { true, true, true, true }; // StressRoles와 같은 길이. 하차 · 분류 · 보관 · 상차 (지게차 직무 삭제 M50-1)
 
         /// <summary>파트 테스트: 일차 · 남은 시간 · 밀린 공과금, 파트 즉시 종료 (새벽이면 영수증).</summary>
         void DrawPart()
@@ -530,18 +535,18 @@ namespace APC.Debugging
             Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
         }
 
-        // [최종 형태] 구역 자리 (5 × 5, 위 = 행 −1) — 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류 · 아래 줄 방. "" = 빈 공간(가운데 통로)
+        // [최종 형태] 구역 자리 (5 × 5, 맨 위 = 행 1, M52-4 오른쪽 · 아래로 넓어짐) — 맨 위 줄 = 3 × 1 사무실(고정, 안 옮김) · 휴게실 2, 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류. "" = 빈 공간(가운데 통로)
         static readonly string[,] FinalLayout =
         {
-            { "Out4", "Store7", "Store8", "Store9", "ForkliftZone" },
-            { "Out3", "Store5", "", "Store6", "In3" },
+            { "BossRoom", "BossRoom", "BossRoom", "Rest", "Rest2" },
             { "Out1", "Store1", "Scan", "Store2", "In1" },
             { "Out2", "Store3", "", "Store4", "In2" },
-            { "HrRoom", "Rest", "BossRoom", "Office", "Rest2" },
+            { "Out3", "Store5", "", "Store6", "In3" },
+            { "Out4", "Store7", "Store8", "Store9", "ForkliftZone" },
         };
-        static readonly string[] FinalShelves = { "ShelfPurple", "ShelfBlue", "ShelfBrown", "ShelfGreen" }; // 줄마다 그 줄 상차 색
+        static readonly string[] FinalShelves = { "", "ShelfBrown", "ShelfGreen", "ShelfBlue", "ShelfPurple" }; // 줄마다 그 줄 상차 색
 
-        static Vector2Int FinalCell(int row, int col) => new(col + 1, row - 1);
+        static Vector2Int FinalCell(int row, int col) => new(col + 1, row + 1);
 
         /// <summary>지은 구역을 FinalLayout 자리로 옮긴다 (남는 빈 공간 타일은 "" 칸으로). 벨트는 자리가 어긋나므로 먼저 전액 환불, 플레이어는 사장실 문 앞으로.</summary>
         static void ArrangeFinal(GameManager gm, SiteGrid grid)
@@ -565,12 +570,16 @@ namespace APC.Debugging
             {
                 var id = FinalLayout[row, col];
                 var cell = FinalCell(row, col);
-                if (modules.TryGetValue(id, out var module)) arrangement[module] = (cell, id.StartsWith("In") || SiteWalls.IsRoom(module) ? 180 : 0); // 하차는 오른쪽 바깥, 방 문은 위로
+                if (modules.TryGetValue(id, out var module))
+                {
+                    if (module.Size != Vector2Int.one) continue; // 3 × 1 사무실은 고정 (M52-3)
+                    arrangement[module] = (cell, id.StartsWith("In") ? 180 : 0); // 하차는 오른쪽 바깥, 방 문은 아래(회전 0)
+                }
                 else if (empties.Count > 0) arrangement[empties.Dequeue()] = (cell, 0);
                 else Debug.LogWarning($"[DebugMenu] 최종 형태: '{id}' 구역이 없습니다.");
             }
             grid.ApplyArrangement(arrangement);
-            MovePlayer(grid.CellCenter(FinalCell(3, 2)));
+            MovePlayer(grid.CellCenter(FinalCell(1, 1))); // 사무실 문 앞
         }
 
         const int CrewPerPart = 20; // 40은 S20에서 너무 무겁다 (2026-12-03)
@@ -585,13 +594,18 @@ namespace APC.Debugging
         {
             foreach (var worker in new List<APC.Staff.StaffWorker>(staff.Workers)) staff.Fire(worker);
             const int parts = APC.Economy.PartService.PartsPerDay;
-            void Hire(StaffRole role, int shifts)
+            APC.Staff.StaffWorker Hire(StaffRole role, int shifts)
             {
                 var worker = staff.Spawn(role);
-                if (worker == null) return;
+                if (worker == null) return null;
                 for (var p = 1; p <= parts; p++) staff.SetShift(worker, p, (shifts & (1 << (p - 1))) != 0);
+                return worker;
             }
-            for (var i = 0; i < forklifts; i++) Hire(StaffRole.Forklift, (1 << parts) - 1);
+            for (var i = 0; i < forklifts; i++) // 열쇠 받은 보관 알바 (M50-1, 옛 지게차 직무)
+            {
+                var keyed = Hire(StaffRole.Sort, (1 << parts) - 1);
+                if (keyed != null) staff.GiveKeyAllParts(keyed);
+            }
             for (var part = 1; part <= parts; part++)
             {
                 var sort = CrewPerPart - forklifts;

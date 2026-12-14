@@ -14,6 +14,16 @@ namespace APC.Staff
     {
         [SerializeField, Min(0.05f), Tooltip("쓰레기 1개 버리는 시간 (초) `임시`")] float secondsPerTrash = 0.3f;
         [SerializeField, Tooltip("버릴 때 튀는 모델")] Transform model;
+        [SerializeField, Tooltip("휴게실 쓰레기 최대 = 강화 단계 1 · 2 · 3 (M50-9 `임시`). 강화 비용은 휴게 물건과 같음(EconomyConfig.restStageCosts)")] int[] capacities = { 12, 20, 30 };
+
+        /// <summary>강화 단계 (M50-9, 사무실 PC [설비]). 1 = 처음.</summary>
+        public int Stage { get; set; } = 1;
+
+        /// <summary>그 단계에서 이 휴게실 쓰레기 최대.</summary>
+        public int CapacityAt(int stage) => capacities[Mathf.Clamp(stage - 1, 0, capacities.Length - 1)];
+
+        /// <summary>강화할 수 있는 마지막 단계.</summary>
+        public int MaxStage => capacities.Length;
 
         protected override bool CanProgress(Interactor who) => !who.RestrictToTarget && RestTrash.Carried > 0; // 플레이어만
 

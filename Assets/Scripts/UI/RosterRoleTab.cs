@@ -39,7 +39,8 @@ namespace APC.UI
             if (button != null) button.onClick.AddListener(() => GetComponentInParent<RosterPanel>()?.SelectRole(role));
         }
 
-        public void Bind(Color color, int count, bool open, bool active)
+        /// <param name="max">자리 수 (M50-13 `n/자리`, int.MaxValue면 수만).</param>
+        public void Bind(Color color, int count, int max, bool open, bool active)
         {
             roleColor = color;
             isOpen = open;
@@ -47,9 +48,10 @@ namespace APC.UI
             if (dot != null) dot.color = color;
             if (label != null)
             {
-                var title = string.IsNullOrEmpty(displayName) ? HireCard.RoleName(role) : displayName;
+                var title = role == StaffRole.Forklift ? "열쇠" : HireCard.RoleName(role); // 씬 글자(옛 스캔 · 운반)는 안 씀 (M50-13)
+                var amount = max == int.MaxValue ? $"{count}" : $"{count}/{max}";
                 label.textWrappingMode = TextWrappingModes.NoWrap;
-                label.text = open ? $"{title} <color=#7A5C42>({count})</color>" : $"{title} <color=#8B7B6B>(잠김)</color>";
+                label.text = open ? $"{title} <color=#7A5C42>({amount})</color>" : $"{title} <color=#8B7B6B>(잠김)</color>";
                 label.color = open ? new Color(0.24f, 0.16f, 0.09f) : new Color(0.55f, 0.48f, 0.42f);
             }
             ApplyVisual(false);

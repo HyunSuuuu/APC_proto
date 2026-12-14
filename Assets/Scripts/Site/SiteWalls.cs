@@ -366,20 +366,26 @@ namespace APC.Site
         {
             var grid = SiteGrid.Instance;
             if (grid == null) return;
-            var cellSize = GameManager.Instance.Database.Site.CellSize;
             var linked = officeLinked; // 원래 컷만 보고 옮김 — 옮긴 것이 다시 번지지 않게
             System.Array.Copy(cuts, linked, cuts.Length);
             for (var i = 0; i < officeRooms.Count; i++)
                 for (var s = 0; s < OfficeSides.Length; s++)
                 {
                     if ((cuts[i] & (1 << s)) == 0) continue;
-                    var d = officeRooms[i].module.transform.TransformDirection(OfficeSides[s].local);
-                    var next = grid.WorldToCell(grid.CellCenter(officeRooms[i].cell) + d * cellSize);
-                    var j = -1;
-                    for (var k = 0; k < officeRooms.Count && j < 0; k++) if (officeRooms[k].walls != null && officeRooms[k].cell == next) j = k; // 람다 캡처 할당 없이
-                    if (j < 0) continue;
-                    for (var t = 0; t < OfficeSides.Length; t++)
-                        if (Vector3.Dot(officeRooms[j].module.transform.TransformDirection(OfficeSides[t].local), -d) > 0.5f) linked[j] |= 1 << t;
+                    var module = officeRooms[i].module;
+                    var d = module.transform.TransformDirection(OfficeSides[s].local);
+                    var rect = grid.Footprint(module);
+                    foreach (var cell in rect.allPositionsWithin) // 여러 칸 방(사무실 3 × 1, M52-2)은 그 변에 닿은 칸마다
+                    {
+                        var next = SideNeighbor(grid, cell, d);
+                        if (rect.Contains(next)) continue;
+                        var other = grid.ModuleAt(next);
+                        var j = -1;
+                        for (var k = 0; k < officeRooms.Count && j < 0; k++) if (officeRooms[k].walls != null && officeRooms[k].module == other) j = k; // 람다 캡처 할당 없이
+                        if (j < 0) continue;
+                        for (var t = 0; t < OfficeSides.Length; t++)
+                            if (Vector3.Dot(officeRooms[j].module.transform.TransformDirection(OfficeSides[t].local), -d) > 0.5f) linked[j] |= 1 << t;
+                    }
                 }
             System.Array.Copy(linked, cuts, cuts.Length);
         }
@@ -422,11 +428,9 @@ namespace APC.Site
         /// </summary>
         void ShowOfficeWalls(SiteGrid grid, SiteModule module, Transform walls, int cut)
         {
-            var cellSize = GameManager.Instance.Database.Site.CellSize;
-            var cell = grid.WorldToCell(module.transform.position);
             var outer = new HashSet<char>();
             foreach (var (side, local) in OfficeSides)
-                if (!grid.IsCellOpen(grid.WorldToCell(grid.CellCenter(cell) + module.transform.TransformDirection(local) * cellSize))) outer.Add(side);
+                if (IsOuterSide(grid, module, local)) outer.Add(side);
             var shift = Vector3.zero; // 방이 옮겨 가는 쪽 (walls 로컬). 마주 보는 두 변이 다 바깥 벽이면 그 축은 그대로 — 1칸 폭 부지는 없음
             foreach (var (side, local) in OfficeSides)
                 if (outer.Contains(side) && !outer.Contains(OppositeSide(side))) shift += local * OfficeShift;
@@ -458,6 +462,25 @@ namespace APC.Site
                 }
             }
         }
+
+        /// <summary>
+        /// 모듈 local 쪽 변 바로 바깥 칸이 모두 닫혔는가 (바깥 벽이 그 변 전체에 선다). 여러 칸 방(사무실 3 × 1, M52-2)은 변에 닿은 칸 모두 —
+        /// 일부만 열리면 바깥 벽이 변 일부에만 서서 방 벽을 끄면 구멍이 나 방 벽을 남긴다.
+        /// </summary>
+        static bool IsOuterSide(SiteGrid grid, SiteModule module, Vector3 local)
+        {
+            var d = module.transform.TransformDirection(local);
+            var rect = grid.Footprint(module);
+            foreach (var cell in rect.allPositionsWithin)
+            {
+                var next = SideNeighbor(grid, cell, d);
+                if (!rect.Contains(next) && grid.IsCellOpen(next)) return false;
+            }
+            return true;
+        }
+
+        static Vector2Int SideNeighbor(SiteGrid grid, Vector2Int cell, Vector3 direction)
+            => grid.WorldToCell(grid.CellCenter(cell) + direction * GameManager.Instance.Database.Site.CellSize);
 
         const float OfficeShift = 1f; // 바닥 타일 한 줄 (m) — 방이 바깥 벽까지 늘어나며 더 보이는 줄 수 (벽 안쪽 면 4.3 → 바깥 벽 안쪽 면 5.65m)
         readonly Dictionary<Transform, (Vector3 position, Vector3 scale)> officeBase = new(); // 옮기기 전 자리 — ShowOfficeWalls가 컷이 바뀔 때마다 불려 누적되지 않게

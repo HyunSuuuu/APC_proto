@@ -29,14 +29,33 @@ namespace APC.Staff
         [SerializeField, Range(0f, 100f), Tooltip("다 쉰 알바가 쓰레기를 남길 확률 (%) — 시뮬레이션용 `임시` (M49-1)")] float trashChance = 100f;
 
         [SerializeField, Min(1), Tooltip("정원 — 이 휴게실에서 동시에 쉬는 알바 최대 (2026-12-11 사용자 `임시`)")] int capacity = 10;
-        [SerializeField, Min(1), Tooltip("쓰레기 최대 — 차면 휴게실 못 씀 (M49-2 `임시`)")] int trashCapacity = 50;
+        [SerializeField, Min(1), Tooltip("쓰레기통이 없을 때 쓰레기 최대 — 차면 휴게실 못 씀 (M50-9 `임시`, 있으면 쓰레기통 단계 12 · 20 · 30)")] int noBinTrashCapacity = 12;
         [SerializeField, Min(0.01f), Tooltip("기본 회복 — 간식 없이 쉴 때 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
-        [SerializeField, Min(1f), Tooltip("소파에 앉아 있으면 회복 배율 — 기본(간식이면 간식 속도)보다 20% 빠르게 (2026-12-11 사용자)")] float sofaMultiplier = 1.2f;
 
-        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M49-2, 인스펙터).</summary>
-        public int TrashCapacity => trashCapacity;
-        /// <summary>이 수부터 노랑 — 최대의 60% (M49-4: 50 중 30 `임시`).</summary>
-        public int TrashYellowAt => Mathf.CeilToInt(trashCapacity * 0.6f);
+        int trashCapFrame = -1;
+        int trashCap;
+
+        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀. 이 모듈 쓰레기통 중 가장 높은 단계 값(12 · 20 · 30), 없으면 `noBinTrashCapacity` (M50-9). 프레임마다 한 번 셈.</summary>
+        public int TrashCapacity
+        {
+            get
+            {
+                if (trashCapFrame == Time.frameCount) return trashCap;
+                trashCapFrame = Time.frameCount;
+                trashCap = noBinTrashCapacity;
+                var best = 0;
+                foreach (var bin in scope.GetComponentsInChildren<TrashBinZone>())
+                {
+                    if (bin.Stage <= best) continue;
+                    best = bin.Stage;
+                    trashCap = bin.CapacityAt(bin.Stage);
+                }
+                return trashCap;
+            }
+        }
+
+        /// <summary>이 수부터 노랑 — 최대의 60% (M49-4 · M50-9).</summary>
+        public int TrashYellowAt => Mathf.CeilToInt(TrashCapacity * 0.6f);
         const float FloorMargin = 1.5f; // 바닥 무작위 자리를 모듈 가장자리(벽)에서 띄움 `임시`
         const float RoomWallInner = 3.95f; // 방 벽 안쪽 면 (모듈 로컬 m)
         const float SeatInner = 3.6f; // 방 벽 안쪽 면(3.95m)에서 알바 반지름만큼 안 — 휴게 자리가 이 안이어야 쉰다 (GameSave와 같은 값)
@@ -190,34 +209,21 @@ namespace APC.Staff
         // 정원에 자리가 있다 (worker가 이미 들었으면 true). 쓰레기 50 = 못 씀 (M49-2)
         bool HasRoom(StaffWorker worker) => Usable && (members.Count < capacity || (worker != null && members.Contains(worker)));
 
-        /// <summary>어느 휴게실이든 정원에 자리가 있다 — 기다리다 돌아간 알바가 다시 쉬러 갈 때 (M44-3).</summary>
-        public static bool AnyRoom
-        {
-            get
-            {
-                foreach (var area in All)
-                {
-                    if (area.HasRoom(null)) return true;
-                }
-                return false;
-            }
-        }
-
-        /// <summary>가장 가까운 휴게실 — 정원에 자리가 있는 곳 먼저, 없으면 가장 가까운 곳(앞에서 기다림). 휴게실이 없으면 null.</summary>
+        /// <summary>가장 가까운 휴게실 — 정원에 자리가 있는 곳 먼저, 다음 쓸 수 있는(정원만 찬) 곳, 마지막 쓰레기 가득인 곳 (M50-10: 앞에서 기다림). 휴게실이 없으면 null.</summary>
         public static RestArea Nearest(Vector3 from)
         {
             RestArea best = null;
             var bestDistance = float.MaxValue;
-            var bestFree = false;
+            var bestRank = -1;
             foreach (var area in All)
             {
-                var free = area.HasRoom(null);
-                if (bestFree && !free) continue;
+                var rank = area.HasRoom(null) ? 2 : area.Usable ? 1 : 0;
+                if (rank < bestRank) continue;
                 var distance = (area.transform.position - from).sqrMagnitude;
-                if (free == bestFree && distance >= bestDistance) continue;
+                if (rank == bestRank && distance >= bestDistance) continue;
                 best = area;
                 bestDistance = distance;
-                bestFree = free;
+                bestRank = rank;
             }
             return best;
         }
@@ -249,10 +255,10 @@ namespace APC.Staff
             return true;
         }
 
-        /// <summary>재고 있는 간식(자판기 · 간식 바구니) 중 무작위 하나에서 1개를 꺼낸다 → 서는 자리 · 회복 속도. 다 비었으면 null (간식 없이 쉼, M44-4).</summary>
-        public Transform TakeSnack(out float recoverPerSecond)
+        /// <summary>재고 있는 간식(자판기 · 간식 바구니) 중 무작위 하나에서 1개를 꺼낸다 → 서는 자리 · 먹으면 바로 줄어드는 양(M50-8). 다 비었으면 null (간식 없이 쉼, M44-4).</summary>
+        public Transform TakeSnack(out float relief)
         {
-            recoverPerSecond = 0f;
+            relief = 0f;
             RestSeat pick = null;
             var count = 0;
             foreach (var seat in Seats)
@@ -261,7 +267,7 @@ namespace APC.Staff
                 if (Random.Range(0, ++count) == 0) pick = seat; // 저수지 뽑기 = 고르게 무작위
             }
             if (pick == null || !pick.TakeOne()) return null;
-            recoverPerSecond = pick.RecoverPerSecond;
+            relief = pick.SnackRelief;
             return pick.Points[0];
         }
 
@@ -276,9 +282,8 @@ namespace APC.Staff
             if (mine != null) taken.Remove(mine);
         }
 
-        /// <summary>초당 회복 — 기본(간식을 먹었으면 그 속도, 아니면 `standRecoverPerSecond`) × 소파에 앉아 있으면 `sofaMultiplier`(1.2).</summary>
-        public float RecoverRate(float snackRate, bool onSofa)
-            => (snackRate > 0f ? snackRate : standRecoverPerSecond) * (onSofa ? sofaMultiplier : 1f);
+        /// <summary>초당 회복 = `standRecoverPerSecond` × 소파 배율 (M50-8: 소파 단계 1.0 · 1.2 · 1.4, 서서 쉬면 1). 간식은 먹을 때 바로 줄어 따로.</summary>
+        public float RecoverRate(float sofaMultiplier) => standRecoverPerSecond * sofaMultiplier;
 
         /// <summary>줄 서는 자리 = from에서 가장 가까운 자판기 자리 앞 (줄마다 조금씩 비켜 섬). 자리가 없으면 휴게실 가운데.</summary>
         public Vector3 QueuePosition(int number, Vector3 from)

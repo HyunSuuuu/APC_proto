@@ -36,7 +36,7 @@ namespace APC.UI
 
         public StaffCandidate Candidate { get; private set; }
 
-        public void Bind(int number, StaffCandidate candidate, StaffRules rules, bool canAfford)
+        public void Bind(int number, StaffCandidate candidate, StaffRules rules, bool canAfford, bool full = false)
         {
             var changed = Candidate != candidate;
             Candidate = candidate;
@@ -70,7 +70,7 @@ namespace APC.UI
                 else
                 {
                     statusLabel.gameObject.SetActive(true);
-                    statusLabel.text = candidate.Hired ? "채용 확정" : canAfford ? "도장 대기중" : "재화 부족";
+                    statusLabel.text = candidate.Hired ? "채용 확정" : full ? "자리 꽉 참" : canAfford ? "도장 대기중" : "재화 부족"; // full = 뽑기 한도 (M50-4)
                     statusLabel.color = candidate.Hired ? new Color(0.73f, 0.11f, 0.11f) : canAfford ? new Color(0.71f, 0.33f, 0.04f) : costShortColor;
                 }
             }
@@ -96,10 +96,10 @@ namespace APC.UI
         public static string RoleName(StaffRole role) => role switch
         {
             StaffRole.Unload => "하차",
-            StaffRole.Sort => "운반",
+            StaffRole.Sort => "보관", // M50-1 (옛 운반)
             StaffRole.Pick => "상차",
             StaffRole.Scan => "분류", // M45-1 (옛 스캔)
-            StaffRole.Idle => "대기",
+            StaffRole.Idle => "대기 명단",
             _ => "지게차",
         };
 
@@ -116,6 +116,7 @@ namespace APC.UI
             HireBlock.Hired => "이미 고용함",
             HireBlock.Cash => "보유 재화 부족",
             HireBlock.NoForklift => "빈 지게차 없음",
+            HireBlock.Full => APC.Core.GameManager.Instance.Database.AlbaMessage("msg_hire_full"), // M50-4 · 16
             _ => "고용할 수 없음",
         });
     }

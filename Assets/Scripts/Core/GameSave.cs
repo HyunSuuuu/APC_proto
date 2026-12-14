@@ -19,7 +19,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 4; // 4 = 레벨 = 장 · 누적 번 돈 (M46-1, 2026-12-11) — 옛 세이브(1~3)는 안 읽고 새로 시작 (사용자)
+        const int Version = 6; // 6 = 사무실 3 × 1 모듈 · 맨 위 행 (M52-3, 2026-12-15), 5 = 인사 담당실 · 사무실 모듈 삭제 (M51-2, 2026-12-14), 4 = 레벨 = 장 · 누적 번 돈 (M46-1) — 옛 세이브는 안 읽고 새로 시작 (사용자)
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
 
@@ -69,9 +69,11 @@ namespace APC.Core
             public int shifts;
             public float dayShare;
             public float stress;
-            public int quitStreak;    // M44-6 스트레스 퇴사 연속 일
-            public int quitDay = -1;
             public int[] partRoles; // 오전 · 오후 · 새벽 직무 (−1 = 없음, M37). 옛 세이브는 비어 있음 → role + shifts로 채움
+            public int keyParts; // 지게차 열쇠 파트 비트 (M50-1). 옛 세이브 0
+            public bool tomorrow; // 내일부터 출근 (M50-3)
+            public int unpaid;     // 밀린 일급 (M50-11)
+            public int unpaidDays; // 못 받은 날 수
         }
 
         [Serializable]
@@ -116,6 +118,9 @@ namespace APC.Core
         {
             public List<StaffSave> staff;
             public List<CandidateSave> candidates;
+            public int slotVersion; // 1 = 모듈별 알바 자리(M50-2) 뒤 저장. 0(옛 세이브)이면 배치를 모두 풀어 대기 명단으로
+            public int posts;       // 오늘 공고 수 (M50-5)
+            public int postDay = -1;
         }
 
         /// <summary>성장: 레벨 · 강화.</summary>
@@ -338,10 +343,12 @@ namespace APC.Core
             var service = Staff.StaffService.Instance;
             if (service == null) return data;
             data.staff = new List<StaffSave>();
+            data.slotVersion = 1;
+            (data.posts, data.postDay) = service.SavePosts();
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), quitStreak = w.QuitStreak, quitDay = w.QuitDay });
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), keyParts = w.KeyParts, tomorrow = w.StartsTomorrow, unpaid = w.UnpaidWage, unpaidDays = w.UnpaidDays });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -367,7 +374,8 @@ namespace APC.Core
             UI.TutorialGuide.RestoreGuides(progress.guides);
             var service = Staff.StaffService.Instance;
             if (service == null) return;
-            if (data.candidates != null && data.candidates.Count > 0)
+            if (data.slotVersion >= 1) service.RestorePosts(data.posts, data.postDay); // M50-5
+            if (data.candidates != null && (data.candidates.Count > 0 || data.slotVersion >= 1)) // 새 세이브는 빈 후보도 그대로 (날이 바뀌어 사라짐)
             {
                 var list = new List<Staff.StaffCandidate>();
                 foreach (var c in data.candidates)
@@ -384,13 +392,25 @@ namespace APC.Core
                 }
                 var worker = service.Spawn(RoleOf(s.role), s.stats.Upgraded(), s.costume); // 옛 1 ~ 10 · % 스탯 → 1 ~ 5 (M46-9)
                 if (worker == null) continue;
-                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
+                if (data.slotVersion < 1) // 옛 세이브: 자리 수가 생겨 배치를 모두 풀어 대기 명단으로 (M50-2)
+                {
+                    s.shifts = 0;
+                    s.partRoles = new[] { -1, -1, -1 };
+                    s.keyParts = 0;
+                }
+                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.keyParts, s.unpaid, s.unpaidDays);
+                worker.StartsTomorrow = s.tomorrow;
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }
         }
 
-        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제).</summary>
-        static APC.Data.StaffRole RoleOf(int role) => role == 6 ? APC.Data.StaffRole.Sort : (APC.Data.StaffRole)role;
+        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제), 옛 지게차 직무(4)는 대기 명단으로 (M50-1).</summary>
+        static APC.Data.StaffRole RoleOf(int role) => role switch
+        {
+            6 => APC.Data.StaffRole.Sort,
+            4 => APC.Data.StaffRole.Idle,
+            _ => (APC.Data.StaffRole)role,
+        };
 
         /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
         static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)
@@ -540,6 +560,7 @@ namespace APC.Core
                     KeepRestSeatInRoom(go.transform, module, o.module, o.id);
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
                     if (o.stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = o.stage; // M46-8
+                    if (o.stage > 1 && go.GetComponentInChildren<Staff.TrashBinZone>() is { } bin) bin.Stage = o.stage; // M50-9
                 }
             }
             LoadBelts(belts.belts, belts.junctions);

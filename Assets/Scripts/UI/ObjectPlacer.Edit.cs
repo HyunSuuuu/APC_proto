@@ -228,6 +228,7 @@ namespace APC.UI
             Remember(placed, true, stage);
             if (stage > 1 && go.TryGetComponent<Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, stage));
             if (stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = stage; // M46-8
+            if (stage > 1 && go.GetComponentInChildren<Staff.TrashBinZone>() is { } bin) bin.Stage = stage; // M50-9
             Select(placed);
             Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
         }

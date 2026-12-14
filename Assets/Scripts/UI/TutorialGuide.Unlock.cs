@@ -173,19 +173,16 @@ namespace APC.UI
                 new()
                 {
                     Id = "E02", // 사무실 (자세히)
-                    Opened = () => CashAtLeast(ModuleCost("Office")),
-                    Owned = () => Owns("Office"),
+                    Opened = () => true, // M52: 사무실은 3 × 1 사무실 모듈에 처음부터 있음 — 컴퓨터 안내만
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep("업그레이드하는 곳이에요 — [구역]에서 사무실을 사요", "Office"),
-                        PlaceModuleStep("사무실을 끌어 놓고 [적용]", "Office"),
                         DeskStep("여기서 물건을 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office),
                     },
                 },
                 new()
                 {
                     Id = "E03", // 선반 강화 (자세히)
-                    Opened = () => Built("Office") && Find<Logistics.Shelf>(_ => true) != null && CashAtLeast(db.Economy.ShelfStageCosts[0]),
+                    Opened = () => Find<Logistics.Shelf>(_ => true) != null && CashAtLeast(db.Economy.ShelfStageCosts[0]),
                     Owned = () => UpgradedShelf() != null,
                     Steps = () => new List<Step>
                     {
@@ -209,16 +206,14 @@ namespace APC.UI
                 new()
                 {
                     Id = "E05", // 인사 담당실 · 알바 고용 (자세히)
-                    Opened = () => CashAtLeast(ModuleCost("HrRoom") + db.Staff.GetHireCost(12)), // 고용금 = 능력치 합 평균 12 기준 (레벨디자인 '알바 고용금 (평균)')
-                    Owned = () => Owns("HrRoom"),
+                    Opened = () => CashAtLeast(db.Staff.GetHireCost(12)), // 고용금 = 능력치 합 평균 12 기준 (레벨디자인 '알바 고용금 (평균)'). M52: 인사 담당실도 3 × 1 사무실에 처음부터 있음
+                    Owned = () => staff != null && staff.Workers.Count > 0,
                     Steps = () =>
                     {
                         var hired = 0;
                         var assigned = 0;
                         return new List<Step>
                         {
-                            BuyModuleStep("알바를 뽑는 곳이에요 — [구역]에서 인사 담당실을 사요", "HrRoom"),
-                            PlaceModuleStep("인사 담당실을 끌어 놓고 [적용]", "HrRoom"),
                             DeskStep("후보 3명이 와요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
                             new()
                             {
@@ -228,7 +223,7 @@ namespace APC.UI
                             },
                             new()
                             {
-                                Message = "일할 곳을 정해요 — [명부]에서 직무 칸으로 끌어요",
+                                Message = "일할 곳을 정해요 — [배치]에서 직무 칸으로 끌어요",
                                 Begin = () =>
                                 {
                                     assigned = Staff.StaffService.Assigned;
@@ -417,11 +412,10 @@ namespace APC.UI
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => SiteExpansion.Instance.Forklifts > 0,
                         },
-                        DeskStep("지게차는 알바만 몰아요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Roster),
                         new()
                         {
-                            Message = "[명부]에서 알바를 지게차 칸으로 끌어요 (알바가 없으면 [고용]부터)",
-                            Begin = () => ContractPopup.Instance.SetTutorialTab(null), // 알바 0명이면 고용 탭으로 갈 수 있게
+                            // M50-1: 지게차 직무 없음 → 열쇠 HUD에서 보관 · 상차 알바에게 열쇠
+                            Message = "[지게차] 열쇠 버튼을 누르고 보관 · 상차 알바 머리 위 칸을 눌러요",
                             Done = ForkliftAssigned,
                         },
                         TapStep("같은 색을 한꺼번에 옮겨요 (화면을 누르세요)", () => Find<Staff.ForkliftYard>(_ => true)),
@@ -493,7 +487,7 @@ namespace APC.UI
         {
             foreach (var w in Staff.StaffService.Instance.Workers)
             {
-                if (w != null && w.Role == Data.StaffRole.Forklift) return true;
+                if (w != null && w.HasKey) return true; // 열쇠 (M50-1)
             }
             return false;
         }
