@@ -30,7 +30,7 @@ namespace APC.EditorTools
             }
             if (SceneManager.GetActiveScene().name != "TycoonTest")
             {
-                EditorUtility.DisplayDialog("Nav Benchmark", "TycoonTest 씬을 연 뒤 실행하세요 (APC > Test > Build Tycoon 8x8).", "확인");
+                EditorUtility.DisplayDialog("Nav Benchmark", "TycoonTest 씬을 연 뒤 실행하세요 (APC > Test > Build Tycoon 15x15).", "확인");
                 return;
             }
             SessionState.SetBool(PendingKey, true);

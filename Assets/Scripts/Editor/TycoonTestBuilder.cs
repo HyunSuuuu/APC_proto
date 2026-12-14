@@ -10,22 +10,23 @@ using UnityEngine.UI;
 namespace APC.EditorTools
 {
     /// <summary>
-    /// 타이쿤 시험 (2026-11-20): Game 씬 · 데이터를 복사해 8 × 8 부지를 만든다. 원본 씬 · 에셋은 건드리지 않는다.
-    /// 왼쪽 열 = 하차장 8 (트럭은 서쪽), 오른쪽 열 = 상차장 8 (트럭은 동쪽), 2열 = 사무실 1 + 스캔 7, 3~7열 = 보관 A~D (대각선으로 섞음).
+    /// 타이쿤 시험 (2026-11-20): Game 씬 · 데이터를 복사해 15 × 15 부지를 만든다 (2026-12-14, 옛 8 × 8). 원본 씬 · 에셋은 건드리지 않는다.
+    /// 왼쪽 열 = 하차장 (트럭은 서쪽), 오른쪽 열 = 상차장 (트럭은 동쪽), 2열 = 사무실 · 인사 담당실 · 사장실 + 나머지 스캔, 그 사이 = 보관 A~D (대각선으로 섞음).
     /// 데이터 복사본(Assets/Data/Tycoon): 배치 · 트럭 간격 · 최대 알바 · 카메라 줌만 바꾼다. 알바 대량 생성은 씬의 TycoonTest.
     /// **바뀜 (2026-11-30)**: 복사본을 만들 때마다 원본 내용으로 다시 채운다(GUID 유지) — 전엔 있으면 그대로 써서 새 설정(벨트 · 스캔 · 트럭 모델 등)이 빠졌다.
-    /// FPS 창(`FpsCounterPrefab`)을 놓고, 자동 알바 = 하차 15 · 스캔 15 · 분류 35 · 상차 20 · 검수 15 (100명).
+    /// FPS 창(`FpsCounterPrefab`)을 놓고, 자동 알바 = 하차 15 · 스캔 15 · 분류 35 · 상차 35 (100명).
     /// </summary>
     public static class TycoonTestBuilder
     {
-        const int Size = 8;
+        const int Size = 15;
+        const int MaxLevel = 5; // TycoonTest.targetLevel 기본값과 같게
         const string Folder = "Assets/Data/Tycoon";
         const string ScenePath = "Assets/Scenes/TycoonTest.unity";
         const string FpsCounterPrefab = "Assets/Prefabs/Debug/FpsCounter.prefab";
 
         static readonly HashSet<string> refreshed = new(); // 한 번 Build에 복사본마다 한 번만 원본으로 다시 채운다 (두 번째 Copy가 바꾼 값을 지우지 않게)
 
-        [MenuItem("APC/Test/Build Tycoon 8x8 (TycoonTest 씬 덮어쓰기)")]
+        [MenuItem("APC/Test/Build Tycoon 15x15 (TycoonTest 씬 덮어쓰기)")]
         public static void Build()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -47,11 +48,13 @@ namespace APC.EditorTools
 
             Set(logistics, so =>
             {
-                so.FindProperty("inboundArrivalInterval").floatValue = 2f; // 하차장 8칸이 놀지 않게 (원본 20초)
-                so.FindProperty("inboundQueueSize").intValue = 40; // 하차 칸 8 × 5대 — TycoonTest가 줄을 바로 채우고 빠지면 바로 보충 (InboundQueue.FillAtOnce)
+                so.FindProperty("inboundArrivalInterval").floatValue = 2f; // 하차장이 놀지 않게 (원본 20초)
+                so.FindProperty("inboundQueueSize").intValue = Size * 5; // 하차 칸마다 5대 — TycoonTest가 줄을 바로 채우고 빠지면 바로 보충 (InboundQueue.FillAtOnce)
+                so.FindProperty("overflowBurstDelay").floatValue = 1e9f; // 넘침 터짐 끔 — 트럭이 끝없이 와 늘 터지고, 알바가 60초 수리에 묶여 출하가 0이었다
+                so.FindProperty("shelfBurstRollInterval").floatValue = 1e9f;
             });
             Set(levels, so => so.FindProperty("source").objectReferenceValue = null); // 복사본은 CSV에서 다시 가져오지 않게
-            Set(controls, so => so.FindProperty("maxDistance").floatValue = 120f); // 부지 전체가 보이게
+            Set(controls, so => so.FindProperty("maxDistance").floatValue = Size * 15f); // 부지 전체가 보이게
             var placements = Placements();
             Set(layout, so => WriteLayout(so, placements));
             AssetDatabase.SaveAssets();
@@ -71,6 +74,9 @@ namespace APC.EditorTools
             Debug.Log($"[TycoonTestBuilder] {ScenePath} 생성 — 모듈 {placements.Count}개. Play하면 알바가 생성된다 (TycoonTest).");
         }
 
+        // 알바는 인사 담당실에서 나오고(StaffSpawnPoint) 저금통은 사장실에 있다
+        static readonly (string id, string asset)[] Rooms = { ("Office", "Module_Office"), ("HrRoom", "Module_HrRoom"), ("BossRoom", "Module_BossRoom") };
+
         static List<(string id, string asset, int row, int column, int rotation)> Placements()
         {
             var list = new List<(string, string, int, int, int)>();
@@ -81,7 +87,7 @@ namespace APC.EditorTools
                 list.Add(($"Out{r}", "Module_LotOutbound", r, Size, 180));
                 for (var c = 2; c < Size; c++)
                 {
-                    if (r == 1 && c == 2) { list.Add(("Office", "Module_Office", r, c, 0)); continue; }
+                    if (c == 2 && r <= Rooms.Length) { list.Add((Rooms[r - 1].id, Rooms[r - 1].asset, r, c, 270)); continue; } // 문은 동쪽(보관 쪽)
                     if (c == 2) { list.Add(($"Scan{r}", "Module_Scan", r, c, 0)); continue; } // 하차장 옆 = 스캔 구역 (씬 SiteGrid id와 같아야 칸이 열림)
                     var company = "ABCD"[(r + c) % 4];
                     // 지게차 직무는 id "StoreD"가 열려야 고용 후보에 나온다 (StaffService.IsRoleOpen)
@@ -95,6 +101,16 @@ namespace APC.EditorTools
 
         static void WriteLayout(SerializedObject so, List<(string id, string asset, int row, int column, int rotation)> placements)
         {
+            // 처음부터 전부 열린 한 크기. 장 수 = 최대 레벨(LevelProgress.MaxLevel)이라 레벨만큼 같은 장을 둔다 — 비우면 레벨 1에 묶여 갈색 상자만 온다
+            var stages = so.FindProperty("stages");
+            stages.arraySize = MaxLevel;
+            for (var i = 0; i < MaxLevel; i++)
+            {
+                var stage = stages.GetArrayElementAtIndex(i);
+                stage.FindPropertyRelative("size").vector2IntValue = new Vector2Int(Size, Size);
+                stage.FindPropertyRelative("earnedRequired").intValue = 0;
+                stage.FindPropertyRelative("cost").intValue = 0;
+            }
             var modules = so.FindProperty("modules");
             modules.arraySize = placements.Count;
             for (var i = 0; i < placements.Count; i++)
@@ -108,12 +124,13 @@ namespace APC.EditorTools
                 e.FindPropertyRelative("rotation").intValue = p.rotation;
                 e.FindPropertyRelative("isStartArea").boolValue = true;
                 e.FindPropertyRelative("unlockLevel").intValue = 1;
+                e.FindPropertyRelative("stage").intValue = 1; // 원본 표의 장 번호가 남지 않게
                 e.FindPropertyRelative("cost").intValue = 0;
                 e.FindPropertyRelative("unlockWith").stringValue = "";
                 e.FindPropertyRelative("content").stringValue = p.id;
             }
 
-            // 배경 = 주차 칸 바닥 (하차 서쪽 0열, 상차 동쪽 9열) + 하차 칸 앞 도로(−1열, 나가는 트럭) + 하차 대기 줄 바닥(−2 ~ −4열, 잔디) (2026-11-25)
+            // 배경 = 주차 칸 바닥 (하차 서쪽 0열, 상차 동쪽 끝) + 하차 칸 앞 도로(−1열, 나가는 트럭) + 하차 대기 줄 바닥(−2 ~ −4열, 잔디) (2026-11-25)
             const string bg = "Assets/Prefabs/Modules/Background/";
             var parking = AssetDatabase.LoadAssetAtPath<GameObject>(bg + "Module_BgParking_1.prefab");
             var road = AssetDatabase.LoadAssetAtPath<GameObject>(bg + "Module_BgRoad_1.prefab");
@@ -141,9 +158,14 @@ namespace APC.EditorTools
         static void BuildScene(GameDatabase database, SiteLayout layout, List<(string id, string asset, int row, int column, int rotation)> placements)
         {
             BuildKit.SetRef(Object.FindFirstObjectByType<APC.Core.GameManager>(), "database", database);
+            var save = Object.FindFirstObjectByType<APC.Core.GameSave>(FindObjectsInactive.Include);
+            if (save != null) Object.DestroyImmediate(save); // 시험 씬이 사용자 세이브를 읽거나 덮어쓰지 않게
+            var footprints = Object.FindFirstObjectByType<APC.Visuals.Footprints>(FindObjectsInactive.Include);
+            if (footprints != null) Object.DestroyImmediate(footprints.gameObject); // 발자국은 Game 씬에만 (2026-12-14 사용자)
 
             var grid = Object.FindFirstObjectByType<SiteGrid>();
             Object.DestroyImmediate(grid.GetComponent<StartSequence>()); // 시작 건설 순서 없이 전부 열린 채로
+            Object.DestroyImmediate(grid.GetComponent<SiteExpansion>()); // 장 확장 없음 — 배경도 WriteLayout 것 그대로 (SiteBackground)
             for (var i = grid.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(grid.transform.GetChild(i).gameObject);
 
             var entries = new List<SiteGrid.Entry>();
@@ -173,9 +195,8 @@ namespace APC.EditorTools
             var test = logistics.AddComponent<APC.Debugging.TycoonTest>();
             Set(test, so =>
             {
-                // 알바 100명 (2026-11-27 사용자 요청). 2026-11-30: M24 스캔 · M25 검수 추가 — 검수가 없으면 선반 상자가 상차로 못 나가고(CountReady 0),
-                // 분류는 분류대 → 선반 · 선반 → 중간 공간 둘 다라 늘 트럭이 오는 이 씬에선 더 많아야 상차가 돈다
-                foreach (var (role, count) in new[] { ("unload", 15), ("scan", 15), ("sort", 35), ("pick", 20), ("inspect", 15) }) so.FindProperty(role).intValue = count;
+                // 알바 100명 (2026-11-27 사용자 요청). 검수가 없어져(M45) 그 15명은 상차로 — 상차가 선반 → 트럭을 혼자 한다
+                foreach (var (role, count) in new[] { ("unload", 15), ("scan", 15), ("sort", 35), ("pick", 35) }) so.FindProperty(role).intValue = count;
             });
             AddPerformanceHud();
             var fps = AssetDatabase.LoadAssetAtPath<GameObject>(FpsCounterPrefab);
