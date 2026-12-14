@@ -48,6 +48,7 @@ namespace APC.UI
             public ObjectDefinition Definition;
             public RectTransform Card;
             public TMP_Text OwnedText;
+            public Image[] Pips; // 산 개수 5칸 (CountPips, 2026-12-14)
             public Image IconImage;
             public Button BuyButton;
             public TMP_Text BuyLabel;
@@ -507,7 +508,7 @@ namespace APC.UI
                 ConfigureAutoSize(infoTxt, 15f, 22f, true);
 
                 var ownedTxt = card.Find("Owned").GetComponent<TMP_Text>();
-                ConfigureAutoSize(ownedTxt, 15f, 22f, true);
+                var pips = OwnedRow(ownedTxt);
 
                 var buyLabel = buyBtn.GetComponentInChildren<TMP_Text>(true);
                 if (buyLabel != null) ConfigureAutoSize(buyLabel, 18f, 34f, true);
@@ -522,6 +523,7 @@ namespace APC.UI
                     Definition = definition,
                     Card = card,
                     OwnedText = ownedTxt,
+                    Pips = pips,
                     IconImage = icon,
                     BuyButton = buyBtn,
                     BuyLabel = buyLabel,
@@ -563,7 +565,10 @@ namespace APC.UI
                 var definition = entry.Definition;
                 var block = inventory.CanBuy(definition.id);
                 var locked = block == ObjectInventory.BuyBlock.Locked;
-                entry.OwnedText.text = locked ? $"Lv.{definition.unlockLevel}에 열림" : $"가진 개수 {inventory.OwnedForLimit(definition)}/{inventory.MaxOf(definition)}";
+                var owned = inventory.OwnedForLimit(definition);
+                entry.OwnedText.text = locked ? $"Lv.{definition.unlockLevel}에 열림" : $"{owned}/{inventory.MaxOf(definition)}";
+                foreach (var pip in entry.Pips) pip.gameObject.SetActive(!locked);
+                if (!locked) CountPips.Paint(entry.Pips, owned);
                 entry.IconImage.color = locked ? lockedTint : Color.white;
                 entry.BuyButton.interactable = block == ObjectInventory.BuyBlock.None;
                 if (entry.BuyLabel != null)
@@ -576,6 +581,40 @@ namespace APC.UI
                     };
                 }
             }
+        }
+
+        /// <summary>`가진 개수` 줄 = 같은 자리에 가로 줄(5칸 + `n/최대` 글자)을 만들어 글자를 그 안으로 옮긴다 (2026-12-14).</summary>
+        static Image[] OwnedRow(TMP_Text owned)
+        {
+            var source = owned.rectTransform;
+            var row = new GameObject("OwnedRow", typeof(RectTransform)).GetComponent<RectTransform>();
+            row.SetParent(source.parent, false);
+            row.SetSiblingIndex(source.GetSiblingIndex());
+            row.anchorMin = source.anchorMin;
+            row.anchorMax = source.anchorMax;
+            row.pivot = source.pivot;
+            row.anchoredPosition = source.anchoredPosition;
+            row.sizeDelta = source.sizeDelta;
+            var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.spacing = 5f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var pips = new Image[CountPips.Slots];
+            for (var i = 0; i < pips.Length; i++)
+            {
+                var pip = new GameObject($"Pip_{i}", typeof(RectTransform));
+                pip.transform.SetParent(row, false);
+                pips[i] = pip.AddComponent<Image>();
+                pips[i].raycastTarget = false;
+                var le = pip.AddComponent<LayoutElement>();
+                le.preferredWidth = le.preferredHeight = 16f;
+            }
+            source.SetParent(row, false);
+            owned.enableAutoSizing = false;
+            owned.fontSize = 20f;
+            owned.textWrappingMode = TextWrappingModes.NoWrap;
+            return pips;
         }
 
         static int ZoneSortOrder(ObjectZone zones)

@@ -2641,8 +2641,17 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### CountPips
+
+[UI/CountPips.cs](../Scripts/UI/CountPips.cs)
+
+- **역할**: 산 개수 5칸 색 (2026-12-14 사용자). 1개마다 한 칸씩 다음 색 — 0 ~ 5 흰 → 빨강, 6 ~ 10 빨강 → 노랑, 초록 · 파랑 · 보라, 다시 빨강.
+- **동작**: `ColorOf(count, slot)`, `Paint(images, count)`(테두리 붙임 — 흰 칸이 크림색 카드에서 보이게). 에디터 로드 때 `SelfCheck` assert.
+- **연결**: `ZoneShopPanel.UpdateDots`(점 5칸 + `Count` 글자 `n/최대`), `ObjectShopPanel.OwnedRow`(`가진 개수` 자리에 5칸 + `n/최대`).
+
 #### ZoneShopPanel
 
+- **바뀜 (2026-12-14)**: 점 = 단계 수만큼 → `CountPips` 5칸 + `n/최대` 글자(`Dots/Count`). `dotEmptyColor` 삭제.
 - **최대 개수 (2026-12-14)**: 카드 단계 = `SiteExpansion.Catalog`(종류별 최대 개수 적용). `Office*` · `HrRoom*`도 앞부분으로 가름(추가분 `Office2` …).
 [UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
 - **M46-3 (2026-12-11)**: 사무실 · 인사 담당실 카드(`ZoneGroupKind.Office` · `Hr`, 아이콘 `officeIcon` — 비우면 없음).
@@ -2652,6 +2661,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜** (2026-12-02, 통합 카드 UI): 같은 종류 구역을 카드 1장(`CardTemplate` = `Dots` · `IconBox` · `Name` · `Buy`)으로 묶는다. 이름 = `{종류} +1`(예: `하차 구역 +1`, 지게차 구매 단계는 `지게차 +1`), 다 사면 종류 이름. 역할 칩(`RoleChip`)은 삭제하고 그 자리에 구매 단계 `Dots`(30 × 30 둥근 사각 = `RoundedPanel` Sliced, PPU 배율 4). `IconBox`는 위 안쪽 여백 = 좌우 여백.
 
 #### ObjectShopPanel
+
+- **바뀜 (2026-12-14)**: 카드 `가진 개수 n/최대` → `OwnedRow` = 같은 자리 가로 줄(`CountPips` 5칸 + `n/최대`), 잠기면 칸 숨김.
 [UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)
 - **역할**: 사무실 컴퓨터 `오브젝트` 탭 = 오브젝트 구매 페이지 (M31-4, 2026-11-30, GDD 19b). 하위 탭 [기능] [꾸미기](`functionTab` · `decorTab`, 고른 쪽 `tabOn` 색) + 스크롤 카드 격자. 필수 오브젝트는 안 보임, 열리는 레벨 · 가격 순.
 - **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
