@@ -80,12 +80,12 @@ namespace APC.Data
         [SerializeField, Min(0.1f), Tooltip("대기하는 알바끼리 옆으로 벌려 서는 간격 (m) (임시)")] float waitSpacing = 0.6f;
 
         [Header("스트레스 · 휴게실 (M27, 수치 임시)")]
-        [SerializeField, Min(0.1f), Tooltip("근무 중 스트레스가 오르는 간격 (초, M44-1 규칙 1210) — 일을 안 해도 오른다")] float stressTickSeconds = 5f;
-        [SerializeField, Min(0f), Tooltip("간격마다 오르는 스트레스 (M44-1, 이번 빌드는 모든 직무 같음)")] float stressPerTick = 2f;
+        [SerializeField, Min(0f), Tooltip("한 번 옮기기(든 상자를 다 내려놓음)마다 오르는 스트레스 (M50-7 임시)")] float stressPerTrip = 3f;
+        [SerializeField, Min(1), Tooltip("분류한 상자 이만큼마다 스트레스 +stressPerSort (M50-7 임시)")] int sortsPerStress = 3;
+        [SerializeField, Min(0f), Tooltip("분류 sortsPerStress개마다 오르는 스트레스 (M50-7 임시)")] float stressPerSort = 1f;
+        [SerializeField, Min(0f), Tooltip("지게차로 한 번 옮기기마다 오르는 스트레스 (M50-7 임시)")] float stressPerForkliftTrip = 5f;
         [SerializeField, Min(0f), Tooltip("휴게실에 빈 자리가 없을 때 앞에서 기다리는 시간 (초) — 지나면 가득 찬 채 일하러 (M44-3 임시, 옛 60초 도망 대체)")] float restWaitSeconds = 10f;
         [SerializeField, Range(0f, 1f), Tooltip("알바비 미납 때 한 번에 오르는 스트레스 = 최대치 × 이 비율 (M44-2 임시)")] float unpaidStressRatio = 0.5f;
-        [SerializeField, Range(0f, 1f), Tooltip("스트레스 최대치로 파트를 끝낸 날마다 오르는 퇴사 확률 (연속 n일 = n × 이 값, M44-6 임시)")] float quitChancePerDay = 0.2f;
-        [SerializeField, Min(1), Tooltip("최대치로 끝낸 날이 이만큼 연속이면 확정 퇴사 (M44-6 임시)")] int quitStreakDays = 4;
 
         [Header("고용 (계약 PC 고용 탭)")]
         [SerializeField, Min(1), Tooltip("고용 탭 후보 수. 자동 교체 · [새로고침]으로 다시 뽑는다")] int candidateCount = 3;
@@ -108,12 +108,12 @@ namespace APC.Data
         [SerializeField, Tooltip("Scan 직무 (스캔)")] Color scanColor = new(0.3f, 0.6f, 0.95f);
         [SerializeField, Tooltip("대기실 알바 (M35-1)")] Color idleColor = new(0.6f, 0.6f, 0.6f);
 
-        public float StressTickSeconds => stressTickSeconds;
-        public float StressPerTick => stressPerTick;
+        public float StressPerTrip => stressPerTrip;
+        public int SortsPerStress => sortsPerStress;
+        public float StressPerSort => stressPerSort;
+        public float StressPerForkliftTrip => stressPerForkliftTrip;
         public float RestWaitSeconds => restWaitSeconds;
         public float UnpaidStressRatio => unpaidStressRatio;
-        public float QuitChancePerDay => quitChancePerDay;
-        public int QuitStreakDays => quitStreakDays;
         public int CandidateCount => candidateCount;
         public float CandidateRefreshSeconds => candidateRefreshSeconds;
 

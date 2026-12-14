@@ -540,17 +540,11 @@ namespace APC.Staff
         /// <summary>파트가 끝날 때 (PartService): 근무 중인 알바는 이 파트 몫을 오늘 근무에 더한다.</summary>
         public void CountPartWorked()
         {
-            var day = PartService.Instance != null ? PartService.Instance.Day : 0;
-            foreach (var worker in new List<StaffWorker>(workers)) // 퇴사하면 명단에서 빠진다
+            foreach (var worker in workers)
             {
                 if (!worker.OffDuty && worker.Role != StaffRole.Idle)
                 {
-                    worker.DayShare = 1f; // 일급 하루 1번 (M50-3, 옛: 파트 수 × 비율)
-                    if (worker.JudgeQuit(day)) // 이 파트를 일한 알바만 퇴사 판정 (M44-6)
-                    {
-                        PartService.Instance?.ReportStressQuit(worker.DisplayName);
-                        worker.Quit();
-                    }
+                    worker.DayShare = 1f; // 일급 하루 1번 (M50-3, 옛: 파트 수 × 비율). 옛 연속 스트레스 퇴사(M44-6)는 삭제 (M50-7)
                 }
                 worker.PartShare = 1f;
             }

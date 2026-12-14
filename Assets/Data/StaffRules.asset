@@ -31,12 +31,12 @@ MonoBehaviour:
   zoneEdgeMargin: 0.3
   waitOffset: 0.6
   waitSpacing: 0.6
-  stressTickSeconds: 5
-  stressPerTick: 2
+  stressPerTrip: 3
+  sortsPerStress: 3
+  stressPerSort: 1
+  stressPerForkliftTrip: 5
   restWaitSeconds: 10
   unpaidStressRatio: 0.5
-  quitChancePerDay: 0.2
-  quitStreakDays: 4
   candidateCount: 3
   candidateRefreshSeconds: 1800
   manualRefreshCost: 20

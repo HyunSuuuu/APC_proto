@@ -130,7 +130,7 @@ namespace APC.Staff
         bool goingToRest; // 자리로 가는 중
         bool queueing;    // 자리가 없어 휴게실 앞에서 기다리는 중
 
-        /// <summary>스트레스 (M44-1). 근무 중 `StressTickSeconds`마다 오르고(일을 안 해도, 휴게실이 있을 때만), 휴게실에서만 준다. 퇴근해도 그대로.</summary>
+        /// <summary>스트레스 (M50-7). 한 번 옮기기 · 분류 n개 · 지게차 한 번마다 오르고(휴게실이 있을 때만), 휴게실에서 준다. 출근하면 0.</summary>
         public float Stress => stress;
 
         /// <summary>스트레스 최대치 = 스탯 (옛 저장 0이면 100).</summary>
@@ -139,32 +139,23 @@ namespace APC.Staff
         /// <summary>가득 차서 쉬어야 한다.</summary>
         public bool NeedsRest => stress >= StressMax;
 
-        float stressTimer;
+        int sortedBoxes; // 분류한 상자 수 (n개마다 +1, M50-7)
 
-        /// <summary>스트레스 최대치로 파트를 끝낸 연속 일수 (M44-6). 최대치가 아닌 채 파트를 끝내면 0.</summary>
-        public int QuitStreak { get; private set; }
-        int lastFullDay = -1; // 연속 일수를 마지막으로 센 날 (하루에 한 번만)
-
-        /// <summary>불만 단계 0~3 = 연속 일수 (3 이상은 3). 머리 위 · 명부 카드 · 영수증 (M44-6 `임시` 기준).</summary>
-        public int Discontent => Mathf.Min(3, QuitStreak);
-
-        /// <summary>
-        /// 이 알바가 일한 파트가 끝날 때 퇴사 판정 (M44-6, 규칙 1210): 최대치면 그날 처음일 때만 연속 +1 → 확률(연속 × `quitChancePerDay`)로 퇴사,
-        /// 연속 `quitStreakDays`면 확정. 최대치가 아니면 연속 0. 퇴사하면 true (부르는 쪽이 `Quit`).
-        /// </summary>
-        internal bool JudgeQuit(int day)
+        /// <summary>스트레스를 올린다 (M50-7: 옮기기 · 분류 · 지게차 일에서만 — 기다리기 · 걷기 0). 휴게실이 없으면 오르지 않는다.</summary>
+        void AddStress(float amount)
         {
-            if (Fired || rules == null) return false;
-            if (!NeedsRest)
-            {
-                QuitStreak = 0;
-                lastFullDay = -1;
-                return false;
-            }
-            if (lastFullDay == day) return false;
-            lastFullDay = day;
-            QuitStreak++;
-            return QuitStreak >= rules.QuitStreakDays || Random.value < QuitStreak * rules.QuitChancePerDay;
+            if (Fired || rules == null || amount <= 0f || !RestArea.AnyOpen) return;
+            stress = Mathf.Min(StressMax, stress + amount);
+        }
+
+        /// <summary>분류(스캔) 자리가 상자를 끝냈다 (`Interactor.Worked`). 분류 중일 때만 센다.</summary>
+        void OnWorked(int boxes)
+        {
+            if (!scanning || rules == null) return;
+            sortedBoxes += boxes;
+            var per = Mathf.Max(1, rules.SortsPerStress);
+            AddStress(sortedBoxes / per * rules.StressPerSort);
+            sortedBoxes %= per;
         }
 
         /// <summary>알바비 미납 사건: 최대치 × `unpaidStressRatio`만큼 한 번에 오름 (M44-2, 옛 탈주 대체).</summary>
@@ -172,16 +163,6 @@ namespace APC.Staff
         {
             if (Fired || rules == null) return;
             stress = Mathf.Min(StressMax, stress + StressMax * rules.UnpaidStressRatio);
-        }
-
-        // 근무 중 시간마다 오름 (M44-1 — 옛 '상자 1개당 +1' 대체). 쉬는 중 · 퇴근 · 대기실이면 멈춤
-        void TickStress(float deltaTime)
-        {
-            if (Fired || OffDuty || InReserve || State == Phase.Resting || !RestArea.AnyOpen) return;
-            stressTimer += deltaTime;
-            if (stressTimer < rules.StressTickSeconds) return;
-            stressTimer -= rules.StressTickSeconds;
-            stress = Mathf.Min(StressMax, stress + rules.StressPerTick);
         }
 
         /// <summary>
@@ -265,12 +246,13 @@ namespace APC.Staff
             strandedSince = -1f;
             if (off)
             {
-                // 스트레스는 퇴근해도 그대로 (M44-1)
                 if (!gameObject.activeSelf) return;
                 if (!dropping || State is not (Phase.Moving or Phase.Working)) Abort(); // 배달 중이면 끝내고 퇴근
                 return;
             }
             leaving = false;
+            stress = 0f; // 출근하면 0 (M50-7)
+            sortedBoxes = 0;
             if (!gameObject.activeSelf)
             {
                 gameObject.SetActive(true);
@@ -389,6 +371,7 @@ namespace APC.Staff
             interactor.RestrictToTarget = true; // 목표 존에서만 상호작용
             interactor.OwnReservation = OwnReserved;
             interactor.AllowScan = false; // 하차 알바가 스캔하러 갔을 때만 켠다 (GDD 7.2a)
+            interactor.Worked += OnWorked; // 분류 스트레스 (M50-7)
             StressGauge.Attach(this);
             // 역할 원판은 DecalBatch가 모든 알바 것을 메시 하나로 그린다 (최적화 2차 D3) — 원판 렌더러는 자리 표시로만
             ring = body != null ? Visuals.DecalBatch.AddRing(body.transform) : null;
@@ -630,7 +613,7 @@ namespace APC.Staff
         /// 세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트 출근 · 퇴근은 StaffService.ApplyPart가.
         /// 파트별 직무가 없는 옛 세이브(M37 전)는 '그때 직무 + 근무 파트 비트'로 채운다.
         /// </summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int quitStreak = 0, int quitDay = -1, int savedKeyParts = 0)
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int savedKeyParts = 0)
         {
             for (var i = 0; i < partRoles.Length; i++)
             {
@@ -644,12 +627,7 @@ namespace APC.Staff
             for (var p = 1; p <= partRoles.Length; p++) SetKeyForPart(p, (savedKeyParts & (1 << (p - 1))) != 0);
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
-            QuitStreak = Mathf.Max(0, quitStreak);
-            lastFullDay = quitDay;
         }
-
-        /// <summary>세이브용 퇴사 연속 일 · 마지막으로 센 날 (M44-6).</summary>
-        internal int QuitDay => lastFullDay;
 
         /// <summary>세이브용 파트별 직무 (−1 = 없음).</summary>
         internal int[] SavePartRoles()
@@ -711,8 +689,6 @@ namespace APC.Staff
             UpdateWaitBubble();
             var deltaTime = Time.deltaTime;
             if (rules == null || deltaTime <= 0f || Dragged) return;
-
-            TickStress(deltaTime);
 
             thinkTimer -= deltaTime;
             var think = thinkTimer <= 0f && !leaving; // 퇴근 중엔 길만 따라간다 — 판단 예산을 일하는 알바 몫으로 (최적화 2차 4.5)
@@ -1364,6 +1340,7 @@ namespace APC.Staff
             if (count != lastCount)
             {
                 if (!dropping) ConsumeReservation(lastCount, count);
+                else if (count == 0) AddStress(riding ? rules.StressPerForkliftTrip : rules.StressPerTrip); // 한 번 옮기기 = 다 내려놓음 (M50-7)
                 lastCount = count;
                 idleTime = 0f;
             }

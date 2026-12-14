@@ -710,14 +710,6 @@ namespace APC.UI
                 if (names.Count > 0)
                     lines.Add($"<color=#D9262B>알바비 미납: {string.Join(", ", names)}</color> — 스트레스 급등 · 벌금 ₩{result.Fines:N0} · 고용청 딱지 {result.Tickets}장");
             }
-            if (result.StressQuits.Count > 0)
-                lines.Add($"<color=#D9262B>스트레스 퇴사: {string.Join(", ", result.StressQuits)}</color> — 휴게실을 늘려 주세요");
-            if (result.Discontented.Count > 0)
-            {
-                var unhappy = new List<string>(result.Discontented.Count);
-                foreach (var worker in result.Discontented) unhappy.Add($"{worker.DisplayName} {worker.Discontent}단계");
-                lines.Add($"<color=#E0662B>불만: {string.Join(", ", unhappy)}</color>");
-            }
             if (result.GoBankrupt)
                 lines.Add($"<color=#D9262B>파산! 재화 ₩{result.CashAfter:N0} · 알바가 모두 떠났어요</color>\n빚을 다 갚으면 불이 다시 켜져요");
             else if (result.Bankrupt)

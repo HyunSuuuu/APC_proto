@@ -28,12 +28,6 @@ namespace APC.Economy
         /// <summary>알바비를 못 받은 알바 (고용 순서로 낼 수 있는 만큼 내고 남은 사람). 탈주 대신 스트레스가 오른다 (M44-2, 옛 M26-5 탈주). 벌금 · 딱지는 그대로.</summary>
         public List<StaffWorker> Unpaid { get; } = new();
 
-        /// <summary>오늘 스트레스로 퇴사한 알바 이름 (M44-6, 파트 끝 판정 — 이미 떠남).</summary>
-        public List<string> StressQuits { get; } = new();
-
-        /// <summary>불만 단계가 있는 알바 (영수증 표시, M44-6).</summary>
-        public List<StaffWorker> Discontented { get; } = new();
-
         /// <summary>탈주 벌금 합 (공과금 청구에 합쳐 낸다).</summary>
         public int Fines { get; internal set; }
 
@@ -267,10 +261,6 @@ namespace APC.Economy
         }
 
         /// <summary>파트를 지금 끝낸다 (디버그 'End Part'). 새벽(또는 튜토리얼 상차 파트)이면 하루 끝 영수증.</summary>
-        readonly List<string> dayStressQuits = new(); // 오늘 스트레스 퇴사 (M44-6, 저장 안 함)
-
-        public void ReportStressQuit(string name) => dayStressQuits.Add(name);
-
         public void EndPart()
         {
             if (!IsRunning) return;
@@ -337,14 +327,6 @@ namespace APC.Economy
                 }
             }
             result.Fines = result.Unpaid.Count * economy.RunawayFine;
-            result.StressQuits.AddRange(dayStressQuits);
-            if (staff != null)
-            {
-                foreach (var worker in staff.Workers)
-                {
-                    if (worker.Discontent > 0) result.Discontented.Add(worker);
-                }
-            }
 
             // 벌금은 마지막 — 모자라면 미납에 더한다
             var finesPaid = result.Fines <= Mathf.Max(0, pool);
@@ -425,7 +407,6 @@ namespace APC.Economy
             LastSettlement = result.Total;
             if (!result.Tutorial) settled++;
             dayTrucks = dayBoxes = dayIncome = 0;
-            dayStressQuits.Clear();
             BeginPart(1);
             if (!result.Tutorial) shift.OnNext(Unit.Default);
         }

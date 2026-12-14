@@ -20,8 +20,6 @@ namespace APC.Staff
         GameObject back;
         float shown = -1f;
         bool visible = true; // 막대 둘이 켜져 있나 (만들 때 켜짐)
-        TMPro.TextMeshPro mark; // 불만 단계 `!` (M44-6)
-        int shownLevel;
 
         public static StressGauge Attach(StaffWorker worker)
         {
@@ -63,11 +61,9 @@ namespace APC.Staff
                 back.SetActive(show);
                 fill.gameObject.SetActive(show);
             }
-            UpdateMark();
-            if (!show && shownLevel == 0) return;
+            if (!show) return;
             var camera = Camera.main;
             if (camera != null) transform.rotation = camera.transform.rotation; // 화면을 본다
-            if (!show) return;
             if (!Mathf.Approximately(shown, ratio))
             {
                 shown = ratio;
@@ -75,33 +71,6 @@ namespace APC.Staff
             }
             var color = ratio < 0.5f ? Color.Lerp(Color.green, Color.yellow, ratio * 2f) : Color.Lerp(Color.yellow, Color.red, ratio * 2f - 1f);
             if (fillRenderer.color != color) fillRenderer.color = color;
-        }
-
-        static readonly Color[] MarkColors = { Color.white, new(1f, 0.85f, 0.2f), new(1f, 0.5f, 0.15f), new(0.9f, 0.15f, 0.15f) };
-
-        void UpdateMark()
-        {
-            var level = worker.Discontent;
-            if (level == shownLevel) return;
-            shownLevel = level;
-            if (mark == null)
-            {
-                if (level == 0) return;
-                mark = new GameObject("Discontent").AddComponent<TMPro.TextMeshPro>();
-                mark.transform.SetParent(transform, false);
-                mark.transform.localPosition = new Vector3(0f, 0.25f, 0f);
-                var font = Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Logistics.ScanFont : null;
-                if (font != null) mark.font = font;
-                mark.fontSize = 4f;
-                mark.fontStyle = TMPro.FontStyles.Bold;
-                mark.alignment = TMPro.TextAlignmentOptions.Center;
-                mark.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-                mark.outlineWidth = 0.25f;
-                mark.outlineColor = Color.black;
-            }
-            mark.gameObject.SetActive(level > 0);
-            mark.text = new string('!', level);
-            mark.color = MarkColors[Mathf.Clamp(level, 0, 3)];
         }
     }
 }
