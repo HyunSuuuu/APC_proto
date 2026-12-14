@@ -15,7 +15,7 @@
 
 float4 _WallCutoutCenters[WALL_CUTOUT_MAX]; // xyz: 대상 월드 위치, w: 구멍 반지름(m)
 float _WallCutoutCount;                     // 쓰는 대상 수 (0 = 꺼짐)
-float4 _WallCutoutShelf;                    // 선반용 — x: 플레이어 구멍 반지름(m), y: 가장자리 폭(m), z: 앞뒤 경계 디더 폭(m)
+float4 _WallCutoutShelf;                    // 선반용 — x: 플레이어 구멍 반지름(m), y: 가장자리 폭(m), z: 앞뒤 경계 디더 폭(m) / w: 모든 구조물에 남기는 밑동 높이(m, 바닥 y = 0에서)
 #define SHELF_HULL_MARGIN 1.0               // 선반 외곽선 뒷면은 이만큼(m) 뒤까지 지운다 — 잘린 기둥 속으로 검은 뒷면이 보이지 않게
 float4 _WallCutoutParams;                   // x: 3단계 사이 그라데이션 폭(0~1), y: 가장자리 폭(m), z: 대상보다 이만큼(m) 앞부터 버림, w: 앞뒤 경계 디더 폭(m)
 
@@ -29,6 +29,8 @@ void WallCutoutClipMode(float4 positionCS, bool hull)
 
     float2 uv = GetNormalizedScreenSpaceUV(positionCS);
     float3 positionWS = ComputeWorldSpacePosition(uv, positionCS.z, UNITY_MATRIX_I_VP);
+    // 밑동은 남겨 무엇에 막혔는지 보이게 (2026-12-14 사용자). 외곽선 헐은 안 남긴다 — 잘린 윗구멍으로 뒷면이 검게 보인다
+    if (!hull && positionWS.y < _WallCutoutShelf.w) return;
     float3 normal = cross(ddy(positionWS), ddx(positionWS));
     bool ortho = unity_OrthoParams.w > 0.5;
     // normal: 이 픽셀 면의 기하 노멀(부호 · 길이 무관) — 아래 뒤쪽 건너뛰기가 축만 본다

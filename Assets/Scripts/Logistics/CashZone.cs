@@ -39,6 +39,8 @@ namespace APC.Logistics
         Vector2 areaSize;   // 구역 로컬 X × Z
         int amount;
         bool collecting;
+        int shadowed = -1;  // 그림자를 맞춘 맨 아래 층 다발 수
+        const float ShadowScale = 1.5f; // 다발이 덮으므로 크게 — 가장자리가 밖으로 보이게 `임시`
 
         /// <summary>쌓여 있는 금액 (아직 줍지 않음).</summary>
         public int StoredCash => amount;
@@ -175,8 +177,23 @@ namespace APC.Logistics
             return Mathf.Min(max, (total + per - 1) / per);
         }
 
+        /// <summary>더미 밑 블롭 그림자를 맨 아래 층 크기에 맞춘다. 주우면 사라지는 물건이라 구운 그림자에는 안 찍는다 (CashBundle 그림자 끔, 2026-12-14 사용자).</summary>
+        void RefreshShadow()
+        {
+            var ground = Mathf.Min(bundles.Count, layout.columns * layout.rows);
+            if (ground == shadowed) return;
+            shadowed = ground;
+            var bounds = new Bounds(layout.GetLocalPosition(0), Vector3.zero);
+            for (var i = 1; i < ground; i++) bounds.Encapsulate(layout.GetLocalPosition(i));
+            var size = new Vector2(bounds.size.x + layout.spacing, bounds.size.z + layout.RowSpacing) * ShadowScale;
+            var shadow = Visuals.BlobShadow.Attach(pileRoot.gameObject, "BlobShadow", size, bounds.center);
+            shadow.localPosition = new Vector3(shadow.localPosition.x, 0.01f, shadow.localPosition.z); // 더미 자리 = 초록 발판 윗면 — 그보다 낮으면 발판에 가린다
+            shadow.gameObject.SetActive(ground > 0);
+        }
+
         void RefreshOverflow()
         {
+            RefreshShadow();
             if (alert != null && alert.activeSelf != amount > 0) alert.SetActive(amount > 0);
             if (overflowLabel == null || economy == null) return;
             var overflow = amount > bundles.Count * economy.CashPerBundle && bundles.Count >= economy.CashMaxVisibleBundles;

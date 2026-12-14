@@ -74,7 +74,7 @@
 | 알바 고용비 · 알바비 · 스트레스 · 퇴사 | `StaffRules` | Hire Cost Per Stat · Wage Per Stat · 스트레스 묶음 |
 | 상차 주문 수량 확률 | `OrderRules` | Quantity Weights |
 | 벨트 비용 · 속도 · 열리는 레벨 | `LogisticsConfig` | 컨베이어 벨트 묶음 |
-| 카메라 각도 · 줌 | `ControlsConfig` | Pitch · Yaw · Default / Min / Max Distance |
+| 카메라 각도 · 줌 | `ControlsConfig` | Pitch · Yaw · **Default Distance**(평소 줌 — Play 중에 슬라이더를 밀면 바로 바뀜, 작을수록 확대. 옛 `Orthographic Size` 칸은 이것으로 합침, 2026-12-14) / Min / Max Distance |
 | 튜토리얼 줌인 (게임 멈추고 대상 비추기) | `ControlsConfig` → 튜토리얼 강조 | Spotlight Fly Duration (0.6) · Hold Time (1.8) · Zoom (0.7) · Delay (1) · Skip Distance (15m 안이면 줌인 안 함) |
 
 ### 2.2 파일 목록
@@ -210,7 +210,7 @@
 | 물체 · 컴포넌트 | 항목 |
 |---|---|
 | `TutorialGuide` (Site/Logistics) | Run On Start (튜토리얼 켜기). 줌인 값은 `ControlsConfig` 튜토리얼 강조로 옮김 (2026-12-13) |
-| `Player` → `WallCutout` | Radius (플레이어 주변 벽 구멍 크기) |
+| `Player` → `WallCutout` | Radius (플레이어 주변 벽 구멍 크기) · Base Height (뚫어도 남기는 밑동 높이 0.4m, 0 = 다 뚫음) |
 
 ---
 

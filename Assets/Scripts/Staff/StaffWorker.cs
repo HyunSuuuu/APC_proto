@@ -443,7 +443,7 @@ namespace APC.Staff
             if (riding && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);
             else stack.UseAnchor(null); // 지게차에서 내리면 머리 위로
             if (TryGetComponent<Characters.CharacterAnimator>(out var animator)) animator.UseRiding = riding; // riding 애니
-            Visuals.BlobShadow.Attach(gameObject, riding ? 2.4f : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
+            Visuals.BlobShadow.Attach(gameObject, riding ? ForkliftYard.ShadowSize : 1.1f); // 메인 라이트 그림자 대신 (2026-11-26)
         }
 
         /// <summary>지게차 구역으로 간다: 타고 있으면 빈 주차 자리에 세우러, 아니면 서 있는 지게차를 타러. 구역이 없으면 그 자리에서 바로.</summary>

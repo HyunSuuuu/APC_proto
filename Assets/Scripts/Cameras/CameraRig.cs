@@ -280,10 +280,10 @@ namespace APC.Cameras
             topDownPitch = pitch; // 오브젝트 배치 = 비스듬히 (M31-5)
             topDownYaw = yaw;
             topDownTurns = turns;
-            // 직교: 화면 반 높이 = OrthographicSize × 거리 / 기본 거리 → area가 들어가는 거리
+            // area가 들어가는 거리
             var halfHeight = Mathf.Max(area.extents.z, area.extents.x / Mathf.Max(0.1f, cam.aspect)) * 1.1f;
             var goal = config.Orthographic
-                ? config.DefaultDistance * halfHeight / config.OrthographicSize
+                ? halfHeight / OrthographicPerDistance
                 : halfHeight / Mathf.Tan(config.FieldOfView * 0.5f * Mathf.Deg2Rad);
             topDownMaxDistance = Mathf.Max(goal, config.MaxDistance) * 1.5f;
             var startFocus = focus;
@@ -453,6 +453,9 @@ namespace APC.Cameras
         // 직교 카메라는 크기가 거리와 무관해 앞면이 카메라 뒤여도 된다. 0.3이면 줌인 · 화면 아래쪽에서 높은 선반(12.55m)이 잘려 속이 보인다 (2026-12-13)
         const float OrthographicNear = -50f;
 
+        // 직교 투영은 거리로 크기가 안 바뀌므로 화면 세로 절반(m) = 거리 × 이 값. 기본 거리로 나누지 않는다 — 나누면 기본 거리를 바꿔도 추적 화면이 그대로다 (2026-12-14)
+        const float OrthographicPerDistance = 0.5f;
+
         void ApplyCamera()
         {
             var rotation = Quaternion.Euler(Mathf.Lerp(config.Pitch, topDownPitch, topDownBlend), Mathf.LerpAngle(config.Yaw + yawOffset, topDownYaw + (topDownTurns ? yawOffset : 0f), topDownBlend), 0f);
@@ -465,8 +468,7 @@ namespace APC.Cameras
             if (cam.orthographic != config.Orthographic) cam.orthographic = config.Orthographic;
             if (config.Orthographic)
             {
-                // 직교 투영은 거리로 크기가 안 바뀌므로, 줌(거리)에 비례해 화면 크기를 바꾼다.
-                var size = config.OrthographicSize * distance / config.DefaultDistance;
+                var size = distance * OrthographicPerDistance;
                 if (!Mathf.Approximately(cam.orthographicSize, size)) cam.orthographicSize = size;
                 if (cam.nearClipPlane != OrthographicNear) cam.nearClipPlane = OrthographicNear;
             }
