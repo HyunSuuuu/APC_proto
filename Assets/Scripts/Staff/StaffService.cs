@@ -96,6 +96,67 @@ namespace APC.Staff
         {
             RefreshCandidates(); // 처음 후보
             if (PartService.Instance != null) PartService.Instance.Part.Subscribe(ApplyDuty).AddTo(this); // 근무 파트 교대 (M26-2)
+            // 모듈을 놓거나 보관함으로 치우면 자리 수가 바뀐다 → 넘친 알바는 대기 명단 (M50-2)
+            if (SiteGrid.Instance != null) SiteGrid.Instance.OnUnlocked.Subscribe(_ => EnforceSlots()).AddTo(this);
+            if (SiteExpansion.Instance != null) SiteExpansion.Instance.OnShopChanged.Subscribe(_ => EnforceSlots()).AddTo(this);
+        }
+
+        // ── 모듈별 알바 자리 (M50-2, 알바 기획서 v1.7 4.2): 파트마다 자리 1명. 일 범위는 같은 직무 존 어디서나 (자리 = 인원 한도) ──
+
+        const int MaxSortSlots = 3;
+
+        /// <summary>그 직무의 자리 수 (한 파트). 하차 = 놓인 하차 모듈 수 · 분류 = 분류 모듈이 있으면 하차 모듈 수(최대 3) · 보관 = 보관 모듈 수 · 상차 = 상차 모듈 수. 부지가 없는 씬은 제한 없음.</summary>
+        public static int SlotCount(StaffRole role)
+        {
+            if (SiteGrid.Instance == null || GameManager.Instance == null) return int.MaxValue;
+            return role switch
+            {
+                StaffRole.Unload => PlacedModules("In"),
+                StaffRole.Scan => PlacedModules("Scan") > 0 ? Mathf.Min(MaxSortSlots, PlacedModules("In")) : 0,
+                StaffRole.Sort => PlacedModules("Store"),
+                StaffRole.Pick => PlacedModules("Out"),
+                _ => 0,
+            };
+        }
+
+        /// <summary>놓인(지어진) 모듈 수 — 보관함에 든 것은 안 셈.</summary>
+        static int PlacedModules(string prefix)
+        {
+            var grid = SiteGrid.Instance;
+            var n = 0;
+            foreach (var placement in GameManager.Instance.Database.Site.Modules)
+            {
+                if (SiteLayout.IsKind(placement.id, prefix) && grid.IsUnlocked(placement.id)) n++;
+            }
+            return n;
+        }
+
+        /// <summary>그 파트에 그 직무 빈자리가 있는가.</summary>
+        public bool HasSlot(StaffRole role, int part) => CountRoleForPart(role, part) < SlotCount(role);
+
+        static readonly StaffRole[] SlotRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick };
+
+        /// <summary>자리보다 많이 놓인 직무는 뒤에 뽑은 알바부터 그 파트에서 뺀다 (모듈을 치움 · 분류 자리가 줄어듦).</summary>
+        void EnforceSlots()
+        {
+            var changed = false;
+            for (var part = 1; part <= PartService.PartsPerDay; part++)
+            {
+                foreach (var role in SlotRoles)
+                {
+                    var excess = CountRoleForPart(role, part) - SlotCount(role);
+                    for (var i = workers.Count - 1; i >= 0 && excess > 0; i--)
+                    {
+                        if (workers[i].GetRoleForPart(part) != role) continue;
+                        workers[i].SetRoleForPart(part, null);
+                        excess--;
+                        changed = true;
+                    }
+                }
+            }
+            if (!changed) return;
+            foreach (var worker in workers) ApplyPart(worker, CurrentPart);
+            workersChanged.OnNext(Unit.Default);
         }
 
         /// <summary>
@@ -311,6 +372,7 @@ namespace APC.Staff
             if (role != null)
             {
                 if (!IsRoleOpen(role.Value)) return false;
+                if (worker.GetRoleForPart(part) != role && !HasSlot(role.Value, part)) return false; // 자리 꽉 참 (M50-2)
                 Assigned++;
             }
             worker.SetRoleForPart(part, role);

@@ -117,6 +117,7 @@ namespace APC.Core
         {
             public List<StaffSave> staff;
             public List<CandidateSave> candidates;
+            public int slotVersion; // 1 = 모듈별 알바 자리(M50-2) 뒤 저장. 0(옛 세이브)이면 배치를 모두 풀어 대기 명단으로
         }
 
         /// <summary>성장: 레벨 · 강화.</summary>
@@ -339,6 +340,7 @@ namespace APC.Core
             var service = Staff.StaffService.Instance;
             if (service == null) return data;
             data.staff = new List<StaffSave>();
+            data.slotVersion = 1;
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
@@ -385,6 +387,12 @@ namespace APC.Core
                 }
                 var worker = service.Spawn(RoleOf(s.role), s.stats.Upgraded(), s.costume); // 옛 1 ~ 10 · % 스탯 → 1 ~ 5 (M46-9)
                 if (worker == null) continue;
+                if (data.slotVersion < 1) // 옛 세이브: 자리 수가 생겨 배치를 모두 풀어 대기 명단으로 (M50-2)
+                {
+                    s.shifts = 0;
+                    s.partRoles = new[] { -1, -1, -1 };
+                    s.keyParts = 0;
+                }
                 worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay, s.keyParts);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }

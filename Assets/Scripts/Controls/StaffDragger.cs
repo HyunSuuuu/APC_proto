@@ -212,6 +212,14 @@ namespace APC.Controls
         static readonly Color HoldColor = new(1f, 0.85f, 0.2f, 0.95f);
         const float HeadHeight = 2f; // 직무 이름 아래끝 = 발에서 이만큼 위 (알바 머리 바로 위) `임시`
         static readonly Color DropColor = new(0.3f, 1f, 0.4f, 0.95f);
+        static readonly Color FullColor = new(1f, 0.35f, 0.3f, 0.95f);
+
+        /// <summary>지금 파트(사무실 전이면 오전)에 그 직무 빈자리가 있는가.</summary>
+        static bool HasSlotNow(StaffRole role)
+        {
+            var part = APC.Economy.PartService.Instance != null ? Mathf.Max(1, APC.Economy.PartService.Instance.Part.CurrentValue) : 1;
+            return StaffService.Instance.HasSlot(role, part);
+        }
 
         /// <summary>끄는 동안: 지금 놓으면 일할 작업 존 위면 알바 머리 위에 초록 직무 이름, 아니면 숨김.</summary>
         void ShowDropTarget()
@@ -228,8 +236,9 @@ namespace APC.Controls
             ring.gameObject.SetActive(false); // 링 없이 이름만 (2026-12-05 사용자)
             roleLabel.rectTransform.position = Camera.main.WorldToScreenPoint(dragged.transform.position + Vector3.up * HeadHeight);
             roleLabel.fontSize = 40f * Screen.height / 1920f;
-            roleLabel.color = DropColor;
-            roleLabel.text = board ? "지게차 열쇠" : APC.UI.HireCard.RoleName(role.Value);
+            var full = !board && role.Value != dragged.Role && !HasSlotNow(role.Value); // 자리 꽉 참 (M50-2) — 놓으면 제자리
+            roleLabel.color = full ? FullColor : DropColor;
+            roleLabel.text = board ? "지게차 열쇠" : full ? $"{APC.UI.HireCard.RoleName(role.Value)} 자리 없음" : APC.UI.HireCard.RoleName(role.Value);
             roleLabel.gameObject.SetActive(true);
         }
 
