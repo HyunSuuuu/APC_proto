@@ -29,13 +29,33 @@ namespace APC.Staff
         [SerializeField, Range(0f, 100f), Tooltip("다 쉰 알바가 쓰레기를 남길 확률 (%) — 시뮬레이션용 `임시` (M49-1)")] float trashChance = 100f;
 
         [SerializeField, Min(1), Tooltip("정원 — 이 휴게실에서 동시에 쉬는 알바 최대 (2026-12-11 사용자 `임시`)")] int capacity = 10;
-        [SerializeField, Min(1), Tooltip("쓰레기 최대 — 차면 휴게실 못 씀 (M49-2 `임시`)")] int trashCapacity = 50;
+        [SerializeField, Min(1), Tooltip("쓰레기통이 없을 때 쓰레기 최대 — 차면 휴게실 못 씀 (M50-9 `임시`, 있으면 쓰레기통 단계 12 · 20 · 30)")] int noBinTrashCapacity = 12;
         [SerializeField, Min(0.01f), Tooltip("기본 회복 — 간식 없이 쉴 때 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
 
-        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀 (M49-2, 인스펙터).</summary>
-        public int TrashCapacity => trashCapacity;
-        /// <summary>이 수부터 노랑 — 최대의 60% (M49-4: 50 중 30 `임시`).</summary>
-        public int TrashYellowAt => Mathf.CeilToInt(trashCapacity * 0.6f);
+        int trashCapFrame = -1;
+        int trashCap;
+
+        /// <summary>쓰레기 최대 — 차면 휴게실 못 씀. 이 모듈 쓰레기통 중 가장 높은 단계 값(12 · 20 · 30), 없으면 `noBinTrashCapacity` (M50-9). 프레임마다 한 번 셈.</summary>
+        public int TrashCapacity
+        {
+            get
+            {
+                if (trashCapFrame == Time.frameCount) return trashCap;
+                trashCapFrame = Time.frameCount;
+                trashCap = noBinTrashCapacity;
+                var best = 0;
+                foreach (var bin in scope.GetComponentsInChildren<TrashBinZone>())
+                {
+                    if (bin.Stage <= best) continue;
+                    best = bin.Stage;
+                    trashCap = bin.CapacityAt(bin.Stage);
+                }
+                return trashCap;
+            }
+        }
+
+        /// <summary>이 수부터 노랑 — 최대의 60% (M49-4 · M50-9).</summary>
+        public int TrashYellowAt => Mathf.CeilToInt(TrashCapacity * 0.6f);
         const float FloorMargin = 1.5f; // 바닥 무작위 자리를 모듈 가장자리(벽)에서 띄움 `임시`
         const float RoomWallInner = 3.95f; // 방 벽 안쪽 면 (모듈 로컬 m)
         const float SeatInner = 3.6f; // 방 벽 안쪽 면(3.95m)에서 알바 반지름만큼 안 — 휴게 자리가 이 안이어야 쉰다 (GameSave와 같은 값)

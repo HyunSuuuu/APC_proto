@@ -1654,6 +1654,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
 
+- **M50-9**: `TrashCapacity` = 이 모듈(`scope`) 쓰레기통 중 가장 높은 단계 값(12 · 20 · 30), 없으면 `noBinTrashCapacity` 12 (옛 인스펙터 `trashCapacity` 50 삭제), 프레임마다 한 번 셈. `TrashYellowAt` = 60%. 넘친 채면 `Usable` false — 치울 때까지 못 씀.
 - **역할**: 휴게실 (M27-1, 2026-11-29). `Module_Rest` 안 `Content/RestArea`. **M31-2 3단계 (2026-11-30)**: 자리 · 쓰레기통은 따로 놓는 오브젝트 — 같은 모듈(`SiteModule`) 안의 `RestSeat` · `TrashBinZone`을 그때그때 모은다(옛 직렬화 `seats` · `queuePoint` · `bin` 삭제).
 - **바뀜 (2026-12-11 사용자, 휴게실 벽)**: `QueuePosition` 줄 = 자판기 자리에서 방 가운데(`scope`) 쪽, `wanderRadius` 4 → 3. 문 막힌 방은 불러오기 때 `SiteGrid.FixRoomDoors`가 돌리고, 벽 밖 휴게 자리는 `GameSave.KeepRestSeatInRoom`이 프리팹 기본 자리로.
 
@@ -1692,6 +1693,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/TrashBinZone.cs](../Scripts/Staff/TrashBinZone.cs)
 
+- **M50-9**: `Stage`(1 ~ 3, 사무실 PC [설비]) · `CapacityAt(단계)` = `capacities` 12 · 20 · 30 `임시` · `MaxStage`. 단계는 `PlacedObject.Stage`(자식 쓰레기통도 봄)로 보관함 · 세이브에 남고 `GameSave` · `ObjectPlacer.Edit`가 되돌림.
 - **역할**: 휴게실 쓰레기통 둘레 존 (M27-3). 쉬고 나온 알바가 `TryAdd`로 1개씩, `capacity` 6 `임시`가 차면 `Full` → 그 휴게실 못 씀. 플레이어가 존에 멈추면(`Tick`, 알바는 무시) 한 번에 비우고 모델 펀치. 수량 `countLabel`(`3/6`, 가득이면 빨강).
 - **바뀜 (2026-12-10)**: `GaugeZone`으로 — 용량 없음, 플레이어가 주운 쓰레기(`RestTrash.Carried`)가 있을 때만 머리 위 게이지(`HeadGaugeBar`)가 차고(`Advance` = 1개당 `secondsPerTrash` 0.3초), 다 차면 `ClearCarried` · 모델 펀치. 글자 = 같은 모듈 `RestArea`의 바닥 쓰레기 `N/30`(못 쓰면 빨강) → M44-5: `쓰레기 N/의자 자리 수`(의자를 놓고 빼면 다시 씀). `capacity` · `TryAdd` · `Full` 삭제. 존은 쓰레기통 앞(−1.4, 2×2)이 아니라 **쓰레기통 둘레**(0,0 · 3×3, `RestTrashBin` 프리팹). **바뀜 (2026-12-11)**: 3.2 → 3 — 3.2면 옆 칸으로 0.1m 나가 `ObjectPlacer.CanPlaceAt`의 작업 자리 판정(몸체는 0.05 줄여 봄)에 걸려 옆에 오브젝트가 있으면 배치가 막혔음.
 - **바뀜 (M49-4, 2026-12-11)**: 글자 `쓰레기 N/50` + 글자 왼쪽에 상태 아이콘 — 처음 바뀔 때 `countLabel` 자식 `TrashLevelIcon`(SpriteRenderer, 크기 = 글자 크기 × 0.15 `임시`)을 만들어 빌보드와 같이 돈다. **바뀜 (2026-12-11 사용자)**: 아이콘 부모 = 같은 모듈 방 이름 글자 `Walls/RoomLabel`(OfficeWalls가 만듦, '휴게실') 왼쪽, 크기 = 그 글자 크기 × 0.15. 방 이름 글자가 없으면 `countLabel` 옆. → 방 이름이 매달린 안내판(`RoomSign`)이면 그 `StatusAnchor`(판 오른쪽 바깥)에 0.9m(`SignIconSize` `임시`, 캔버스 배율 0.01로 나눔). → **바뀜 (2026-12-11 사용자)**: 아이콘 코드 삭제 — 문 옆 입간판(`RestStatusStand`)이 띄움. 쓰레기통엔 글자만. → **삭제 (2026-12-11 사용자)**: `쓰레기 n/50` 글자 · `countLabel` · `Update` 삭제, `RestTrashBin` 프리팹 `CountLabel` 오브젝트도 지움.
@@ -2702,6 +2704,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
 
 - **2026-12-11**: 색 필터 글자를 `Start`에서 선반 이름 앞말로 바꿔 씀(씬 글자 `갈색` → `빨강`, 씬은 안 고침).
+- **M50-9**: [전체] 필터에 `휴게실 · 쓰레기통 n번` 카드(`TrashBinZone`) — 비용 = 휴게 물건과 같음(`restStageCosts` ₩300 · 750), 글 `쓰레기 최대 12 → 20`, `MaxStageOf`로 3단계에서 `최대`. 아이콘은 `GetComponentInParent<PlacedObject>`.
 - **M46-8**: [전체] 필터에 휴게 물건(`RestSeat`) 카드도 — 비용 `EconomyConfig.restStageCosts`, 글 `회복 +0% → +20%`. 선반 비용 ₩150 · 450 · 1,200
 - **역할**: 사무실 컴퓨터 `설비` 탭 = **선반별 강화** (GDD 7.3 · 19b, **M31-7 2026-11-30: 선반 카드 격자** — 옛 M31-2 줄 목록 · M16-3 모듈 단위). 놓인 선반마다 카드 한 장, 위 색 필터 [전체 · 갈색 · 초록 · 파랑 · 보라](`filterButtons` ↔ `filterIds` 오브젝트 id). 레벨 제한 · XP 없음, 지갑 돈만.
 
