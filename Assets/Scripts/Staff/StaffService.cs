@@ -203,8 +203,25 @@ namespace APC.Staff
         /// 파트가 바뀌면: 알바마다 그 파트 직무로 바꿔 출근, 그 파트 직무가 없으면 퇴근 (M37 — 옛 M26-2 근무 파트 비트). 파트 0(사무실 전)은 첫 직무로 모두 근무.
         /// 꺼져 있던 알바의 출근(켜기 · 팝 · 첫 판단)은 줄을 세워 프레임마다 <see cref="ArrivalsPerFrame"/>명씩 (최적화 2차 4.5, 2026-12-05 — 교대 프레임에 몰려 끊겼다). 퇴근은 바로.
         /// </summary>
+        static string Msg(string key, params object[] args) => GameManager.Instance.Database.AlbaMessage(key, args); // M50-16 메시지 표
+
+        int dutyPart = -1; // 교대 Toast용 지난 파트 (처음 구독 = −1 → 안 띄움)
+
         void ApplyDuty(int part)
         {
+            // 교대 Toast (M50-16, 순위 4): 오전 → 오후 · 오후 → 새벽만 (새벽 끝 = 영수증). 1명 = 1파트(M50-3)라 퇴근 = 지난 파트 칸, 출근 = 이번 파트 칸
+            if (dutyPart >= 1 && part == dutyPart + 1)
+            {
+                int off = 0, on = 0;
+                foreach (var worker in workers)
+                {
+                    if (worker == null || worker.Fired) continue;
+                    if (worker.GetRoleForPart(dutyPart) != null) off++;
+                    if (worker.GetRoleForPart(part) != null && !worker.StartsTomorrow) on++;
+                }
+                UI.ToastQueue.Show(UI.ToastKind.Shift, Msg("msg_shift", PartService.PartName(part), off, on));
+            }
+            dutyPart = part;
             arrivals.Clear();
             foreach (var worker in workers)
             {
@@ -227,7 +244,7 @@ namespace APC.Staff
                 // 일급이 밀렸으면 파트 시작 출근 때 도망 (M50-11) — 밀린 일급은 사라짐. 세이브 불러오기 · 대기 명단에서 놓기는 굴리지 않음
                 if (worker != null && !worker.Fired && worker.GetRoleForPart(part) != null && !worker.StartsTomorrow && worker.RollUnpaidRunaway())
                 {
-                    UI.ToastQueue.Show(UI.ToastKind.Runaway, $"{worker.Number}번 알바가 도망갔어요 (일급 밀림)", StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번"); // M50-15
+                    UI.ToastQueue.Show(UI.ToastKind.Runaway, Msg("msg_runaway", $"{worker.Number}번", Msg("msg_runaway_unpaid")), StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번"); // M50-15
                     worker.Quit();
                     continue;
                 }
@@ -319,7 +336,7 @@ namespace APC.Staff
             var cost = GetHireCost(candidate);
             gm.Wallet.TrySpend(cost);
             candidate.Hired = true;
-            UI.ToastQueue.Show(UI.ToastKind.Info, $"{worker.Number}번 알바를 고용했어요"); // M50-15 msg_alba_hired
+            UI.ToastQueue.Show(UI.ToastKind.Info, Msg("msg_alba_hired", $"{worker.Number}번")); // M50-15
             Server.Metrics.Log(Server.MetricEvents.Hire, ("role", candidate.Role.ToString()), ("cost", cost));
             candidatesChanged.OnNext(Unit.Default);
             return true;
@@ -421,7 +438,7 @@ namespace APC.Staff
             worker.SetRoleForPart(part, role);
             ApplyPart(worker, CurrentPart);
             if (role != null && part == CurrentPart && !wasWorking && !worker.StartsTomorrow) // 지금 파트 빈자리에 놓아 바로 출근 (M50-15 msg_alba_placed)
-                UI.ToastQueue.Show(UI.ToastKind.Info, $"{worker.Number}번 알바를 자리에 놓았어요", StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번");
+                UI.ToastQueue.Show(UI.ToastKind.Info, Msg("msg_alba_placed", $"{worker.Number}번"), StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번");
             workersChanged.OnNext(Unit.Default);
             return true;
         }

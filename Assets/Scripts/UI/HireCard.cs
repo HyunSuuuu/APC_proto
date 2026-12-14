@@ -116,7 +116,7 @@ namespace APC.UI
             HireBlock.Hired => "이미 고용함",
             HireBlock.Cash => "보유 재화 부족",
             HireBlock.NoForklift => "빈 지게차 없음",
-            HireBlock.Full => "알바 자리가 꽉 찼어요", // msg_hire_full (M50-4)
+            HireBlock.Full => APC.Core.GameManager.Instance.Database.AlbaMessage("msg_hire_full"), // M50-4 · 16
             _ => "고용할 수 없음",
         });
     }

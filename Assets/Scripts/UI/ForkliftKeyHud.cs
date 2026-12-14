@@ -213,7 +213,7 @@ namespace APC.UI
             if (!worker.HasKey && !StaffWorker.CanHoldKey(worker.Role))
             {
                 head.box.transform.DOShakePosition(0.25f, 8f, 20).SetLink(head.box.gameObject);
-                ToastQueue.Show(ToastKind.Info, "보관 · 상차 알바만 지게차를 탈 수 있어요"); // msg_key_wrong_job (M50-15)
+                ToastQueue.Show(ToastKind.Info, GameManager.Instance.Database.AlbaMessage("msg_key_wrong_job")); // M50-15 · 16
                 return;
             }
             if (worker.HasKey)

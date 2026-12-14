@@ -679,6 +679,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(D사, 지금은 표시만), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
 
 | [LevelTable](../Scripts/Data/LevelTable.cs) | `LevelTable` | 레벨별 필요 XP · 최대 알바 · 해금 메모 (GDD 10.3 Lv.1~7, 2026-11-18 타임라인 순서 — XP 3 · 6 · 9 · 6 · 9 · 9 · 9, 알바 2~8). 목록 이후 레벨은 공식으로 계산 (Lv.8~ = 9 XP · 알바 8). 기본값으로 되돌리기 = 에셋 우클릭 메뉴 `ResetLevels` |
+| [AlbaMessageTable](../Scripts/Data/AlbaMessageTable.cs) | `AlbaMessageTable` | 알바 메시지 표 (M50-16, 알바 기획서 v1.7 12.9) — `Assets/Data/Tables/AlbaMessage.csv`(key · text · showType, `#when` 메모 열) → `CsvTableAsset<AlbaMessageRow>`, 키 = `msg_*`. `Get(key, 인자…)` = `string.Format`, 없는 키는 키 그대로. 코드는 `GameDatabase.AlbaMessage(key, …)`(표 연결 안 된 Tycoon · Vertical DB도 키 그대로) |
+| [AlbaMessageRow](../Scripts/Data/Generated/AlbaMessageRow.cs) | (자동 생성) | `AlbaMessageTable` 행 타입 (key · text · showType) — `CsvRowCodeGen` |
 | [LevelTableRow](../Scripts/Data/Generated/LevelTableRow.cs) | (자동 생성) | `LevelTable` 행 타입 (level · unlockNote — M46-1에서 xpToNext · maxStaff 열 삭제, 레벨 5행 = 장). `Assets/Data/Tables/LevelTable.csv` 1 · 2행에서 `CsvRowCodeGen`이 만든다 — 직접 고치지 않음 (2026-12-09). `LevelTable`은 `CsvTableAsset<LevelTableRow>` — Source CSV에서 CSV 패키지가 채움(A열 `level`, 1부터 빠짐없이 — `Validate`) |
 
 | [EconomyConfig](../Scripts/Data/EconomyConfig.cs) | `EconomyConfig` | 시작 보유 재화, **시작 발판 비용** `startBuildCosts`(건물 20 · 하차 10 · A보관 10 · 상차 10 · 사무실 100), 구매 패드 시간, 업그레이드 비용, **선반 단계 비용** `shelfStageCosts`(150 · 300), **현금 더미**(다발 금액 · 최대 보이는 수 · 흡수 반경 · 날아가는 간격/시간), **파트 · 정산**(파트 길이 180 · 저금통 단계 3 · 가득 기준), **하루 · 고정지출 · 파산**(M26: 공과금 3일마다 · 토지 30/칸 · 전기 5/벨트 2m 칸 · 수도 20/명 · 탈주 벌금 100 · 이자 1.5% · 파산 3번 · 파산 조명 0.3, 옛 남은 시간 보너스 삭제), 경험치 |
@@ -2903,7 +2905,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: Toast 줄 (M50-15, 알바 기획서 v1.7 2.11 · 2.12). `Show(ToastKind, 글, 대상 위치?, 이름표?)`. 순위 `Runaway 1 · Unpaid 2 · TrashFull 3 · Shift 4 · Info 5`, 1 ~ 3 빨강 · 4 ~ 5 남색.
 - **동작**: HUD 바로 아래 한 번에 1개 2.5초(실제 시간), 위에서 0.2초 내려옴. 줄 3개 — 넘치면 순위 낮은 것(같으면 오래된 것) 버림, 꺼낼 땐 순위 높은 것(같으면 먼저 온 것). 탭 = `CameraRig.LookAt(대상)`. 대상이 화면 밖이면 가장자리 화살표(노랑 삼각형) + 안쪽 이름표 5초, 화면에 들어오면 숨김. 값은 모두 `임시` 상수.
 - **연결**: 도망(`StaffService.TickArrivals` 일급 밀림 · `StaffWorker.WaitAngry` 못 쉼) · 일급 못 줌(`PartService` 확인 뒤, 파산 아니면) · 쓰레기통 꽉 참(`WaitAngry`, 못 쉬는 알바가 없다가 처음 생길 때) · 고용(`TryHire`) · 배치(`AssignRole` 지금 파트에 놓아 바로 출근) · 열쇠 잘못(`ForkliftKeyHud`).
-- **주의**: 처음 `Show` 때 코드로 만든 오버레이 캔버스(정렬 460). 진동 · 소리 · 위로 밀어 닫기는 없음. 글은 코드 문자열(M50-16에서 메시지 표로).
+- **주의**: 처음 `Show` 때 코드로 만든 오버레이 캔버스(정렬 460). 진동 · 소리 · 위로 밀어 닫기는 없음.
+- **M50-16 (2026-12-14)**: 글은 메시지 표(`GameDatabase.AlbaMessage`). 교대 Toast = `StaffService.ApplyDuty` — 파트가 1 늘 때만(오전 → 오후 · 오후 → 새벽, 첫 구독 · 새 날은 안 띄움) `msg_shift`(파트 이름 · 퇴근 = 지난 파트 칸 · 출근 = 이번 파트 칸에서 '내일부터' 뺀 수). `HireCard` 자리 꽉 참 · `RosterCard` 내일부터도 표에서.
 
 #### StaffInfoSheet
 

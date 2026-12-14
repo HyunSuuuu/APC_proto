@@ -14,6 +14,7 @@ namespace APC.Data
         [SerializeField] OrderRules orders;
         [SerializeField] SiteLayout site;
         [SerializeField] StaffRules staff;
+        [SerializeField, Tooltip("알바 메시지 표 (M50-16)")] AlbaMessageTable albaMessages;
         [SerializeField] PlayerConfig player;
         [SerializeField] ControlsConfig controls;
         [SerializeField] CarryConfig carry;
@@ -54,6 +55,9 @@ namespace APC.Data
         public OrderRules Orders => orders;
         public SiteLayout Site => site;
         public StaffRules Staff => staff;
+
+        /// <summary>알바 메시지 글 (M50-16). 표가 없으면 키 그대로.</summary>
+        public string AlbaMessage(string key, params object[] args) => albaMessages != null ? albaMessages.Get(key, args) : key;
 
         /// <summary>비어 있는 참조를 찾는다. 문제가 없으면 true.</summary>
         public bool Validate(out string error)

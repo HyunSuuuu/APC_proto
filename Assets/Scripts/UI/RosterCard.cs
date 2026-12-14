@@ -86,7 +86,7 @@ namespace APC.UI
             if (avatar != null) avatar.color = roleColor;
             if (avatarLabel != null) avatarLabel.text = role is { } rv ? HireCard.RoleName(rv).Substring(0, 1) : "대"; // 대기 명단 ("보" = 보관, M50-1)
             nameLabel.text = role == null ? $"{worker.DisplayName}  <size=75%><color=#888888>대기 명단</color></size>" : worker.DisplayName;
-            if (worker.StartsTomorrow && role != null) nameLabel.text += "  <size=75%><color=#4A7BD0>내일부터</color></size>"; // M50-3 (msg_tomorrow)
+            if (worker.StartsTomorrow && role != null) nameLabel.text += $"  <size=75%><color=#4A7BD0>{APC.Core.GameManager.Instance.Database.AlbaMessage("msg_tomorrow")}</color></size>"; // M50-3 · 16
             if (worker.HasKeyForPart(part) && role != null) nameLabel.text += "  <size=75%><color=#C9A227>열쇠</color></size>"; // M50-13
             if (worker.UnpaidWage > 0) nameLabel.text += $"  <size=75%><color=#E0662B>₩{worker.UnpaidWage:N0} 밀림</color></size>"; // M50-11
             if (fireButton != null) fireButton.interactable = StaffService.Instance == null || StaffService.Instance.CanFire(worker); // 밀린 일급을 못 내면 회색 (M50-12)

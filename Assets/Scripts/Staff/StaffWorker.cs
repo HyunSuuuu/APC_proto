@@ -1536,12 +1536,12 @@ namespace APC.Staff
         {
             if (blockedSince < 0f)
             {
-                if (!AnyBlocked()) UI.ToastQueue.Show(UI.ToastKind.TrashFull, "휴게실 쓰레기통이 꽉 찼어요", area.transform.position, "휴게실"); // 처음 1명이 못 쉬기 시작할 때 (M50-15)
+                if (!AnyBlocked()) UI.ToastQueue.Show(UI.ToastKind.TrashFull, GameManager.Instance.Database.AlbaMessage("msg_trash_full"), area.transform.position, "휴게실"); // 처음 1명이 못 쉬기 시작할 때 (M50-15)
                 blockedSince = Time.time;
             }
             if (RunawayRemaining <= 0f)
             {
-                UI.ToastQueue.Show(UI.ToastKind.Runaway, $"{Number}번 알바가 도망갔어요 (못 쉼)", transform.position, $"{Number}번"); // M50-15
+                UI.ToastQueue.Show(UI.ToastKind.Runaway, GameManager.Instance.Database.AlbaMessage("msg_runaway", $"{Number}번", GameManager.Instance.Database.AlbaMessage("msg_runaway_no_rest")), transform.position, $"{Number}번"); // M50-15
                 ReleaseAll();
                 blockedSince = -1f;
                 Quit();
