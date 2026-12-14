@@ -72,6 +72,7 @@ namespace APC.Core
             public int quitStreak;    // M44-6 스트레스 퇴사 연속 일
             public int quitDay = -1;
             public int[] partRoles; // 오전 · 오후 · 새벽 직무 (−1 = 없음, M37). 옛 세이브는 비어 있음 → role + shifts로 채움
+            public int keyParts; // 지게차 열쇠 파트 비트 (M50-1). 옛 세이브 0
         }
 
         [Serializable]
@@ -341,7 +342,7 @@ namespace APC.Core
             foreach (var w in service.Workers)
             {
                 if (w == null || w.Fired) continue;
-                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), quitStreak = w.QuitStreak, quitDay = w.QuitDay });
+                data.staff.Add(new StaffSave { role = (int)w.Role, stats = w.Stats, costume = w.Costume, shifts = w.Shifts, dayShare = w.DayShare, stress = w.Stress, partRoles = w.SavePartRoles(), keyParts = w.KeyParts, quitStreak = w.QuitStreak, quitDay = w.QuitDay });
             }
             data.candidates = new List<CandidateSave>();
             foreach (var c in service.Candidates)
@@ -384,13 +385,18 @@ namespace APC.Core
                 }
                 var worker = service.Spawn(RoleOf(s.role), s.stats.Upgraded(), s.costume); // 옛 1 ~ 10 · % 스탯 → 1 ~ 5 (M46-9)
                 if (worker == null) continue;
-                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay);
+                worker.RestoreState(s.shifts, s.dayShare, s.stress, s.partRoles, s.quitStreak, s.quitDay, s.keyParts);
                 service.ApplyPart(worker, part); // 지금 파트 직무로 출근 · 없으면 퇴근 (M37)
             }
         }
 
-        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제).</summary>
-        static APC.Data.StaffRole RoleOf(int role) => role == 6 ? APC.Data.StaffRole.Sort : (APC.Data.StaffRole)role;
+        /// <summary>옛 검수 직무(6)는 운반으로 (M45-2 검수 삭제), 옛 지게차 직무(4)는 대기 명단으로 (M50-1).</summary>
+        static APC.Data.StaffRole RoleOf(int role) => role switch
+        {
+            6 => APC.Data.StaffRole.Sort,
+            4 => APC.Data.StaffRole.Idle,
+            _ => (APC.Data.StaffRole)role,
+        };
 
         /// <summary>그 자리에서 3m 안의 그 종류 보관소 중 가장 가까운 것 (벨트 시작 · 끝 다시 찾기). 없으면 null.</summary>
         static Logistics.SharedStorage NearestStorage(Vector3 at, Logistics.StorageKind kind)

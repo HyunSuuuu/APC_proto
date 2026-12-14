@@ -14,7 +14,7 @@ namespace APC.UI
     /// 지게차 열쇠 HUD 패널 (2026-12-10 사용자, GDD 18장 98): 씬 `HUD Canvas/ForkliftKeyPanel` 아래 **가로 `Landscape` · 세로 `Portrait` 패널을 따로** 둔다
     /// (화면 방향에 맞는 쪽만 켬 — 위치 · 크기 · 그림 · 글자를 각각 씬에서 손으로). 패널마다 위 열쇠 그림(`icon`, 샘플 = 정점 열쇠),
     /// 아래 `열쇠(n/m)`(지금 파트에 더 줄 수 있는 열쇠 / 가진 지게차). 누르면 **열쇠 모드** — 일하는 알바(대기실 빼고) 머리 위에 정사각형 박스.
-    /// 빈 박스를 누르면 패널의 열쇠가 날아가 박스에 안착 → 그 알바가 지게차 직무(StaffService.ToggleKey, 지금 파트만). 열쇠가 든 박스를 누르면 열쇠가 패널로 돌아가고 거둠.
+    /// 빈 박스를 누르면 패널의 열쇠가 날아가 박스에 안착 → 그 알바가 같은 일을 지게차로(StaffService.ToggleKey, 지금 파트만, 보관 · 상차만 — 하차 · 분류는 빨강, M50-1). 열쇠가 든 박스를 누르면 열쇠가 패널로 돌아가고 거둠.
     /// 명부 지게차 칸과 같은 데이터(StaffService 파트별 직무)라 어느 쪽에서 바꿔도 같이 보인다.
     /// 지게차 0대 · 배치 화면 · GameState가 Playing이 아니면 CanvasGroup으로 숨고 열쇠 모드도 끝난다 (꺼 두면 Update가 안 돌아서).
     /// 머리 박스 · 날아가는 열쇠는 실행 중에 만드는 자기 캔버스에 둔다 — 알바 수만큼 바뀌어서.
@@ -43,6 +43,7 @@ namespace APC.UI
         static readonly Color HolderColor = new(1f, 0.85f, 0.35f, 0.95f);
         static readonly Color GiveColor = new(1f, 1f, 1f, 0.9f);
         static readonly Color LockedColor = new(0.45f, 0.45f, 0.45f, 0.7f);
+        static readonly Color WrongJobColor = new(0.9f, 0.3f, 0.3f, 0.7f); // 하차 · 분류 = 열쇠 못 받음 (M50-1)
         const float KeyUnit = 0.85f;     // 박스 안 · 날아가는 열쇠 크기 (설계 단위 1 = px)
         const float KeyHeight = 58f;     // LevelUpKeyGraphic 설계 높이 (끝 0 → 손잡이 아래 58)
 
@@ -137,10 +138,10 @@ namespace APC.UI
             {
                 foreach (var worker in staff.Workers)
                 {
-                    if (worker != null && worker.isActiveAndEnabled && !worker.Fired && !worker.OffDuty && worker.Role != StaffRole.Idle) shownWorkers.Add(worker);
+                    if (worker != null && worker.isActiveAndEnabled && !worker.Fired && !worker.OffDuty && worker.Role != StaffRole.Idle) shownWorkers.Add(worker); // 하차 · 분류는 빨간 X (M50-1)
                 }
             }
-            var free = staff != null && FreeKeys(staff) > 0 && staff.IsRoleOpen(StaffRole.Forklift);
+            var free = staff != null && FreeKeys(staff) > 0 && staff.KeysOpen;
             for (var i = 0; i < shownWorkers.Count; i++)
             {
                 if (i == heads.Count) heads.Add(MakeHead(i));
@@ -150,11 +151,12 @@ namespace APC.UI
                 head.box.gameObject.SetActive(visible);
                 if (!visible) continue;
                 ((RectTransform)head.box.transform).anchoredPosition = point;
-                var holder = worker.Role == StaffRole.Forklift;
+                var holder = worker.HasKey;
                 var pending = flying.Contains(worker);
-                head.box.color = holder || pending ? HolderColor : free ? GiveColor : LockedColor;
+                var wrongJob = !StaffWorker.CanHoldKey(worker.Role); // 하차 · 분류 = 못 받음 (M50-1)
+                head.box.color = holder || pending ? HolderColor : wrongJob ? WrongJobColor : free ? GiveColor : LockedColor;
                 head.key.enabled = holder && !pending; // 날아오는 중엔 안착할 때 켠다
-                head.button.interactable = !pending && (holder || free);
+                head.button.interactable = !pending && (holder || wrongJob || free);
             }
             for (var i = shownWorkers.Count; i < heads.Count; i++) heads[i].box.gameObject.SetActive(false);
         }
@@ -208,7 +210,13 @@ namespace APC.UI
             if (staff == null || worker == null || flying.Contains(worker)) return;
             var icon = Current.icon;
             var from = icon != null ? ToCanvas(icon.position) : ToCanvas(transform.position);
-            if (worker.Role == StaffRole.Forklift)
+            if (!worker.HasKey && !StaffWorker.CanHoldKey(worker.Role))
+            {
+                head.box.transform.DOShakePosition(0.25f, 8f, 20).SetLink(head.box.gameObject);
+                // shortcut: 흔들기만 — 글(msg_key_wrong_job)은 Toast 줄(M50-15 · 16)이 생기면
+                return;
+            }
+            if (worker.HasKey)
             {
                 if (!staff.ToggleKey(worker)) return;
                 TryHeadPoint(worker, out var start);
@@ -221,7 +229,7 @@ namespace APC.UI
             {
                 flying.Remove(worker);
                 if (worker == null || worker.Fired) return;
-                staff.ToggleKey(worker); // 열쇠 안착 → 지게차 직무 (못 바꾸면 그대로)
+                staff.ToggleKey(worker); // 열쇠 안착 → 지게차로 같은 일 (못 주면 그대로)
                 head.box.transform.DOPunchScale(Vector3.one * 0.25f, 0.25f, 6).SetLink(head.box.gameObject);
             }, worker);
         }

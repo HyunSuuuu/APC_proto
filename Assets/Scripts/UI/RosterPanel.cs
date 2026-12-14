@@ -307,6 +307,7 @@ namespace APC.UI
             {
                 var tab = roleTabs[i];
                 if (tab == null) continue;
+                tab.gameObject.SetActive(tab.Role != StaffRole.Forklift); // 지게차 직무 없음 — 열쇠 (M50-1)
                 var open = staff.IsRoleOpen(tab.Role);
                 var count = staff.CountRoleForPart(tab.Role, selectedPart);
                 tab.Bind(rules.GetRoleColor(tab.Role), count, open, tab.Role == selectedRole);

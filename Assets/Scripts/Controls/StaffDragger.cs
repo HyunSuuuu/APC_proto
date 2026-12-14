@@ -217,9 +217,9 @@ namespace APC.Controls
         void ShowDropTarget()
         {
             var role = RoleFor(InteractionZone.FindAt(lastGround), dragged);
-            if (role == null && CanBoardForklift(dragged) && ForkliftYard.CanBoard(lastGround)) role = StaffRole.Forklift;
-            ShowDropZones(role != null);
-            if (role == null)
+            var board = role == null && CanBoardForklift(dragged) && ForkliftYard.CanBoard(lastGround);
+            ShowDropZones(role != null || board);
+            if (role == null && !board)
             {
                 HideRing();
                 return;
@@ -229,13 +229,13 @@ namespace APC.Controls
             roleLabel.rectTransform.position = Camera.main.WorldToScreenPoint(dragged.transform.position + Vector3.up * HeadHeight);
             roleLabel.fontSize = 40f * Screen.height / 1920f;
             roleLabel.color = DropColor;
-            roleLabel.text = APC.UI.HireCard.RoleName(role.Value);
+            roleLabel.text = board ? "지게차 열쇠" : APC.UI.HireCard.RoleName(role.Value);
             roleLabel.gameObject.SetActive(true);
         }
 
-        /// <summary>주차 지게차 위에 놓으면 지게차 직무로 바꿀 수 있는가 (M38-3).</summary>
+        /// <summary>주차 지게차 위에 놓으면 열쇠를 받을 수 있는가 (M38-3 → M50-1: 지금 보관 · 상차 알바이고 열쇠가 없고 빈 열쇠가 있을 때).</summary>
         static bool CanBoardForklift(StaffWorker worker) =>
-            worker != null && worker.Role != StaffRole.Forklift && StaffService.Instance.IsRoleOpen(StaffRole.Forklift) && StaffService.Instance.HasFreeForklift;
+            worker != null && StaffWorker.CanHoldKey(worker.Role) && !worker.HasKey && StaffService.Instance.HasFreeForklift;
 
         static Sprite RingSprite()
         {
@@ -312,9 +312,8 @@ namespace APC.Controls
             var worker = dragged;
             var role = RoleFor(InteractionZone.FindAt(lastGround), worker);
             Transform forklift = null;
-            // 주차 지게차 위에 놓으면 지게차 직무 + 그 자리에서 탐 (M38-3, GDD 5.1)
-            if (role == null && CanBoardForklift(worker) && ForkliftYard.TryBoard(lastGround, out forklift))
-                role = StaffRole.Forklift;
+            // 주차 지게차 위에 놓으면 열쇠 + 그 자리에서 탐 (M38-3 → M50-1: 보관 · 상차 알바만, 직무 그대로)
+            var board = role == null && CanBoardForklift(worker) && ForkliftYard.TryBoard(lastGround, out forklift);
             if (worker != null)
             {
                 worker.DragTo(lastGround); // 들어 올린 높이에서 바닥으로 내려놓는다
@@ -325,7 +324,8 @@ namespace APC.Controls
                 }
                 worker.EndDrag();
                 // 명부와 같은 길로 바꾼다 (명부 갱신 · 빈 지게차 확인). 같은 직무면 그대로 일하러 간다
-                var assigned = role.HasValue && (role.Value == worker.Role || StaffService.Instance.Assign(worker, role.Value));
+                var assigned = board ? StaffService.Instance.ToggleKey(worker)
+                    : role.HasValue && (role.Value == worker.Role || StaffService.Instance.Assign(worker, role.Value));
                 if (!assigned) worker.DragTo(startPosition); // 작업 자리가 아니거나 못 바꾸면 제자리로
             }
             dragged = null;

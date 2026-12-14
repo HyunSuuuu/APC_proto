@@ -96,10 +96,10 @@ namespace APC.UI
         public static string RoleName(StaffRole role) => role switch
         {
             StaffRole.Unload => "하차",
-            StaffRole.Sort => "운반",
+            StaffRole.Sort => "보관", // M50-1 (옛 운반)
             StaffRole.Pick => "상차",
             StaffRole.Scan => "분류", // M45-1 (옛 스캔)
-            StaffRole.Idle => "대기",
+            StaffRole.Idle => "대기 명단",
             _ => "지게차",
         };
 

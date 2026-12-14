@@ -34,7 +34,7 @@ namespace APC.Debugging
             // 알바 명단 · 부지가 생길 때까지 — 첫 생성이 A* 격자를 굽는다 (StaffNav.Ensure, 2026-11-26 NavMesh 삭제)
             yield return new WaitUntil(() => StaffService.Instance != null && Site.SiteGrid.Instance != null);
             var wait = new WaitForSeconds(spawnInterval);
-            foreach (var (role, count) in new[] { (StaffRole.Unload, unload), (StaffRole.Scan, scan), (StaffRole.Sort, sort), (StaffRole.Pick, pick), (StaffRole.Forklift, forklift) })
+            foreach (var (role, count) in new[] { (StaffRole.Unload, unload), (StaffRole.Scan, scan), (StaffRole.Sort, sort), (StaffRole.Pick, pick), (StaffRole.Sort, forklift) }) // 지게차 = 열쇠 받은 보관 (M50-1)
             {
                 for (var i = 0; i < count; i++)
                 {

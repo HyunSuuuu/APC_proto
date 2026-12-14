@@ -84,12 +84,12 @@ namespace APC.UI
             var roleColor = role is { } r ? rules.GetRoleColor(r) : ReserveColor;
             if (colorBar != null) colorBar.color = roleColor;
             if (avatar != null) avatar.color = roleColor;
-            if (avatarLabel != null) avatarLabel.text = role is { } rv ? HireCard.RoleName(rv).Substring(0, 1) : "보";
+            if (avatarLabel != null) avatarLabel.text = role is { } rv ? HireCard.RoleName(rv).Substring(0, 1) : "대"; // 대기 명단 ("보" = 보관, M50-1)
             nameLabel.text = role == null ? $"{worker.DisplayName}  <size=75%><color=#888888>보관중</color></size>" : worker.DisplayName;
             if (worker.Discontent > 0) nameLabel.text += $"  <size=75%><color=#E0662B>불만 {worker.Discontent}</color></size>"; // M44-6
 
             var stats = worker.Stats;
-            var forkliftCarry = role == StaffRole.Forklift ? $" (지게차 {rules.GetCarry(StaffRole.Forklift, stats.carry)}개)" : ""; // 힘 × 배수 (2026-12-09)
+            var forkliftCarry = worker.HasKeyForPart(part) && StaffWorker.CanHoldKey(role) ? $" (지게차 {rules.GetCarry(StaffRole.Forklift, stats.carry)}개)" : ""; // 열쇠 = 힘 × 배수 (M50-1)
             if (valuesOnly)
             {
                 speedLabel.text = $"{stats.moveSpeed}/{rules.StatMax}";

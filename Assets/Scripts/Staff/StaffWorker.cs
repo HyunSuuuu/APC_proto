@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using APC.Core;
 using APC.Data;
+using APC.Economy;
 using APC.Interaction;
 using APC.Logistics;
 using APC.Orders;
@@ -193,7 +194,41 @@ namespace APC.Staff
 
         internal void SetRoleForPart(int part, StaffRole? role)
         {
-            if (part >= 1 && part <= partRoles.Length) partRoles[part - 1] = role == StaffRole.Idle ? null : role;
+            if (part < 1 || part > partRoles.Length) return;
+            partRoles[part - 1] = role == StaffRole.Idle ? null : role;
+            if (!CanHoldKey(partRoles[part - 1])) SetKeyForPart(part, false); // 하차 · 분류 · 대기로 옮기면 열쇠 반납 (M50-1)
+        }
+
+        // ── 지게차 열쇠 (M50-1, 알바 기획서 v1.7 4.4): 보관 · 상차 알바에게만, 직무는 그대로. 비트 0 오전 · 1 오후 · 2 새벽 ──
+        int keyParts;
+
+        /// <summary>열쇠를 받을 수 있는 직무 = 보관(Sort) · 상차(Pick).</summary>
+        public static bool CanHoldKey(StaffRole? role) => role is StaffRole.Sort or StaffRole.Pick;
+
+        /// <summary>그 파트(1~3)에 열쇠를 가졌는가. 파트 0(사무실 전)은 어느 파트든.</summary>
+        public bool HasKeyForPart(int part) => part >= 1 && part <= partRoles.Length ? (keyParts & (1 << (part - 1))) != 0 : keyParts != 0;
+
+        internal void SetKeyForPart(int part, bool on)
+        {
+            if (part < 1 || part > partRoles.Length) return;
+            if (on && !CanHoldKey(partRoles[part - 1])) return;
+            var bit = 1 << (part - 1);
+            keyParts = on ? keyParts | bit : keyParts & ~bit;
+        }
+
+        /// <summary>지금 열쇠를 가졌다 (지금 직무가 보관 · 상차이고 지금 파트 열쇠).</summary>
+        public bool HasKey => CanHoldKey(Role) && HasKeyForPart(PartService.Instance != null ? PartService.Instance.Part.CurrentValue : 0);
+
+        /// <summary>세이브용 열쇠 비트.</summary>
+        internal int KeyParts => keyParts;
+
+        /// <summary>열쇠를 주거나 거둔 뒤: 하던 일을 풀고 다시 판단 (지게차 구역으로 타러 · 세우러).</summary>
+        internal void KeyChanged()
+        {
+            lastZone = null;
+            if (leaving || State == Phase.Resting) return;
+            Abort();
+            thinkTimer = 0f;
         }
 
         /// <summary>어느 파트에도 직무가 없다 = 보관함(대기실).</summary>
@@ -415,13 +450,10 @@ namespace APC.Staff
         }
 
         // ── 지게차 열쇠 (2026-12-10 사용자, 기획 `알바 규칙 1210` · GDD 18장 98) ──
-        // 지게차 직무(Role Forklift) = 그 파트 열쇠. 타고 있는지(riding)는 따로: 열쇠를 받으면 지게차 구역까지 걸어가 타고,
+        // 열쇠(HasKey, M50-1 — 옛 지게차 직무) = 그 파트 열쇠. 타고 있는지(riding)는 따로: 열쇠를 받으면 지게차 구역까지 걸어가 타고,
         // 열쇠를 잃거나(다른 직무 · 빼기) 쉬러 · 퇴근 · 해고면 든 상자를 배달한 뒤 구역에 세우고 내린다.
         bool riding;
         bool toYard; // 지게차 구역으로 가는 중 (타러 · 세우러)
-
-        /// <summary>열쇠를 받기 전 직무 — HUD 열쇠 모드에서 열쇠를 거두면 여기로 (StaffService.ToggleKey). 저장 안 함.</summary>
-        public StaffRole? KeyReturnRole { get; internal set; }
 
         /// <summary>지게차를 타고 있다 (ForkliftYard가 서 있는 지게차 수를 셀 때).</summary>
         public bool Riding => riding;
@@ -494,7 +526,7 @@ namespace APC.Staff
         /// <summary>지게차 대기 말풍선 (Q12): 열쇠가 있고 안 탔는데 구역에 서 있는 지게차가 없어 구역 앞에서 기다릴 때 (쉬러 · 퇴근 · 끌기 중은 빼고).</summary>
         void UpdateWaitBubble()
         {
-            var wait = !riding && !Dragged && Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest && State != Phase.Resting
+            var wait = !riding && !Dragged && HasKey && !Fired && !OffDuty && !WantsRest && State != Phase.Resting
                        && ForkliftYard.Open && ForkliftYard.FreeCount <= 0;
             if (!wait) waitingAtYard = false;
             wait &= waitingAtYard;
@@ -504,8 +536,8 @@ namespace APC.Staff
 
         /// <summary>지게차에 대해 할 일: 열쇠가 있는데 안 탔으면 타러, 탔는데 열쇠가 없거나 쉬러 · 퇴근 · 해고면 세우러 (빈손일 때만).</summary>
         bool NeedsYard() => stack.Count.CurrentValue == 0
-            && (riding ? Role != StaffRole.Forklift || Fired || OffDuty || WantsRest
-                       : Role == StaffRole.Forklift && !Fired && !OffDuty && !WantsRest);
+            && (riding ? !HasKey || Fired || OffDuty || WantsRest
+                       : HasKey && !Fired && !OffDuty && !WantsRest);
 
         /// <summary>쉬러 갈 차례 (가득 참 — 기다리다 돌아왔으면 빈 자리가 날 때만, M44-3).</summary>
         bool WantsRest => NeedsRest && (!restGaveUp || RestArea.AnyRoom);
@@ -592,7 +624,7 @@ namespace APC.Staff
         /// 세이브 불러오기 (M31-9): 파트별 직무 · 오늘 일한 몫 · 스트레스를 넣는다. 지금 파트 출근 · 퇴근은 StaffService.ApplyPart가.
         /// 파트별 직무가 없는 옛 세이브(M37 전)는 '그때 직무 + 근무 파트 비트'로 채운다.
         /// </summary>
-        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int quitStreak = 0, int quitDay = -1)
+        internal void RestoreState(int shifts, float dayShare, float savedStress, int[] savedPartRoles, int quitStreak = 0, int quitDay = -1, int savedKeyParts = 0)
         {
             for (var i = 0; i < partRoles.Length; i++)
             {
@@ -600,7 +632,10 @@ namespace APC.Staff
                     partRoles[i] = savedPartRoles[i] >= 0 ? (StaffRole?)savedPartRoles[i] : null;
                 else
                     partRoles[i] = Role != StaffRole.Idle && (shifts & (1 << i)) != 0 ? Role : null;
+                if (partRoles[i] == StaffRole.Forklift) partRoles[i] = null; // 옛 지게차 직무 → 대기 명단 (M50-1)
             }
+            keyParts = 0;
+            for (var p = 1; p <= partRoles.Length; p++) SetKeyForPart(p, (savedKeyParts & (1 << (p - 1))) != 0);
             DayShare = dayShare;
             stress = Mathf.Clamp(savedStress, 0f, StressMax);
             QuitStreak = Mathf.Max(0, quitStreak);
@@ -895,7 +930,6 @@ namespace APC.Staff
             StaffRole.Unload => zone is TruckPickupZone || (zone is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
             StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted, // 분류대 → 선반만 (2026-12-11)
             StaffRole.Pick => zone is ShelfZone, // 선반 → 트럭 바로 (2026-12-11, 옛 M24-3 중간 공간 삭제)
-            StaffRole.Forklift => (zone is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) || zone is ShelfZone, // 보라 분류대 → D 선반 → 상차 트럭 (M31-8)
             _ => false,
         };
 
@@ -927,8 +961,6 @@ namespace APC.Staff
             StaffRole.Unload => candidate is TruckPickupZone || (candidate is StorageZone unload && unload.Storage.Kind == StorageKind.Pallet),
             StaffRole.Sort => candidate is StorageZone storage && storage.Storage.Kind == StorageKind.Sorted, // 운반 = 분류대 → 선반만 (2026-12-11)
             StaffRole.Pick => candidate is ShelfZone, // 상차 = 선반 → 트럭 바로 (2026-12-11, 옛 M24-3 중간 공간 삭제)
-            StaffRole.Forklift => (candidate is StorageZone sorted && sorted.Storage.Kind == StorageKind.Sorted) // 분류대 → 선반, 모든 색 (2026-12-09, 옛 보라만)
-                                  || candidate is ShelfZone, // 선반 → 상차 트럭 바로 (모든 색)
             _ => false,
         };
 
@@ -1537,7 +1569,7 @@ namespace APC.Staff
                 case TruckPickupZone pickup when pickup.Bay.DockedTruck != null:
                 {
                     var truck = pickup.Bay.DockedTruck;
-                    var space = Role == StaffRole.Forklift && truck.Company != null ? Warehouse.Instance.LargeRoom(truck.Company.Items[0]) : pickup.Room; // 지게차 = 랙 빈자리
+                    var space = pickup.Room;
                     var count = Mathf.Min(room, Mathf.Min(truck.Available, space)); // 그 칸 공간 빈자리까지 (GDD 8.4)
                     if (count <= 0) return;
                     truck.Reserve(count);

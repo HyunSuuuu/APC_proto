@@ -417,11 +417,10 @@ namespace APC.UI
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => SiteExpansion.Instance.Forklifts > 0,
                         },
-                        DeskStep("지게차는 알바만 몰아요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Roster),
                         new()
                         {
-                            Message = "[명부]에서 알바를 지게차 칸으로 끌어요 (알바가 없으면 [고용]부터)",
-                            Begin = () => ContractPopup.Instance.SetTutorialTab(null), // 알바 0명이면 고용 탭으로 갈 수 있게
+                            // M50-1: 지게차 직무 없음 → 열쇠 HUD에서 보관 · 상차 알바에게 열쇠
+                            Message = "[지게차] 열쇠 버튼을 누르고 보관 · 상차 알바 머리 위 칸을 눌러요",
                             Done = ForkliftAssigned,
                         },
                         TapStep("같은 색을 한꺼번에 옮겨요 (화면을 누르세요)", () => Find<Staff.ForkliftYard>(_ => true)),
@@ -493,7 +492,7 @@ namespace APC.UI
         {
             foreach (var w in Staff.StaffService.Instance.Workers)
             {
-                if (w != null && w.Role == Data.StaffRole.Forklift) return true;
+                if (w != null && w.HasKey) return true; // 열쇠 (M50-1)
             }
             return false;
         }
