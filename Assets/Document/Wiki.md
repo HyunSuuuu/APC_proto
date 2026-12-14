@@ -1835,6 +1835,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Staff/StaffSpawnPoint.cs](../Scripts/Staff/StaffSpawnPoint.cs)
 
 - **역할**: 사무실 모듈 안의 알바 생성 위치 — 계약 PC 책상 건너편 (PC 존 바로 앞, PC 쪽을 바라봄).
+- **M51-3 (2026-12-14)**: 자리 = `Module_BossRoom/Content` 로컬 (2.5, −0.5), 사장실 왼쪽(인사) 테이블 앞. 옛 인사 담당실 것은 모듈과 함께 삭제.
 
 - **동작**: 켜질 때 static `Current`에 스스로 등록한다. `StaffService.Spawn`이 쓴다.
 
