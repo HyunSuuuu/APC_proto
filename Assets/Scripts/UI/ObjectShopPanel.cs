@@ -79,6 +79,7 @@ namespace APC.UI
             gm.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
             gm.Level.Level.Subscribe(_ => Refresh()).AddTo(this);
             gm.Objects?.Changed.Subscribe(_ => Refresh()).AddTo(this);
+            if (SiteExpansion.Instance != null) SiteExpansion.Instance.OnShopChanged.Subscribe(_ => Refresh()).AddTo(this); // 최대 개수 = 가진 모듈 수 기준 (2026-12-14)
         }
 
         void OnEnable()

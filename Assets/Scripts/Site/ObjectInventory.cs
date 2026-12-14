@@ -68,11 +68,23 @@ namespace APC.Site
             return list;
         }
 
-        /// <summary>지금 레벨의 최대 개수 (M46-10: `maxPerLevel`, 없으면 `maxCount`).</summary>
+        /// <summary>최대 개수 = `limitModule` 종류 모듈 수 × `perModule`, 없으면 `maxCount` (2026-12-14 사용자 — 옛 M46-10 레벨별 `maxPerLevel` 대신).</summary>
         public int MaxOf(ObjectDefinition definition)
-            => definition.maxPerLevel != null && definition.maxPerLevel.Length > 0
-                ? definition.maxPerLevel[Mathf.Clamp(level.Level.CurrentValue - 1, 0, definition.maxPerLevel.Length - 1)]
-                : definition.maxCount;
+            => string.IsNullOrEmpty(definition.limitModule) ? definition.maxCount : definition.perModule * ModuleCount(definition.limitModule);
+
+        /// <summary>그 종류(배치 id 앞부분) 모듈을 몇 개 가졌나 = 산 것(보관함) + 지은 것.</summary>
+        public static int ModuleCount(string prefix)
+        {
+            var grid = SiteGrid.Instance;
+            if (grid == null || GameManager.Instance == null) return 0;
+            var shop = SiteExpansion.Instance;
+            var n = 0;
+            foreach (var placement in GameManager.Instance.Database.Site.Modules)
+            {
+                if (SiteLayout.IsKind(placement.id, prefix) && (shop != null ? shop.Owns(placement.id) : grid.IsUnlocked(placement.id))) n++;
+            }
+            return n;
+        }
 
         /// <summary>최대 개수에 세는 수 = 같은 `limitGroup` 종류 합 (선반 4색, M46-10). 그룹 없으면 그 종류만.</summary>
         public int OwnedForLimit(ObjectDefinition definition)

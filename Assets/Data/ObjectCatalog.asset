@@ -22,7 +22,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 16
-    maxPerLevel: 0100000003000000050000000600000009000000
+    limitModule: Store
+    perModule: 1
     limitGroup: Shelf
     startCount: 1
     capacity: 6
@@ -38,7 +39,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 16
-    maxPerLevel: 0100000003000000050000000600000009000000
+    limitModule: Store
+    perModule: 1
     limitGroup: Shelf
     startCount: 0
     capacity: 6
@@ -54,7 +56,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 16
-    maxPerLevel: 0100000003000000050000000600000009000000
+    limitModule: Store
+    perModule: 1
     limitGroup: Shelf
     startCount: 0
     capacity: 6
@@ -70,7 +73,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 4
     maxCount: 16
-    maxPerLevel: 0100000003000000050000000600000009000000
+    limitModule: Store
+    perModule: 1
     limitGroup: Shelf
     startCount: 0
     capacity: 4
@@ -86,7 +90,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -102,7 +107,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -118,7 +124,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -134,7 +141,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 1
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -150,7 +158,8 @@ MonoBehaviour:
     price: 90
     unlockLevel: 1
     maxCount: 4
-    maxPerLevel: 0200000002000000020000000400000004000000
+    limitModule: Rest
+    perModule: 2
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -166,7 +175,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 4
-    maxPerLevel: 0100000001000000010000000200000002000000
+    limitModule: Rest
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -182,7 +192,8 @@ MonoBehaviour:
     price: 0
     unlockLevel: 1
     maxCount: 4
-    maxPerLevel: 0100000001000000010000000200000002000000
+    limitModule: Rest
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -198,7 +209,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 2
-    maxPerLevel: 0100000001000000010000000200000002000000
+    limitModule: Rest
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -214,7 +226,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -230,7 +243,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -246,7 +260,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -262,7 +277,8 @@ MonoBehaviour:
     price: 20
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -278,7 +294,8 @@ MonoBehaviour:
     price: 50
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -294,7 +311,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -310,7 +328,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -326,7 +345,8 @@ MonoBehaviour:
     price: 20
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -342,7 +362,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -358,7 +379,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -374,7 +396,8 @@ MonoBehaviour:
     price: 90
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -390,7 +413,8 @@ MonoBehaviour:
     price: 150
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -406,7 +430,8 @@ MonoBehaviour:
     price: 50
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -422,7 +447,8 @@ MonoBehaviour:
     price: 60
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -438,7 +464,8 @@ MonoBehaviour:
     price: 40
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -454,7 +481,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
@@ -470,7 +498,8 @@ MonoBehaviour:
     price: 30
     unlockLevel: 1
     maxCount: 8
-    maxPerLevel: 
+    limitModule: 
+    perModule: 1
     limitGroup: 
     startCount: 0
     capacity: 0
