@@ -160,7 +160,6 @@ namespace APC.UI
             var bestArea = float.MaxValue;
             foreach (var placed in PlacedObject.All)
             {
-                if (placed.Fixed) continue;
                 var rect = BodyOf(placed);
                 if (!rect.Contains(point) || rect.width * rect.height >= bestArea) continue;
                 best = placed;
@@ -469,7 +468,7 @@ namespace APC.UI
             if (id.StartsWith("Out")) return ObjectZone.Outbound;
             if (id.StartsWith("Scan")) return ObjectZone.Scan;
             if (id.StartsWith("Store")) return ObjectZone.Storage;
-            if (id.StartsWith("Boss")) return ObjectZone.Office;
+            if (id.StartsWith("Office") || id.StartsWith("Boss") || id.StartsWith("Hr")) return ObjectZone.Office;
             if (id.StartsWith("Rest")) return ObjectZone.Rest;
             if (id.StartsWith("Forklift")) return ObjectZone.Forklift;
             return ObjectZone.Empty;

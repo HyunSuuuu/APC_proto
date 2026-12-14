@@ -10,15 +10,12 @@ namespace APC.Site
     public sealed class PlacedObject : MonoBehaviour
     {
         [SerializeField, Tooltip("ObjectCatalog id")] string id;
-        [SerializeField, Tooltip("[오브젝트 배치]에서 못 잡음 — 사장실 왼쪽 · 오른쪽 테이블 (M51-1, GDD 4.3). 다른 물건은 여전히 못 겹침")] bool fixedInPlace;
 
         static readonly List<PlacedObject> Registered = new();
 
         public static IReadOnlyList<PlacedObject> All => Registered;
 
         public string Id => id;
-
-        public bool Fixed => fixedInPlace;
 
         /// <summary>강화 단계 (선반 · 휴게 물건 M46-8 · 쓰레기통 M50-9, 나머지 1).</summary>
         public int Stage => TryGetComponent<Logistics.Shelf>(out var shelf) ? shelf.Stage : TryGetComponent<Staff.RestSeat>(out var seat) ? seat.Stage

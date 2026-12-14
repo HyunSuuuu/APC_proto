@@ -1839,7 +1839,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Staff/StaffSpawnPoint.cs](../Scripts/Staff/StaffSpawnPoint.cs)
 
 - **역할**: 사무실 모듈 안의 알바 생성 위치 — 계약 PC 책상 건너편 (PC 존 바로 앞, PC 쪽을 바라봄).
-- **M51-3 (2026-12-14)**: 자리 = `Module_BossRoom/Content` 로컬 (2.5, −0.5), 사장실 왼쪽(인사) 테이블 앞. 옛 인사 담당실 것은 모듈과 함께 삭제.
+- ~~M51-3 사장실 왼쪽 테이블 앞~~ → M52-1(2026-12-15) 롤백: 다시 `Module_HrRoom` 안 (0, −0.48).
 
 - **동작**: 켜질 때 static `Current`에 스스로 등록한다. `StaffService.Spawn`이 쓴다.
 
@@ -1873,7 +1873,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **동작**: `unlockLevel`이 2 이상이고 레벨이 모자라면 `CanProgress`가 false이고 **자식(책상 모델 전부)을 숨긴다**. 레벨이 되면 보이게 하고 `FacilityPop`으로 올라온다.
 
-- **M51-1 (2026-12-14)**: 사장실 `Module_BossRoom/Content`에 `HrDesk`(로컬 x 2.5 = 시작 배치 화면 왼쪽) · `OfficeComputer`(x −3 = 오른쪽)를 사장실 컴퓨터와 뒷벽에 나란히(z 2.08). 저금통은 문 옆 (3, −3). 인사 담당실 · 사무실 모듈은 M51-2에서 삭제.
+- ~~**M51-1 (2026-12-14)**~~ (M52-1 롤백 — 사장실엔 사장 컴퓨터 · 저금통만): 사장실 `Module_BossRoom/Content`에 `HrDesk`(로컬 x 2.5 = 시작 배치 화면 왼쪽) · `OfficeComputer`(x −3 = 오른쪽)를 사장실 컴퓨터와 뒷벽에 나란히(z 2.08). 저금통은 문 옆 (3, −3). 인사 담당실 · 사무실 모듈은 M51-2에서 삭제.
 
 - **방 구성** (M30-2): 사장실 = 컴퓨터 + 확장 저금통(`PiggyBankView`, 장 확장 발판이 그 앞), 사무실 = 컴퓨터 + 꾸미기(`Decor`), 인사 담당실 = 클립보드 책상 + `StaffSpawnPoint`(새 알바가 여기서 나옴). 세 프리팹은 `Module_Office` 복사본에서 필요 없는 것을 지운 것. **벽** (M36-2 D1, 2026-12-02 확인용): 세 프리팹 자식 `Walls` = 모서리 `Wall_curve_S` 4 · 변 `Wall_S`(1.5m, 길이 맞춰 줄임) · 앞(−z) 가운데 `Wall_door`, M_Prop. **바뀜** (D2): `OfficeWalls` 메뉴로 방마다 다른 벽(OPS = `Wall`, DEV = `Wall_S`, HR = `Wall_L` + 같은 크기 `_curve`), 문 뺀 조각에 `BoxCollider`(막힘), 문 위 방 이름 `RoomLabel`.
 
@@ -2262,7 +2262,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/PlacedObject.cs](../Scripts/Site/PlacedObject.cs)
 
-- **M51-1 (2026-12-14)**: `fixedInPlace` · `Fixed` — 켜면 `ObjectPlacer.PickAt`이 건너뜀(못 옮김 · 못 돌림). 겹침 검사에는 그대로 들어감. 사장실 왼쪽 · 오른쪽 테이블에만 켬.
 - **역할**: 부지에 놓인 오브젝트 표시 (M31-3). `Assets/Prefabs/Objects/*` 23종 뿌리에 붙어 `ObjectCatalog` id를 든다. 켜져 있는 동안 static `All`에 등록, `CountPlaced(id)`. `Stage` = 선반이면 `Shelf.Stage`, 아니면 1.
 
 #### ExpansionPad

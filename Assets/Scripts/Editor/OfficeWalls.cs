@@ -36,6 +36,7 @@ namespace APC.EditorTools
             // p4 = P4 벽 · 바닥 (2026-12-10 사장실, 2026-12-11 사무실 · 인사 담당실도 — 사장실과 같은 배치: 벽 밑면이 바깥 둘째 줄 타일 안, 안쪽 8 × 8)
             ("Assets/Prefabs/Modules/Module_BossRoom.prefab", "사장실", "Wall", "Wall_curve", true),
             ("Assets/Prefabs/Modules/Module_Office.prefab", "사무실", "Wall", "Wall_curve", true),
+            ("Assets/Prefabs/Modules/Module_HrRoom.prefab", "인사 담당실", "Wall", "Wall_curve", true),
             ("Assets/Prefabs/Modules/Module_Rest.prefab", "휴게실", "Wall", "Wall_curve", true), // 2026-12-11 사용자: 휴게실도 사무실 벽 규칙
         };
 
