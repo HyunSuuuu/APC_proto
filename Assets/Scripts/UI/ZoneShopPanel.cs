@@ -35,6 +35,7 @@ namespace APC.UI
         [SerializeField] Color doneBtnColor = new(0.875f, 0.835f, 0.765f, 1f);
         [SerializeField] Color cardNormalColor = new(1f, 0.992f, 0.965f, 1f);
         [SerializeField] Color cardLockedColor = new(0.937f, 0.906f, 0.855f, 1f);
+        [SerializeField] Color dotEmptyColor = new(1f, 0.992f, 0.965f, 1f);
         [SerializeField] Color inkColor = new(0.231f, 0.153f, 0.102f, 1f);
 
         enum ZoneGroupKind { Inbound, Outbound, Storage, Rest, Scan, Forklift }
@@ -281,8 +282,8 @@ namespace APC.UI
                 var cardBg = card.GetComponent<Image>();
                 if (cardBg != null) cardBg.color = isLocked ? cardLockedColor : cardNormalColor;
 
-                // 1. 산 개수 5칸 + `n/최대` (CountPips, 2026-12-14 — 옛: 단계 수만큼 점, 산 것 = 종류 색)
-                UpdateDots(card.Find("Dots"), filledSteps, totalSteps, card.Find("Name")?.GetComponent<TMP_Text>());
+                // 1. Dot 진행도 (30 x 30 둥근 사각, 옛 역할 칩 자리)
+                UpdateDots(card.Find("Dots"), totalSteps, filledSteps, group.AccentColor);
 
                 // 2. 구역 이미지
                 var iconBox = card.Find("IconBox");
@@ -339,7 +340,7 @@ namespace APC.UI
             }
         }
 
-        void UpdateDots(Transform dotsRoot, int count, int max, TMP_Text fontSource)
+        void UpdateDots(Transform dotsRoot, int total, int filled, Color fillColor)
         {
             if (dotsRoot == null) return;
             var template = dotsRoot.Find("DotTemplate");
@@ -356,34 +357,24 @@ namespace APC.UI
                 if (img != null) existing.Add(img);
             }
 
-            while (existing.Count < CountPips.Slots)
+            while (existing.Count < total)
             {
                 var go = Instantiate(template.gameObject, dotsRoot);
                 go.name = $"Dot_{existing.Count}";
                 existing.Add(go.GetComponent<Image>());
             }
-            for (var i = 0; i < existing.Count; i++) existing[i].gameObject.SetActive(i < CountPips.Slots);
-            CountPips.Paint(existing.GetRange(0, CountPips.Slots), count);
 
-            var label = dotsRoot.Find("Count")?.GetComponent<TMP_Text>();
-            if (label == null && fontSource != null)
+            for (var i = 0; i < existing.Count; i++)
             {
-                var go = new GameObject("Count", typeof(RectTransform));
-                go.transform.SetParent(dotsRoot, false);
-                label = go.AddComponent<TextMeshProUGUI>();
-                label.font = fontSource.font;
-                label.fontSize = 22f;
-                label.color = inkColor;
-                label.alignment = TextAlignmentOptions.MidlineLeft;
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                label.raycastTarget = false;
-                var le = go.AddComponent<LayoutElement>();
-                le.preferredWidth = 64f;
-                le.preferredHeight = 30f;
+                var active = i < total;
+                existing[i].gameObject.SetActive(active);
+                if (!active) continue;
+                existing[i].color = i < filled ? fillColor : dotEmptyColor;
+                // 빈 칸도 보이게 종류 색 테두리 — 빈 칸 색이 카드 배경과 같아 안 보였음 (2026-12-02)
+                if (!existing[i].TryGetComponent(out Outline outline)) outline = existing[i].gameObject.AddComponent<Outline>();
+                outline.effectColor = fillColor;
+                outline.effectDistance = new Vector2(2f, -2f);
             }
-            if (label == null) return;
-            label.transform.SetAsLastSibling();
-            label.text = $"{count}/{max}";
         }
 
         static bool TryGetNextTier(ZoneGroup group, SiteExpansion shop, out SiteLayout.ModulePlacement next, out int index)

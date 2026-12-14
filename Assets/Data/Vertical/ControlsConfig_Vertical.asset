@@ -19,7 +19,6 @@ MonoBehaviour:
   followDamping: 0.4
   orthographic: 1
   fieldOfView: 60
-  orthographicSize: 10
   defaultDistance: 20
   minDistance: 1
   maxDistance: 60

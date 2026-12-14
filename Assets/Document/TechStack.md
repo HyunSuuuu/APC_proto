@@ -105,7 +105,7 @@ Git UPM 패키지는 모두 **태그로 버전을 고정**했다 (`Packages/mani
 - 콘솔 에러 확인, 플레이 모드 실행 확인
 - 빌드에는 영향 없음 (에디터 전용 패키지)
 - **Windows 측정 빌드** (2026-12-04): 메뉴 `APC > Build > Windows — RenderingTest (Development)` — RenderingTest 씬만 Development 빌드 → `Builds/Windows/RenderingTest/`. 에디터 렌더 수치(PC 렌더 에셋 + 에디터 GPU 몫)와 비교용. 실행 인수 `-measureView` · `-rp=mobile`, F5 = 렌더 에셋 PC ↔ Mobile.
-- **Android 빌드** (2026-11-27): 메뉴 `APC > Build > Android — Game + Tycoon (APK 2개)` — Game · TycoonTest를 패키지 ID를 달리해(`.tycoon`) 따로 빌드, 같이 설치 가능. 결과 `Builds/Android/`. TycoonTest는 먼저 `APC > Test > Build Tycoon 8x8`
+- **Android 빌드** (2026-11-27): 메뉴 `APC > Build > Android — Game + Tycoon (APK 2개)` — Game · TycoonTest를 패키지 ID를 달리해(`.tycoon`) 따로 빌드, 같이 설치 가능. 결과 `Builds/Android/`. TycoonTest는 먼저 `APC > Test > Build Tycoon 15x15`
 - **Claude Code 연결**: 프로젝트 루트 `.mcp.json`에 서버 `UnityMCP`(`http://localhost:8080/mcp`)가 등록돼 있다. Unity에서 `Window > MCP for Unity` 서버를 먼저 켠 뒤 Claude Code를 (재)시작하고, 프로젝트 MCP 서버 사용을 승인한다. 포트가 바뀌면 `.mcp.json`의 url을 고친다.
 
 ## 5. 사용 규칙
@@ -202,6 +202,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 | `Group Module Children` (메뉴 `APC > Art`, M14-5) | 하차 · 상차 · 반품 모듈 `Content` 자식을 기능 묶음 빈 부모(`TruckDock` · `UnloadSpace` · `ReturnShelf` · `RepackOutputArea`)로 모은다. 규칙은 `ModuleGrouping.Rules`. 이미 묶였으면 그대로 |
 | `Background Layout` (메뉴 `APC > Art`, 2026-11-19) | 배경 모듈(`SiteLayout.background`) 배치 창. 팔레트 = `Prefabs/Modules/Background`의 프리팹(상자 안 세로 목록 · 스크롤, [팔레트 높이]로 조절 — 많아져도 창이 안 커짐), 칸 격자 왼클릭 = 놓기(같은 프리팹이면 90° 돌리기) · 오른클릭 = 지우기, 회색 = 부지 6 × 4(못 놓음), [부지 바깥 칸 수] 1~10. [씬 미리보기]를 켜면 편집 중 씬에 배경이 깔린다(저장 안 됨, Play · 창 닫기 때 지움 — 실제 배경은 실행 때 `SiteBackground`). 바뀐 값은 SiteLayout 에셋에 저장(Undo 됨) |
 | `Add Module Floor` (메뉴 `APC > Art`, M14-2) | 모든 모듈 프리팹 루트에 `ModuleFloor`를 붙인다. 바닥은 **모듈 프리팹을 열고 루트를 골라 인스펙터에서 칠한다**: 팔레트(바닥 타일 fbx) 고르고 칸 격자 왼쪽 클릭 · 끌기 = 칠하기, 오른쪽 클릭 = 90° 회전, [붓으로 전체 채우기] · [같은 종류 무작위 섞기](이름 끝 숫자만 다른 타일) · [다시 깔기]. 타일은 `FloorArt` 아래 `M_Prop` 재질로 깔리고 **가장 많은 타일 윗면 = 지면 −0.02**(`ArtY`, 연석 · 횡단보도는 차이만큼 솟음 — **바뀜** 2026-12-02: 옛 바닥면 −0.6 기준은 실제 두께 0.3과 달라 윗면이 −0.4였음), 회색 `Floor` 렌더러는 꺼진다(충돌체 그대로) |
+| `Build Fur Shells` (메뉴 `APC > Art`, M50-10) | 프로젝트 창에서 fbx를 고르고 실행 → 정점 색 G를 칠한 면에 털 층 메시 `{이름}_Fur.asset`(8겹, `FurShellBuilder.Shells`)을 만든다. 모델을 바꾸면 다시 실행. 재질은 `APC/MatCapToon` + **Fur Shells** 체크(`M_SofaFur`) |
 | `P4 Floors` (메뉴 `APC > Setup`, 2026-12-11) | 부지 모듈 프리팹 `FloorArt` 타일을 P4 `Floor_store`로 바꾼다(재질 `M_P4`, 윗면 = FloorArt 로컬 0). 배경 · 벽 있는 방 4곳(사무실 3곳 · 휴게실, `Office Walls` 메뉴가 Floor_inside로 깜)은 뺌. 모듈에서 `ModuleFloor` [다시 깔기]를 하면 옛 타일로 돌아가니 이 메뉴를 다시 돌린다. P4 `Floor_store` · `Floor_inside` · `Wall` · `Wall_curve` fbx는 Read/Write 켬 — 런타임 합치기(`ModuleFloor.Combine` · `SiteWalls.Merge`)가 읽을 수 있게 |
 | `Bake Icons` (메뉴 `APC > Objects`, M31-4, 2026-11-30) | `ObjectCatalog` 오브젝트 프리팹을 비스듬히 위에서 찍어 `Assets/Art/Icons/Objects/{id}.png`(256 스프라이트, 바탕 = 상점 카드 크림색)로 굽고 목록 `icon`에 넣는다. 오브젝트를 더하거나 모양을 바꾸면 다시 실행 |
 | `APC_Test Tool` (메뉴 `APC > APC_Test Tool`, 2026-12-02) | 팔레트 셰이딩 창. 빛 방향 · 밝은 면 / 어두운 면 배율을 정하고 [전체 적용] = `ObjectCatalog` 오브젝트마다 회전 4개 UV0 버퍼(`Art/PaletteShade/{프리팹}.asset`) + 비교 씬 `Lab/PaletteShade/PaletteShade_Compare.unity`(원본 게임 조명 · 0 · 90 · 180 · 270°), 결과 표(꼭짓점 · 충돌 · KB). [게임 프리팹에 적용] = 렌더러 재질 `M_PropUnlit` + `PaletteShade`. 라이트맵 · 새 텍스처 없음. **2026-12-07부터 [게임 프리팹에 적용]은 쓰지 않는다**(소품 재질 `M_Prop` 통일 · 인스턴싱, M41-5) — `M_PropUnlit`은 지웠고 도구가 실행할 때 다시 만듦 |

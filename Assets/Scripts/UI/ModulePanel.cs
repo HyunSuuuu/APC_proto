@@ -22,17 +22,14 @@ namespace APC.UI
     /// </summary>
     public sealed partial class ModulePanel : MonoBehaviour
     {
-        // 칸 지도 범위 = 다음 장까지 열리는 칸 (M28-2 — 오른쪽 · 아래로 넓어짐, M52-4). 장이 없으면 옛 6 × 4 (보관함은 독립 패널)
-        // 바뀜 (2026-12-14): 마지막 장(최대 300 × 300) 전체 → 지금 장 + 1 — 장이 넓어지면 EnsureCells가 칸을 다시 만든다
+        // 칸 지도 범위 = 마지막 장까지 열리는 칸 (M28-2, 5 × 5 — 오른쪽 · 아래로 넓어져 행 1 ~ 5, M52-4). 장이 없으면 옛 6 × 4 (보관함은 독립 패널)
         static RectInt SiteRect
         {
             get
             {
                 var gm = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>(FindObjectsInactive.Include);
                 var site = gm != null && gm.Database != null ? gm.Database.Site : null;
-                if (site == null || site.Stages.Count == 0) return new RectInt(1, 1, 6, 4);
-                var stage = SiteExpansion.Instance != null ? SiteExpansion.Instance.Stage.CurrentValue : site.TableStageCount;
-                return site.StageBounds(Mathf.Min(stage + 1, site.Stages.Count));
+                return site != null && site.Stages.Count > 0 ? site.StageBounds(site.Stages.Count) : new RectInt(1, 1, 6, 4);
             }
         }
 
@@ -975,16 +972,9 @@ namespace APC.UI
             return result;
         }
 
-        RectInt builtRect;
-
         void EnsureCells()
         {
-            if (cells.Count > 0 && builtRect.Equals(SiteRect)) return;
-            foreach (var old in cells.Values) if (old != null) Destroy(old.gameObject); // 장이 넓어짐 — 다시 만든다
-            cells.Clear();
-            siteCells.Clear();
-            cellPlacement.Clear();
-            builtRect = SiteRect;
+            if (cells.Count > 0) return;
             var layout = GameManager.Instance.Database.Site;
             foreach (var placement in layout.Modules)
             {

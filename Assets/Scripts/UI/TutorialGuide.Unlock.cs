@@ -512,12 +512,8 @@ namespace APC.UI
             var groups = new HashSet<string>();
             foreach (var o in db.Objects.Objects)
             {
-                // 오브젝트 최대 개수 = 모듈 수 × perModule (2026-12-14) — 이 레벨에 열리는 그 종류 모듈만큼 늘 수 있다
-                if (string.IsNullOrEmpty(o.limitModule) || level < 2) continue;
-                var modules = 0;
-                foreach (var m in db.Site.Modules)
-                    if (m.unlockLevel == level && !m.isStartArea && !db.Site.IsOverLimit(m.id) && Data.SiteLayout.IsKind(m.id, o.limitModule)) modules++;
-                var more = modules * o.perModule;
+                if (o.maxPerLevel == null || o.maxPerLevel.Length < level || level < 2) continue;
+                var more = o.maxPerLevel[level - 1] - o.maxPerLevel[level - 2];
                 if (more <= 0 || (!string.IsNullOrEmpty(o.limitGroup) && !groups.Add(o.limitGroup))) continue;
                 parts.Add($"{(o.limitGroup == "Shelf" ? "선반" : o.displayName)} +{more}"); // 선반 4색은 합계 하나 (M46-10)
             }
@@ -639,7 +635,9 @@ namespace APC.UI
         static Transform NewestWorker()
         {
             var workers = Staff.StaffService.Instance != null ? Staff.StaffService.Instance.Workers : null;
-            return workers != null && workers.Count > 0 && workers[^1] != null ? workers[^1].transform : null;
+            for (var i = (workers?.Count ?? 0) - 1; i >= 0; i--)
+                if (workers[i] != null && workers[i].isActiveAndEnabled) return workers[i].transform; // 직무가 없는 알바는 화면에 없다
+            return null;
         }
 
         // ── 안내 조각 ──

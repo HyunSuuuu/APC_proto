@@ -761,25 +761,3 @@ MonoBehaviour:
   - size: {x: 5, y: 5}
     earnedRequired: 75000
     cost: 17600
-  maxSize: {x: 300, y: 300}
-  stageCostGrowth: 1.5
-  stageEarnedGrowth: 1.5
-  moduleLimits:
-  - idPrefix: In
-    maxCount: 3
-    costGrowth: 1.5
-  - idPrefix: Out
-    maxCount: 4
-    costGrowth: 1.5
-  - idPrefix: Store
-    maxCount: 9
-    costGrowth: 1.5
-  - idPrefix: Rest
-    maxCount: 2
-    costGrowth: 1.5
-  - idPrefix: Scan
-    maxCount: 1
-    costGrowth: 1.5
-  - idPrefix: ForkliftZone
-    maxCount: 1
-    costGrowth: 1.5

@@ -23,16 +23,13 @@ namespace APC.Controls
         const float HoldSeconds = 0.35f; // 꾹 누르기 (2026-12-01 — 화면 이동 · 조이스틱과 겹치지 않게) `임시`
         const float HoldSlopPx = 20f;    // 누르는 동안 이만큼 넘게 움직이면 잡기 취소 (화면 이동 · 조이스틱으로) `임시`
         const float RingSizePx = 96f;    // 1920 높이 기준 버퍼링 링 지름
-        const float LiftHeight = 3.5f;   // 잡으면 손가락이 가리키는 높이 y — 알바 발이 손가락 아래 이 높이에 떠 있다. 벽(막기 3m)보다 높아 벽을 안 뚫고, 바닥에 안 묻힘 (2026-12-05 사용자) `임시`
-        const float LiftSeconds = 0.15f; // 들어 올리는 시간 `임시`
-        const float PullToCamera = 30f;  // 화면 자리는 그대로 두고 카메라 쪽으로 당김 (직교 카메라) — 들린 높이보다 큰 선반(12.55m) · 그 용량 글자보다 앞에 보이게 (2026-12-13 사용자). 카메라 뒤까지 가므로 CameraRig.OrthographicNear와 짝
+        const float PullToCamera = 30f;  // 화면 자리는 그대로 두고 카메라 쪽으로 당김 (직교 카메라) — 벽 · 선반(12.55m) · 그 용량 글자보다 앞에 보이게 (2026-12-13 사용자). 카메라 뒤까지 가므로 CameraRig.OrthographicNear와 짝
 
         static StaffDragger instance;
         int pointerId = NoPointer;
         StaffWorker dragged;
         Vector3 startPosition;
-        Vector3 lastGround;
-        float lift; // 지금 들어 올린 높이 (0 → LiftHeight)
+        Vector3 lastGround; // 손가락 바로 아래 바닥 = 알바 발 = 직무가 바뀌는 자리 (2026-12-14 사용자 — 옛: 3.5m 높이로 들어 자리가 어긋남)
 
         // 꾹 누르는 중 (아직 안 잡음 — 손가락을 차지하지 않아 움직이면 화면 이동 · 조이스틱이 쓴다)
         int holdPointer = NoPointer;
@@ -41,7 +38,7 @@ namespace APC.Controls
         float holdTime;
         UnityEngine.UI.Image ring;
         FloorMarks marks;   // 끄는 동안 놓을 수 있는 자리 전부 (2026-12-14 사용자)
-        Transform dropSpot; // 지금 놓으면 설 바닥 — 알바가 공중(LiftHeight)에 떠 있어 손가락 아래와 다르다
+        Transform dropSpot; // 지금 놓으면 설 바닥 (알바 발밑)
         Visuals.DecalBatch.Decal dropDecal;
         TMPro.TextMeshProUGUI roleLabel; // 끄는 동안 작업 존 위면 머리 위에 바뀔 직무 이름 (2026-12-05)
 
@@ -114,7 +111,6 @@ namespace APC.Controls
             dragged = worker;
             startPosition = worker.transform.position;
             lastGround = startPosition;
-            lift = 0f;
             worker.BeginDrag();
         }
 
@@ -204,7 +200,7 @@ namespace APC.Controls
                 roleLabel.raycastTarget = false;
                 var labelRect = roleLabel.rectTransform; // 아래 가운데가 알바 머리 위 (ShowDropTarget)
                 labelRect.pivot = new Vector2(0.5f, 0f);
-                labelRect.sizeDelta = new Vector2(300f, 60f);
+                labelRect.sizeDelta = new Vector2(600f, 120f);
             }
             ring.color = HoldColor;
             roleLabel.gameObject.SetActive(false);
@@ -218,7 +214,8 @@ namespace APC.Controls
         }
 
         static readonly Color HoldColor = new(1f, 0.85f, 0.2f, 0.95f);
-        const float HeadHeight = 2f; // 직무 이름 아래끝 = 발에서 이만큼 위 (알바 머리 바로 위) `임시`
+        const float HeadHeight = 3.2f; // 직무 이름 아래끝 = 발에서 이만큼 위 — 손가락에 안 가리게 머리보다 위로 (2026-12-14 사용자, 옛 2m) `임시`
+        const float RoleFontPx = 72f;  // 1920 높이 기준 직무 이름 크기 (2026-12-14 사용자, 옛 40) `임시`
         static readonly Color DropColor = new(0.3f, 1f, 0.4f, 0.95f);
         static readonly Color FullColor = new(1f, 0.35f, 0.3f, 0.95f);
 
@@ -243,7 +240,7 @@ namespace APC.Controls
             if (ring == null) ShowRing(dragged, 1f); // 캔버스 · 이름표를 처음 만든다
             ring.gameObject.SetActive(false); // 링 없이 이름만 (2026-12-05 사용자)
             roleLabel.rectTransform.position = Camera.main.WorldToScreenPoint(dragged.transform.position + Vector3.up * HeadHeight);
-            roleLabel.fontSize = 40f * Screen.height / 1920f;
+            roleLabel.fontSize = RoleFontPx * Screen.height / 1920f;
             var full = !board && role.Value != dragged.Role && !HasSlotNow(role.Value); // 자리 꽉 참 (M50-2) — 놓으면 제자리
             roleLabel.color = full ? FullColor : DropColor;
             roleLabel.text = board ? "지게차 열쇠" : full ? $"{APC.UI.HireCard.RoleName(role.Value)} 자리 없음" : APC.UI.HireCard.RoleName(role.Value);
@@ -313,12 +310,10 @@ namespace APC.Controls
                 return;
             }
             if (Cameras.CameraRig.Instance != null) Cameras.CameraRig.Instance.DragEdgePan(pointer.Position); // 화면 가장자리면 화면을 민다 (2026-12-13 사용자)
-            lift = Mathf.MoveTowards(lift, LiftHeight, LiftHeight / LiftSeconds * Time.unscaledDeltaTime);
-            // 손가락 광선이 높이 lift 평면과 만나는 곳에 알바를 둔다 (화면에서 손가락 = 알바). 놓을 존은 그 바로 아래 바닥
-            if (TryGround(pointer.Position, lift, out var air))
+            if (TryGround(pointer.Position, out var ground))
             {
-                lastGround = new Vector3(air.x, 0f, air.z);
-                dragged.DragTo(air - Camera.main.transform.forward * PullToCamera);
+                lastGround = ground;
+                dragged.DragTo(ground - Camera.main.transform.forward * PullToCamera);
             }
             ShowDropTarget();
             if (pointer.IsEnding) Drop();
@@ -333,7 +328,7 @@ namespace APC.Controls
             var board = role == null && CanBoardForklift(worker) && ForkliftYard.TryBoard(lastGround, out forklift);
             if (worker != null)
             {
-                worker.DragTo(lastGround); // 들어 올린 높이에서 바닥으로 내려놓는다
+                worker.DragTo(lastGround); // 당긴 자리에서 바닥으로 내려놓는다
                 if (forklift != null)
                 {
                     worker.DragTo(forklift.position);
@@ -364,10 +359,10 @@ namespace APC.Controls
             HideDropZones();
         }
 
-        static bool TryGround(Vector2 screen, float height, out Vector3 ground)
+        static bool TryGround(Vector2 screen, out Vector3 ground)
         {
             var ray = Camera.main.ScreenPointToRay(screen);
-            var plane = new Plane(Vector3.up, new Vector3(0f, height, 0f));
+            var plane = new Plane(Vector3.up, Vector3.zero);
             if (plane.Raycast(ray, out var enter))
             {
                 ground = ray.GetPoint(enter);

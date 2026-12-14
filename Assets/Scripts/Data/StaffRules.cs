@@ -73,7 +73,8 @@ namespace APC.Data
         [SerializeField, Min(1f), Tooltip("할 일이 없어 기다릴 때(대기 위치 · 배달할 곳 없음) 판단 간격 배수 (2026-11-26 임시)")] float idleThinkMultiplier = 4f;
 
         [Header("서는 위치 · 대기 (2026-11-19 알바 상호작용 개편)")]
-        [SerializeField, Min(0f), Tooltip("존 고르기 몰림 벌점 (m). 점수 = 거리 + 그 존에 가고 있거나 일하는 같은 직무 수 × 이 값 (임시)")] float crowdPenalty = 4f;
+        [SerializeField, Min(0f), Tooltip("내려놓을 존 고르기 몰림 벌점 (m). 점수 = 거리 + 그 존에 가고 있거나 일하는 같은 직무 수 × 이 값 (임시)")] float crowdPenalty = 4f;
+        [SerializeField, Min(0f), Tooltip("일감(집기 · 분류) 고르기 몰림 벌점 (m). 같은 직무 한 명이 맡은 곳보다 이만큼 더 먼 빈 곳을 고른다 — 12m = 모듈 한 칸. 클수록 퍼지고 많이 걷는다 (M50-7 임시)")] float workCrowdPenalty = 24f;
         [SerializeField, Min(0.1f), Tooltip("같은 존에서 일하는 알바끼리 떨어져 서는 거리 (m). 후보 자리가 이 거리 안에 다른 알바가 있으면 '차 있음' (임시)")] float standSpacing = 0.5f;
         [SerializeField, Min(0f), Tooltip("서는 위치는 존 가장자리에서 이만큼(m) 안쪽으로 (경계에 걸쳐 들락날락하지 않게)")] float zoneEdgeMargin = 0.3f;
         [SerializeField, Min(0.1f), Tooltip("할 일 없을 때 마지막 일한 존 가장자리에서 바깥으로 비켜 서는 거리 (m) (임시)")] float waitOffset = 0.6f;
@@ -130,6 +131,7 @@ namespace APC.Data
         public int MaxThinksPerFrame => maxThinksPerFrame;
         public float IdleThinkMultiplier => idleThinkMultiplier;
         public float CrowdPenalty => crowdPenalty;
+        public float WorkCrowdPenalty => workCrowdPenalty;
         public float StandSpacing => standSpacing;
         public float ZoneEdgeMargin => zoneEdgeMargin;
         public float WaitOffset => waitOffset;

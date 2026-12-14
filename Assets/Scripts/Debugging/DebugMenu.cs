@@ -199,8 +199,7 @@ namespace APC.Debugging
             if (GUILayout.Button("Earned +100", buttonStyle)) level.AddXp(100); // 누적 번 돈만 (지갑은 그대로)
             if (GUILayout.Button("Lv.5", buttonStyle)) // 목표 레벨 · 모든 보관 구역 건설 타일 (GDD 10.3)
             {
-                var table = GameManager.Instance.Database.Site.TableStageCount; // 공식 장(최대 300 × 300)까지 가지 않게 표 마지막 장까지 (2026-12-14)
-                while (!level.IsMax && (table == 0 || level.Level.CurrentValue < table)) level.LevelUpNow();
+                while (!level.IsMax) level.LevelUpNow();
             }
             GUILayout.EndHorizontal();
             if (GUILayout.Button(APC.Logistics.InboundQueue.ForceGoldenNext ? "[Golden next]" : "Golden truck", buttonStyle)) APC.Logistics.InboundQueue.ForceGoldenNext = true; // 다음 도착 = 황금 트럭 (GDD 6.4)
@@ -245,6 +244,8 @@ namespace APC.Debugging
                 if (GUILayout.Button(Application.targetFrameRate == fps ? $"[{fps}fps]" : $"{fps}fps", buttonStyle)) FrameLimit.Set(fps);
             GUILayout.EndHorizontal();
             if (GUILayout.Button(gm.IsPaused ? "Resume" : "Pause", buttonStyle)) gm.SetPaused(!gm.IsPaused);
+            var footprints = FindAnyObjectByType<APC.Visuals.Footprints>(); // 발자국 켜고 끄기 — Game 씬에만 있음 (2026-12-15)
+            if (footprints != null && GUILayout.Button(footprints.enabled ? "[Footprints on]" : "Footprints off", buttonStyle)) footprints.enabled = !footprints.enabled;
             var save = GameSave.Instance; // 게임 세이브 (M31-9)
             if (save != null)
             {
@@ -482,8 +483,7 @@ namespace APC.Debugging
             var tutorial = APC.UI.TutorialGuide.Instance;
             if (tutorial != null) tutorial.Stop(); // 아직 안 놓은 사장실도 여기서 생긴다
             var level = gm.Level;
-            var table = gm.Database.Site.TableStageCount; // 정해진 자리(FinalLayout)는 표 마지막 장(5 × 5) 기준 — 공식 장까지 넓히지 않음 (2026-12-14)
-            while (!level.IsMax && (table == 0 || level.Level.CurrentValue < table)) level.LevelUpNow();
+            while (!level.IsMax) level.LevelUpNow();
             var player = gm.Database.Player;
             gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.WorkSteps.Length);
             var colors = gm.Database.Companies.Count; // 상차 트럭: 색마다 최대 대수 · 최대 단계 (2026-12-12)
@@ -495,10 +495,9 @@ namespace APC.Debugging
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;
             if (grid == null || expansion == null) yield break;
-            while (!expansion.IsMaxStage && expansion.Stage.CurrentValue < table) expansion.Expand();
+            while (!expansion.IsMaxStage) expansion.Expand();
             foreach (var zone in expansion.Catalog)
             {
-                if (gm.Database.Site.IsExtraTier(zone.id)) continue; // 최대 개수 추가분(Store10 …)은 정해진 자리(FinalLayout)가 없음
                 if (!grid.IsUnlocked(zone.id)) grid.Unlock(zone.id);
             }
             ArrangeFinal(gm, grid);

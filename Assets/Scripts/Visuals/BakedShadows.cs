@@ -32,6 +32,7 @@ namespace APC.Visuals
         const float TexelSize = 0.06f;   // 마스크 한 칸 (m)
         const int MaxSize = 2048;
         const int CasterPass = 1;        // APC/BakedShadow의 "Caster" 패스 (실루엣만, URP는 안 그림)
+        const float SunTilt = 10f;       // 그림자만의 빛 기울기 (수직에서 몇 도). 공장 천장 빛이라 씬 빛 방향은 축만 쓴다 (2026-12-14 사용자) `임시`
         const float WallFadeSeconds = 0.25f; // 회전 뒤 바깥 벽을 다시 지은 다음 굽기를 섞는 시간 `임시`
 
         static readonly int MaskId = Shader.PropertyToID("_BakedShadowMask");
@@ -170,7 +171,7 @@ namespace APC.Visuals
                 else bounds = r.bounds;
                 any = true;
             }
-            if (any) Render(sun, bounds, fadeSeconds);
+            if (any) Render(Quaternion.Euler(90f - SunTilt, sun.eulerAngles.y, 0f), bounds, fadeSeconds);
         }
 
         /// <summary>그림자에서 뺄 오브젝트 (배치 화면에서 고른 것, 2026-12-01). 바꾼 뒤 `BakeNextFrame`.</summary>

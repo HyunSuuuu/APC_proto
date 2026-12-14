@@ -466,7 +466,8 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 그 파트에 맞춰 알바를 둔다: 보관함 = 대기(Idle) 출근(인사실 근처), 그 파트 직무가 있으면 그 직무로 출근, 없으면 퇴근.
+        /// 그 파트에 맞춰 알바를 둔다: 그 파트 직무가 있으면 그 직무로 출근(인사 담당실에서 나옴), 없으면 퇴근.
+        /// 보관함(대기실) 알바도 퇴근 = 화면에 없음 (2026-12-14 사용자, 옛: 작업 구역 옆에서 대기).
         /// </summary>
         internal void ApplyPart(StaffWorker worker, int part)
         {
@@ -474,6 +475,7 @@ namespace APC.Staff
             var role = worker.GetRoleForPart(part);
             if (role == null || worker.StartsTomorrow) // 대기 명단 = 맵에 없음 (M50-4, 옛 대기실) · 내일부터 (M50-3)
             {
+                if (worker.InReserve && worker.Role != StaffRole.Idle) worker.Assign(StaffRole.Idle);
                 SetDuty(worker, false);
                 return;
             }
@@ -554,7 +556,8 @@ namespace APC.Staff
                     if (p != parts.Part.CurrentValue) worker.SetRoleForPart(p, null);
             }
             workers.Add(worker);
-            FacilityPop.Play(worker.transform);
+            if (worker.InReserve) worker.HideInReserve(); // 직무를 받을 때까지 화면에 없다 (2026-12-14)
+            else FacilityPop.Play(worker.transform);
             workersChanged.OnNext(Unit.Default);
             return worker;
         }

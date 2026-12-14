@@ -71,7 +71,7 @@ ECS 자체가 아니라 **ECS의 모양**을 먼저 만드는 것. 이 모양은
 | 대상 | 지금 | ECS 적합도 | 이유 |
 |---|---|---|---|
 | 이동 `NavCrowd` | 이미 한 Tick에서 전원 (클래스 + List) | ★★★ 첫 대상 | 같은 계산 반복, 분기 적음. struct 배열 + Burst Job + `TransformAccessArray`로 Transform 쓰기까지 병렬 |
-| 알바별 Update 6개 | 1200번/프레임 (200명) | ★★★ (R1만으로 이득) | 중앙 루프로 모으면 호출 비용 · `maxThinksPerFrame` 순서 불공정(`StaffWorker.cs:462` shortcut)도 같이 해결 |
+| 알바별 Update 6개 | 1200번/프레임 (200명) | ★★★ (R1만으로 이득) | 중앙 루프로 모으면 호출 비용 · (`maxThinksPerFrame` 순서 불공정은 2026-12-14 차례 큐로 해결) |
 | 애니 상태 판정 `CharacterAnimator` | 매 프레임 위치 차이 · `GetComponentInChildren` | ★★ | 속도는 crowd가 이미 앎 → 배열에서 읽고, 상태 바뀐 알바만 `CrossFade` |
 | 판단 `Think` 중 **점수 계산** (존 거리 + 몰림 벌점, 대기 자리 후보 거리) | 알바마다 존 목록을 돌며 계산 | ★★ | 존 스냅샷 배열만 있으면 순수 계산 → Burst. 예약 · CarryStack 적용은 메인 스레드에 남김 |
 | `Think` 나머지 (예약 · 존 상호작용 · 연출) | 관리형 객체 33곳 참조 | ★ 옮기지 않음 | 분기 · 참조 덩어리. 하이브리드로 GameObject 쪽에 둔다 |

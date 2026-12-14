@@ -21,10 +21,9 @@ namespace APC.Data
         [Header("카메라 — 렌즈")]
         [SerializeField, Tooltip("켜면 원근감 없는 직교 투영 (아이소메트릭 게임에서 흔함)")] bool orthographic = false;
         [SerializeField, Range(10f, 90f), Tooltip("원근 투영의 세로 시야각")] float fieldOfView = 60f;
-        [SerializeField, Min(1f), Tooltip("직교 투영일 때 화면 세로 절반 크기 (m). 기본 거리 기준이며 줌하면 비례해서 바뀜")] float orthographicSize = 9f;
 
-        [Header("카메라 — 줌 (카메라 거리)")]
-        [SerializeField, Min(1f), Tooltip("추적 모드 거리")] float defaultDistance = 18f;
+        [Header("카메라 — 줌 (카메라 거리 m, 작을수록 확대)")]
+        [SerializeField, Range(5f, 60f), Tooltip("평소 줌. Play 중에 밀면 바로 바뀐다. 직교 투영이면 화면 세로 절반 = 이 거리의 절반 (20 → 10m)")] float defaultDistance = 18f;
         [SerializeField, Min(1f), Tooltip("줌 최소 거리 (가장 가까이)")] float minDistance = 12f;
         [SerializeField, Min(1f), Tooltip("줌 최대 거리 (가장 멀리)")] float maxDistance = 30f;
         [SerializeField, Min(0.1f), Tooltip("에디터/PC 마우스 휠 한 칸당 거리 변화")] float scrollZoomStep = 2f;
@@ -47,7 +46,6 @@ namespace APC.Data
         public float FollowDamping => followDamping;
         public bool Orthographic => orthographic;
         public float FieldOfView => fieldOfView;
-        public float OrthographicSize => orthographicSize;
         public float DefaultDistance => defaultDistance;
         public float MinDistance => minDistance;
         public float MaxDistance => maxDistance;

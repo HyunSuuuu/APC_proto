@@ -249,7 +249,7 @@ namespace APC.Economy
 
         void Update()
         {
-            if (!IsRunning || Tutorial) return;
+            if (!IsRunning || Tutorial || AlwaysOpen) return; // 타이쿤 시험: 교대하면 1파트 직무만 있는 알바가 모두 퇴근한다
             remaining.Value = Mathf.Max(0f, remaining.Value - Time.deltaTime);
             if (remaining.Value <= 0f) EndPart();
         }

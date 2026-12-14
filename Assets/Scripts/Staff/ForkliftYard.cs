@@ -16,6 +16,7 @@ namespace APC.Staff
         GameObject[] parked;
         int shown = -1;
 
+        internal const float ShadowSize = 2.4f; // 지게차 블롭 그림자 지름 (m) — 탄 알바와 같게
         const float BoardRadius = 2f; // 놓은 곳이 주차 지게차에서 이만큼 안 (m) `임시`
 
         static readonly System.Collections.Generic.List<ForkliftYard> all = new();
@@ -163,10 +164,12 @@ namespace APC.Staff
                 if (on && parked[i] == null)
                 {
                     parked[i] = Instantiate(forkliftModel, spots[i], false);
-                    if (material != null)
+                    foreach (var r in parked[i].GetComponentsInChildren<Renderer>())
                     {
-                        foreach (var r in parked[i].GetComponentsInChildren<Renderer>()) r.sharedMaterial = material;
+                        if (material != null) r.sharedMaterial = material;
+                        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 타고 나가면 구운 그림자가 남는다 → 블롭으로 (2026-12-14 사용자)
                     }
+                    Visuals.BlobShadow.Attach(parked[i], ShadowSize);
                     Core.FacilityPop.Play(parked[i].transform);
                 }
                 if (parked[i] != null) parked[i].SetActive(on);

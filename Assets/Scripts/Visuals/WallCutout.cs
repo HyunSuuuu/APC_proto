@@ -57,6 +57,7 @@ namespace APC.Visuals
         [SerializeField, Range(0f, 1f), Tooltip("디더 3단계 사이 그라데이션 폭 (단계 한 칸 비율). 0 = 딱 끊긴 계단, 1 = 끊김 없이 부드럽게 (2026-12-01 임시)")] float stepBlend = 0.3f;
         [SerializeField, Min(0f), Tooltip("플레이어보다 이만큼(m) 카메라 쪽에 있는 벽부터 뚫는다")] float depthBias = 0.3f;
         [SerializeField, Min(0f), Tooltip("앞뒤 경계 디더 폭 (m). 카메라 쪽으로 이만큼 갈수록 점점 비운다 — 플레이어 옆 기둥이 한 번에 뚝 사라지지 않게 (2026-11-30 임시)")] float depthSoftness = 0.8f;
+        [SerializeField, Min(0f), Tooltip("뚫어도 남기는 밑동 높이 (m, 바닥에서). 벽 · 기둥 · 선반에 막힌 자리가 보이게. 0 = 바닥까지 다 뚫음 (2026-12-14 임시)")] float baseHeight = 0.4f;
         [SerializeField, Min(0f), Tooltip("해금 발판(ExpansionPad) 구멍 반지름 (m). 0이면 발판은 뚫지 않는다 (2026-11-27 임시 — 발판을 벽이 가림)")] float padRadius = 1.6f;
         [SerializeField, Tooltip("해금 발판 구멍 중심 높이 (발판에서 m)")] float padHeight = 0.3f;
 
@@ -202,7 +203,7 @@ namespace APC.Visuals
             Shader.SetGlobalFloat(CountId, count);
             targets = count;
             Shader.SetGlobalVector(ParamsId, new Vector4(stepBlend, softness, depthBias, depthSoftness));
-            Shader.SetGlobalVector(ShelfId, new Vector4(shelfRadius, shelfSoftness, shelfDepthSoftness, 0f));
+            Shader.SetGlobalVector(ShelfId, new Vector4(shelfRadius, shelfSoftness, shelfDepthSoftness, baseHeight));
 
             // 예전엔 0.5초마다 훑었다 — 실기기 TycoonTest에서 1회 12.7ms · GC 절반이라 바꿈 (2026-11-20)
             if (!dirty || cutoutMaterial == null) return;
