@@ -362,17 +362,17 @@ namespace APC.Staff
         }
 
         /// <summary>
-        /// 열쇠 주기 · 거두기 (M50-1, 알바 기획서 v1.7 4.4): 지금 파트만, 보관 · 상차 알바에게만 — 직무는 그대로.
-        /// 키 1개 = 파트마다 1명이라 빈 열쇠가 있어야 준다. 타고 · 내리기는 알바가 지게차 구역에서 한다 (StaffWorker.GoYard).
+        /// 열쇠 주기 · 거두기 (M50-1, 알바 기획서 v1.7 4.4): 그 파트(0 = 지금 파트)의 보관 · 상차 알바에게만 — 직무는 그대로.
+        /// 키 1개 = 파트마다 1명이라 빈 열쇠가 있어야 준다. 타고 · 내리기는 알바가 지게차 구역에서 한다 (StaffWorker.GoYard). 배치 탭 열쇠 칸은 다른 파트도 (M50-13).
         /// </summary>
-        public bool ToggleKey(StaffWorker worker)
+        public bool ToggleKey(StaffWorker worker, int part = 0)
         {
-            var part = CurrentPart;
+            if (part < 1) part = CurrentPart;
             if (worker == null || worker.Fired || part < 1) return false;
             var give = !worker.HasKeyForPart(part);
-            if (give && (!KeysOpen || FreeKeys <= 0 || !StaffWorker.CanHoldKey(worker.GetRoleForPart(part)))) return false;
+            if (give && (!KeysOpen || KeyCount - CountKeysForPart(part) <= 0 || !StaffWorker.CanHoldKey(worker.GetRoleForPart(part)))) return false;
             worker.SetKeyForPart(part, give);
-            worker.KeyChanged();
+            if (part == CurrentPart) worker.KeyChanged();
             workersChanged.OnNext(Unit.Default);
             return true;
         }

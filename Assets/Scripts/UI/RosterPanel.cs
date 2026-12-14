@@ -10,7 +10,9 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 클립보드 책상 팝업의 배치 탭 = 알바 명부 (GDD 11.3).
+    /// 인사 담당실 `배치` · `목록` 탭 (M50-13, 옛 명부 · GDD 11.3). 목록 = 같은 페이지를 `SetListMode(true)` — 파트 · 직무 탭 · 대기 명단을 숨기고 모든 알바 줄 + 해고.
+    /// 배치 = 직무 탭 `n/자리`, 지게차 탭 = 열쇠 칸(그 파트 보관 · 상차 알바, 누르거나 놓으면 열쇠 주기 · 거두기).
+    /// 아래는 옛 설명 — 클립보드 책상 팝업의 배치 탭 = 알바 명부 (GDD 11.3).
     /// 파트 탭(오전 · 오후 · 새벽) 아래 직무별 인덱스(하차 · 스캔 · 운반 · 상차 · 검수 · 지게차)가 있다.
     /// 보관함은 파트 구분 없이 미배치 알바를 이름 사각형으로 표시하며, 클릭(터치) 시 동일 가로의 스테이터스 UI를 띄운다.
     /// 드래그 앤 드롭으로 보관함 ↔ 직무, 직무 → 직무 인덱스로 배치·이동한다.
@@ -62,6 +64,22 @@ namespace APC.UI
         StaffWorker inspectingWorker;
         int selectedPart = 1;
         StaffRole selectedRole = StaffRole.Unload;
+        bool listMode; // `목록` 탭 (M50-13)
+
+        /// <summary>`목록` 탭이면 true (ContractPopup.SelectTab). 배치 · 목록은 같은 페이지라 켜진 채 바뀐다.</summary>
+        public void SetListMode(bool on)
+        {
+            listMode = on;
+            selectedWorker = null;
+            inspectingWorker = null;
+            if (inspectOverlay != null) inspectOverlay.SetActive(false);
+            CloseConfirm();
+            Refresh();
+        }
+
+        // 배치 탭에 보이는 직무 탭: 옛 검수(6) 숨김, 지게차 = 열쇠 칸은 열쇠를 줄 수 있을 때만
+        static bool ShowsRole(StaffRole role, StaffService staff)
+            => role != (StaffRole)6 && (role != StaffRole.Forklift || staff.KeysOpen);
 
         bool UsesIndexedLayout => roleTabs != null && roleTabs.Length > 0 && reserveChipTemplate != null && reserveContent != null;
 
@@ -184,6 +202,12 @@ namespace APC.UI
         internal void SelectCard(RosterCard card, bool forceSelect = false)
         {
             if (card == null || card.Worker == null) return;
+            if (!listMode && selectedRole == StaffRole.Forklift) // 열쇠 칸: 누르면 열쇠 주기 · 거두기 (M50-13)
+            {
+                StaffService.Instance?.ToggleKey(card.Worker, selectedPart);
+                Refresh();
+                return;
+            }
             selectedWorker = !forceSelect && selectedWorker == card.Worker ? null : card.Worker;
             Refresh();
         }
@@ -210,6 +234,12 @@ namespace APC.UI
         {
             var staff = StaffService.Instance;
             if (staff == null || worker == null) return;
+            if (role == StaffRole.Forklift) // 열쇠 칸에 놓기 = 열쇠 주기 (직무는 그대로, M50-13)
+            {
+                if (!worker.HasKeyForPart(selectedPart)) staff.ToggleKey(worker, selectedPart);
+                Refresh();
+                return;
+            }
             if (staff.AssignRole(worker, selectedPart, role))
             {
                 selectedWorker = null;
@@ -237,6 +267,11 @@ namespace APC.UI
                 {
                     Refresh();
                 }
+                return;
+            }
+            if (column.Role == StaffRole.Forklift)
+            {
+                DropWorkerToRole(worker, StaffRole.Forklift);
                 return;
             }
             if (staff.AssignRole(worker, selectedPart, column.Role))
@@ -288,6 +323,7 @@ namespace APC.UI
                 for (var i = 0; i < partButtons.Length; i++)
                 {
                     if (partButtons[i] == null) continue;
+                    partButtons[i].gameObject.SetActive(!listMode); // 목록은 파트 구분 없음 (M50-13)
                     var active = selectedPart == i + 1;
                     var theme = partColors != null && i < partColors.Length ? partColors[i] : partOnColor;
                     partButtons[i].image.color = active ? theme : Color.Lerp(partOffColor, theme, 0.16f);
@@ -303,38 +339,42 @@ namespace APC.UI
         void RefreshIndexed(StaffService staff, GameManager gm)
         {
             var rules = gm.Database.Staff;
+            if (!ShowsRole(selectedRole, staff)) selectedRole = StaffRole.Unload; // 열쇠 칸이 닫혔으면
 
             for (var i = 0; i < roleTabs.Length; i++)
             {
                 var tab = roleTabs[i];
                 if (tab == null) continue;
-                tab.gameObject.SetActive(tab.Role != StaffRole.Forklift); // 지게차 직무 없음 — 열쇠 (M50-1)
-                var open = staff.IsRoleOpen(tab.Role);
-                var count = staff.CountRoleForPart(tab.Role, selectedPart);
-                tab.Bind(rules.GetRoleColor(tab.Role), count, open, tab.Role == selectedRole);
+                var show = !listMode && ShowsRole(tab.Role, staff); // 지게차 직무 없음 → 열쇠 칸 (M50-1 · 13)
+                tab.gameObject.SetActive(show);
+                if (!show) continue;
+                if (tab.Role == StaffRole.Forklift)
+                    tab.Bind(rules.GetRoleColor(StaffRole.Forklift), staff.CountKeysForPart(selectedPart), staff.KeyCount, true, tab.Role == selectedRole);
+                else
+                    tab.Bind(rules.GetRoleColor(tab.Role), staff.CountRoleForPart(tab.Role, selectedPart), StaffService.SlotCount(tab.Role), staff.IsRoleOpen(tab.Role), tab.Role == selectedRole);
             }
 
+            var activeColumn = listMode ? ListColumn() : ActiveRoleColumn();
             foreach (var col in columns)
             {
                 if (col == null) continue;
                 if (col.IsReserve)
                 {
-                    col.gameObject.SetActive(true);
+                    col.gameObject.SetActive(!listMode);
                     col.SetCount(staff.CountReserve(), true);
                 }
                 else
                 {
-                    var isSelected = col.Role == selectedRole;
+                    var isSelected = col == activeColumn;
                     col.gameObject.SetActive(isSelected);
-                    if (isSelected)
-                    {
-                        col.SetCount(staff.CountRoleForPart(col.Role, selectedPart), staff.IsRoleOpen(col.Role));
-                        if (activeRoleBar != null) activeRoleBar.color = rules.GetRoleColor(col.Role);
-                    }
+                    if (!isSelected) continue;
+                    if (listMode) col.SetTitle($"알바 목록 <color=#8C6747>({staff.Workers.Count})</color>");
+                    else if (col.Role == StaffRole.Forklift) col.SetCount(staff.CountKeysForPart(selectedPart), true, staff.KeyCount);
+                    else col.SetCount(staff.CountRoleForPart(col.Role, selectedPart), staff.IsRoleOpen(col.Role), StaffService.SlotCount(col.Role));
+                    if (activeRoleBar != null) activeRoleBar.color = listMode ? new Color(0.55f, 0.45f, 0.35f) : rules.GetRoleColor(col.Role);
                 }
             }
 
-            var activeColumn = ActiveRoleColumn();
             var workers = staff.Workers;
             var roleWorkers = 0;
             var reserveCount = 0;
@@ -342,7 +382,14 @@ namespace APC.UI
             for (var i = 0; i < workers.Count; i++)
             {
                 var w = workers[i];
-                if (staff.IsInReserve(w))
+                if (listMode) // 목록: 모든 알바 한 줄씩 (그 알바의 파트 직무로 보임)
+                {
+                    if (activeColumn == null) continue;
+                    var card = NextCard(ref roleWorkers, activeColumn);
+                    card.SetDraggable(false);
+                    card.Bind(w, rules, PartOf(w), false);
+                }
+                else if (staff.IsInReserve(w))
                 {
                     while (reserveChips.Count <= reserveCount) reserveChips.Add(Instantiate(reserveChipTemplate, reserveContent));
                     var chip = reserveChips[reserveCount++];
@@ -350,14 +397,13 @@ namespace APC.UI
                     chip.Bind(w, inspectingWorker == w);
                     chip.transform.SetAsLastSibling();
                 }
-                else if (w.GetRoleForPart(selectedPart) == selectedRole && activeColumn != null)
+                else if (activeColumn != null && (selectedRole == StaffRole.Forklift
+                             ? StaffWorker.CanHoldKey(w.GetRoleForPart(selectedPart)) // 열쇠 칸 = 그 파트 보관 · 상차 알바
+                             : w.GetRoleForPart(selectedPart) == selectedRole))
                 {
-                    while (cards.Count <= roleWorkers) cards.Add(Instantiate(cardTemplate, activeColumn.Content));
-                    var card = cards[roleWorkers++];
-                    card.gameObject.SetActive(true);
+                    var card = NextCard(ref roleWorkers, activeColumn);
+                    card.SetDraggable(true);
                     card.Bind(w, rules, selectedPart, selectedWorker == w);
-                    card.transform.SetParent(activeColumn.Content, worldPositionStays: false);
-                    card.transform.SetAsLastSibling();
                 }
             }
 
@@ -408,6 +454,36 @@ namespace APC.UI
                 if (column.IsReserve) column.SetCount(staff.CountReserveForPart(selectedPart), true);
                 else column.SetCount(staff.CountRoleForPart(column.Role, selectedPart), staff.IsRoleOpen(column.Role));
             }
+        }
+
+        RosterCard NextCard(ref int used, RosterColumn column)
+        {
+            while (cards.Count <= used) cards.Add(Instantiate(cardTemplate, column.Content));
+            var card = cards[used++];
+            card.gameObject.SetActive(true);
+            card.transform.SetParent(column.Content, worldPositionStays: false);
+            card.transform.SetAsLastSibling();
+            return card;
+        }
+
+        // 목록에 쓰는 칸 = 첫 직무 칸 (제목만 바꿈)
+        RosterColumn ListColumn()
+        {
+            foreach (var column in columns)
+            {
+                if (column != null && !column.IsReserve) return column;
+            }
+            return null;
+        }
+
+        // 그 알바가 놓인 파트 (1명 = 1파트, M50-3). 대기 명단이면 지금 파트
+        int PartOf(StaffWorker worker)
+        {
+            for (var p = 1; p <= Economy.PartService.PartsPerDay; p++)
+            {
+                if (worker.GetRoleForPart(p) != null) return p;
+            }
+            return selectedPart;
         }
 
         RosterColumn ActiveRoleColumn()

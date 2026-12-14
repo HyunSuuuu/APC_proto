@@ -2794,6 +2794,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPopup
 
+- **M50-13 인사 담당실 3탭**: `공고 | 배치 | 목록`(옛 `고용 | 명부`) — `Wire`에서 명부 탭 버튼을 복제해 `ListTab`(`목록`)을 만들고(ZoneTab처럼) 글자를 `공고` · `배치`로. `Tab.List` = 페이지는 RosterPage를 같이 씀(`pages[i] == pages[index]`로 켬, `RosterPanel.SetListMode`). 제목 `알바 공고` · `알바 배치` · `알바 목록`. 지도(모듈 자리 아이콘)는 안 만듦(사용자 2026-12-14).
+
 - **M48-1 (2026-12-11)**: 잠금 탭이 **있는 컴퓨터면 어느 방이든** 그 탭으로 열고 잠금(`LockedHere`, 옛: 사장실만), 그 탭이 없는 컴퓨터는 안 잠금(갇히지 않게). `OpenedDesk` 공개.
 - **M46-11 (2026-12-11)**: `Tab` public, 튜토리얼 잠금 `TutorialTab` · `SetTutorialTab(tab)` — 정하면 사장실은 그 탭으로 열리고 다른 탭 `interactable` false(`ApplyTutorialLock`, 닫기 버튼 잠금은 2026-12-14 삭제 — `ShowView` · 열린 채 바꾸면 바로 그 탭). 씬 트럭 탭 `Row0Name` 글자 `하차 트럭` → `상차 트럭`(가로 · 세로).
 - **M46-2 (2026-12-11)**: 사는 곳 = 사장실 — 사장실 `스탯 | 구역 | 배치 | (벨트) | 오브젝트`, 사무실 `설비 | 트럭`(강화만). `구역`(`Tab.Zone`, 제목 `구역 구매`, 페이지 `ZoneShopPage`)은 `배치` 탭 버튼을 `Wire`에서 복제한 `ContractPopupView.ZoneTab`(씬엔 없음), `배치`(`Tab.Module`) = 늘 칸 지도. `placementMode` 삭제, [오브젝트 배치]는 사장실에서만.
@@ -2886,6 +2888,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### RosterPanel
 
+- **M50-13 배치 · 목록**: `SetListMode`(ContractPopup가 탭마다) — 목록 = 파트 · 직무 탭 · 대기 명단 숨김, 첫 직무 칸에 모든 알바 카드(끌기 끔, 그 알바의 파트로 보임) + 제목 `알바 목록 (n)`. 배치 = 직무 탭 · 칸 제목 `n/자리`(`StaffService.SlotCount`), 옛 검수(6) 탭 숨김(M50-1에서 켜지던 버그 고침), 지게차 탭 = **열쇠 칸**(`KeysOpen`일 때만, `n/열쇠 수`) — 그 파트 보관 · 상차 알바, 카드를 누르면 `ToggleKey(알바, 파트)`, 칸 · 탭에 놓으면 열쇠 주기.
+
 - **M50-12**: `AskFire` 확인 글자에 밀린 일급이 있으면 `밀린 일급 N원을 함께 내요`. `StaffService.Fire`가 밀린 일급을 내고 해고(모자라면 false).
 
 [UI/RosterPanel.cs](../Scripts/UI/RosterPanel.cs)
@@ -2904,6 +2908,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### RosterCard
 
+- **M50-13**: 이름 뒤 노랑 `열쇠`(그 파트), 대기 명단 = `대기 명단`(옛 `보관중`), 돈 글자 `일급`(옛 시급).
+
 - **M50-11 · 12**: 이름 뒤 주황 `₩N 밀림`, [해고] = `StaffService.CanFire`(밀린 일급을 낼 재화가 없으면 회색).
 
 [UI/RosterCard.cs](../Scripts/UI/RosterCard.cs)
@@ -2914,6 +2920,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### RosterRoleTab
+
+- **M50-13**: `Bind(색, 수, 자리, …)` → `이름 (n/자리)`, 이름 = `HireCard.RoleName`(씬 `displayName` 옛 스캔 · 운반은 안 씀), 지게차 = `열쇠`.
 
 [UI/RosterRoleTab.cs](../Scripts/UI/RosterRoleTab.cs)
 
@@ -2930,6 +2938,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### RosterColumn
+
+- **M50-13**: `SetCount(수, 열림, 자리)` 제목 = `대기 명단` · 직무 이름 · `지게차 열쇠` + `(n/자리)`, `SetTitle`(목록).
 
 [UI/RosterColumn.cs](../Scripts/UI/RosterColumn.cs)
 

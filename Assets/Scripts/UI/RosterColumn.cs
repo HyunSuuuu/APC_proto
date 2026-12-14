@@ -23,17 +23,25 @@ namespace APC.UI
         public StaffRole Role => role;
         public RectTransform Content => content;
 
-        public void SetCount(int count, bool open = true)
+        /// <param name="max">자리 수 (M50-13 `n/자리`, int.MaxValue면 수만).</param>
+        public void SetCount(int count, bool open = true, int max = int.MaxValue)
         {
             if (isReserve) open = true;
-            var title = isReserve ? (string.IsNullOrEmpty(displayName) ? "알바 보관함" : displayName) : displayName;
-            if (titleLabel != null) titleLabel.text = open ? $"{title} <color=#8C6747>({count})</color>" : $"{title} <size=70%>(잠김)</size>";
+            var title = isReserve ? "대기 명단" : role == StaffRole.Forklift ? "지게차 열쇠" : HireCard.RoleName(role); // 씬 글자(옛 보관함 · 스캔 · 운반)는 안 씀 (M50-13)
+            var amount = max == int.MaxValue ? $"{count}" : $"{count}/{max}";
+            if (titleLabel != null) titleLabel.text = open ? $"{title} <color=#8C6747>({amount})</color>" : $"{title} <size=70%>(잠김)</size>";
             if (TryGetComponent<UnityEngine.UI.Graphic>(out var background))
             {
                 background.raycastTarget = true;
                 baseColor ??= background.color;
                 background.color = open ? baseColor.Value : baseColor.Value * new Color(0.85f, 0.85f, 0.85f);
             }
+        }
+
+        /// <summary>제목만 바꾼다 (목록 모양, M50-13).</summary>
+        public void SetTitle(string text)
+        {
+            if (titleLabel != null) titleLabel.text = text;
         }
 
         public void OnPointerClick(PointerEventData eventData) => GetComponentInParent<RosterPanel>()?.SelectColumn(this);

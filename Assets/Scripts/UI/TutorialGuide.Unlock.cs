@@ -228,7 +228,7 @@ namespace APC.UI
                             },
                             new()
                             {
-                                Message = "일할 곳을 정해요 — [명부]에서 직무 칸으로 끌어요",
+                                Message = "일할 곳을 정해요 — [배치]에서 직무 칸으로 끌어요",
                                 Begin = () =>
                                 {
                                     assigned = Staff.StaffService.Assigned;
