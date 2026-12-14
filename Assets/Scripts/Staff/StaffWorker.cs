@@ -1534,15 +1534,30 @@ namespace APC.Staff
         // 쓰레기 가득으로 못 쉼 (M50-10): 앞에서 화남 + 남은 시간(StressGauge), 다 지나면 도망 = 퇴사(명단에서 빠짐, 열쇠도 같이)
         void WaitAngry(RestArea area)
         {
-            if (blockedSince < 0f) blockedSince = Time.time;
+            if (blockedSince < 0f)
+            {
+                if (!AnyBlocked()) UI.ToastQueue.Show(UI.ToastKind.TrashFull, "휴게실 쓰레기통이 꽉 찼어요", area.transform.position, "휴게실"); // 처음 1명이 못 쉬기 시작할 때 (M50-15)
+                blockedSince = Time.time;
+            }
             if (RunawayRemaining <= 0f)
             {
+                UI.ToastQueue.Show(UI.ToastKind.Runaway, $"{Number}번 알바가 도망갔어요 (못 쉼)", transform.position, $"{Number}번"); // M50-15
                 ReleaseAll();
                 blockedSince = -1f;
                 Quit();
                 return;
             }
             QueueAt(area);
+        }
+
+        static bool AnyBlocked()
+        {
+            if (StaffService.Instance == null) return false;
+            foreach (var other in StaffService.Instance.Workers)
+            {
+                if (other != null && other.blockedSince >= 0f) return true;
+            }
+            return false;
         }
 
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>

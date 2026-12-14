@@ -833,6 +833,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
+- **M50-15 (2026-12-14)**: `LookAt(point)` — Toast 탭: 자유 모드로 바꾸고 초점만 `ReturnDuration`(0.4초)에 옮김 → HUD 버튼이 '내 캐릭터로'. 강조 · 위에서 보기 중엔 무시. `ReturnToFollow`는 남은 이동 트윈을 끊고 돌아옴.
 - **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다. **바뀜** (2026-12-01): 자유 카메라 화면 이동은 알바를 잡은 손가락(`StaffDragger.ClaimsPointer`)을 쓰지 않는다 — 카메라 모드에서 알바 끌기와 화면 이동이 같이 되던 것.
 
 - **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
@@ -2894,6 +2895,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: Screen Space Overlay 캔버스 기준 (월드 좌표 = 화면 좌표). 스프라이트는 Multiple 모드여도 Build Site의 `LoadSprite`가 첫 스프라이트를 쓴다. MCP 스크린샷은 찍는 순간 Game 뷰 해상도를 바꾸므로, 자동 테스트에서 드롭 좌표는 같은 호출 안에서 구한다.
 
 
+
+#### ToastQueue
+
+[UI/ToastQueue.cs](../Scripts/UI/ToastQueue.cs)
+
+- **역할**: Toast 줄 (M50-15, 알바 기획서 v1.7 2.11 · 2.12). `Show(ToastKind, 글, 대상 위치?, 이름표?)`. 순위 `Runaway 1 · Unpaid 2 · TrashFull 3 · Shift 4 · Info 5`, 1 ~ 3 빨강 · 4 ~ 5 남색.
+- **동작**: HUD 바로 아래 한 번에 1개 2.5초(실제 시간), 위에서 0.2초 내려옴. 줄 3개 — 넘치면 순위 낮은 것(같으면 오래된 것) 버림, 꺼낼 땐 순위 높은 것(같으면 먼저 온 것). 탭 = `CameraRig.LookAt(대상)`. 대상이 화면 밖이면 가장자리 화살표(노랑 삼각형) + 안쪽 이름표 5초, 화면에 들어오면 숨김. 값은 모두 `임시` 상수.
+- **연결**: 도망(`StaffService.TickArrivals` 일급 밀림 · `StaffWorker.WaitAngry` 못 쉼) · 일급 못 줌(`PartService` 확인 뒤, 파산 아니면) · 쓰레기통 꽉 참(`WaitAngry`, 못 쉬는 알바가 없다가 처음 생길 때) · 고용(`TryHire`) · 배치(`AssignRole` 지금 파트에 놓아 바로 출근) · 열쇠 잘못(`ForkliftKeyHud`).
+- **주의**: 처음 `Show` 때 코드로 만든 오버레이 캔버스(정렬 460). 진동 · 소리 · 위로 밀어 닫기는 없음. 글은 코드 문자열(M50-16에서 메시지 표로).
 
 #### StaffInfoSheet
 

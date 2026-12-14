@@ -216,9 +216,23 @@ namespace APC.Cameras
             mode.Value = CameraMode.Free;
         }
 
+        /// <summary>Toast를 누르면 그곳으로 (M50-15): 자유 모드로 바꿔 초점만 옮긴다 — HUD 버튼이 '내 캐릭터로'가 된다.</summary>
+        public void LookAt(Vector3 point)
+        {
+            if (spotlight || topDown) return;
+            EnterFree();
+            var startFocus = focus;
+            returnTween = DOVirtual.Float(0f, 1f, config.ReturnDuration, t => focus = Vector3.Lerp(startFocus, point, t))
+                .SetEase(Ease.OutCubic)
+                .SetUpdate(true)
+                .SetLink(gameObject)
+                .OnComplete(() => returnTween = null);
+        }
+
         /// <summary>플레이어 위치 · 기본 거리로 부드럽게 돌아온다 (0.4초).</summary>
         void ReturnToFollow()
         {
+            returnTween?.Kill(); // LookAt 이동 중이면 멈춤
             mode.Value = CameraMode.Follow;
             var startFocus = focus;
             var startDistance = distance;

@@ -227,6 +227,7 @@ namespace APC.Staff
                 // 일급이 밀렸으면 파트 시작 출근 때 도망 (M50-11) — 밀린 일급은 사라짐. 세이브 불러오기 · 대기 명단에서 놓기는 굴리지 않음
                 if (worker != null && !worker.Fired && worker.GetRoleForPart(part) != null && !worker.StartsTomorrow && worker.RollUnpaidRunaway())
                 {
+                    UI.ToastQueue.Show(UI.ToastKind.Runaway, $"{worker.Number}번 알바가 도망갔어요 (일급 밀림)", StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번"); // M50-15
                     worker.Quit();
                     continue;
                 }
@@ -318,6 +319,7 @@ namespace APC.Staff
             var cost = GetHireCost(candidate);
             gm.Wallet.TrySpend(cost);
             candidate.Hired = true;
+            UI.ToastQueue.Show(UI.ToastKind.Info, $"{worker.Number}번 알바를 고용했어요"); // M50-15 msg_alba_hired
             Server.Metrics.Log(Server.MetricEvents.Hire, ("role", candidate.Role.ToString()), ("cost", cost));
             candidatesChanged.OnNext(Unit.Default);
             return true;
@@ -415,8 +417,11 @@ namespace APC.Staff
                 // 오늘 이미 일한 알바를 오늘 남은 파트 칸에 놓으면 내일부터 (지금 그 파트에서 일하는 중이면 직무만 바뀜)
                 if (part >= CurrentPart && CurrentPart >= 1 && worker.WorkedToday && !workingNow) worker.StartsTomorrow = true;
             }
+            var wasWorking = part == CurrentPart && worker.GetRoleForPart(part) != null && !worker.OffDuty && worker.gameObject.activeSelf;
             worker.SetRoleForPart(part, role);
             ApplyPart(worker, CurrentPart);
+            if (role != null && part == CurrentPart && !wasWorking && !worker.StartsTomorrow) // 지금 파트 빈자리에 놓아 바로 출근 (M50-15 msg_alba_placed)
+                UI.ToastQueue.Show(UI.ToastKind.Info, $"{worker.Number}번 알바를 자리에 놓았어요", StaffSpawnPoint.Current != null ? StaffSpawnPoint.Current.transform.position : (Vector3?)null, $"{worker.Number}번");
             workersChanged.OnNext(Unit.Default);
             return true;
         }

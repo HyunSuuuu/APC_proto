@@ -213,7 +213,7 @@ namespace APC.UI
             if (!worker.HasKey && !StaffWorker.CanHoldKey(worker.Role))
             {
                 head.box.transform.DOShakePosition(0.25f, 8f, 20).SetLink(head.box.gameObject);
-                // shortcut: 흔들기만 — 글(msg_key_wrong_job)은 Toast 줄(M50-15 · 16)이 생기면
+                ToastQueue.Show(ToastKind.Info, "보관 · 상차 알바만 지게차를 탈 수 있어요"); // msg_key_wrong_job (M50-15)
                 return;
             }
             if (worker.HasKey)
