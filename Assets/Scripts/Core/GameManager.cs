@@ -19,6 +19,7 @@ namespace APC.Core
         readonly ReactiveProperty<float> gameSpeed = new(1f);
 
         int popupCount;
+        int freezeCount; // 시간을 멈추는 팝업 수 (컴퓨터 창 · 튜토리얼 강조는 안 멈춤, 2026-12-14 사용자)
         int cutsceneCount;
         bool paused;
 
@@ -88,14 +89,16 @@ namespace APC.Core
             gameSpeed.Dispose();
         }
 
-        /// <summary>팝업을 열 때 호출. 열린 수를 세므로 열 때마다 ClosePopup을 한 번씩 호출해야 한다.</summary>
-        public void OpenPopup()
+        /// <summary>팝업을 열 때 호출. 열린 수를 세므로 열 때마다 같은 stopTime으로 ClosePopup을 한 번씩 호출해야 한다.</summary>
+        /// <param name="stopTime">false = 이동 · 상호작용만 막고 시간은 흐른다 (컴퓨터 창 · 튜토리얼 강조, 2026-12-14 사용자).</param>
+        public void OpenPopup(bool stopTime = true)
         {
             popupCount++;
+            if (stopTime) freezeCount++;
             ApplyState();
         }
 
-        public void ClosePopup()
+        public void ClosePopup(bool stopTime = true)
         {
             if (popupCount == 0)
             {
@@ -103,6 +106,7 @@ namespace APC.Core
                 return;
             }
             popupCount--;
+            if (stopTime && freezeCount > 0) freezeCount--;
             ApplyState();
         }
 
@@ -143,7 +147,7 @@ namespace APC.Core
                 : cutsceneCount > 0 ? GameState.Cutscene
                 : GameState.Playing;
 
-            Time.timeScale = state.Value is GameState.Popup or GameState.Paused ? 0f : gameSpeed.Value;
+            Time.timeScale = freezeCount > 0 || state.Value == GameState.Paused ? 0f : gameSpeed.Value;
         }
     }
 }

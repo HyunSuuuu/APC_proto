@@ -218,7 +218,7 @@ namespace APC.UI
             SetView(IsPortrait());
             openDesk = desk;
             ShowView((int)tab);
-            GameManager.Instance.OpenPopup();
+            GameManager.Instance.OpenPopup(stopTime: false); // 컴퓨터 창은 시간이 흐른다 (2026-12-14 사용자, 옛: timeScale 0)
 
             transition?.Kill();
             group.alpha = 0f;
@@ -289,7 +289,7 @@ namespace APC.UI
                 .OnComplete(() =>
                 {
                     body.SetActive(false);
-                    GameManager.Instance.ClosePopup();
+                    GameManager.Instance.ClosePopup(stopTime: false);
                 });
         }
 

@@ -248,13 +248,13 @@ namespace APC.UI
             return d.sqrMagnitude <= Spot.SpotlightSkipDistance * Spot.SpotlightSkipDistance;
         }
 
-        /// <summary>게임 멈춤 → 카메라 대상으로 이동 · 확대 → `SpotlightHoldTime`초 또는 탭 → 돌아와 재개.</summary>
+        /// <summary>입력 막음(시간은 흐름) → 카메라 대상으로 이동 · 확대 → `SpotlightHoldTime`초 또는 탭 → 돌아와 재개.</summary>
         IEnumerator Spotlight(Vector3 point)
         {
             var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
             if (rig == null) yield break;
             var gm = GameManager.Instance;
-            gm.OpenPopup();
+            gm.OpenPopup(stopTime: false); // 입력만 막고 시간은 흐른다 (2026-12-14 사용자, 옛: 게임 멈춤)
             spotlighting = true;
             spotlightTween = rig.Spotlight(point, Spot.SpotlightZoom, Spot.SpotlightFlyDuration);
             yield return spotlightTween.WaitForCompletion();
@@ -266,7 +266,7 @@ namespace APC.UI
         {
             rig.EndSpotlight();
             spotlighting = false;
-            GameManager.Instance.ClosePopup();
+            GameManager.Instance.ClosePopup(stopTime: false);
         }
 
         static bool Tapped()

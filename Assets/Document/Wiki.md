@@ -568,7 +568,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 게임 상태와 `Time.timeScale`을 한곳에서 관리하고, `GameDatabase` · `Wallet` · `LevelProgress` · `Objects`(오브젝트 보관함 `ObjectInventory`, M31-3 — 목록이 비면 null)를 다른 스크립트에 제공한다.
 
-- **동작**: `Awake`에서 `GameDatabase.Validate`로 빠진 참조가 없는지 확인하고, 있으면 오류를 띄우고 꺼진다. 팝업 · 연출은 열린 **개수를 세므로** `OpenPopup`/`ClosePopup`, `BeginCutscene`/`EndCutscene`은 반드시 짝으로 부른다. 상태 우선순위는 Popup > Paused > Cutscene > Playing이고, Popup · Paused면 timeScale 0, 아니면 배속 값이다.
+- **동작**: `Awake`에서 `GameDatabase.Validate`로 빠진 참조가 없는지 확인하고, 있으면 오류를 띄우고 꺼진다. 팝업 · 연출은 열린 **개수를 세므로** `OpenPopup`/`ClosePopup`, `BeginCutscene`/`EndCutscene`은 반드시 짝으로 부른다. 상태 우선순위는 Popup > Paused > Cutscene > Playing이고, Popup · Paused면 timeScale 0, 아니면 배속 값이다. **바뀜 (2026-12-14 사용자)**: `OpenPopup(stopTime: false)` · `ClosePopup(stopTime: false)` = 상태는 Popup(이동 · 상호작용 막힘)이지만 시간은 멈추지 않음 — `freezeCount`(stopTime true 팝업 수)가 0이면 배속. 쓰는 곳: `ContractPopup`(컴퓨터 창 3개) · `TutorialGuide.Spotlight`(강조 줌인). 열고 닫을 때 같은 stopTime으로 짝.
 
 - **연결**: 거의 모든 스크립트가 `GameManager.Instance`로 접근한다.
 
