@@ -1971,6 +1971,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Offline/OfflineRewardService.cs](../Scripts/Offline/OfflineRewardService.cs)
 
+- **시험 씬 제외** (2026-12-14, 사용자): 씬에 `GameSave`가 없으면(TycoonTest · GameVertical) 만들지 않는다 — 시험 알바 100명이 Game의 부재중 정산으로 새던 것.
+
 - **역할**: 오프라인 수익 (GDD 9.7). 종료 상태를 저장하고, 돌아오면 `알바 몫 − 월급`을 보유 재화에 바로 넣는다 (`Wallet.Add`).
 
 - **M23-2 (2026-11-28)**: `Enabled = false`(정적) — `Bootstrap`이 서비스를 만들지 않는다. 코드 유지, 다시 쓰려면 새 시간 체계(M26)에 맞게 고쳐야 함.
@@ -3011,6 +3013,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: 에디터 `BuildKit.NewMatCapMaterial()`(새 불투명 재질 = MatCap + 기본 텍스처, `BuildKit.Mat` · `ArtModuleBuilder.PropMaterial`이 씀), `OfficeWalls`는 `M_Prop` 복사. `WallCutout.cutoutMaterial`(`M_WallCutout`)이 MatCap이라 컷아웃 사본은 MatCap 재질만 만든다 — 반투명 `APC/Flat` 재질은 안 뚫림.
 - **주의**: 불투명 전용(블렌드 속성 없음). 재질에 `_LAMBERT` 키워드 이름이 남아 있지만 셰이더가 안 읽음. Play 확인(2026-12-09, 저장 막고): 트럭 음영 · 남쪽 부지 벽 컷아웃 구멍 · 밤(`DayLighting.ForcePart = 3`) 실외 어두워짐 · 실내 그대로, 에러 0.
 
+#### 털 — APC/MatCapToon `_FUR` · FurShellBuilder · FurLod (2026-12-14, M50-10)
+
+`Shaders/Toon/APC_MatCapToon.shader` · [Editor/FurShellBuilder.cs](../Scripts/Editor/FurShellBuilder.cs) · [Visuals/FurLod.cs](../Scripts/Visuals/FurLod.cs) · 재질 `Art/Materials/M_SofaFur` · 무늬 `Art/Textures/T_FurMap.png` · 시험 프리팹 `Prefabs/Objects/sofa_rim`
+
+- **역할**: 소파 털. 얇은 털 층 8겹(`Shells` `임시`, 털 5cm에서 16겹과 구분 안 됨 — 10cm 넘게 늘리면 16)을 **메시 하나로 미리 합쳐**(`Vertex_Paint_Sofa_Fur.asset`) 드로를 몇 개만 늘린다. 셰이더는 따로 없이 `APC/MatCapToon`의 **Fur Shells** 체크(`_FUR`, `shader_feature`) — 끈 재질은 변형 · 그림이 그대로(2026-12-15, 사용자: 새로 만들지 말고 MatCapToon에).
+- **동작**: 털 자리 = 모델 **정점 색 G**(기존 마스크 규칙, 값 = 털 길이 배율). 층마다 부드러운 노멀(uv3) 쪽으로 밀고 끝은 아래로 처짐 → `T_FurMap`(R 높이, G 밝기)이 층 높이보다 낮은 픽셀은 버림(반투명 아님). 앞 패스 · 깊이 · 깊이노멀 · 스텐실 마스크가 같은 모양으로 버림. 색 = 팔레트 × 뿌리 → 끝 색 뒤로는 MatCapToon 순서 그대로(툰 음영 · 림 · SSAO · 시간대 색). 외곽선은 바깥 층 하나를 털 길이 70% 자리에 검게 — 털 끝이 선 밖으로 나온다.
+- **연결**: `sofa_rim` = `Sofa`(원본, `M_Prop2`) + `Fur`(털 층, `FurLod`). `FurLod`는 `CameraRig.ZoomedOut`이면 털만 끔(`LODGroup`은 Mobile · PC의 lodBias가 달라 안 씀). 길이 · 굵기(`Fur Tile`이 작을수록 굵음) · 처짐 · 색은 `M_SofaFur`에서.
+- **주의**: 모델을 다시 받으면 fbx를 골라 `APC > Art > Build Fur Shells`. fbx는 `Prop_1` · `Prop_2` 폴더에 있어야 uv3가 구워진다(폴더만 옮겼으면 Reimport). 벽 컷아웃 같이 됨(컴파일만 확인). `_WALL_GRADIENT`와는 같이 못 씀(uv1). 그늘 채도는 `M_SofaFur`만 1.1(소품 2.5면 자주색이 튐). 소파 1개 = PC 드로 +3 ~ 4 · 정점 +13,200 · 삼각형 +8,900(앞 · 깊이노멀 · 마스크 · 외곽선). Mobile은 깊이 프리패스가 없으면 +3(안 잼). 휴게실 · 사무실 소파에는 아직 안 씀.
+
 #### WallCutout
 
 [Visuals/WallCutout.cs](../Scripts/Visuals/WallCutout.cs)
@@ -3279,6 +3290,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **여는 버튼** (2026-12-14 사용자: 큰 버튼 둘이 보관함을 가림): 왼쪽 아래 구석에 작은 톱니 그림 버튼(52px, `GearIcon` — 그림 파일 없이 코드로 그림) 하나. 누르면 오른쪽에 `[DEBUG]` `[CHEAT]`가 펼쳐지고, 다시 누르면 패널까지 닫힌다. F1은 펼치고 DEBUG를 연다.
 - **탭 둘** (2026-11-29): `[CHEAT]` = 진행을 바꾸는 것 — 현금 · 현금 존 · 레벨 · 황금 트럭 · 파트 종료 · 오프라인 지급(+N분 · Claim) · 무료 알바(`+직무` 한 줄 3개, 100명 섞어 생성) · 해금(`Unlock`). `[DEBUG]`(F1) = 진행은 그대로인 도구 — 배속 · 일시정지 · 튜토리얼 넘기기 · 끄기 · 오프라인 모드 · 비교 · 서버 시간 · 종료 저장 · 코스튬 100% · Think x4 · 알바 목록 · 시작 건너뛰기 · 제자리 복귀. 한 번에 한 탭만 (`Tab`). 아래 항목 목록은 탭 나누기 전 순서.
 - **Overflow** (2026-12-10, `[CHEAT]` 황금 트럭 아래, `DrawOverflowCheats`): 플레이어에게 가장 가까운 고장 안 난 팔레트 · 선반(`StorageOverflow.DebugNearest`)을 — `Pallet fill` · `Shelf fill` = 가득 채움(경고 → 5초 뒤 무너짐 / 터짐, 그사이 알바가 빼 가면 처음부터), `Pallet topple` · `Shelf burst` = 채우고 바로(`DebugOverfill(true)`). 채우는 상자 = 그 보관함에 원래 오는 것: 하차 · 스캔 작업대 = 미분류(`MarkUnsorted`, 트럭처럼), 분류대 = 제 색, 선반 = 제 품목, 상차 = 있는 상자 색(없으면 첫 품목) — 예전엔 더미 첫 상자 색을 베껴 미분류 더미에 색 없는 '분류된' 상자가 생겨 `PlanForShelves` null 키 에러(2026-12-10 고침). `Fix all broken` = 고장 전부 바로 고침(돈 안 씀, `StorageRepair.DebugFixAll`). 머리에 고장 수.
+- **Footprints** (2026-12-15, `[DEBUG]` Pause 아래): 발자국 켜고 끄기(`Footprints.enabled`). `Footprints`가 있는 Game 씬에서만 보임, 저장 안 함(시작하면 켜짐).
 - **Rest trash** (2026-12-11, `[DEBUG]` Staff 아래, `DrawRestTrash`): 휴게실이 있을 때만. `Fill 30` · `Fill 50` = 모든 휴게실 바닥 쓰레기를 그 수까지 채움(확률 무시, `RestArea.DebugFillTrash`, 이미 많으면 그대로). 머리에 첫 휴게실 `n/50`.
 
 - **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / **현금 존**: `Zone +200`(첫 현금 존에 쌓기) · `Collect n`(모든 현금 존 돈을 반경 무시하고 플레이어가 줍기 — 다발 · 달러 아이콘 연출 그대로, `CashZone.CollectBy`) / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
@@ -3522,6 +3534,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | `APC > Art > Group Module Children` | [ModuleGrouping](../Scripts/Editor/ModuleGrouping.cs) | 하차 · 상차 · 반품 모듈 프리팹의 `Content` 자식을 기능 묶음(`TruckDock` · `UnloadSpace` · `ReturnShelf` · `RepackOutputArea`) 빈 부모로 모은다 (M14-5, 월드 위치 그대로, 여러 번 실행해도 같음) |
 
 | `APC > Art > Add Module Floor` | [ModuleFloorEditor](../Scripts/Editor/ModuleFloorEditor.cs) | 모든 모듈 프리팹에 `ModuleFloor`를 붙인다. 바닥은 모듈 프리팹 루트 인스펙터에서 칠한다 (TechStack 참고) |
+| `APC > Art > Build Fur Shells (고른 모델)` | [FurShellBuilder](../Scripts/Editor/FurShellBuilder.cs) | 고른 fbx의 정점 색 G 면으로 털 층 메시 `{이름}_Fur.asset`을 만든다(덮어씀) |
 
 | `APC > Art > Log Prop Sizes` | [ArtModuleBuilder](../Scripts/Editor/ArtModuleBuilder.cs) | `Art/Model/Prop` fbx마다 실제 크기(m)와 import `globalScale`을 콘솔에 찍는다 (스케일 통일 기준) |
 
