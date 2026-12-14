@@ -30,6 +30,15 @@ namespace APC.UI
         [SerializeField, Min(0f)] float warningSeconds = 10f;
 
         int shownPart;
+        bool shownIdle; // 튜토리얼 시작 전(파트 0)인데 '튜토리얼'로 보이는 중
+
+        void Update()
+        {
+            // 파트 0일 때 튜토리얼 여부(StartSequence.OfficeBuilt)는 파트 변경 없이 바뀔 수 있다
+            var parts = PartService.Instance;
+            if (parts == null || parts.Part.CurrentValue > 0) return;
+            if (PartService.TutorialPhase != shownIdle) OnPartChanged(parts, 0);
+        }
 
         void Start()
         {
@@ -46,6 +55,10 @@ namespace APC.UI
 
         void OnPartChanged(PartService parts, int number)
         {
+            // 튜토리얼 동안은 파트 0(시작 전)이어도 시계 없이 '튜토리얼'로 띄워 둔다 (2026-12-14 사용자)
+            shownIdle = number <= 0 && PartService.TutorialPhase;
+            if (shownIdle) number = PartService.InboundPart;
+            var tutorial = parts.Tutorial || shownIdle;
             if (root != null) root.SetActive(number > 0);
             if (number <= 0)
             {
@@ -69,11 +82,11 @@ namespace APC.UI
             }
 
             if (dayLabel != null)
-                dayLabel.text = parts.Tutorial ? "튜토리얼" : $"{parts.Day}일차";
+                dayLabel.text = tutorial ? "튜토리얼" : $"{parts.Day}일차";
 
             if (partLabel != null)
             {
-                partLabel.text = parts.Tutorial ? "튜토리얼" : PartService.PartName(number);
+                partLabel.text = tutorial ? "튜토리얼" : PartService.PartName(number);
                 partLabel.color = fgColor;
             }
 
@@ -98,15 +111,17 @@ namespace APC.UI
         void RefreshTime(PartService parts)
         {
             var number = parts.Part.CurrentValue;
+            var tutorial = parts.Tutorial || shownIdle;
+            if (number <= 0 && shownIdle) number = PartService.InboundPart;
             if (number <= 0 || timeLabel == null) return;
 
             var seconds = Mathf.CeilToInt(parts.Remaining.CurrentValue);
             var kind = number == PartService.InboundPart ? "하차" : "상차";
-            timeLabel.text = parts.Tutorial
+            timeLabel.text = tutorial
                 ? kind
                 : $"{seconds / 60:00}:{seconds % 60:00}";
 
-            var isWarning = !parts.Tutorial && parts.Remaining.CurrentValue <= warningSeconds;
+            var isWarning = !tutorial && parts.Remaining.CurrentValue <= warningSeconds;
             var normalColor = number == 1 ? PartDialArt.InkBrown : PartDialArt.PanelIvory;
             timeLabel.color = isWarning ? warningColor : normalColor;
         }
