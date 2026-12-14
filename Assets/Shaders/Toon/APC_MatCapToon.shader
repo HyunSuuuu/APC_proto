@@ -6,6 +6,9 @@
 //   3) 툰 음영 — APC/Toon과 같은 식(가상 빛 _APC_ShadeDir N·L smoothstep 2톤, 그늘 = 채도 · 명도 · 텍스처 알파 웜/쿨)을 _ToonStrength만큼 섞는다.
 //   4) 털 림 — (1 - 뷰 공간 노멀 z)^_RimPower × 마스크 G × _RimColor. _ToonStrength만큼 툰 경계(smoothstep)로 끊는다.
 //   5) SSAO 곱 → 시간대 색(APC_DayTint.hlsl).
+//   털 층 (_FUR, M50-10, 2026-12-14) — 4)의 림만으로는 매끈해서, 얇은 털 층을 여러 겹 겹친 메시(Editor/FurShellBuilder)용 옵션. 켠 재질(M_SofaFur)만 변형이 늘고 나머지는 그대로.
+//      메시: uv1 = 털 무늬 UV(m), uv3 = 부드러운 노멀, 정점 색 G = 털 길이 배율, A = 층 높이(0 뿌리 ~ 1 끝). _FurMap R(털 높이)이 층 높이보다 낮은 픽셀은 버린다(반투명 아님) —
+//      앞 패스 · 깊이 · 스텐실 마스크가 같은 모양으로 버리고, 헐은 바깥 층 하나를 털 길이 _FurOutlineHeight 지점에 그려 털 끝이 선 밖으로 나온다. _WALL_GRADIENT와 같이 못 쓴다(uv1).
 //   마스크 = 정점 색 (R 광택 · G 털, B 예약). 소품은 FlatMaterialImport가 기본 R1 G0 + 팔레트 칸 규칙으로 칠한다. _VERTEX_COLOR(정점 색 = 알베도)면 마스크 흰색.
 // 게임 Light · 그림자 받기 · 안개는 쓰지 않는다 (APC/MatCap · APC/Toon과 같음). ShadowCaster 패스도 없다 (APC/MatCap과 같음).
 // 속성 이름(_BaseMap · _BaseColor · _Cull · _WallGradient · _VertexColor · _MatCap · 그늘 · 외곽선)이 APC/MatCap · APC/Toon과 같아 재질 셰이더만 바꾸면 값이 옮겨진다.
@@ -43,6 +46,17 @@ Shader "APC/MatCapToon"
         _InnerLineDistance("Inner Line Distance (카메라가 이보다 가까우면 안쪽 선, m)", Float) = 25
         [Toggle] _OutlineCenterNormal("Outline From Pivot (uv3 없는 가운데 피벗 메시 = 기본 큐브)", Float) = 0
 
+        [Header(Fur)]
+        [Toggle(_FUR)] _Fur("Fur Shells (털 층 메시 전용 — APC/Art/Build Fur Shells)", Float) = 0
+        [NoScaleOffset] _FurMap("Fur Map (R 높이, G 밝기)", 2D) = "white" {}
+        _FurLength("Fur Length (m)", Range(0, 0.3)) = 0.11
+        _FurTile("Fur Tile (1m에 무늬 몇 번, 작을수록 굵은 송이)", Range(0.5, 8)) = 1.15
+        _FurDroop("Fur Droop (끝이 처지는 양)", Range(0, 1)) = 0.25
+        _FurRootColor("Fur Root Color (뿌리 색 배율)", Color) = (0.77, 0.66, 0.82, 1)
+        _FurTipColor("Fur Tip Color (끝 색 배율)", Color) = (1.07, 1.055, 1.07, 1)
+        _FurVariation("Fur Variation (털마다 밝기 차이)", Range(0, 0.5)) = 0.06
+        _FurOutlineHeight("Fur Outline Height (털 길이의 어디에 선)", Range(0, 1)) = 0.7
+
         [Header(World)]
         [Toggle(_WALL_GRADIENT)] _WallGradient("Wall Gradient (M_Wall)", Float) = 0
         [Toggle(_VERTEX_COLOR)] _VertexColor("Vertex Color (정점 색 = 알베도)", Float) = 0
@@ -77,6 +91,13 @@ Shader "APC/MatCapToon"
             float _InnerLineDistance;
             float _StencilGroup;
             float _OutlineCenterNormal;
+            float _FurLength;
+            float _FurTile;
+            float _FurDroop;
+            half4 _FurRootColor;
+            half4 _FurTipColor;
+            half _FurVariation;
+            float _FurOutlineHeight;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -97,6 +118,11 @@ Shader "APC/MatCapToon"
         {
             float4 positionOS : POSITION;
             float3 normalOS : NORMAL;
+        #if defined(_FUR)
+            float2 furUV : TEXCOORD1;
+            float3 smoothNormalOS : TEXCOORD3;
+            half4 color : COLOR;
+        #endif
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
 
@@ -104,8 +130,31 @@ Shader "APC/MatCapToon"
         {
             float4 positionCS : SV_POSITION;
             half3 normalWS : TEXCOORD0;
+        #if defined(_FUR)
+            float3 fur : TEXCOORD1; // xy 털 무늬 UV, z 층 높이
+        #endif
             UNITY_VERTEX_INPUT_INSTANCE_ID
         };
+
+        #if defined(_FUR)
+        TEXTURE2D(_FurMap);
+        SAMPLER(sampler_FurMap);
+
+        // 층 높이 height(0~1)만큼 부드러운 노멀 쪽으로 밀고, 끝으로 갈수록 아래로 처진다. 2mm = 뿌리 층이 몸체 면과 겹쳐 깜빡이지 않게
+        float3 FurPositionWS(float3 positionOS, float3 smoothNormalOS, float lengthScale, float height)
+        {
+            float len = _FurLength * lengthScale;
+            return TransformObjectToWorld(positionOS) + TransformObjectToWorldNormal(smoothNormalOS) * (height * len + 0.002) - float3(0, _FurDroop * height * height * len, 0);
+        }
+
+        // 뿌리 층(높이 0)은 안 버려진다 — 몸체를 빈틈없이 덮어 검은 선이 털 사이로 비치지 않게
+        half2 FurClip(float3 fur)
+        {
+            half2 map = SAMPLE_TEXTURE2D(_FurMap, sampler_FurMap, fur.xy).rg;
+            clip(map.r - fur.z);
+            return map;
+        }
+        #endif
 
         DepthVaryings DepthVert(DepthAttributes input)
         {
@@ -114,6 +163,10 @@ Shader "APC/MatCapToon"
             UNITY_TRANSFER_INSTANCE_ID(input, output);
             output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
             output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+        #if defined(_FUR)
+            output.positionCS = TransformWorldToHClip(FurPositionWS(input.positionOS.xyz, input.smoothNormalOS, input.color.g, input.color.a));
+            output.fur = float3(input.furUV * _FurTile, input.color.a);
+        #endif
             return output;
         }
 
@@ -123,7 +176,33 @@ Shader "APC/MatCapToon"
         #if defined(_WALL_CUTOUT)
             WallCutoutClip(input.positionCS);
         #endif
+        #if defined(_FUR)
+            FurClip(input.fur);
+        #endif
         }
+
+        // 외곽선 마스크 · 헐 — 털이 아니면 공용 함수 그대로
+        #if defined(_FUR)
+        DepthVaryings MaskVert(DepthAttributes input) { return DepthVert(input); } // 안쪽 선 LOD 없음: 가까워도 털 사이에 선을 안 그린다
+        half4 MaskFrag(DepthVaryings input) : SV_Target { DepthCutout(input); return 0; }
+
+        OutlineVaryings HullVert(DepthAttributes input)
+        {
+            UNITY_SETUP_INSTANCE_ID(input);
+            OutlineAttributes hull;
+            UNITY_TRANSFER_INSTANCE_ID(input, hull);
+            hull.positionOS = TransformWorldToObject(FurPositionWS(input.positionOS.xyz, input.smoothNormalOS, input.color.g, _FurOutlineHeight));
+            hull.normalOS = input.normalOS;
+            hull.smoothNormalOS = input.smoothNormalOS;
+            OutlineVaryings output = OutlineHullVert(hull);
+            if (input.color.a < 0.999) output.positionCS = float4(2, 2, 2, 1); // 맨 바깥 층 하나만
+            return output;
+        }
+        #else
+        OutlineVaryings MaskVert(OutlineAttributes input) { return OutlineInnerLineMaskVert(input); }
+        half4 MaskFrag(OutlineVaryings input) : SV_Target { return OutlineFrag(input); }
+        OutlineVaryings HullVert(OutlineAttributes input) { return OutlineHullVert(input); }
+        #endif
         ENDHLSL
 
         Pass
@@ -137,6 +216,7 @@ Shader "APC/MatCapToon"
             #pragma fragment Frag
             #pragma shader_feature_local _WALL_GRADIENT
             #pragma shader_feature_local _VERTEX_COLOR
+            #pragma shader_feature_local _FUR
             #pragma multi_compile_local _ _WALL_CUTOUT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_instancing
@@ -154,6 +234,9 @@ Shader "APC/MatCapToon"
                 half4 color : COLOR; // _VERTEX_COLOR면 알베도, 아니면 마스크
             #if defined(_WALL_GRADIENT)
                 float2 wall : TEXCOORD1; // APC/MatCap과 같음
+            #elif defined(_FUR)
+                float2 furUV : TEXCOORD1;
+                float3 smoothNormalOS : TEXCOORD3;
             #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -167,6 +250,8 @@ Shader "APC/MatCapToon"
                 half3 normalWS : TEXCOORD3;
             #if defined(_WALL_GRADIENT)
                 float2 wall : TEXCOORD4;
+            #elif defined(_FUR)
+                float3 fur : TEXCOORD4; // xy 털 무늬 UV, z 층 높이
             #endif
                 half3 color : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -178,9 +263,14 @@ Shader "APC/MatCapToon"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+            #if defined(_FUR) && !defined(_WALL_GRADIENT)
+                output.positionWS = FurPositionWS(input.positionOS.xyz, input.smoothNormalOS, input.color.g, input.color.a);
+                output.normalWS = SafeNormalize(output.normalWS + TransformObjectToWorldNormal(input.smoothNormalOS)); // 부드러운 노멀만 쓰면 등받이 · 앉는 자리 구분이 흐려진다
+                output.fur = float3(input.furUV * _FurTile, input.color.a);
+            #endif
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.normalVS = TransformWorldToViewDir(output.normalWS);
                 output.color = input.color.rgb;
             #if defined(_WALL_GRADIENT)
@@ -215,6 +305,10 @@ Shader "APC/MatCapToon"
             #endif
             #if defined(_WALL_GRADIENT)
                 albedo = WallGradientAlbedo(albedo, input.uv, input.wall.x, input.wall.y);
+            #elif defined(_FUR)
+                half2 fur = FurClip(input.fur);
+                albedo *= lerp(_FurRootColor.rgb, _FurTipColor.rgb, input.fur.z) * (1.0h + (fur.g - 0.5h) * 2.0h * _FurVariation);
+                mask.g *= input.fur.z; // 림은 털 끝에만
             #endif
 
                 // 1) MatCap (노멀은 픽셀에서 정규화 — APC/MatCap과 같음)
@@ -231,7 +325,11 @@ Shader "APC/MatCapToon"
 
                 // 3) 툰 음영 (APC/Toon과 같은 식, 전역이 안 들어온 씬이면 고정 방향)
                 float3 lightDir = any(_APC_ShadeDir.xyz) ? _APC_ShadeDir.xyz : normalize(float3(0.3, 0.8, -0.5));
-                half lit = smoothstep(0.5 - _ShadowSoftness, 0.5 + _ShadowSoftness, saturate(dot(normalize(input.normalWS), lightDir)));
+                float nl = saturate(dot(normalize(input.normalWS), lightDir));
+            #if defined(_FUR) && !defined(_WALL_GRADIENT)
+                nl += (fur.g - 0.5h) * 0.25h; // 그늘 경계가 털 송이를 따라 갈라지게
+            #endif
+                half lit = smoothstep(0.5 - _ShadowSoftness, 0.5 + _ShadowSoftness, nl);
                 half luma = Luma(color);
                 half3 shade = (luma + _ShadowSaturation * (color - luma)) * _ShadowBrightness
                     * lerp(_ShadowWarmColor.rgb, _ShadowCoolColor.rgb, tex.a);
@@ -262,6 +360,7 @@ Shader "APC/MatCapToon"
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
+            #pragma shader_feature_local _FUR
             #pragma multi_compile_local _ _WALL_CUTOUT
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
@@ -280,6 +379,7 @@ Shader "APC/MatCapToon"
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthNormalsFrag
+            #pragma shader_feature_local _FUR
             #pragma multi_compile_local _ _WALL_CUTOUT
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
@@ -299,8 +399,9 @@ Shader "APC/MatCapToon"
             Stencil { Ref [_StencilGroup] Comp Always Pass Replace }
 
             HLSLPROGRAM
-            #pragma vertex OutlineInnerLineMaskVert
-            #pragma fragment OutlineFrag
+            #pragma vertex MaskVert
+            #pragma fragment MaskFrag
+            #pragma shader_feature_local _FUR
             #pragma multi_compile_local _ _WALL_CUTOUT
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
@@ -317,8 +418,9 @@ Shader "APC/MatCapToon"
             Stencil { Ref [_StencilGroup] ReadMask 127 WriteMask 128 Comp NotEqual Pass Replace }
 
             HLSLPROGRAM
-            #pragma vertex OutlineHullVert
+            #pragma vertex HullVert
             #pragma fragment OutlineFrag
+            #pragma shader_feature_local _FUR
             #pragma multi_compile_local _ _WALL_CUTOUT
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
