@@ -269,6 +269,12 @@ namespace APC.Site
             if (entry == null) return;
             var position = CellCenter(cell);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
+            // 여러 칸 모듈(3 × 1 사무실)은 고정 — 레이아웃 자리로. [배치] 버그로 한 칸 밀려 저장된 세이브도 바로잡힌다 (2026-12-15)
+            if (layout.TryGetPlacement(id, out var fixedPlacement) && fixedPlacement.module != null && fixedPlacement.module.Size != Vector2Int.one)
+            {
+                position = layout.GetModuleCenter(fixedPlacement, fixedPlacement.module.Size);
+                rotation = SiteLayout.GetRotation(fixedPlacement);
+            }
             if (entry.instance == null)
             {
                 if (!layout.TryGetPlacement(id, out var placement) || placement.module == null) return;

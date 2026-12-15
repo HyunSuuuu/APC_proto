@@ -365,6 +365,8 @@ namespace APC.UI
             foreach (var pair in staged)
             {
                 if (pair.Value == null) continue;
+                // 여러 칸 모듈(3 × 1 사무실)은 칸마다 같은 모듈로 들어 있어 마지막 칸이 이겨 한 칸 밀렸다 (2026-12-15 버그) — 고정이라 안 옮김
+                if (pair.Value.Size != Vector2Int.one) { assignedModules.Add(pair.Value); continue; }
                 arrangement[pair.Value] = (pair.Key, stagedYaw[pair.Value]);
                 assignedModules.Add(pair.Value);
             }
