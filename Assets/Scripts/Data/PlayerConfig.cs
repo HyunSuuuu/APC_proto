@@ -49,11 +49,6 @@ namespace APC.Data
         {
             new("1단계", 4.4f, 1, 100), new("2단계", 4.8f, 3, 200), new("3단계", 5.2f, 6, 400), new("4단계", 5.6f, 10, 700), new("5단계", 6f, 15, 1100),
         };
-        [SerializeField, Tooltip("작업 속도 5단계 (M46-7): value = 손작업 배수(옮기기 · 분류 · 수리) — 기본 1")]
-        PlayerUpgradeStep[] workSteps =
-        {
-            new("1단계", 1.1f, 1, 150), new("2단계", 1.2f, 1, 400), new("3단계", 1.3f, 1, 900), new("4단계", 1.4f, 1, 1800), new("5단계", 1.5f, 1, 3800),
-        };
         [SerializeField, Tooltip("상차 트럭 단계 — 모든 트럭 같이 (M56-5, 옛 2026-12-12 색마다). [0] 1단계 = 기본(cost 안 씀), [1]~ = 강화 비용 · 해금 레벨. value = 표시용 갈색 싣는 수 — 실제 수 · 돌아오는 시간은 색마다 CompanyDefinition")]
         PlayerUpgradeStep[] truckSteps = { new("1단계", 20, 1, 0), new("2단계", 25, 2, 450), new("3단계", 30, 3, 2200), new("4단계", 40, 4, 3800) }; // M46-5: 상차 트럭 (0 = 아직 안 삼 → 트럭 안 옴). 하차 강화는 M46-4에 삭제
 
@@ -70,7 +65,6 @@ namespace APC.Data
         public float MoveSpeed => moveSpeed;
         public PlayerUpgradeStep[] CarrySteps => carrySteps;
         public PlayerUpgradeStep[] SpeedSteps => speedSteps;
-        public PlayerUpgradeStep[] WorkSteps => workSteps;
         public float TurnSpeed => turnSpeed;
         public float RunThreshold => runThreshold;
         public float WallClearance => wallClearance;

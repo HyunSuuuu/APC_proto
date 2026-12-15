@@ -158,7 +158,6 @@ namespace APC.EditorTools
             var lines = new List<Line>();
             Steps("carry", Player, "carrySteps", 1, "힘 = 손으로 드는 상자 수");
             Steps("speed", Player, "speedSteps", 1, "이동속도 (m/s)");
-            Steps("work", Player, "workSteps", 1, "작업속도 배율");
             Steps("truckStage", Player, "truckSteps", 1, "트럭 단계 강화 — 상차 · 하차 따로 사지만 레벨 · 비용은 이 표 (M56-7). 싣는 수는 truckLoad 줄", fixedLength: true);
             foreach (var path in CompanyPaths()) // 색마다 다름 — truckLoad + 회사 ID + 단계
                 Steps("truckLoad" + a.Find(path, "id").stringValue, path, "outboundCapacity", 1, $"상차 트럭 싣는 수 ({a.Find(path, "displayName").stringValue})", fixedLength: true);

@@ -26,7 +26,6 @@ namespace APC.UI
         [SerializeField, Tooltip("이동 속도 줄")] Row speedRow;
         [SerializeField, Tooltip("켜면 `트럭` 탭: 상차 칸이 있는 색마다 한 줄 — 대수 · 단계, [+1대] · [강화] (2026-12-12 사용자: 구매와 업그레이드 분리, 옛 M46-5 공용 단계 한 줄). speedRow는 숨김")] bool truckPage;
 
-        Row workRow; // 작업 속도 줄 (M46-7) — 씬에 없어 Row1을 복제해 한 줄 아래에
 
         /// <summary>트럭 탭 한 줄 = 한 색.</summary>
         struct TruckRow
@@ -42,8 +41,6 @@ namespace APC.UI
         void Awake()
         {
             if (truckPage) return; // 트럭 줄은 Refresh에서 색마다 만든다
-            workRow = CloneRow();
-            workRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.WorkSpeed));
             carryRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.Carry));
             speedRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.MoveSpeed));
         }
@@ -62,7 +59,7 @@ namespace APC.UI
         void Buy(PlayerUpgradeKind kind)
         {
             if (!GameManager.Instance.Upgrades.TryBuy(kind)) return;
-            var row = kind == PlayerUpgradeKind.MoveSpeed ? speedRow : kind == PlayerUpgradeKind.WorkSpeed ? workRow : carryRow;
+            var row = kind == PlayerUpgradeKind.MoveSpeed ? speedRow : carryRow;
             row.valueLabel.rectTransform.DOKill(true);
             row.valueLabel.rectTransform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();
@@ -80,7 +77,6 @@ namespace APC.UI
             // 적재량 · 이동 속도 따로 (M33-2, 2026-12-01 — M32-1의 한 줄 합침을 되돌림)
             Fill(carryRow, PlayerUpgradeKind.Carry, gm, gm.Upgrades.Capacity.ToString(), "개");
             Fill(speedRow, PlayerUpgradeKind.MoveSpeed, gm, gm.Upgrades.MoveSpeed.ToString("0.0"), " m/s");
-            Fill(workRow, PlayerUpgradeKind.WorkSpeed, gm, $"+{Mathf.RoundToInt((gm.Upgrades.WorkSpeed - 1f) * 100f)}", "%");
         }
 
         static void Fill(Row row, PlayerUpgradeKind kind, GameManager gm, string current, string unit)
@@ -95,7 +91,7 @@ namespace APC.UI
                 return;
             }
 
-            var nextValue = kind == PlayerUpgradeKind.MoveSpeed ? next.value.ToString("0.0") : kind == PlayerUpgradeKind.WorkSpeed ? $"+{Mathf.RoundToInt((next.value - 1f) * 100f)}" : next.value.ToString("0");
+            var nextValue = kind == PlayerUpgradeKind.MoveSpeed ? next.value.ToString("0.0") : next.value.ToString("0");
             row.valueLabel.text = $"{name}  {current}{unit}  →  {next.name}  {nextValue}{unit}";
             var locked = gm.Level.Level.CurrentValue < next.unlockLevel;
             row.buyLabel.text = locked ? $"Lv.{next.unlockLevel} 해금" : $"₩{next.cost:N0}";
@@ -228,32 +224,6 @@ namespace APC.UI
         static void SetTruckRowActive(TruckRow row, bool active)
         {
             foreach (var part in row.parts) part.SetActive(active);
-        }
-
-        /// <summary>Row1* 자식(Box · Name · Value · Buy)을 Row2*로 복제해 Row0 → Row1 간격만큼 아래에 둔다 (가로 · 세로 판 모두).</summary>
-        Row CloneRow()
-        {
-            var row = new Row();
-            var children = new System.Collections.Generic.List<Transform>();
-            foreach (Transform child in transform) if (child.name.StartsWith("Row1")) children.Add(child);
-            foreach (var src in children)
-            {
-                var suffix = src.name.Substring(4);
-                var row0 = transform.Find("Row0" + suffix) as RectTransform;
-                var copy = (RectTransform)Instantiate(src, transform);
-                copy.name = "Row2" + suffix;
-                var srcRect = (RectTransform)src;
-                copy.anchoredPosition = srcRect.anchoredPosition + (row0 != null ? srcRect.anchoredPosition - row0.anchoredPosition : new Vector2(0f, -150f));
-                if (suffix == "Name" && copy.TryGetComponent<TMP_Text>(out var name)) name.text = "작업 속도";
-                if (suffix == "Value") row.valueLabel = copy.GetComponent<TMP_Text>();
-                if (suffix == "Buy")
-                {
-                    row.buyButton = copy.GetComponent<Button>();
-                    row.buyButton.onClick.RemoveAllListeners();
-                    row.buyLabel = copy.GetComponentInChildren<TMP_Text>(true);
-                }
-            }
-            return row;
         }
     }
 }

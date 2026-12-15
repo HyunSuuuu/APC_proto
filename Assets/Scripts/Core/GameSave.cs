@@ -154,7 +154,7 @@ namespace APC.Core
                 accuracy = Unused,
                 moveSpeed = gm.Upgrades.SpeedStep.CurrentValue,
                 stress = Unused,
-                workSpeed = gm.Upgrades.WorkStep.CurrentValue,
+                workSpeed = Unused, // 작업 속도 강화 삭제 (M56-10 보충)
                 candidates = Array.Empty<CandidateDto>(),
                 postDay = -1,
             };
@@ -279,7 +279,7 @@ namespace APC.Core
         {
             var user = data.user;
             var upgrades = GameManager.Instance.Upgrades;
-            upgrades.Restore(user.strength, user.moveSpeed, user.workSpeed);
+            upgrades.Restore(user.strength, user.moveSpeed);
             upgrades.RestoreTrucks(user.truckCounts, user.truckStages);
             UI.TutorialGuide.RestoreGuides(new List<string>(user.guides));
             var service = Staff.StaffService.Instance;

@@ -194,7 +194,7 @@ namespace APC.UI
                 new()
                 {
                     Id = "E04", // 사장 강화 (자세히) — 사장실 [스탯]
-                    Opened = () => CashAtLeast(Mathf.Min(db.Player.CarrySteps[0].cost, Mathf.Min(db.Player.SpeedSteps[0].cost, db.Player.WorkSteps[0].cost))),
+                    Opened = () => CashAtLeast(Mathf.Min(db.Player.CarrySteps[0].cost, db.Player.SpeedSteps[0].cost)),
                     Owned = BossUpgraded,
                     Steps = () => new List<Step>
                     {
@@ -623,7 +623,7 @@ namespace APC.UI
         static bool BossUpgraded()
         {
             var up = GameManager.Instance.Upgrades;
-            return up.CarryStep.CurrentValue > 0 || up.SpeedStep.CurrentValue > 0 || up.WorkStep.CurrentValue > 0;
+            return up.CarryStep.CurrentValue > 0 || up.SpeedStep.CurrentValue > 0;
         }
 
         static Transform NewestWorker()

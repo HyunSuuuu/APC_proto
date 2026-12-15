@@ -10,12 +10,8 @@ namespace APC.Core
         /// <summary>적재량 1~5단계 (손으로 드는 상자 수, M33-2). 옛: 적재 도구(구루마 · 롤테이너, M32-1에서 카트 삭제).</summary>
         Carry,
 
-        /// <summary>이동 속도 1~5단계 (M33-2).</summary>
+        /// <summary>이동 속도 1~5단계 (M33-2). 옛 작업 속도(M46-7)는 M56-10 보충에서 삭제 (엑셀 v2에 없음, 사용자 2026-12-16).</summary>
         MoveSpeed,
-
-
-        /// <summary>사장 작업 속도 1~5단계 (M46-7): 손작업(옮기기 · 분류 · 수리) 배수.</summary>
-        WorkSpeed,
     }
 
     /// <summary>
@@ -31,7 +27,6 @@ namespace APC.Core
         readonly ReactiveProperty<int> carryStep = new(0);
         readonly ReactiveProperty<int> speedStep = new(0);
         readonly ReactiveProperty<int> truckStep = new(0);
-        readonly ReactiveProperty<int> workStep = new(0);
 
         public PlayerUpgrades(PlayerConfig config, LogisticsConfig logistics, Wallet wallet, LevelProgress level)
         {
@@ -44,10 +39,6 @@ namespace APC.Core
         public ReadOnlyReactiveProperty<int> CarryStep => carryStep;
         public ReadOnlyReactiveProperty<int> SpeedStep => speedStep;
 
-        public ReadOnlyReactiveProperty<int> WorkStep => workStep;
-
-        /// <summary>지금 손작업 배수 (1 = 기본, M46-7).</summary>
-        public float WorkSpeed => workStep.Value == 0 ? 1f : config.WorkSteps[workStep.Value - 1].value;
 
         /// <summary>가진 상차 트럭 수 (0 = 아직 안 삼). M56-5: 색 없이 산다 — 들어간 상차장 색을 따름.</summary>
         public ReadOnlyReactiveProperty<int> TruckStep => truckStep;
@@ -183,7 +174,7 @@ namespace APC.Core
         {
             var step = Step(kind).Value;
             if (step > 0) return Steps(kind)[step - 1].name;
-            return kind switch { PlayerUpgradeKind.Carry => "기본", PlayerUpgradeKind.WorkSpeed => "기본", _ => "기본 속도" };
+            return kind == PlayerUpgradeKind.Carry ? "기본" : "기본 속도";
         }
 
         /// <summary>다음 단계. 없으면(최대) false.</summary>
@@ -211,21 +202,18 @@ namespace APC.Core
         PlayerUpgradeStep[] Steps(PlayerUpgradeKind kind) => kind switch
         {
             PlayerUpgradeKind.Carry => config.CarrySteps,
-            PlayerUpgradeKind.WorkSpeed => config.WorkSteps,
             _ => config.SpeedSteps,
         };
 
         ReactiveProperty<int> Step(PlayerUpgradeKind kind) => kind switch
         {
             PlayerUpgradeKind.Carry => carryStep,
-            PlayerUpgradeKind.WorkSpeed => workStep,
             _ => speedStep,
         };
 
-        /// <summary>세이브 불러오기 (M31-9): 적재 · 이동 속도 · 작업 속도를 바로 넣는다 (돈 · 연출 없음). 트럭은 `RestoreTrucks`.</summary>
-        public void Restore(int carry, int speed, int work)
+        /// <summary>세이브 불러오기 (M31-9): 적재 · 이동 속도를 바로 넣는다 (돈 · 연출 없음). 트럭은 `RestoreTrucks`.</summary>
+        public void Restore(int carry, int speed)
         {
-            workStep.Value = System.Math.Clamp(work, 0, config.WorkSteps.Length);
             carryStep.Value = System.Math.Clamp(carry, 0, config.CarrySteps.Length); // M56-10 5 → 4단계 — 옛 값이 넘지 않게
             speedStep.Value = System.Math.Clamp(speed, 0, config.SpeedSteps.Length);
         }
@@ -236,7 +224,6 @@ namespace APC.Core
             speedStep.Dispose();
             truckStep.Dispose();
             trucksVersion.Dispose();
-            workStep.Dispose();
         }
     }
 }

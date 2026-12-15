@@ -601,7 +601,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### PlayerUpgrades
 
-- **M56-10 (2026-12-16)**: 사장 힘 · 이동 강화 4단계(에셋 `carrySteps` 8 · 12 · 16 · 20, `speedSteps` 4.5 · 5 · 5.5 · 6, ₩300 · 1,500 · 6,000 · 20,000). `Restore`는 단계 수로 자름(옛 5단계 세이브)
+- **M56-10 (2026-12-16)**: 사장 힘 · 이동 강화 4단계(에셋 `carrySteps` 8 · 12 · 16 · 20, `speedSteps` 4.5 · 5 · 5.5 · 6, ₩300 · 1,500 · 6,000 · 20,000). `Restore`는 단계 수로 자름(옛 5단계 세이브). **보충**: 작업 속도 강화 삭제(사용자) — `PlayerUpgradeKind.WorkSpeed` · `workSteps` · `Interactor.WorkSpeed` · `UpgradePanel` 셋째 줄 지움, `Restore(carry, speed)`, 세이브 `workSpeed` = −1, 분류 속도 = 사람 수
 
 - **M56-7 (2026-12-16)**: `TryGetNextUnloadStage` · `CanUpgradeUnloadTrucks` · `TryUpgradeUnloadTrucks` — 레벨 · 비용은 상차와 같은 `truckSteps`(Lv.4 · 8 · 12, ₩1,200 · 4,500 · 12,000)
 - **M56-6 (2026-12-16)**: 하차 트럭 `UnloadTrucks`(새 게임 1대) · `UnloadStage` · `UnloadTruckCost` · `UnloadTruckCap`(max(1, 하차장 × 2)) · `TryBuyUnloadTruck`. 생성자에 `LogisticsConfig` 추가. 세이브 칸 [상차, 하차]
