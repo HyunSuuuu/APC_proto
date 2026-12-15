@@ -2125,7 +2125,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### WallDoor
 
-- **바뀜 (2026-12-15)**: `width` 6 → **4m**(몸체 8칸 폭) — 6m면 옆 벽 1m씩까지 비었다. 붙여 놓으면 틈이 이어져 붙은 몸체 길이만큼만 빈다.
+- **다시 바뀜 (2026-12-16 사용자, M54 팀원)**: `width` 다시 **6m**(입구 모델 폭 — 4m면 양옆 벽이 입구 기둥과 겹침). 대신 입구끼리 겹쳐 놓지 못하고 사이에 벽 한 칸(`ObjectPlacer.DoorGap` 1m).
+- ~~**바뀜 (2026-12-15)**: `width` 6 → 4m(몸체 8칸 폭)~~ — 옛 기록.
 
 [Site/WallDoor.cs](../Scripts/Site/WallDoor.cs) (M53-7)
 
