@@ -21,6 +21,17 @@ namespace APC.Staff
 
         TextMeshPro label;
 
+        static readonly System.Collections.Generic.List<RestSeat> all = new();
+
+        /// <summary>켜진 소파 · 간식 전부 (M53-3: 휴게실 방 없이 부지 어디든).</summary>
+        public static System.Collections.Generic.IReadOnlyList<RestSeat> All => all;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => all.Clear();
+
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
+
         public Transform[] Points => points;
         /// <summary>강화 단계 (M46-8, 사무실 PC [설비]). 1 = 처음.</summary>
         public int Stage { get; set; } = 1;

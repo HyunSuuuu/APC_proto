@@ -50877,9 +50877,9 @@ MonoBehaviour:
   m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 1080, y: 2340}
+  m_ReferenceResolution: {x: 1920, y: 1080}
   m_ScreenMatchMode: 0
-  m_MatchWidthOrHeight: 1
+  m_MatchWidthOrHeight: 0
   m_PhysicalUnit: 3
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
@@ -54944,6 +54944,7 @@ GameObject:
   - component: {fileID: 811996142}
   - component: {fileID: 811996143}
   - component: {fileID: 811996144}
+  - component: {fileID: 811996145}
   m_Layer: 0
   m_Name: SiteGrid
   m_TagString: Untagged
@@ -55058,8 +55059,6 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: In3
     instance: {fileID: 0}
-  - id: Rest
-    instance: {fileID: 0}
   - id: Store3
     instance: {fileID: 0}
   - id: Scan2
@@ -55071,8 +55070,6 @@ MonoBehaviour:
   - id: In4
     instance: {fileID: 0}
   - id: Out4
-    instance: {fileID: 0}
-  - id: Rest2
     instance: {fileID: 0}
   - id: Store5
     instance: {fileID: 0}
@@ -55165,8 +55162,26 @@ MonoBehaviour:
   - In1
   - Store1
   - Out1
-  forkliftCost: 750
   forkliftMax: 3
+--- !u!114 &811996145
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 811996137}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a137630203fdbb54893d0d8a01add556, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Staff.RestArea
+  trashModel: {fileID: 919132149155446097, guid: d7bb2b7198026a84b931c069427a3795, type: 3}
+  trashScale: 5
+  vendSeconds: 1.5
+  trashChance: 100
+  capacity: 10
+  noBinTrashCapacity: 12
+  standRecoverPerSecond: 3
 --- !u!1 &813174135
 GameObject:
   m_ObjectHideFlags: 0
@@ -118164,7 +118179,6 @@ MonoBehaviour:
   toggleButton: {fileID: 1681034225}
   toggleLabel: {fileID: 291864858}
   updateInterval: 0.5
-  targetFPS: 120
   toggleKey: 95
   startOpen: 1
 --- !u!114 &1695850977

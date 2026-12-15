@@ -222,6 +222,32 @@ namespace APC.UI
                 return;
             }
             if (!inventory.Take(id, stage)) return;
+            var placed = Spawn(definition, stage, position);
+            // 연속 배치 (M53-3, GDD 4.2): 보관함에 같은 것이 더 있으면 오른쪽(+x)으로 줄줄이 — 막힌 칸은 건너뛰고, 열린 바닥 끝에서 멈춤(남은 것은 보관함)
+            var more = 0;
+            if (!CenterOnly(definition))
+            {
+                var step = Body(definition, position, 0f).width;
+                var x = position.x + step;
+                while (inventory.Count(id, stage) > 0 && ModuleAt(new Vector3(x, 0f, position.z)) != null)
+                {
+                    var next = new Vector3(x, position.y, position.z);
+                    if (CanPlaceAt(definition, null, next, 0f, out _) && inventory.Take(id, stage))
+                    {
+                        Spawn(definition, stage, next);
+                        more++;
+                        x += step;
+                    }
+                    else x += ObjectDefinition.Cell;
+                }
+            }
+            Select(placed);
+            Hint(more > 0 ? $"{more + 1}개를 오른쪽으로 이어 놓았어요 · 끌어서 옮기세요 · 다 되면 [적용]" : "끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
+        }
+
+        /// <summary>보관함에서 꺼낸 하나를 그 자리에 만든다 (단계 되살림 포함).</summary>
+        PlacedObject Spawn(ObjectDefinition definition, int stage, Vector3 position)
+        {
             var module = ModuleAt(position);
             var go = Instantiate(definition.prefab, position, Quaternion.identity, module != null ? ContentOf(module) : null);
             var placed = go.GetComponent<PlacedObject>();
@@ -229,8 +255,7 @@ namespace APC.UI
             if (stage > 1 && go.TryGetComponent<Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, stage));
             if (stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = stage; // M46-8
             if (stage > 1 && go.GetComponentInChildren<Staff.TrashBinZone>() is { } bin) bin.Stage = stage; // M50-9
-            Select(placed);
-            Hint("끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
+            return placed;
         }
 
         /// <summary>ㄷ자 선반 (M45-6): 구역 정가운데에만 — 구역 하나에 1개, 회전만.</summary>
@@ -526,7 +551,9 @@ namespace APC.UI
                 why = module.Kind == SiteModule.ModuleKind.Empty ? "열린 바닥 안에 놓으세요" : "구역 경계를 넘을 수 없어요";
                 return false;
             }
-            if (definition != null && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
+            // 빈 바닥이면 무엇이든 (M53-3, GDD 4.2 — 선반은 M53-4 전까지 보관 구역 가운데만), 남은 모듈 방은 구역 규칙 그대로
+            var anywhere = module.Kind == SiteModule.ModuleKind.Empty && !CenterOnly(definition);
+            if (definition != null && !anywhere && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
             // 휴게실은 모듈보다 방(벽)이 작다 — 벽 밖 띠(문 앞 등)에 놓이지 않게 방 안쪽만 (2026-12-12 사용자)
             if (ZoneOf(module) == ObjectZone.Rest && RoomRect(module, out var room)
                 && (rect.xMin < room.xMin - 0.01f || rect.xMax > room.xMax + 0.01f || rect.yMin < room.yMin - 0.01f || rect.yMax > room.yMax + 0.01f))

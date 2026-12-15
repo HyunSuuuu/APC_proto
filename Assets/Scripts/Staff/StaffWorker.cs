@@ -1506,18 +1506,18 @@ namespace APC.Staff
                 WaitAngry(area);
                 return;
             }
-            blockedSince = -1f; // 사장이 치웠다 → 바로 쉼
-            if (!area.Join(this, out var seat, out var spot)) // 정원(10)이 찼다 — 앞에서 기다림 (시간 안 셈)
+            if (!area.Join(this, out var seat, out var spot)) // 소파 자리가 다 찼다 — 앞에서 기다리다 도망 (M53-3, 옛 정원 = 시간 안 셈)
             {
-                QueueAt(area);
+                WaitAngry(area);
                 return;
             }
+            blockedSince = -1f; // 자리 남 → 바로 쉼
             queueing = false;
             restSeat = seat;
             restSofa = seat != null ? seat.GetComponentInParent<RestSeat>() : null;
             hasSeat = seat != null;
             restSpot = spot;
-            snackPoint = area.TakeSnack(out snackRelief);
+            snackPoint = area.TakeSnack(transform.position, out snackRelief);
             goingToRest = true;
             SetPath(snackPoint != null ? snackPoint.position : spot);
             State = Phase.Moving;
@@ -1603,12 +1603,11 @@ namespace APC.Staff
             State = Phase.Moving;
         }
 
-        // 쓰레기 가득으로 못 쉼 (M50-10): 앞에서 화남 + 남은 시간(StressGauge), 다 지나면 도망 = 퇴사(명단에서 빠짐, 열쇠도 같이)
+        // 못 쉼 (M50-10 쓰레기 가득 → M53-3 소파 자리가 다 참): 앞에서 화남 + 남은 시간(StressGauge), 다 지나면 도망 = 퇴사(명단에서 빠짐, 열쇠도 같이)
         void WaitAngry(RestArea area)
         {
             if (blockedSince < 0f)
             {
-                if (!AnyBlocked()) UI.ToastQueue.Show(UI.ToastKind.TrashFull, GameManager.Instance.Database.AlbaMessage("msg_trash_full"), area.transform.position, "휴게실"); // 처음 1명이 못 쉬기 시작할 때 (M50-15)
                 blockedSince = Time.time;
             }
             if (RunawayRemaining <= 0f)
@@ -1620,16 +1619,6 @@ namespace APC.Staff
                 return;
             }
             QueueAt(area);
-        }
-
-        static bool AnyBlocked()
-        {
-            if (StaffService.Instance == null) return false;
-            foreach (var other in StaffService.Instance.Workers)
-            {
-                if (other != null && other.blockedSince >= 0f) return true;
-            }
-            return false;
         }
 
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>

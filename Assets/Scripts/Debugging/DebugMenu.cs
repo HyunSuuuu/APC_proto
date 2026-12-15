@@ -538,7 +538,7 @@ namespace APC.Debugging
         // [최종 형태] 구역 자리 (5 × 5, 맨 위 = 행 1, M52-4 오른쪽 · 아래로 넓어짐) — 맨 위 줄 = 3 × 1 사무실(고정, 안 옮김) · 휴게실 2, 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류. "" = 빈 공간(가운데 통로)
         static readonly string[,] FinalLayout =
         {
-            { "BossRoom", "BossRoom", "BossRoom", "Rest", "Rest2" },
+            { "BossRoom", "BossRoom", "BossRoom", "", "" }, // 휴게실 모듈 삭제 (M53-3)
             { "Out1", "Store1", "Scan", "Store2", "In1" },
             { "Out2", "Store3", "", "Store4", "In2" },
             { "Out3", "Store5", "", "Store6", "In3" },

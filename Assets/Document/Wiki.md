@@ -1667,6 +1667,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
 
+- **바뀜 (M53-3, 2026-12-15 — 아래 방 · 정원 설명보다 우선)**: 휴게실 모듈 삭제. 씬 `SiteGrid`에 **하나만** 붙고, 부지 어디든 놓인 `RestSeat.All`을 쓴다. `Join` = 가장 가까운 빈 소파 자리(서서 쉬기 · 정원 삭제, 못 잡으면 false → `StaffWorker.WaitAngry` 소파 앞 대기 · 도망), `TakeSnack(from)` = 가장 가까운 재고 간식, `QueuePosition` = 가까운 소파 자리 앞, `AnyOpen` = 소파가 있음, `Usable` 늘 true. 쓰레기(`DropTrash`)는 M53-6 전까지 안 생김
+
 - **M50-9**: `TrashCapacity` = 이 모듈(`scope`) 쓰레기통 중 가장 높은 단계 값(12 · 20 · 30), 없으면 `noBinTrashCapacity` 12 (옛 인스펙터 `trashCapacity` 50 삭제), 프레임마다 한 번 셈. `TrashYellowAt` = 60%. 넘친 채면 `Usable` false — 치울 때까지 못 씀.
 - **역할**: 휴게실 (M27-1, 2026-11-29). `Module_Rest` 안 `Content/RestArea`. **M31-2 3단계 (2026-11-30)**: 자리 · 쓰레기통은 따로 놓는 오브젝트 — 같은 모듈(`SiteModule`) 안의 `RestSeat` · `TrashBinZone`을 그때그때 모은다(옛 직렬화 `seats` · `queuePoint` · `bin` 삭제).
 - **바뀜 (2026-12-11 사용자, 휴게실 벽)**: `QueuePosition` 줄 = 자판기 자리에서 방 가운데(`scope`) 쪽, `wanderRadius` 4 → 3. 문 막힌 방은 불러오기 때 `SiteGrid.FixRoomDoors`가 돌리고, 벽 밖 휴게 자리는 `GameSave.KeepRestSeatInRoom`이 프리팹 기본 자리로.
@@ -1680,6 +1682,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `StaffWorker.GoRest`(자리를 Transform `restSeat`로 기억), `RestSeat`, `TrashBinZone`. 오브젝트 프리팹 `Assets/Prefabs/Objects/RestSofa`(자리 2 · 초당 3) · `RestVending`(자리 1 · 초당 6) · `RestSnackBasket`(M44-4, 자판기 복사 · 모델 = `Prop_old/Brown_Open_Box` ×1.667 임시 · id `SnackBasket` ₩100) · `RestTrashBin`(존이 앞 −z) — `Module_Rest`에 하나씩 깔림. **바뀜 (2026-12-10 사용자)**: 간식 바구니 = 테이블(`Table`, `Prop/Sofa_Table`) + 위에 바구니(높이 0.7), 카탈로그 크기 1 × 1 → 3 × 2, 휴게실 가운데(0, 0). 쓰레기는 자리 점(소파 뒤)을 소파 기준 앞뒤로 뒤집은 곳(카메라 쪽)에 — 소파에 가려졌음 (`DropTrash`). **바뀜 (2026-12-13 사용자)**: 벽에 붙이기 — 세 프리팹 모델 뒷면 = 몸체 −z 끝(소파 3 × 1 → −0.5, 간식 3 × 2 → −1, 자판기 → −0.5), 자리 점은 모델 **앞(+z)**으로 옮김(옛: 모델 뒤에 있어 `Module_Rest` 기본 자리가 벽 속 z 4.6이었음). 자판기 모델 = `Prop_3/Vendingmachine` + 새 재질 `M_Prop3`(팔레트 `Prop_3/background_pallet`, `M_Prop2` 사본 — Prop_3은 가져오기 규칙 밖이라 프리팹에서 직접 지정), 카탈로그 1 × 1 → 2 × 1. `Module_Rest` 기본: 소파 (−1.5, 3.5) · 자판기 (2, 3.5), 둘 다 180° → 뒷면이 북쪽 벽. `Module_Office`의 `Decor_Vending` 삭제.
 
 #### RestSeat
+
+- **M53-3**: 정적 `All`(켜진 소파 · 간식 전부, OnEnable/OnDisable) — `RestArea`가 방 대신 이것을 모은다
 
 [Staff/RestSeat.cs](../Scripts/Staff/RestSeat.cs)
 
