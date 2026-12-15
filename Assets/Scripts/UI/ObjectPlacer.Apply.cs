@@ -26,25 +26,26 @@ namespace APC.UI
 
         bool HasChanges => edits.Count > 0;
 
-        void Apply()
+        /// <summary>바뀐 것을 반영한다. 막히면(필수 빠짐 · 동선) false — 그대로 두고 안내.</summary>
+        bool Apply()
         {
             if (!HasChanges)
             {
                 Hint("바뀐 것이 없어요");
-                return;
+                return false;
             }
             foreach (var definition in Catalog.Objects)
             {
                 if (!definition.required || PlacedObject.CountPlaced(definition.id) > 0 || GameManager.Instance.Objects.CountAll(definition.id) == 0) continue; // 빼서 보관함에 있을 때만 (방을 아직 안 지었으면 컴퓨터도 없음, M46-3)
                 Hint($"필수 오브젝트 {definition.displayName}이(가) 빠져 있어요", true);
-                return;
+                return false;
             }
             if (RouteBlocked(out var blocked))
             {
                 Hint("동선을 막을 수 없어요 — 빨갛게 깜빡이는 작업 자리에 갈 수 없어요", true);
 
                 if (blocked != null) rig.PanTopDown(Camera.main.WorldToScreenPoint(blocked.transform.position), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
-                return;
+                return false;
             }
 
             // A* 격자: 옮긴 오브젝트의 전 · 후 자리 둘레를 다시 굽는다
@@ -72,6 +73,7 @@ namespace APC.UI
             Reshadow();
             Hint("적용했어요");
             GameSave.PlacementSaved("object");
+            return true;
         }
 
         void Revert()

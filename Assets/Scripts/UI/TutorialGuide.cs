@@ -318,9 +318,9 @@ namespace APC.UI
                     Done = () => popup.IsOpen,
                 },
                 // M53-10: 하차 · 상차 = 벽 오브젝트, 보관 구역 없음 → 하차 → 상차 → 선반 (옛: 하차 · 보관 · 상차 모듈을 한 번에 놓고 선반)
-                ObjectStep("하차를 놓아요 — [오브젝트 배치]에서 왼쪽 벽에 붙이고 [적용]", UnloadId),
-                ObjectStep("상차를 놓아요 — 오른쪽 벽에 붙이고 [적용]", "LoadBrown"),
-                ObjectStep($"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — 빈 바닥 어디든 놓고 [적용]", ShelfId),
+                ObjectStep("하차를 놓아요 — [오브젝트 배치]에서 왼쪽 벽에 붙이고 [확인]", UnloadId),
+                ObjectStep("상차를 놓아요 — 오른쪽 벽에 붙이고 [확인]", "LoadBrown"),
+                ObjectStep($"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — 빈 바닥 어디든 놓고 [확인]", ShelfId),
                 new()
                 {
                     Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
@@ -398,8 +398,7 @@ namespace APC.UI
         const string UnloadId = "Unload"; // 하차 오브젝트 (M53-7)
 
         /// <summary>
-        /// 사장실 컴퓨터 [오브젝트]에서 그 오브젝트를 놓고 [적용] (M53-10, 옛 모듈 PlaceStep). 놓인 수가 count가 되면 끝.
-        /// 보관함에 있으면 무료, 없으면 놓을 때 산다.
+        /// 사장실 컴퓨터 [오브젝트]에서 그 오브젝트를 보관함에서 꺼내 놓고 [확인] (M53-10, 옛 모듈 PlaceStep). 놓인 수가 count가 되면 끝.
         /// </summary>
         static Step ObjectStep(string message, string id, int count = 1) => new()
         {

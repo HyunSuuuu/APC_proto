@@ -20,7 +20,8 @@ namespace APC.UI
     public sealed partial class ObjectPlacer
     {
         [Header("고른 오브젝트 (2단계)")]
-        [SerializeField, Tooltip("고른 오브젝트 옆 [돌리기] [빼기] 묶음")] GameObject selectPanel;
+        [SerializeField, Tooltip("고른 오브젝트 위 [확인] [돌리기] [빼기] 아이콘 묶음")] GameObject selectPanel;
+        [SerializeField, Tooltip("[확인] = 적용 + 보관함에서 꺼낸 것이면 같은 것을 하나 더 (2026-12-15 사용자)")] Button confirmButton;
         [SerializeField] Button rotateButton;
         [SerializeField] Button removeButton;
         [SerializeField, Tooltip("고른 오브젝트 화면 위치에서 패널까지 (px)")] Vector2 selectPanelOffset = new(0f, 170f);
@@ -95,9 +96,10 @@ namespace APC.UI
             var hit = PickAt(ground);
             if (hit == null)
             {
-                Select(null);
+                if (!HasChanges) Select(null); // 확인 안 한 것이 있으면 [확인]이 남게 고른 채로 (2026-12-15)
                 return;
             }
+            if (hit != selected && HasChanges && !Apply()) return; // 다른 것을 잡으면 지금 것부터 확인 — 막히면 그대로
             blockedRects.Clear(); // 오브젝트를 다시 잡으면 막힘 표시를 지운다 (빈 곳 = 화면 이동은 그대로 둠)
             Select(hit);
             draggingObject = true;
@@ -220,28 +222,55 @@ namespace APC.UI
                     : $"화면 가운데 근처에 {definition.displayName}을(를) 놓을 자리가 없어요 — 놓을 구역으로 화면을 옮기세요", true);
                 return;
             }
+            if (HasChanges && !Apply()) return; // 꺼내기 전에 지금 것부터 확인
             if (!inventory.Take(id, stage)) return;
-            var placed = Spawn(definition, stage, position);
-            // 연속 배치 (M53-3, GDD 4.2): 보관함에 같은 것이 더 있으면 오른쪽(+x)으로 줄줄이 — 막힌 칸은 건너뛰고, 열린 바닥 끝에서 멈춤(남은 것은 보관함)
-            var more = 0;
-            if (definition.mount == WallMount.None) // 벽에 붙는 것은 하나씩 (M53-7)
+            Select(Spawn(definition, stage, position));
+            Hint("끌어서 옮기고 [확인] · 오브젝트 위 아이콘 = 확인 · 돌리기 · 빼기");
+        }
+
+        /// <summary>
+        /// [확인] (2026-12-15 사용자): 적용하고, 보관함에서 꺼낸 것이었으면 같은 것을 옆에 하나 더 꺼낸다 (연속 배치 — 옛: 카드 한 번에 줄줄이 놓여 2개가 바로 나옴).
+        /// 다음 자리 = 오른쪽(+x)으로 열린 바닥 끝까지, 없으면 그 근처 · 벽 오브젝트는 벽을 따라.
+        /// </summary>
+        void ConfirmSelected()
+        {
+            var last = selected;
+            var edit = last != null ? edits.Find(e => e.obj == last) : null;
+            var chain = edit != null && edit.isNew;
+            var stage = edit != null ? edit.stage : 1;
+            var id = last != null ? last.Id : null;
+            var position = last != null ? last.transform.position : Vector3.zero;
+            if (HasChanges)
             {
-                var step = Body(definition, position, 0f).width;
-                var x = position.x + step;
-                while (inventory.Count(id, stage) > 0 && ModuleAt(new Vector3(x, 0f, position.z)) != null)
+                if (!Apply()) return;
+            }
+            else Select(null);
+            if (!chain) return;
+            var definition = Catalog.Get(id);
+            var inventory = GameManager.Instance.Objects;
+            if (definition == null || inventory == null || inventory.Count(id, stage) == 0) return;
+            if (!NextSpot(definition, position, out var next))
+            {
+                Hint($"옆에 {definition.displayName}을(를) 이어 놓을 자리가 없어요 — 카드를 눌러 꺼내세요", true);
+                return;
+            }
+            if (!inventory.Take(id, stage)) return;
+            Select(Spawn(definition, stage, next));
+            Hint($"다음 {definition.displayName} · 남은 {inventory.Count(id, stage)}개 · 옮기고 [확인]");
+        }
+
+        bool NextSpot(ObjectDefinition definition, Vector3 from, out Vector3 spot)
+        {
+            if (definition.mount == WallMount.None)
+            {
+                var step = Body(definition, from, 0f).width;
+                for (var x = from.x + step; ModuleAt(new Vector3(x, 0f, from.z)) != null; x += ObjectDefinition.Cell)
                 {
-                    var next = new Vector3(x, position.y, position.z);
-                    if (CanPlaceAt(definition, null, next, 0f, out _) && inventory.Take(id, stage))
-                    {
-                        Spawn(definition, stage, next);
-                        more++;
-                        x += step;
-                    }
-                    else x += ObjectDefinition.Cell;
+                    spot = new Vector3(x, from.y, from.z);
+                    if (CanPlaceAt(definition, null, spot, 0f, out _)) return true;
                 }
             }
-            Select(placed);
-            Hint(more > 0 ? $"{more + 1}개를 오른쪽으로 이어 놓았어요 · 끌어서 옮기세요 · 다 되면 [적용]" : "끌어서 옮기세요 · [돌리기] [빼기] · 다 되면 [적용]");
+            return FindSpot(definition, from, out spot);
         }
 
         /// <summary>보관함에서 꺼낸 하나를 그 자리에 만든다 (단계 되살림 포함).</summary>
@@ -367,8 +396,9 @@ namespace APC.UI
                 selected.gameObject.SetActive(false);
             }
             Select(null);
-            if (boxes > 0) Hint($"보관함에 넣었어요 — [적용]하면 올라간 상자 {boxes}개는 사라져요", true);
-            else Hint("보관함에 넣었어요");
+            // [빼기]는 바로 확인 (2026-12-15 — [적용] 버튼이 없어짐). 원래 있던 것은 올라간 상자가 사라진다
+            if (HasChanges) Apply();
+            Hint(boxes > 0 ? $"보관함에 넣었어요 — 올라간 상자 {boxes}개는 사라졌어요" : "보관함에 넣었어요");
         }
 
         /// <summary>구운 그림자를 다음 프레임에 한 번 다시 굽는다 (고르기 바뀜 · 되돌림 · 적용, 2026-12-01). 고른 오브젝트는 `BakedShadows.Excluded`로 빠진다.</summary>

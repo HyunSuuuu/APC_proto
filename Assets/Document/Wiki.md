@@ -2732,6 +2732,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ObjectPlacer
 
+- **바뀜 (2026-12-15 사용자) [확인] 아이콘 · 하나씩**: `applyButton` · 씬 `UI/Apply` 삭제. `SelectPanel` = `Confirm`(HUD_IconCheck, 초록) · `Rotate`(HUD_IconUndo, 파랑) · `Remove`(HUD_IconClose, 빨강) 100 × 100 아이콘. `ConfirmSelected` = `Apply()`(이제 bool) → 고른 것이 보관함에서 꺼낸 새것이면 `NextSpot`(오른쪽 +x로 열린 바닥 끝까지 → `FindSpot`, 벽 오브젝트는 벽을 따라)에 같은 id · 단계를 하나 더 꺼내 고름. `PickCard`는 1개만(옛 연속 배치 줄 삭제), 바뀐 게 있으면 먼저 `Apply`. `Press`: 빈 곳은 바뀐 게 있으면 고른 채 유지, 다른 오브젝트를 잡으면 먼저 `Apply`(실패면 안 잡음). `RemoveSelected` 뒤 바로 `Apply`. `HintTarget` = 바뀐 게 있으면 [확인]. [시점 회전] · [되돌리기] 오른쪽 아래(가로 x −340 · −124, 세로 `OrientationRect` 오른쪽 기준).
 - **M53-7 벽에 붙는 오브젝트**: `ObjectDefinition.mount`(Left · Right)면 `SnapToWall` = 그쪽으로 열린 칸을 따라가 바깥 벽에 몸체 바깥 변을 붙임(끌기 · `FindWallSpot` 벽을 따라 60m), `OnWall` = 바깥 변이 열린 칸 끝이고 너머가 안 열린 칸(`CanPlaceAt` "왼쪽 바깥 벽에 붙여 놓으세요"), 회전 없음(`MountYaw` 0 · 180, [돌리기] 막음), 연속 배치 · 벽 겹침 · 벽 밀어내기 · [최종 형태] 채우기 제외, [적용] 동선 검사에서 장애물 아님(옛 모듈처럼 팔레트 위를 걷는다).
 - **M53-8 벽 따라가기**: `PushOutOfWalls`가 먼저 `FollowWalls` — 벽에 붙은 오브젝트가 지금 자리에서 `CanPlaceAt` 실패(확장으로 벽이 밀림)면 같은 줄로 `SnapToWall` 해 새 칸 `Content`로 옮기고, 못 붙으면 보관함 + 토스트. 그 뒤 `WallDoor.MarkDirty` · 길찾기 · 알바 재계획.
 
@@ -2790,6 +2791,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ModulePanel
 
+- **3 × 1 사무실 칸 이름 (2026-12-15 사용자)**: `OfficeRoomName` — 가로 3칸 모듈은 왼쪽 칸부터 `사장실` · `사무실` · `인사 담당실`(옛: 세 칸 모두 `사무실 3 × 1`). SiteLayout `BossRoom` 설명도 `사장실 · 사무실 · 인사 담당실 (3 × 1, 고정)`.
 - **2026-12-11**: 칸 지도 = `SiteRect`(`StageBounds(마지막 장)`, 행 −1 ~ 3) — 옛 `SiteSize` · `Rows` 대신 `MinRow` · `MaxRow`.
 - **오브젝트 버튼 손짓 (2026-12-14)**: 끌기 손짓이 없고 `ObjectPlacer.HintId`가 아직 안 놓였으면 [오브젝트 배치]를 가리킴(`PlaceButton`).
 - **끌기 손짓 (2026-12-11)**: [UI/ModulePanel.Hint.cs](../Scripts/UI/ModulePanel.Hint.cs) — 정적 `SetDragHint(id, 칸)` · `ClearDragHint`. **강조 끄기 (2026-12-13 사용자)**: `Step.NoSpotlight` = 줌인 강조 없이 화살표 · 배너만 — 상차 'N개를 채우면 트럭이 떠나요'(1개 싣자마자 선반 줌인으로 흐름이 끊김). **바뀜 (2026-12-13)**: 목표 여러 개 — `AddDragHint`로 이어 붙이면 보관함에 남은 첫 목표부터 가리키고, 다 놓으면 [적용]. 튜토리얼 `PlaceStep(문구, params id)`가 하차 · 보관 · 상차(`In1` · `Store1` · `Out1`)를 한 단계로(모두 지어져야 끝) → 다음 단계 선반. 켜진 패널의 `LateUpdate`가 주황 삼각형(`GuideArrow.CreateTriangle`)을 보관함 그 모듈 → 도면 칸으로 1.4초마다 미끄러뜨림, 보관함에 없고 바뀐 게 있으면 [배치 적용] 위에서 콕콕. `OnEnable`이 `SyncShopInventory` — [구역] 탭에서 사고 [배치] 탭으로 오면 보관함이 비어 보이던 것 고침.

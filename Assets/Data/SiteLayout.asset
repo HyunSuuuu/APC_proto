@@ -23,8 +23,8 @@ MonoBehaviour:
     unlockLevel: 1
     cost: 0
     unlockWith: 
-    content: "\uC0AC\uBB34\uC2E4 3 \xD7 1 (\uC0AC\uC7A5\uC2E4 \xB7 \uC0AC\uBB34\uC2E4
-      \xB7 \uC778\uC0AC \uB2F4\uB2F9\uC2E4, \uACE0\uC815)"
+    content: "\uC0AC\uC7A5\uC2E4 \xB7 \uC0AC\uBB34\uC2E4 \xB7 \uC778\uC0AC \uB2F4\uB2F9\uC2E4
+      (3 \xD7 1, \uACE0\uC815)"
     stage: 1
   - id: Scan
     module: {fileID: 603422459926453757, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}

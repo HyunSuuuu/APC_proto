@@ -14,7 +14,8 @@ namespace APC.UI
 {
     /// <summary>
     /// 오브젝트 배치 화면 (M31-5, GDD 19b 2026-11-30): HUD [배치] 팝업의 [오브젝트] → 팝업을 닫고 3D 부지를 비스듬히 위에서(`PlacementCameraConfig`) 본다. 게임은 멈춘다.
-    /// 위 = [구역](칸 지도 팝업으로) · [되돌리기] · [적용] · [닫기], 아래 = 보관함 카드 줄(테두리 = 강화 단계 흰 → 동 → 은 → 금).
+    /// 위 = [구역](칸 지도 팝업으로) · [닫기], 오른쪽 아래 = [시점 회전] · [되돌리기], 아래 = 보관함 카드 줄(테두리 = 강화 단계 흰 → 동 → 은 → 금).
+    /// 적용 = 고른 오브젝트 위 [확인](✓) 아이콘 (2026-12-15 사용자, 옛 [적용] 버튼 삭제).
     /// 빈 곳을 끌면 카메라 이동, 두 손가락 · 휠 = 줌. 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자 = ObjectPlacer.Edit.cs, 적용 · 되돌리기 · 동선 검사 = ObjectPlacer.Apply.cs.
     /// 적용 안 한 변경이 있으면 [닫기] · [구역]에서 확인창 → [버리기]면 되돌리고 나간다.
     /// </summary>
@@ -25,7 +26,6 @@ namespace APC.UI
         [SerializeField, Tooltip("위 버튼 줄 · 아래 카드 줄 묶음 (꺼진 채)")] GameObject ui;
         [SerializeField, Tooltip("[구역 배치] → 오브젝트 배치 종료 후 구역 배치 팝업으로")] Button zoneButton;
         [SerializeField] Button undoButton;
-        [SerializeField] Button applyButton;
         [SerializeField] Button closeButton;
         [SerializeField, Tooltip("[시점] 카메라를 시계 방향 90° (CameraRig.RotateClockwise — HUD [↻]와 같은 회전, 나가도 유지) (M43-3)")] Button viewButton;
         [SerializeField] TMP_Text hintLabel;
@@ -88,7 +88,7 @@ namespace APC.UI
             HintId = null;
         }
 
-        /// <summary>튜토리얼 · 열림 안내: 지금 놓아야 하는 오브젝트 — 화살표가 카드 → [적용] → [닫기]를 차례로 가리킨다. null = 끔 (2026-12-14 사용자).</summary>
+        /// <summary>튜토리얼 · 열림 안내: 지금 놓아야 하는 오브젝트 — 화살표가 카드 → [확인] → [닫기]를 차례로 가리킨다. null = 끔 (2026-12-14 사용자).</summary>
         public static string HintId;
 
         Image hintArrow;
@@ -107,7 +107,8 @@ namespace APC.UI
         {
             if (HintId == null) return null;
             if (PlacedObject.CountPlaced(HintId) == 0) return cards.Find(c => c.name.StartsWith(HintId + "_"));
-            return (RectTransform)(HasChanges ? applyButton : closeButton).transform;
+            if (!HasChanges) return (RectTransform)closeButton.transform;
+            return selectPanel.activeInHierarchy ? (RectTransform)confirmButton.transform : null;
         }
 
         void Awake()
@@ -116,7 +117,6 @@ namespace APC.UI
             if (zoneButton != null) zoneButton.onClick.AddListener(() => ConfirmLeave(ToZones));
             closeButton.onClick.AddListener(() => ConfirmLeave(End));
             undoButton.onClick.AddListener(Revert);
-            applyButton.onClick.AddListener(Apply);
             confirmYes.onClick.AddListener(() =>
             {
                 confirmPanel.SetActive(false);
@@ -134,6 +134,7 @@ namespace APC.UI
                 cancel?.Invoke();
             });
             confirmPanel.SetActive(false);
+            confirmButton.onClick.AddListener(ConfirmSelected);
             rotateButton.onClick.AddListener(RotateSelected);
             if (viewButton != null) viewButton.onClick.AddListener(() => { if (rig != null) rig.RotateClockwise(); });
             removeButton.onClick.AddListener(RemoveSelected);
