@@ -20,7 +20,7 @@ namespace APC.EditorTools
     public static class StandardModules
     {
         const string PrefabRoot = "Assets/Prefabs";
-        static readonly Color LabelColor = new(0.35f, 0.35f, 0.35f);
+        // 모듈 이름 바닥 글자(Label)는 뺌 (2026-12-15 사용자)
 
         /// <summary>
         /// SiteLayout id → 기본 모듈 (처음 배치할 때 config에 채운다). 같은 모듈을 여러 칸에 재사용한다. 6 × 4 배치 (GDD 4.2).
@@ -142,7 +142,6 @@ namespace APC.EditorTools
                 BuildKit.SetRef(zone, "bay", bay);
                 WorkSlots(zone, new Vector3(0.3f, 0f, -0.7f), new Vector3(0.3f, 0f, 0.7f)); // 트럭 뒷문 앞 좌우
                 BuildPallet(content);
-                Label(root, "하차장");
             }
             else
             {
@@ -156,7 +155,6 @@ namespace APC.EditorTools
                 WorkSlots(zone, new Vector3(0.3f, 0f, -0.7f), new Vector3(0.3f, 0f, 0.7f));
                 // 현금 존: 상차 존 바로 옆 (GDD 7.6 확정), 주차 칸 반대쪽
                 BuildKit.SetRef(bay, "cashZone", BuildCashZone(content, new Vector3(-3.6f, 0f, -3.3f * parkSide)));
-                Label(root, "상차장");
             }
         }
 
@@ -253,7 +251,6 @@ namespace APC.EditorTools
             }
             if (item == null) Debug.LogWarning($"[StandardModules] 회사 '{companyId}' 품목이 없어 선반 없이 만듭니다.");
             BuildShelfGroup(ModuleFactory.Content(root), item, rack);
-            Label(root, $"{companyId}보관");
         }
 
         /// <summary>
@@ -307,7 +304,6 @@ namespace APC.EditorTools
             spawn.transform.SetParent(content, false);
             spawn.transform.SetPositionAndRotation(new Vector3(2f, 0f, -0.4f), Quaternion.LookRotation(Vector3.forward));
             spawn.AddComponent<StaffSpawnPoint>();
-            Label(root, "사무실");
         }
 
         /// <summary>사무실 투명 저금통 (GDD 9.5): 반투명 원통(사람 키) + 금색 동전 층(10단계, 아래부터) + 위 금액 글자.</summary>
@@ -356,9 +352,6 @@ namespace APC.EditorTools
             so.FindProperty("fullHeight").floatValue = height - 0.1f;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
-
-        static void Label(GameObject root, string text)
-            => BuildKit.FlatLabel(ModuleFactory.Content(root), text, new Vector3(-2.5f, 0.01f, -3.5f), 5f, LabelColor);
 
         // ── 시설 프리팹 ─────────────────────────────────────────────────
 
