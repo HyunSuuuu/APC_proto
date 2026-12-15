@@ -601,6 +601,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### PlayerUpgrades
 
+- **M56-10 (2026-12-16)**: 사장 힘 · 이동 강화 4단계(에셋 `carrySteps` 8 · 12 · 16 · 20, `speedSteps` 4.5 · 5 · 5.5 · 6, ₩300 · 1,500 · 6,000 · 20,000). `Restore`는 단계 수로 자름(옛 5단계 세이브)
+
 - **M56-7 (2026-12-16)**: `TryGetNextUnloadStage` · `CanUpgradeUnloadTrucks` · `TryUpgradeUnloadTrucks` — 레벨 · 비용은 상차와 같은 `truckSteps`(Lv.4 · 8 · 12, ₩1,200 · 4,500 · 12,000)
 - **M56-6 (2026-12-16)**: 하차 트럭 `UnloadTrucks`(새 게임 1대) · `UnloadStage` · `UnloadTruckCost` · `UnloadTruckCap`(max(1, 하차장 × 2)) · `TryBuyUnloadTruck`. 생성자에 `LogisticsConfig` 추가. 세이브 칸 [상차, 하차]
 - **M56-5 (2026-12-16)**: 상차 트럭 = 색 없이 `LoadTrucks`(= `TruckStep`) · `LoadStage` 하나. `LoadTruckCost`(첫 1대 0, 뒤 `PlayerConfig.outboundTruckPrice × outboundTruckRate^(n−1)`), `LoadTruckCap` = max(1, min(레벨 최대 `outboundTruckMax`, 상차장 수 × `outboundTrucksPerDock`)), `TryBuyLoadTruck` · `TryUpgradeLoadTrucks`. 세이브는 `truckCounts` · `truckStages` 길이 1 — 옛 색마다 세이브는 합 · 최대로 불러옴. 옛 `TruckCount(color)` · `TruckStage(color)` · `truckBuyCosts` 삭제
@@ -695,7 +697,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 | [OrderRules](../Scripts/Data/OrderRules.cs) | `OrderRules` | 상차 트럭 1대 합계 수량 가중치(3~6 = 40/30/20/10), ~~두 색 확률 `twoColorChance`~~ (M45-5 삭제 — 1색만) |
 
-| [StaffRules](../Scripts/Data/StaffRules.cs) | `StaffRules` | 알바 스탯 생성 · 스탯 효과 · 고용금 · 시급 · 직무 색(4개) · 코스튬 확률(`costumeChance` 0.2) · 작업 대기 · 집기 간격 (M6, M13-7). **M46-9**: `StaffStats` 4개 = 단계 1 ~ 5(`Total` = 4개 합, `Upgraded()` 옛 세이브 변환), `GetCarryCapacity`(사장 힘 (n − 1)단계 4 ~ 12) · `GetAccuracy`(80 ~ 100%) · `GetStressMax`(60 ~ 100) · `RollStats` 고르게, 일급 합 × 3 · 고용금 합 × 9 |
+| [StaffRules](../Scripts/Data/StaffRules.cs) | `StaffRules` | 알바 스탯 생성 · 스탯 효과 · 고용금 · 시급 · 직무 색(4개) · 코스튬 확률(`costumeChance` 0.2) · 작업 대기 · 집기 간격 (M6, M13-7). **M46-9**: `StaffStats` 4개 = 단계 1 ~ 5(`Total` = 4개 합, `Upgraded()` 옛 세이브 변환), `GetCarryCapacity`(**M56-10**: `carryByStrength` 4 · 6 · 8 · 10 · 12 — 옛 사장 힘 (n − 1)단계) · `GetAccuracy`(80 ~ 100%) · `GetStressMax`(60 ~ 100) · `RollStats` 고르게, 일급 합 × 3 · 고용금 합 × 9 |
 
 | [PlayerConfig](../Scripts/Data/PlayerConfig.cs) | `PlayerConfig` | 이동 속도 · 회전 속도 · 뛰기 기준 · **벽 여유** `wallClearance`, 기본 적재(손 3개), **업그레이드 단계** `carrySteps` · `speedSteps` (`PlayerUpgradeStep` 이름 · 값 · 해금 레벨 · 비용), 집기 간격, **상호작용 대기 시간**, 내려놓기 ↔ 집기 전환 쿨타임 |
 

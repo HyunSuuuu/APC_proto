@@ -64,6 +64,7 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("이동 속도 1포인트당 이동 속도 증가율 (0.1 = 1 ~ 5에서 배율 1.0 ~ 1.4, M50-6)")] float moveSpeedPerPoint = 0.1f;
         [SerializeField, Min(0.01f), Tooltip("집기/내려놓기 간격 (초)")] float pickInterval = 0.25f;
         [SerializeField, Min(1), Tooltip("지게차 알바 적재 수 = 힘 적재량 × 이 배수 (2026-12-09 `임시`, 옛 4개 고정)")] int forkliftCarryMultiplier = 4;
+        [SerializeField, Min(1), Tooltip("알바 힘 1 ~ 5 → 한 번에 드는 상자 (M56-10 레벨디자인 v2 `용량`, 옛 M46-9 = 사장 힘 단계를 따라감)")] int[] carryByStrength = { 4, 6, 8, 10, 12 };
 
         [Header("작업")]
         [SerializeField, Min(0f), Tooltip("작업 지점(슬롯)에서 멈춘 뒤 상호작용을 시작하기까지 (초). 플레이어는 PlayerConfig")] float interactionDelay = 0.5f;
@@ -142,12 +143,8 @@ namespace APC.Data
 
         public bool RollCostume() => ForceCostume || Random.value < costumeChance;
 
-        /// <summary>최대 적재 수 (M46-9): 알바 힘 n = 사장 힘 (n − 1)단계 → 4 · 6 · 8 · 10 · 12 (PlayerConfig.carrySteps).</summary>
-        public int GetCarryCapacity(int carry)
-        {
-            var player = Core.GameManager.Instance.Database.Player;
-            return carry <= 1 ? player.MaxCarry : (int)player.CarrySteps[Mathf.Min(carry - 2, player.CarrySteps.Length - 1)].value;
-        }
+        /// <summary>최대 적재 수: 알바 힘 1 ~ 5 → 4 · 6 · 8 · 10 · 12 (`carryByStrength`, M56-10 — 사장 힘은 4 · 8 · 12 · 16 · 20이라 따로).</summary>
+        public int GetCarryCapacity(int carry) => carryByStrength[Mathf.Clamp(carry - 1, 0, carryByStrength.Length - 1)];
 
         /// <summary>정확도 단계 1 ~ 5 → % (M46-9): 80 · 85 · 90 · 95 · 100. 0 = 정확도 없던 옛 저장 → 100.</summary>
         public int GetAccuracy(int level) => level <= 0 ? 100 : accuracyMin + (100 - accuracyMin) * (Mathf.Clamp(level, 1, statMax) - 1) / Mathf.Max(1, statMax - 1);

@@ -16,7 +16,7 @@ MonoBehaviour:
   truckDumpInterval: 1
   shelfCapacity: 30
   shelfStageStepPerModel: 2
-  shelfStageCapacities: 1e0000002d0000003c0000005a000000
+  shelfStageCapacities: 1e0000002d000000410000005a000000
   overflowWarnRatio: 0.9
   overflowBurstDelay: 20
   shelfOverfillRatio: 1.5

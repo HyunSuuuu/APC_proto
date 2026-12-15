@@ -17,7 +17,7 @@ namespace APC.Data
         [Header("업그레이드 (2순위) — 단계별 비용")]
         [SerializeField, Tooltip("(안 씀 — 옛 플레이어 적재 업그레이드)")] int[] playerCarryUpgradeCosts = { 100, 200, 350 };
         [SerializeField, Tooltip("(안 씀 — 옛 플레이어 속도 업그레이드)")] int[] playerSpeedUpgradeCosts = { 100, 200, 350 };
-        [SerializeField, Tooltip("선반 단계 2 · 3단계 비용 (보관 모듈 하나, GDD 7.3 · 9.4 임시). 단계 = 이 배열 길이 + 1")] int[] shelfStageCosts = { 150, 300 };
+        [SerializeField, Tooltip("선반 1개 2 · 3 · 4단계 비용 (M56-10 레벨디자인 v2 ₩200 · 700 · 2,000). 단계 = 이 배열 길이 + 1")] int[] shelfStageCosts = { 200, 700, 2000 };
         [SerializeField, Min(0), Tooltip("휴게 물건(소파 · 테이블 · 자판기) 1개 강화 비용 — 단계 수 = 길이 + 1 (M56-9 레벨디자인 v2 ₩300 · 750 · 1,500 = 4단계)")] int[] restStageCosts = { 300, 750, 1500 };
         [SerializeField, Min(0f), Tooltip("휴게 물건 단계마다 회복 +비율 (M46-8 엑셀 +20%)")] float restStageBonus = 0.2f;
         [SerializeField, Tooltip("(안 씀 — 선반 단계는 shelfStageCosts)")] int[] storageCapacityUpgradeCosts = { 150, 300 };

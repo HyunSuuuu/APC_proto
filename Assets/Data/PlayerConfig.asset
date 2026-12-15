@@ -21,47 +21,39 @@ MonoBehaviour:
   interactionDelay: 0.5
   transferSwitchCooldown: 0.5
   carrySteps:
-  - name: "1\uB2E8\uACC4"
-    value: 6
-    unlockLevel: 1
-    cost: 150
   - name: "2\uB2E8\uACC4"
     value: 8
     unlockLevel: 1
-    cost: 400
+    cost: 300
   - name: "3\uB2E8\uACC4"
-    value: 10
-    unlockLevel: 1
-    cost: 900
-  - name: "4\uB2E8\uACC4"
     value: 12
     unlockLevel: 1
-    cost: 1800
-  - name: "5\uB2E8\uACC4"
-    value: 14
-    unlockLevel: 1
-    cost: 3800
-  speedSteps:
-  - name: "1\uB2E8\uACC4"
-    value: 4.4
-    unlockLevel: 1
-    cost: 150
-  - name: "2\uB2E8\uACC4"
-    value: 4.8
-    unlockLevel: 1
-    cost: 400
-  - name: "3\uB2E8\uACC4"
-    value: 5.2
-    unlockLevel: 1
-    cost: 900
+    cost: 1500
   - name: "4\uB2E8\uACC4"
-    value: 5.6
+    value: 16
     unlockLevel: 1
-    cost: 1800
+    cost: 6000
+  - name: "5\uB2E8\uACC4"
+    value: 20
+    unlockLevel: 1
+    cost: 20000
+  speedSteps:
+  - name: "2\uB2E8\uACC4"
+    value: 4.5
+    unlockLevel: 1
+    cost: 300
+  - name: "3\uB2E8\uACC4"
+    value: 5
+    unlockLevel: 1
+    cost: 1500
+  - name: "4\uB2E8\uACC4"
+    value: 5.5
+    unlockLevel: 1
+    cost: 6000
   - name: "5\uB2E8\uACC4"
     value: 6
     unlockLevel: 1
-    cost: 3800
+    cost: 20000
   workSteps:
   - name: "1\uB2E8\uACC4"
     value: 1.1

@@ -225,9 +225,9 @@ namespace APC.Core
         /// <summary>세이브 불러오기 (M31-9): 적재 · 이동 속도 · 작업 속도를 바로 넣는다 (돈 · 연출 없음). 트럭은 `RestoreTrucks`.</summary>
         public void Restore(int carry, int speed, int work)
         {
-            workStep.Value = System.Math.Max(0, work);
-            carryStep.Value = System.Math.Max(0, carry);
-            speedStep.Value = System.Math.Max(0, speed);
+            workStep.Value = System.Math.Clamp(work, 0, config.WorkSteps.Length);
+            carryStep.Value = System.Math.Clamp(carry, 0, config.CarrySteps.Length); // M56-10 5 → 4단계 — 옛 값이 넘지 않게
+            speedStep.Value = System.Math.Clamp(speed, 0, config.SpeedSteps.Length);
         }
 
         public void Dispose()
