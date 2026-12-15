@@ -215,6 +215,7 @@ namespace APC.UI
             var inventory = GameManager.Instance.Objects;
             if (definition == null || definition.prefab == null || inventory == null) return;
             if (!rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center)) return;
+            if (id == HintId && HintRect is { } hint) center = new Vector3(hint.center.x, 0f, hint.center.y); // 튜토리얼 자리 (M56-12)
             if (!FindSpot(definition, center, out var position))
             {
                 Hint(definition.mount != WallMount.None
@@ -245,7 +246,7 @@ namespace APC.UI
                 if (!Apply()) return;
             }
             else Select(null);
-            if (!chain) return;
+            if (!chain || HintRect != null) return; // 첫 튜토리얼은 하나씩 (M56-12)
             var definition = Catalog.Get(id);
             var inventory = GameManager.Instance.Objects;
             if (definition == null || inventory == null || inventory.Count(id, stage) == 0) return;
@@ -614,6 +615,11 @@ namespace APC.UI
             var rect = Body(definition, center, yaw);
             var module = ModuleAt(new Vector3(rect.center.x, 0f, rect.center.y));
             if (module == null) { why = "열린 구역 안에 놓으세요"; return false; }
+            if (definition != null && definition.id == HintId && HintRect is { } hint && (rect.center - hint.center).sqrMagnitude > 0.3f * 0.3f)
+            {
+                why = "반짝이는 자리에 놓으세요"; // 첫 튜토리얼 (M56-12)
+                return false;
+            }
             var moduleRect = ModuleRect(module);
             if (!InsideFloor(rect, module, moduleRect))
             {

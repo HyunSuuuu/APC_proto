@@ -601,6 +601,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### PlayerUpgrades
 
+- **M56-12 (2026-12-16)**: 하차 트럭 새 게임 0대(옛 1), 첫 1대 ₩0 — 튜토리얼에서 받음(사용자). 옛 세이브에 칸이 없으면 1.
 - **M56-10 (2026-12-16)**: 사장 힘 · 이동 강화 4단계(에셋 `carrySteps` 8 · 12 · 16 · 20, `speedSteps` 4.5 · 5 · 5.5 · 6, ₩300 · 1,500 · 6,000 · 20,000). `Restore`는 단계 수로 자름(옛 5단계 세이브). **보충**: 작업 속도 강화 삭제(사용자) — `PlayerUpgradeKind.WorkSpeed` · `workSteps` · `Interactor.WorkSpeed` · `UpgradePanel` 셋째 줄 지움, `Restore(carry, speed)`, 세이브 `workSpeed` = −1, 분류 속도 = 사람 수
 
 - **M56-7 (2026-12-16)**: `TryGetNextUnloadStage` · `CanUpgradeUnloadTrucks` · `TryUpgradeUnloadTrucks` — 레벨 · 비용은 상차와 같은 `truckSteps`(Lv.4 · 8 · 12, ₩1,200 · 4,500 · 12,000)
@@ -1503,6 +1504,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### InboundQueue
 
+- **M56-12 (2026-12-16)**: 튜토리얼 첫 하차 트럭도 평소 상자 수(1단계 30) — 옛 `TutorialBoxes`(8) 제한 삭제, 황금만 막음.
 - **M56-6 (2026-12-16)**: 산 하차 트럭만 온다 — `fleets`(칸 → 트럭마다 다시 올 시각) · `slotOf`(나간 트럭 → 칸 · 자리). 대수(`PlayerUpgrades.UnloadTrucks`)를 칸마다 고르게(1곳 최대 `LogisticsConfig.inboundTrucksPerDock`), 줄은 칸마다 `inboundQueueSize`. `Returned(truck)`(InboundBay가 다 쏟고 부름) → `GetInboundReturn(단계)`초 뒤 다시. `inboundArrivalInterval` 삭제, `FillAtOnce` = 돌아오는 시간 0. 상자 1개 1초(`truckDumpInterval`), 싣고 오는 수 `normalTruckCapacity` 30 · 32 · 36 · 40
 
 [Logistics/InboundQueue.cs](../Scripts/Logistics/InboundQueue.cs)
@@ -2628,6 +2630,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **M56-12 (2026-12-16)**: 첫 튜토리얼 = `튜토리얼_v2` 18단계, **새 게임마다**(`ReplayFirst` 조건 삭제 — 디버그 버튼은 세이브만 지움). 시작 때 사장을 `PlayerStart`(18, −1)로(`MovePlayer`, CharacterController 끄고). 사장실 놓기 단계 · `BossCell` · `WalkCell` 삭제. `ExcelRect(x, y, w, d)` = 엑셀 `배치` 좌표 → 월드 사각형(6 + x, 6 − y), `UnloadSpot` · `ShelfSpot` · `LoadSpot` · `WalkSpot`. `PlaceStep(문구, id, 자리)` = `ObjectPlacer.HintRect` + [물류] 탭 잠금 + 반짝이는 판(`GlowRect`, 몸체 크기), 놓이면 끝. `TruckStep` = [트럭] 탭, 하차 · 상차 트럭 1대 이상. `ObjectStep`은 열림 안내용(모형 탁자 [배치]).
 - **M54-1 (2026-12-15)**: 열림 안내 E14(분류) = 분류 작업대 오브젝트 사서 놓기(`ObjectTabStep`), E15 · E16 = `SortBuilt()`. 모듈 사기 · 놓기 도우미(`BuyModuleStep` · `PlaceModuleStep` 등) 삭제.
 - **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. ~~`DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`~~ → M52-5(2026-12-15): `사무실 · 사장실 · 인사 담당실 컴퓨터` (E02 · E05 컴퓨터 안내만은 그대로).
 - **M51-4 (2026-12-14)**: 첫 튜토리얼 끔 — 정적 `ReplayFirst`가 true일 때만(`HoldForTutorial` · `Run`), 새 게임도 세이브 이어 하기처럼 바로 `RunUnlocks`(열림 안내는 그대로). `Run` 시작 때 false로 돌림. 시작 세트(하차 · 보관 · 상차 · 갈색 선반 1)는 보관함, 첫 트럭 ₩0이라 막히지 않음.
@@ -2757,6 +2760,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 사무실 컴퓨터 `오브젝트` 탭 = 오브젝트 구매 페이지 (M31-4, 2026-11-30, GDD 19b). 하위 탭 [기능] [꾸미기](`functionTab` · `decorTab`, 고른 쪽 `tabOn` 색) + 스크롤 카드 격자. 필수 오브젝트는 안 보임, 열리는 레벨 · 가격 순.
 - **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
 - **연결**: 씬 `ObjectPage`(가로 `Body` · 세로 `BodyPortrait`, MCP로 만듦): 하위 탭 = 설비 줄 `Buy` 버튼 복제, `Scroll`(ScrollRect 세로) / `Viewport`(RectMask2D) / `Content`(GridLayoutGroup 칸 가로 250×340 · 세로 275×360, ContentSizeFitter) / `CardTemplate`(바탕 `ui_rounded_square` 크림). 탭 `ObjectTab` = `BeltTab` 복제.
+- **M56-12 (2026-12-16)**: `ObjectPlacer.HintRect`가 있으면 놓을 물건(`HintId`) 카드만 보이고, 보관함에 있으면 `무료` → 누르면 `ContractPopup.CloseThen` 뒤 `ObjectPlacer.BeginWith`(닫으면 전화기로). 자리가 바뀌면 `Update`에서 다시 그림. `ContractPopup.CloseThen`은 public.
 - **바뀜 (M56-3 보충, 2026-12-16)**: 주문 전화기 탭 `물류` · `쉼` · `꾸미기`가 이 페이지를 같이 쓴다 — `Category`(`SetCategory`), 쉼 = 놓는 구역이 휴게실(`ObjectZone.Rest`, `All` 빼고)인 기능, 물류 = 나머지 기능. [기능 | 꾸미기] 토글은 숨김.
 - **주의**: 아이콘은 `ObjectIconBaker`가 카드 크림색 바탕으로 굽는다 — 카드 색을 바꾸면 다시 굽기.
 
@@ -2770,6 +2774,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ObjectPlacer
 
+- **M56-12 (2026-12-16)**: 첫 튜토리얼 — `HintRect`(정적, 월드 x · z): `HintId` 오브젝트는 몸체 가운데가 이 자리(0.3m 안)일 때만 놓임(`반짝이는 자리에 놓으세요`), 꺼낼 때 그 자리부터 찾고 카메라도 그 자리로, [확인] 뒤 연속 꺼내기 없음. `BeginWith(id, onEnd)` = 배치 화면 + 보관함에서 바로 꺼냄, 닫으면 `onEnd`(전화기 다시 열기).
 - **2026-12-16**: `Snap(definition, …)` — `BeltAligned`(하차 팔레트 · 작업대 있는 보관함이 있는 오브젝트)는 짝수 칸 축 중심을 1m 격자에, 둘레 찾기 걸음도 1m(`Step`). 출구와 보관함 가운데 축이 같은 격자에 맞게.
 - **2026-12-16 (입구)**: `CanPlaceAt` — 벽에 붙는 오브젝트끼리 입구 모델(`Exit` 렌더러, `DoorRect`) 바닥 사각형이 `DoorGap`(벽 한 칸 1m) 안으로 가까우면 못 놓음 — 입구 사이엔 항상 벽 하나. `WallDoor.width` = 입구 모델 폭 6m(벽이 입구와 안 겹침).
 - **M54 동선 (2026-12-15)**: `ReachableZones`가 분류 작업대(`SortColorCells`)도 선반처럼 충돌체만 막음 — 몸체 전체로 막아 '동선을 막을 수 없어요'가 나던 것.

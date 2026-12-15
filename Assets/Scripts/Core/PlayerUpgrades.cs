@@ -102,11 +102,11 @@ namespace APC.Core
             return true;
         }
 
-        // ── 하차 트럭 (M56-6): 색 없이 대수 · 단계. 시작 세트 1대 무료 ──
-        int unloadTrucks = 1;
+        // ── 하차 트럭 (M56-6): 색 없이 대수 · 단계. 새 게임 0대 · 첫 1대 무료(시작 세트, 튜토리얼에서 받음 — M56-12 사용자 2026-12-16) ──
+        int unloadTrucks;
         int unloadStage = 1;
 
-        /// <summary>가진 하차 트럭 수 (새 게임 = 시작 세트 1대).</summary>
+        /// <summary>가진 하차 트럭 수 (새 게임 = 0, 전화기 [트럭]에서 첫 1대 ₩0).</summary>
         public int UnloadTrucks => unloadTrucks;
 
         /// <summary>하차 트럭 단계 1 ~ 4 (모든 트럭 같이, M56-7 강화).</summary>

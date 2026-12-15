@@ -101,6 +101,16 @@ namespace APC.UI
             gm.Objects?.Changed.Subscribe(_ => Refresh()).AddTo(this);
         }
 
+        // 첫 튜토리얼 자리가 바뀌면 (전화기가 열린 채 다음 단계) 카드를 다시 — 놓을 물건만 · 무료 (M56-12)
+        string builtHintId;
+        Rect? builtHintRect;
+
+        void Update()
+        {
+            if (builtHintId == ObjectPlacer.HintId && builtHintRect == ObjectPlacer.HintRect) return;
+            Rebuild(false);
+        }
+
         void OnEnable()
         {
             EnsureInit();
@@ -200,6 +210,8 @@ namespace APC.UI
 
         void Rebuild(bool resetScroll)
         {
+            builtHintId = ObjectPlacer.HintId;
+            builtHintRect = ObjectPlacer.HintRect;
             ClearSpawned();
             if (cardTemplate != null) cardTemplate.gameObject.SetActive(false);
 
@@ -259,6 +271,7 @@ namespace APC.UI
                 var definition = catalogObjects[i];
                 if (definition.kind != kind || definition.required || definition.id == UpgradePanel.ForkliftId) continue; // 지게차는 전화기 [트럭] 탭 (M56-8)
                 if (kind == ObjectKind.Function && IsRest(definition) != (category == Category.Rest)) continue; // 물류 · 쉼 탭 나눔
+                if (ObjectPlacer.HintRect != null && ObjectPlacer.HintId != null && definition.id != ObjectPlacer.HintId) continue; // 첫 튜토리얼: 놓을 물건만 (M56-12)
                 var title = ZoneText(definition.zones);
                 var group = FindGroup(title);
                 if (group == null)
@@ -560,9 +573,18 @@ namespace APC.UI
             text.overflowMode = TextOverflowModes.Truncate;
         }
 
+        /// <summary>첫 튜토리얼 (M56-12, 사용자 2026-12-16 '튜토리얼만 바로 놓기'): 보관함에 든 무료 시작 세트를 카드로 바로 놓는다.</summary>
+        static bool TutorialPlace(string id, ObjectInventory inventory)
+            => ObjectPlacer.HintRect != null && ObjectPlacer.HintId == id && inventory.Count(id, 1) > 0 && ObjectPlacer.Instance != null;
+
         void Buy(string id)
         {
             var inventory = GameManager.Instance.Objects;
+            if (inventory != null && TutorialPlace(id, inventory))
+            {
+                ContractPopup.Instance.CloseThen(() => ObjectPlacer.Instance.BeginWith(id, () => ContractPopup.Instance.Open(ContractPopup.Desk.Phone))); // 놓고 닫으면 전화기로
+                return;
+            }
             if (inventory == null || !inventory.Buy(id)) return;
             for (var i = 0; i < entries.Count; i++)
             {
@@ -583,6 +605,7 @@ namespace APC.UI
                 var entry = entries[i];
                 var definition = entry.Definition;
                 var block = inventory.CanBuy(definition.id);
+                if (TutorialPlace(definition.id, inventory)) block = ObjectInventory.BuyBlock.None;
                 var locked = block == ObjectInventory.BuyBlock.Locked;
                 entry.OwnedText.text = locked ? $"Lv.{definition.unlockLevel}에 열림" : $"가진 개수 {inventory.OwnedForLimit(definition)}/{inventory.MaxOf(definition)}";
                 entry.IconImage.color = locked ? lockedTint : Color.white;
@@ -593,6 +616,7 @@ namespace APC.UI
                     {
                         ObjectInventory.BuyBlock.Locked => "잠김",
                         ObjectInventory.BuyBlock.Max => "최대",
+                        _ when TutorialPlace(definition.id, inventory) => "무료",
                         _ => $"₩{inventory.PriceOf(definition):N0}", // 살수록 오름 (M56-4)
                     };
                 }

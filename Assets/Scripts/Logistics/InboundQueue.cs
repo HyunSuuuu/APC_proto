@@ -141,9 +141,9 @@ namespace APC.Logistics
         InboundTruck Arrive(InboundBay target, LogisticsConfig config)
         {
                 var truck = TruckPool.Get(truckPrefab, transform);
-                var tutorialTruck = arrived++ == 0 && !Site.StartSequence.OfficeBuilt; // 튜토리얼 트럭: 상자 TutorialBoxes개, 황금 없음
+                var tutorialTruck = arrived++ == 0 && !Site.StartSequence.OfficeBuilt; // 튜토리얼 트럭: 황금 없음 (상자는 평소 30, `튜토리얼_v2` 설정 — M56-12)
                 var step = GameManager.Instance.Upgrades.UnloadStage - 1; // 하차 트럭 단계 (M56-6, 강화는 M56-7)
-                truck.LoadNormal(tutorialTruck ? Mathf.Min(Economy.PartService.TutorialBoxes, config.GetNormalTruckCapacity(step)) : config.GetNormalTruckCapacity(step));
+                truck.LoadNormal(config.GetNormalTruckCapacity(step));
                 if (!tutorialTruck && (ForceGoldenNext || Random.value < GameManager.Instance.Database.GoldenTruck.Chance)) truck.MakeGolden(); // 황금 트럭 (GDD 6.4)
                 ForceGoldenNext = false;
 

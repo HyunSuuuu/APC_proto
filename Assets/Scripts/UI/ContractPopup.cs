@@ -290,7 +290,7 @@ namespace APC.UI
         public void Close() => CloseThen(null);
 
         /// <summary>닫고 나서 then. 모듈 탭에 [적용]하지 않은 배치가 있으면 확인창 → [확인]이면 버리고 닫음, [취소]면 onCancel 후 열린 채 (GDD 4.4, 2026-11-26).</summary>
-        void CloseThen(System.Action then, System.Action onCancel = null)
+        public void CloseThen(System.Action then, System.Action onCancel = null)
         {
             if (!IsOpen) return;
             if (modulePage.HasChanges)
