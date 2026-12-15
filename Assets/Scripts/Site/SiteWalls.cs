@@ -536,13 +536,18 @@ namespace APC.Site
         /// </summary>
         public static bool IsRoom(SiteModule module) => module != null && module.transform.Find("Walls/OfficeWall_side_N") != null;
 
-        /// <summary>하차 · 상차장 모듈의 주차장 쪽 (모듈 로컬 −x, SiteLayout 회전 규칙).</summary>
+        /// <summary>
+        /// 하차 · 상차장 모듈의 주차장 쪽 (모듈 로컬 −x, SiteLayout 회전 규칙). 벽 오브젝트(M53-7 · 8)의 베이는 빈 바닥 칸 Content 아래에 있어도 세지 않는다 —
+        /// 셌더니 칸 회전에 따라 칸 가운데 벽이 6m씩 엉뚱하게 비었다 (2026-12-15 사용자). 그 문은 `WallDoor`가 비운다.
+        /// </summary>
         static bool IsTruckSide(SiteModule module, Vector3 outward)
         {
             if (module == null) return false;
-            var isLot = module.GetComponentInChildren<InboundBay>(true) != null || module.GetComponentInChildren<OutboundBay>(true) != null;
+            var isLot = IsModuleBay(module.GetComponentInChildren<InboundBay>(true)) || IsModuleBay(module.GetComponentInChildren<OutboundBay>(true));
             return isLot && Vector3.Dot(module.transform.rotation * Vector3.left, outward) > 0.7f;
         }
+
+        static bool IsModuleBay(Component bay) => bay != null && bay.GetComponentInParent<PlacedObject>(true) == null;
 
         /// <summary>변 위 from ~ to(변 가운데 기준 m) 구간을 직선 조각 하나로 (OfficeWalls.Row처럼 — 1m 조각을 이으면 컷아웃 구멍 안에 이음매 줄이 보였다).</summary>
         readonly List<(float from, float to)> doorGaps = new();

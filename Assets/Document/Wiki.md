@@ -2109,10 +2109,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteWalls
 
+- **고침 (2026-12-15 사용자 '상 · 하차 벽이 불규칙하게 빔')**: `IsTruckSide`가 빈 바닥 칸 Content 아래 벽 오브젝트의 베이까지 세어, 칸 회전에 따라 칸 가운데 벽이 6m씩 엉뚱하게 비었다 → `IsModuleBay`(`PlacedObject` 안 베이는 뺌). 벽 오브젝트의 틈은 `WallDoor`만.
+
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
 - **M53-7**: 변마다 `SegmentAroundDoors` — 같은 벽 줄 · 같은 바깥 방향의 `WallDoor` 폭(6m)만 비움(칸 경계에 걸쳐도 됨). `Update`가 `WallDoor.ConsumeDirty()`면 다시 세움. 옛 하차 · 상차 모듈 트럭 쪽 틈(`IsTruckSide`)은 상차 모듈이 남은 동안 그대로.
 
 #### WallDoor
+
+- **바뀜 (2026-12-15)**: `width` 6 → **4m**(몸체 8칸 폭) — 6m면 옆 벽 1m씩까지 비었다. 붙여 놓으면 틈이 이어져 붙은 몸체 길이만큼만 빈다.
 
 [Site/WallDoor.cs](../Scripts/Site/WallDoor.cs) (M53-7)
 

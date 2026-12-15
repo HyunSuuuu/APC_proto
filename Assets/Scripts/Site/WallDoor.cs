@@ -9,7 +9,7 @@ namespace APC.Site
     /// </summary>
     public sealed class WallDoor : MonoBehaviour
     {
-        [SerializeField, Min(0.5f), Tooltip("비우는 벽 폭 (m) — P4 Exit 모델 폭 6m")] float width = 6f;
+        [SerializeField, Min(0.5f), Tooltip("비우는 벽 폭 (m) = 오브젝트 몸체 폭 4m (8칸) — 더 넓으면 옆 벽까지 비었다 (2026-12-15 사용자, 옛 P4 Exit 6m)")] float width = 4f;
 
         static readonly List<WallDoor> all = new();
 
