@@ -29,6 +29,11 @@ namespace APC.Cameras
     public sealed class CameraRig : MonoBehaviour
     {
         [SerializeField] Transform target;
+        Transform watched; // 알바를 탭하면 그 알바를 따라감, 다시 탭하면 플레이어로 (2026-12-16 사용자)
+
+        /// <summary>따라가는 대상: 지켜보는 알바(퇴근 · 해고로 꺼지면 플레이어) 또는 플레이어.</summary>
+        Transform Followed => watched != null && watched.gameObject.activeInHierarchy ? watched : target;
+        public Transform Watching => watched;
 
         const float LabelShowMargin = 2f; // 숨김 거리 근처에서 깜빡이지 않게: 이만큼 더 가까워져야 다시 보임
 
@@ -181,7 +186,7 @@ namespace APC.Cameras
             else if (returnTween == null && !spotlight && !topDown && !dragPan)
             {
                 distance = config.DefaultDistance;
-                if (target != null) focus = Vector3.SmoothDamp(focus, target.position, ref focusVelocity, config.FollowDamping);
+                if (Followed != null) focus = Vector3.SmoothDamp(focus, Followed.position, ref focusVelocity, config.FollowDamping);
             }
 
             ApplyCamera();
@@ -214,7 +219,16 @@ namespace APC.Cameras
             returnTween?.Kill();
             returnTween = null;
             uiPointers.Clear();
+            watched = null;
             mode.Value = CameraMode.Free;
+        }
+
+        /// <summary>알바 지켜보기 (null = 그만, 플레이어로): 추적 모드로 그 알바에게 부드럽게 옮겨 간다.</summary>
+        public void Watch(Transform who)
+        {
+            if (spotlight || topDown) return;
+            watched = who;
+            ReturnToFollow();
         }
 
         /// <summary>Toast를 누르면 그곳으로 (M50-15): 자유 모드로 바꿔 초점만 옮긴다 — HUD 버튼이 '내 캐릭터로'가 된다.</summary>
@@ -239,7 +253,7 @@ namespace APC.Cameras
             var startDistance = distance;
             returnTween = DOVirtual.Float(0f, 1f, config.ReturnDuration, t =>
                 {
-                    var goal = target != null ? target.position : startFocus;
+                    var goal = Followed != null ? Followed.position : startFocus;
                     focus = Vector3.Lerp(startFocus, goal, t);
                     distance = Mathf.Lerp(startDistance, config.DefaultDistance, t);
                 })

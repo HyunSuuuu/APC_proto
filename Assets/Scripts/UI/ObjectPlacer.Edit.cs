@@ -116,7 +116,7 @@ namespace APC.UI
             if (!rig.ScreenToGround(screen, out var ground)) return;
             var definition = Catalog.Get(selected.Id);
             var size = RotatedSize(definition, selected.transform.eulerAngles.y);
-            var target = Snap(ground + dragOffset, size);
+            var target = Snap(definition, ground + dragOffset, size);
             if (definition != null && definition.mount != WallMount.None && SnapToWall(definition, target, out var onWall)) target = onWall; // 벽에 붙는 것은 벽을 따라서만 (M53-7)
             target.y = selected.transform.position.y;
             selected.transform.position = target;
@@ -290,7 +290,7 @@ namespace APC.UI
         bool FindSpot(ObjectDefinition definition, Vector3 center, out Vector3 spot)
         {
             var size = RotatedSize(definition, 0f);
-            var origin = Snap(center, size);
+            var origin = Snap(definition, center, size);
             if (definition.mount != WallMount.None) return FindWallSpot(definition, origin, out spot);
             for (var r = 0; r <= Rings(spotSearch); r++)
             {
@@ -299,7 +299,7 @@ namespace APC.UI
                     for (var dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
-                        spot = origin + new Vector3(dx, 0f, dz) * ObjectDefinition.Cell;
+                        spot = origin + new Vector3(dx, 0f, dz) * Step(definition);
                         if (CanPlaceAt(definition, null, spot, 0f, out _)) return true;
                     }
                 }
@@ -327,7 +327,7 @@ namespace APC.UI
             }
             var t = selected.transform;
             var yaw = Mathf.Round(t.eulerAngles.y / 90f) * 90f + 90f;
-            var origin = Snap(t.position, RotatedSize(Catalog.Get(selected.Id), yaw)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
+            var origin = Snap(Catalog.Get(selected.Id), t.position, RotatedSize(Catalog.Get(selected.Id), yaw)); // 짝 · 홀 크기가 바뀌면 칸에 다시 맞춤
             origin.y = t.position.y;
             if (!FindRotateSpot(origin, yaw, out var position, out var why))
             {
@@ -361,7 +361,7 @@ namespace APC.UI
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
                         var d = dx * dx + dz * dz;
                         if (d >= best) continue;
-                        var p = origin + new Vector3(dx, 0f, dz) * ObjectDefinition.Cell;
+                        var p = origin + new Vector3(dx, 0f, dz) * Step(Catalog.Get(selected.Id));
                         if (!CanPlace(selected, p, yaw, out _)) continue;
                         best = d;
                         spot = p;
@@ -421,6 +421,34 @@ namespace APC.UI
         }
 
         /// <summary>차지 칸 가운데를 배치 칸(ObjectDefinition.Cell)에 맞춘다 (홀수 칸 = 칸 가운데, 짝수 칸 = 칸 경계).</summary>
+        static Vector3 Snap(ObjectDefinition definition, Vector3 p, Vector2Int size)
+        {
+            var snapped = Snap(p, size);
+            if (!BeltAligned(definition)) return snapped;
+            // 벨트가 붙는 것(하차 팔레트 · 분류 작업대)은 짝수 칸 축의 중심을 1m 격자에 — 출구 3개 · 보관함 가운데 축이 같은 격자에 맞는다 (2026-12-16 사용자)
+            if ((size.x & 1) == 0) snapped.x = Mathf.Round(p.x);
+            if ((size.y & 1) == 0) snapped.z = Mathf.Round(p.z);
+            return snapped;
+        }
+
+        static readonly Dictionary<ObjectDefinition, bool> beltAligned = new();
+
+        /// <summary>하차 팔레트(Pallet 보관함) · 분류 작업대(작업대 있는 보관함)가 있는 오브젝트.</summary>
+        static bool BeltAligned(ObjectDefinition definition)
+        {
+            if (definition == null || definition.prefab == null) return false;
+            if (beltAligned.TryGetValue(definition, out var aligned)) return aligned;
+            foreach (var storage in definition.prefab.GetComponentsInChildren<SharedStorage>(true))
+            {
+                if (storage.Kind == StorageKind.Pallet || storage.Bench != null) aligned = true;
+            }
+            beltAligned[definition] = aligned;
+            return aligned;
+        }
+
+        /// <summary>둘레를 찾아볼 걸음: 벨트가 붙는 것은 1m (Snap과 같은 격자).</summary>
+        static float Step(ObjectDefinition definition) => BeltAligned(definition) ? 1f : ObjectDefinition.Cell;
+
         static Vector3 Snap(Vector3 p, Vector2Int size)
         {
             const float s = ObjectDefinition.Cell;
@@ -552,6 +580,34 @@ namespace APC.UI
         bool CanPlace(PlacedObject obj, Vector3 center, float yaw, out string why) => CanPlaceAt(Catalog.Get(obj.Id), obj, center, yaw, out why);
 
         /// <summary>definition을 그 자리 · 방향에 놓을 수 있나 (self = 옮기는 오브젝트 자신, 새로 놓을 땐 null).</summary>
+        const float DoorGap = 1f; // 상 · 하차 입구 사이 최소 틈 = 벽 한 칸(SiteWalls.WallLength 1m) — 입구 사이엔 항상 벽이 하나 (2026-12-16 사용자)
+
+        static Rect Grow(Rect r, float by) => new(r.x - by, r.y - by, r.width + by * 2f, r.height + by * 2f);
+
+        /// <summary>상 · 하차 입구 모델(`Exit`)이 바닥에 차지하는 사각형. asPrefab = 프리팹을 center · yaw에 놓았을 때, 아니면 놓인 그대로.</summary>
+        static bool DoorRect(Transform root, bool asPrefab, Vector3 center, float yaw, out Rect rect)
+        {
+            rect = default;
+            if (root == null) return false;
+            Renderer exit = null;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name == "Exit") exit = r;
+            }
+            if (exit == null) return false;
+            var b = exit.bounds;
+            var toWorld = asPrefab ? Matrix4x4.TRS(center, Quaternion.Euler(0f, yaw, 0f), Vector3.one) * root.worldToLocalMatrix : Matrix4x4.identity;
+            float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
+            for (var i = 0; i < 4; i++)
+            {
+                var p = toWorld.MultiplyPoint3x4(new Vector3((i & 1) == 0 ? b.min.x : b.max.x, 0f, (i & 2) == 0 ? b.min.z : b.max.z));
+                minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+            }
+            rect = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+            return true;
+        }
+
         static bool CanPlaceAt(ObjectDefinition definition, PlacedObject self, Vector3 center, float yaw, out string why)
         {
             hasConflict = false;
@@ -589,6 +645,19 @@ namespace APC.UI
                 return false;
             }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
+            // 상 · 하차 입구 모델(6m)은 몸체(4m)보다 넓다 — 입구끼리 겹치면 겹쳐 그려져 깜빡인다 (2026-12-16 사용자)
+            if (definition != null && definition.mount != WallMount.None && DoorRect(definition.prefab != null ? definition.prefab.transform : null, true, center, yaw, out var door))
+            {
+                foreach (var other in PlacedObject.All)
+                {
+                    if (other == self || Catalog.Get(other.Id) is not { mount: not WallMount.None }) continue;
+                    // 딱 맞닿으면 끝 기둥 면이 같은 자리라 깜빡인다 — 사이에 벽 한 칸(DoorGap)이 들어가게
+                    if (!DoorRect(other.transform, false, Vector3.zero, 0f, out var otherDoor) || !Grow(door, DoorGap * 0.5f).Overlaps(Grow(otherDoor, DoorGap * 0.5f))) continue;
+                    why = "다른 상 · 하차 입구와 겹쳐요";
+                    SetConflict(otherDoor);
+                    return false;
+                }
+            }
             // 모델이 지금 서 있는 벽(바깥 벽 · 사무실 방 벽)과 겹치면 못 놓음 — 벽에 묻힘 방지 (M43-1). 외벽에 붙어 꺼진 방 벽은 안 봄
             if ((definition == null || definition.mount == WallMount.None) && OverlapsWall(definition, center, yaw, out var wall)) // 벽에 붙는 것은 벽 문이 벽을 비움
             {
@@ -689,7 +758,7 @@ namespace APC.UI
                 var next = ModuleAt(new Vector3(edge + (left ? -0.25f : 0.25f), 0f, p.z));
                 if (next == null)
                 {
-                    snapped = new Vector3(left ? edge + half : edge - half, p.y, Snap(p, size).z);
+                    snapped = new Vector3(left ? edge + half : edge - half, p.y, Snap(definition, p, size).z);
                     return true;
                 }
                 module = next;

@@ -608,3 +608,20 @@ MonoBehaviour:
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
     prefab: {fileID: 4415781153898978893, guid: e0916d3a91453d3428c402ce2ed5a263, type: 3}
     icon: {fileID: 0}
+  - id: SortStation
+    displayName: "\uBD84\uB958 \uC791\uC5C5\uB300"
+    kind: 0
+    size: {x: 20, y: 20}
+    zones: 128
+    mount: 0
+    required: 0
+    price: 600
+    unlockLevel: 2
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 4139685689469022320, guid: 7ad1f19fcc94dd149ac79b93087f51f3, type: 3}
+    icon: {fileID: -2707528018942679344, guid: bb865421a01c3a3498e83d39759fda7a, type: 3}

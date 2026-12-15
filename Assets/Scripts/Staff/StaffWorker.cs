@@ -1042,7 +1042,7 @@ namespace APC.Staff
             foreach (var candidate in InteractionZone.Active)
             {
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
-                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners) continue;
+                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= StaffPerSortStation) continue;
                 var distance = NearestSlotDistance(candidate, from) + ScanTakersOther(candidate) * rules.WorkCrowdPenalty; // 빈 분류대부터 (M50-7)
                 if (distance >= bestDistance) continue;
                 best = candidate;
@@ -1050,6 +1050,9 @@ namespace APC.Staff
             }
             return best;
         }
+
+        /// <summary>분류 작업대 1개에 분류 알바 1명 (M54-1, GDD 7.2a — 옛: 같이 스캔 최대 `MaxScanners`). 플레이어는 같이 할 수 있다.</summary>
+        const int StaffPerSortStation = 1;
 
         /// <summary>이 스캔 자리로 가거나 스캔 중인 다른 알바 수 (같이 스캔 최대 인원 확인).</summary>
         int ScanTakersOther(InteractionZone target)

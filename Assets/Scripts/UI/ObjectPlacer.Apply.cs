@@ -136,7 +136,7 @@ namespace APC.UI
         /// 디버그 [최종 형태]: 열린 칸(빈 바닥 포함, M53-10)마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 counts개까지, 돈 없음 · 보관함에 있으면 거기서 꺼냄).
         /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. 벽 오브젝트는 그 줄 벽에 붙임. only = 그 구역에만. 놓은 수.
         /// </summary>
-        public static int DebugFill(IReadOnlyList<string> ids, IReadOnlyList<int> counts, SiteModule only = null)
+        public static int DebugFill(IReadOnlyList<string> ids, IReadOnlyList<int> counts, SiteModule only = null, bool fromEnd = false)
         {
             var grid = SiteGrid.Instance;
             if (grid == null || ids.Count == 0) return 0;
@@ -155,16 +155,20 @@ namespace APC.UI
             }
             var reachable = ReachableZones();
             int placed = 0, next = 0;
-            foreach (var entry in grid.Entries)
+            var entries = new List<SiteGrid.Entry>(grid.Entries);
+            if (fromEnd) entries.Reverse(); // 반대 끝부터 (휴게 오브젝트를 지게차와 떨어뜨림, 2026-12-16)
+            foreach (var entry in entries)
             {
                 var module = entry.instance;
                 if (module == null || only != null && module != only || !module.gameObject.activeInHierarchy) continue;
                 var zone = ZoneOf(module);
                 var rect = ModuleRect(module);
-                for (var z = rect.yMin + 0.5f; z < rect.yMax; z += 1f) // [최종 형태]는 1m 걸음으로 충분 (빠르게)
+                for (var zi = 0; zi < (int)rect.height; zi++) // [최종 형태]는 1m 걸음으로 충분 (빠르게)
                 {
-                    for (var x = rect.xMin + 0.5f; x < rect.xMax; x += 1f)
+                    var z = fromEnd ? rect.yMax - 0.5f - zi : rect.yMin + 0.5f + zi;
+                    for (var xi = 0; xi < (int)rect.width; xi++)
                     {
+                        var x = fromEnd ? rect.xMax - 0.5f - xi : rect.xMin + 0.5f + xi;
                         for (var k = 0; k < ids.Count; k++)
                         {
                             var i = (next + k) % ids.Count;
@@ -183,6 +187,40 @@ namespace APC.UI
             return placed;
         }
 
+        /// <summary>[최종 형태] 정해진 자리에 하나 (M54 분류 작업대): 못 놓으면 null. 동선 검사는 뒤에 오는 DebugFill이 한다.</summary>
+        public static GameObject DebugPlaceAt(string id, Vector3 point, float yaw)
+        {
+            var definition = Catalog.Get(id);
+            if (definition == null || definition.prefab == null) return null;
+            var center = Snap(definition, point, RotatedSize(definition, yaw));
+            var module = ModuleAt(center);
+            if (module == null || !CanPlaceAt(definition, null, center, yaw, out _)) return null;
+            var go = Instantiate(definition.prefab, center, Quaternion.Euler(0f, yaw, 0f), ContentOf(module));
+            if (ZonesOverlap(go.transform))
+            {
+                go.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
+                Destroy(go);
+                return null;
+            }
+            GameManager.Instance.Objects?.Take(id);
+            return go;
+        }
+
+        /// <summary>added의 작업 존이 다른 존과 겹치나 (몸체 밖으로 나온 존 — 분류 작업대 색 라인 · 작업대 앞). 맞닿는 것은 괜찮음.</summary>
+        static bool ZonesOverlap(Transform added)
+        {
+            foreach (var mine in added.GetComponentsInChildren<InteractionZone>())
+            {
+                var r = mine.WorldRect;
+                var inner = Rect.MinMaxRect(r.xMin + 0.01f, r.yMin + 0.01f, r.xMax - 0.01f, r.yMax - 0.01f);
+                foreach (var other in InteractionZone.Active)
+                {
+                    if (!other.transform.IsChildOf(added) && other.WorldRect.Overlaps(inner)) return true;
+                }
+            }
+            return false;
+        }
+
         static bool TryFill(ObjectDefinition definition, SiteModule module, Vector3 point, ref HashSet<InteractionZone> reachable)
         {
             var mounted = definition.mount != WallMount.None;
@@ -195,7 +233,7 @@ namespace APC.UI
                 }
                 else
                 {
-                    center = Snap(point, RotatedSize(definition, yaw));
+                    center = Snap(definition, point, RotatedSize(definition, yaw));
                     if (!CanPlaceAt(definition, null, center, yaw, out _)) continue;
                 }
                 var go = Instantiate(definition.prefab, center, Quaternion.Euler(0f, yaw, 0f), ContentOf(ModuleAt(center) ?? module));
@@ -242,8 +280,9 @@ namespace APC.UI
             {
                 if (Catalog.Get(placed.Id) is { mount: not WallMount.None }) continue; // 하차 · 상차 오브젝트는 옛 모듈처럼 팔레트 · 작업 자리 위를 걷는다 (M53-7)
                 var body = BodyOf(placed);
-                // ㄷ자 선반 (M45-6): 몸체 8 × 8 안쪽(작업 자리)은 걸을 수 있다 — 모델 조각 충돌체만 막음
-                if (placed.TryGetComponent<Shelf>(out _))
+                // ㄷ자 선반 (M45-6): 몸체 8 × 8 안쪽(작업 자리)은 걸을 수 있다 — 모델 조각 충돌체만 막음.
+                // 분류 작업대(M54)도 같음: 10 × 10 안 통로 · 작업 자리는 걷고 분류대 모델만 막음 (몸체 전체로 막으면 제 작업 자리에 못 가 '동선을 막을 수 없어요')
+                if (placed.TryGetComponent<Shelf>(out _) || placed.TryGetComponent<SortColorCells>(out _))
                 {
                     foreach (var col in placed.GetComponentsInChildren<BoxCollider>())
                     {

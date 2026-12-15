@@ -37,6 +37,14 @@ namespace APC.Logistics
         [SerializeField] Transform pileRoot;
         [SerializeField, Tooltip("하차 칸 = 2 × 2 한 층(4개)씩 위로 쌓기 (2026-11-17)")] CargoGridLayout layout = new(2, 2, 0.6f, 0.5f);
         [SerializeField] TMP_Text countLabel;
+        [SerializeField, Tooltip("분류 작업대 판 위 자리 (M54-2, 임시 보관함 = Scan만): 분류하는 동안 상자 1개가 여기 와 있다. 비우면 보관함에서 바로 색 라인으로")] Transform bench;
+
+        [SerializeField, Min(0), Tooltip("보이는 상자 수 (넘는 상자는 개수만, M54-1 색 라인 — 좁은 라인에 25개 탑이 되지 않게). 0 = 기본(임시 보관함은 LogisticsConfig, 그 밖은 모두)")] int visibleMax;
+
+        /// <summary>분류 작업대 판 위 자리 (M54-2). 작업대가 없는 더미는 null — 벨트 설치는 이것으로 임시 보관함을 알아본다(M54-3).</summary>
+        public Transform Bench => bench != null ? bench : null; // 비운 직렬화 필드는 C# null이 아님 — `is { }` 검사가 통과해 버림
+
+        Cargo onBench; // 작업대 판 위에서 분류를 기다리는 상자 (더미 목록에는 남아 있음)
 
         static readonly List<SharedStorage> Registered = new();
 
@@ -146,6 +154,7 @@ namespace APC.Logistics
                 _ => config.SharedStorageCapacity,
             };
             if (kind == StorageKind.Scan) pile.VisibleMax = config.ScanTableVisibleMax; // 한 줄 탑이 너무 높아지지 않게 (2026-12-13 사용자)
+            if (visibleMax > 0) pile.VisibleMax = visibleMax;
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
             if (!countLabel.TryGetComponent<UI.Billboard>(out var billboard)) return;
@@ -350,7 +359,7 @@ namespace APC.Logistics
             }
         }
 
-        /// <summary>분류 테이블이 놓였나 (M45-3). 없으면(Lv.1 · 분류 모듈 전) 운반 알바가 하차 칸 → 선반 바로.</summary>
+        /// <summary>분류 테이블(임시 보관함)이 놓였나 (M45-3, M54-1 분류 작업대). 없으면(Lv.1 · 작업대 전) 운반 알바가 하차 칸 → 선반 바로.</summary>
         public static bool HasSortTable
         {
             get
@@ -443,12 +452,39 @@ namespace APC.Logistics
         /// </summary>
         public int SortOne()
         {
-            var i = NextSortable();
+            var i = BenchIndex();
+            if (i < 0) i = NextSortable();
+            onBench = null;
             if (i < 0) return 0;
             var cargo = pile.Items[i];
             cargo.Reveal(cargo.Item, CargoState.Normal, 0f);
             MoveRevealedToSorted();
             return 1;
+        }
+
+        /// <summary>
+        /// 분류 시작 (M54-2): 다음 상자 1개를 임시 보관함에서 작업대 판 위(`bench`)로 옮겨 둔다 — 분류가 끝나면 그 상자가 색 라인으로 간다.
+        /// 더미 목록에는 남는다(개수 · 넘침 그대로). 판 위에 이미 분류할 상자가 있거나 `bench`가 없으면 그대로.
+        /// </summary>
+        public void BeginSort()
+        {
+            if (bench == null || BenchIndex() >= 0) return;
+            var i = NextSortable();
+            if (i < 0) return;
+            onBench = pile.Items[i];
+            var carry = GameManager.Instance.Database.Carry;
+            var t = onBench.transform;
+            t.DOKill();
+            onBench.Visual.gameObject.SetActive(true); // 보이는 수(VisibleMax)를 넘어 숨은 상자였을 수 있다
+            t.DOJump(bench.position, carry.JumpPower, 1, carry.FlyDuration);
+            t.DORotateQuaternion(bench.rotation, carry.FlyDuration);
+        }
+
+        /// <summary>판 위 상자의 더미 번호 — 아직 더미에 있고 분류할 수 있을 때만, 아니면 −1.</summary>
+        int BenchIndex()
+        {
+            if (onBench == null || !onBench.Unsorted || onBench.Item == null || ScanRoom(onBench.Item, this) <= 0) return -1;
+            return pile.Items.IndexOf(onBench);
         }
 
         /// <summary>작업대에서 색이 정해진 상자를 그 색 분류대로 옮긴다 (M24-2). 분류대가 없는 색은 남긴다.</summary>
@@ -475,14 +511,16 @@ namespace APC.Logistics
             return false;
         }
 
-        /// <summary>놓인 모듈 (같은 스캔 구역끼리 묶기).</summary>
-        Site.SiteModule Module => GetComponentInParent<Site.SiteModule>();
+        /// <summary>같은 분류 작업대끼리 묶기 (M54-1: 분류 작업대 오브젝트 = `PlacedObject`, 옛 분류 모듈 = `SiteModule`).</summary>
+        Component Module => group != null ? group : group = (Component)GetComponentInParent<Site.PlacedObject>(true) ?? GetComponentInParent<Site.SiteModule>(true);
 
-        /// <summary>그 분류대가 이 작업대 몫인가: 같은 모듈에 그 색 분류대가 있으면 그것만, 없으면 모든 모듈 것.</summary>
-        static bool Serves(SharedStorage sorted, ItemDefinition item, Site.SiteModule module, bool ownExists)
+        Component group; // 작업대 · 라인은 서로 떨어지지 않는다 — 한 번 찾아 둠 (분류 판단마다 불림)
+
+        /// <summary>그 분류대가 이 작업대 몫인가: 같은 작업대에 그 색 라인이 있으면 그것만, 없으면 모든 작업대 것.</summary>
+        static bool Serves(SharedStorage sorted, ItemDefinition item, Component module, bool ownExists)
             => sorted.kind == StorageKind.Sorted && sorted.item == item && (!ownExists || sorted.Module == module);
 
-        static bool HasOwnSorted(ItemDefinition item, Site.SiteModule module)
+        static bool HasOwnSorted(ItemDefinition item, Component module)
         {
             if (module == null) return false;
             foreach (var storage in Registered)

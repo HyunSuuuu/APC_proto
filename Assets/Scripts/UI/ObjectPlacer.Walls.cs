@@ -152,13 +152,13 @@ namespace APC.UI
                     // 몸체 바깥 끝을 그만큼 옮긴 뒤 다음 격자선으로
                     var edge = direction > 0f ? Mathf.Ceil((body.xMin + needed - 0.001f) / s) * s : Mathf.Floor((body.xMax - needed + 0.001f) / s) * s;
                     position.x = direction > 0f ? edge + body.width * 0.5f : edge - body.width * 0.5f;
-                    position.z = Snap(position, size).z;
+                    position.z = Snap(definition, position, size).z;
                 }
                 else
                 {
                     var edge = direction > 0f ? Mathf.Ceil((body.yMin + needed - 0.001f) / s) * s : Mathf.Floor((body.yMax - needed + 0.001f) / s) * s;
                     position.z = direction > 0f ? edge + body.height * 0.5f : edge - body.height * 0.5f;
-                    position.x = Snap(position, size).x;
+                    position.x = Snap(definition, position, size).x;
                 }
 
                 var next = Body(definition, position, yaw);
@@ -171,7 +171,7 @@ namespace APC.UI
             if (TryVisualBounds(placed, out var still) && TryFindOverlap(still, walls, out _))
             {
                 var yawNow = placed.transform.eulerAngles.y;
-                var origin = Snap(placed.transform.position, RotatedSize(definition, yawNow));
+                var origin = Snap(definition, placed.transform.position, RotatedSize(definition, yawNow));
                 origin.y = placed.transform.position.y;
                 for (var r = 1; r <= Rings(WallEscapeSearch); r++)
                 {
@@ -181,7 +181,7 @@ namespace APC.UI
                     for (var dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r || dx * dx + dz * dz >= best) continue;
-                        var p = origin + new Vector3(dx, 0f, dz) * ObjectDefinition.Cell;
+                        var p = origin + new Vector3(dx, 0f, dz) * Step(definition);
                         if (!CanPlaceAt(definition, placed, p, yawNow, out _)) continue;
                         best = dx * dx + dz * dz;
                         spot = p;

@@ -272,7 +272,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 93d181281329c2d4fa61391e0884dbcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Site.WallDoor
-  width: 4
+  width: 6
 --- !u!1 &3934724128303583034
 GameObject:
   m_ObjectHideFlags: 0
