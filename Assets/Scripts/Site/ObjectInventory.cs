@@ -86,6 +86,23 @@ namespace APC.Site
             return n;
         }
 
+        /// <summary>다음 1개 값 (M56-4): price × priceRate^(가진 수 − 시작 무료 수). 같은 `priceGroup`은 합쳐 셈.</summary>
+        public int PriceOf(ObjectDefinition definition)
+        {
+            if (definition.priceRate <= 1f) return definition.price;
+            int owned = 0, free = 0;
+            foreach (var other in catalog.Objects)
+            {
+                if (other != definition && (string.IsNullOrEmpty(definition.priceGroup) || other.priceGroup != definition.priceGroup)) continue;
+                owned += Owned(other.id);
+                free += other.startCount;
+            }
+            return Mathf.RoundToInt(definition.price * Mathf.Pow(definition.priceRate, Mathf.Max(0, owned - free)));
+        }
+
+        /// <summary>id로 다음 1개 값. 없으면 int.MaxValue.</summary>
+        public int PriceOf(string id) => catalog.Get(id) is { } d ? PriceOf(d) : int.MaxValue;
+
         /// <summary>지금 살 수 있나 (해금 레벨 · 최대 개수 · 돈).</summary>
         public BuyBlock CanBuy(string id)
         {
@@ -93,14 +110,14 @@ namespace APC.Site
             if (definition == null) return BuyBlock.Unknown;
             if (level.Level.CurrentValue < definition.unlockLevel) return BuyBlock.Locked;
             if (OwnedForLimit(definition) >= MaxOf(definition)) return BuyBlock.Max;
-            if (wallet.Cash.CurrentValue < definition.price) return BuyBlock.NoMoney;
+            if (wallet.Cash.CurrentValue < PriceOf(definition)) return BuyBlock.NoMoney;
             return BuyBlock.None;
         }
 
         /// <summary>산다 → 보관함 +1 (1단계). 막히면 false.</summary>
         public bool Buy(string id)
         {
-            if (CanBuy(id) != BuyBlock.None || !wallet.TrySpend(catalog.Get(id).price)) return false;
+            if (CanBuy(id) != BuyBlock.None || !wallet.TrySpend(PriceOf(id))) return false;
             Add(id);
             return true;
         }

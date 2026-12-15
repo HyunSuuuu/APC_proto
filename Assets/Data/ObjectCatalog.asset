@@ -20,7 +20,9 @@ MonoBehaviour:
     zones: 8
     mount: 0
     required: 0
-    price: 150
+    price: 40
+    priceRate: 1.015
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -37,7 +39,9 @@ MonoBehaviour:
     zones: 8
     mount: 0
     required: 0
-    price: 150
+    price: 50
+    priceRate: 1.015
+    priceGroup: 
     unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
@@ -54,7 +58,9 @@ MonoBehaviour:
     zones: 8
     mount: 0
     required: 0
-    price: 150
+    price: 60
+    priceRate: 1.015
+    priceGroup: 
     unlockLevel: 6
     maxCount: 100
     maxPerLevel: 
@@ -71,7 +77,9 @@ MonoBehaviour:
     zones: 8
     mount: 0
     required: 0
-    price: 150
+    price: 70
+    priceRate: 1.015
+    priceGroup: 
     unlockLevel: 10
     maxCount: 100
     maxPerLevel: 
@@ -89,6 +97,8 @@ MonoBehaviour:
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -106,6 +116,8 @@ MonoBehaviour:
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -123,6 +135,8 @@ MonoBehaviour:
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -140,6 +154,8 @@ MonoBehaviour:
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -157,6 +173,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 90
+    priceRate: 1.1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -174,6 +192,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
+    priceRate: 1.1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -191,6 +211,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -208,6 +230,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1.1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -225,6 +249,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -242,6 +268,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -259,6 +287,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -276,6 +306,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 20
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -293,6 +325,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 50
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -310,6 +344,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -327,6 +363,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -344,6 +382,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 20
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -361,6 +401,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -378,6 +420,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -395,6 +439,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 90
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -412,6 +458,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -429,6 +477,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 50
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -446,6 +496,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -463,6 +515,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -480,6 +534,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -497,6 +553,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -514,6 +572,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 750
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 4
     maxCount: 100
     maxPerLevel: 
@@ -530,7 +590,9 @@ MonoBehaviour:
     zones: 128
     mount: 1
     required: 0
-    price: 450
+    price: 300
+    priceRate: 1.35
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -547,7 +609,9 @@ MonoBehaviour:
     zones: 128
     mount: 2
     required: 0
-    price: 450
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -564,7 +628,9 @@ MonoBehaviour:
     zones: 128
     mount: 2
     required: 0
-    price: 450
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
     unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
@@ -581,7 +647,9 @@ MonoBehaviour:
     zones: 128
     mount: 2
     required: 0
-    price: 450
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
     unlockLevel: 6
     maxCount: 100
     maxPerLevel: 
@@ -598,7 +666,9 @@ MonoBehaviour:
     zones: 128
     mount: 2
     required: 0
-    price: 450
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
     unlockLevel: 10
     maxCount: 100
     maxPerLevel: 
@@ -615,7 +685,9 @@ MonoBehaviour:
     zones: 128
     mount: 0
     required: 0
-    price: 600
+    price: 300
+    priceRate: 1.25
+    priceGroup: 
     unlockLevel: 3
     maxCount: 100
     maxPerLevel: 

@@ -315,7 +315,7 @@ namespace APC.UI
                 new()
                 {
                     Id = "E15", // 초록 상차 · 초록 선반 (자세히) — 끝나야 초록 상자가 섞여 온다 (SharedStorage.PickInboundItem)
-                    Opened = () => SortBuilt() && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadOf(1).price + ShelfPrice(1)),
+                    Opened = () => SortBuilt() && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadPrice(1) + ShelfPrice(1)),
                     Owned = () => RegionReady(1),
                     Steps = () => new List<Step>
                     {
@@ -417,7 +417,7 @@ namespace APC.UI
         {
             Id = "E19",
             Key = () => "E19@" + i,
-            Opened = () => Level() >= Math.Max(Region(i).UnlockLevel, LoadOf(i).unlockLevel) && CashAtLeast(LoadOf(i).price + ShelfPrice(i)),
+            Opened = () => Level() >= Math.Max(Region(i).UnlockLevel, LoadOf(i).unlockLevel) && CashAtLeast(LoadPrice(i) + ShelfPrice(i)),
             Owned = () => RegionReady(i),
             Steps = () => new List<Step>
             {
@@ -459,7 +459,7 @@ namespace APC.UI
 
         static int ObjectLevel(string id) => GameManager.Instance.Database.Objects.Get(id)?.unlockLevel ?? int.MaxValue;
 
-        static int ObjectPrice(string id) => GameManager.Instance.Database.Objects.Get(id)?.price ?? int.MaxValue;
+        static int ObjectPrice(string id) => GameManager.Instance.Objects.PriceOf(id); // 다음 1개 값 (M56-4)
 
         static bool ForkliftAssigned()
         {
@@ -497,13 +497,15 @@ namespace APC.UI
         int startStage = int.MaxValue; // 열림 안내를 시작할 때의 장 (그 전 넓히기는 해 본 것)
         int startLevel = int.MaxValue; // 열림 안내를 시작할 때의 레벨 (그 전 E22 알림은 해 본 것)
 
-        const int BeltPrice = 200; // 레벨디자인 `가격` 컨베이어 벨트 ₩200 — 실제는 1m 단가(`beltCostPerMeter`)라 대략 `임시`
+        const int BeltPrice = 200; // 벨트 몇 m 값쯤 (₩15/m, M56-4) — 실제는 길이마다라 대략 `임시`
 
         static int Level() => GameManager.Instance.Level.Level.CurrentValue;
 
         static Data.CompanyDefinition Region(int index) => GameManager.Instance.Database.Companies[index];
 
-        static int ShelfPrice(int index) => ShelfOf(index)?.price ?? 0;
+        static int ShelfPrice(int index) => ShelfOf(index) is { } d ? GameManager.Instance.Objects.PriceOf(d) : 0;
+
+        static int LoadPrice(int index) => LoadOf(index) is { unlockLevel: < int.MaxValue } d ? GameManager.Instance.Objects.PriceOf(d) : int.MaxValue / 2;
 
         /// <summary>그 지역 색 선반 (선반 묶음 `Shelf`).</summary>
         static Data.ObjectDefinition ShelfOf(int index) => ObjectOf(index, o => o.limitGroup == "Shelf");

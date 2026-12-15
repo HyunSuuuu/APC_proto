@@ -57,7 +57,7 @@ MonoBehaviour:
     model: {fileID: 919132149155446097, guid: 0d4809e1208eb5d408653a60ea61b4fc, type: 3}
     yaw: 0
   beltArrowMaterial: {fileID: 2100000, guid: f589485aa9c631043b876dde1cc761bb, type: 2}
-  beltCostPerMeter: 20
+  beltCostPerMeter: 15
   beltSnap: 1
   beltUnlockLevel: 3
   beltBlockHeight: 1

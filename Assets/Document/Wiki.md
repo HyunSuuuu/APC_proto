@@ -2313,6 +2313,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/ObjectInventory.cs](../Scripts/Site/ObjectInventory.cs)
 
+- **M56-4 (2026-12-16)**: `PriceOf(definition | id)` = `price × priceRate^(가진 수 − startCount)` 반올림, 같은 `priceGroup`(상차장 4색 = `Load`)은 가진 수 · 무료 수를 합쳐 셈. `priceRate` ≤ 1이면 고정. `CanBuy` · `Buy` · 상점 카드 값 · 열림 안내 돈 조건(`ObjectPrice` · `ShelfPrice` · `LoadPrice`)이 이걸 씀. 카탈로그 새 칸 `priceRate` · `priceGroup`, `Price.csv`에 `priceRate` 열
 - **M46-10 (2026-12-11)**: `MaxOf(definition)` = 지금 레벨의 `ObjectDefinition.maxPerLevel`(없으면 `maxCount`), `OwnedForLimit` = 같은 `limitGroup` 합(선반 4색 = `Shelf`). `CanBuy` · 상점 카드 `가진 개수 n/최대`가 이 둘을 씀
 - **역할**: 오브젝트 보관함 (M31-3, 2026-11-30, GDD 19b). 산 · 배치에서 뺀 오브젝트를 **종류 + 단계별 개수**로 든다(칸 제한 없음 · 판매 없음). `GameManager.Objects`(MonoBehaviour 아님, `Wallet`처럼). 새 게임은 카탈로그 `startCount`만큼 들고 시작(갈색 선반 4, M33-3) — 세이브를 불러오면 `Import`가 덮음.
 

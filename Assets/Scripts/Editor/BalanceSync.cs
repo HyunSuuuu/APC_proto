@@ -124,8 +124,8 @@ namespace APC.EditorTools
             },
             new()
             {
-                Name = "Price", Values = new[] { "price", "unlockLevel" }, Types = new[] { "int", "int" },
-                Korean = new[] { "ID", "가격 (₩, 상자 = 1개당 수입)", "해금 레벨" }, Notes = new[] { "#종류", "#이름" }, Build = BuildPrice,
+                Name = "Price", Values = new[] { "price", "unlockLevel", "priceRate" }, Types = new[] { "int", "int", "float" },
+                Korean = new[] { "ID", "가격 (₩, 상자 = 1개당 수입, 오브젝트 = 첫 개)", "해금 레벨", "살수록 오르는 비율 (n번째 = 가격 × 비율^(n−1))" }, Notes = new[] { "#종류", "#이름" }, Build = BuildPrice,
             },
         };
 
@@ -193,15 +193,15 @@ namespace APC.EditorTools
         {
             var lines = new List<Line>();
             foreach (var path in CompanyPaths())
-                lines.Add(new Line { Id = "Box" + a.Find(path, "id").stringValue, Values = new[] { a.Find(path, "contractUnitPrice"), a.Find(path, "unlockLevel") }, Notes = new[] { "상자", a.Find(path, "displayName").stringValue + " 상자" } });
+                lines.Add(new Line { Id = "Box" + a.Find(path, "id").stringValue, Values = new[] { a.Find(path, "contractUnitPrice"), a.Find(path, "unlockLevel"), null }, Notes = new[] { "상자", a.Find(path, "displayName").stringValue + " 상자" } });
             foreach (var m in Elements(a.Find(Site, "modules")))
             {
                 var id = m.FindPropertyRelative("id").stringValue;
                 if (id.StartsWith("Empty_", StringComparison.Ordinal)) continue; // 빈 땅 — 사는 것이 아님
-                lines.Add(new Line { Id = id, Values = new[] { m.FindPropertyRelative("cost"), m.FindPropertyRelative("unlockLevel") }, Notes = new[] { "모듈", m.FindPropertyRelative("content").stringValue } });
+                lines.Add(new Line { Id = id, Values = new[] { m.FindPropertyRelative("cost"), m.FindPropertyRelative("unlockLevel"), null }, Notes = new[] { "모듈", m.FindPropertyRelative("content").stringValue } });
             }
             foreach (var o in Elements(a.Find(Objects, "objects")))
-                lines.Add(new Line { Id = o.FindPropertyRelative("id").stringValue, Values = new[] { o.FindPropertyRelative("price"), o.FindPropertyRelative("unlockLevel") }, Notes = new[] { "오브젝트", o.FindPropertyRelative("displayName").stringValue } });
+                lines.Add(new Line { Id = o.FindPropertyRelative("id").stringValue, Values = new[] { o.FindPropertyRelative("price"), o.FindPropertyRelative("unlockLevel"), o.FindPropertyRelative("priceRate") }, Notes = new[] { "오브젝트", o.FindPropertyRelative("displayName").stringValue } });
             return lines;
         }
 

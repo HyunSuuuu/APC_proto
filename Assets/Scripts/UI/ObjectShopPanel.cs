@@ -571,7 +571,7 @@ namespace APC.UI
                     {
                         ObjectInventory.BuyBlock.Locked => "잠김",
                         ObjectInventory.BuyBlock.Max => "최대",
-                        _ => $"₩{definition.price:N0}",
+                        _ => $"₩{inventory.PriceOf(definition):N0}", // 살수록 오름 (M56-4)
                     };
                 }
             }
