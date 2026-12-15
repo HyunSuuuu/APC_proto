@@ -2757,6 +2757,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 사무실 컴퓨터 `오브젝트` 탭 = 오브젝트 구매 페이지 (M31-4, 2026-11-30, GDD 19b). 하위 탭 [기능] [꾸미기](`functionTab` · `decorTab`, 고른 쪽 `tabOn` 색) + 스크롤 카드 격자. 필수 오브젝트는 안 보임, 열리는 레벨 · 가격 순.
 - **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
 - **연결**: 씬 `ObjectPage`(가로 `Body` · 세로 `BodyPortrait`, MCP로 만듦): 하위 탭 = 설비 줄 `Buy` 버튼 복제, `Scroll`(ScrollRect 세로) / `Viewport`(RectMask2D) / `Content`(GridLayoutGroup 칸 가로 250×340 · 세로 275×360, ContentSizeFitter) / `CardTemplate`(바탕 `ui_rounded_square` 크림). 탭 `ObjectTab` = `BeltTab` 복제.
+- **바뀜 (M56-3 보충, 2026-12-16)**: 주문 전화기 탭 `물류` · `쉼` · `꾸미기`가 이 페이지를 같이 쓴다 — `Category`(`SetCategory`), 쉼 = 놓는 구역이 휴게실(`ObjectZone.Rest`, `All` 빼고)인 기능, 물류 = 나머지 기능. [기능 | 꾸미기] 토글은 숨김.
 - **주의**: 아이콘은 `ObjectIconBaker`가 카드 크림색 바탕으로 굽는다 — 카드 색을 바꾸면 다시 굽기.
 
 #### PlacementLabels
@@ -2889,7 +2890,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPopup
 
-- **바뀜 (M56-3, 2026-12-16)**: 책상마다 탭 — 컴퓨터 `스탯`, 모형 탁자 `설비 | 트럭 | 배치 | 벨트(Lv.3~)`, 전화기 `오브젝트 | 트럭(선물 받기 전)`, 인사 책상 `공고 | 배치 | 목록`. `BossTabs` 삭제(`ShowView` switch), `OpenPlacement` = 모형 탁자 [배치], [오브젝트 배치] 버튼은 모형 탁자에서만.
+- **바뀜 (M56-3, 2026-12-16)**: 책상마다 탭 — 컴퓨터 `스탯`, 모형 탁자 `설비 | 트럭 | 배치 | 벨트(Lv.3~)`, 전화기 `트럭 | 물류 | 쉼 | 꾸미기`(보충: `Tab.Rest` · `Tab.Decor` = `Wire`에서 `ObjectTab` 복제한 `ContractPopupView.RestTab` · `DecorTab`, 페이지는 `ObjectPage` 같이 씀 → `SelectTab`이 `ObjectShopPanel.SetCategory`), 인사 책상 `공고 | 배치 | 목록`. `BossTabs` 삭제(`ShowView` switch), `OpenPlacement` = 모형 탁자 [배치], [오브젝트 배치] 버튼은 모형 탁자에서만.
 
 - **바뀜 (M55-1, 2026-12-16 사용자)**: 사장실 `구역`(구역 구매) 탭 삭제 — `Tab.Zone` · `ContractPopupView.ZoneTab` · `zoneShopPage` · 제목 `구역 구매` 삭제, `ZoneShopPanel.cs`와 씬 `ZoneShopPage`(Game · RenderingTest · TycoonTest, 가로 · 세로) 삭제. 사장실 탭 = `스탯 | 배치 | 벨트 | 오브젝트 | 트럭(선물 전)`.
 

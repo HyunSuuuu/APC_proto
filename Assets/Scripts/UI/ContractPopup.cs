@@ -39,6 +39,8 @@ namespace APC.UI
         Button beltTab => view.BeltTab;
         Button objectTab => view.ObjectTab;
         Button listTab => view.ListTab;
+        Button restTab => view.RestTab;
+        Button decorTab => view.DecorTab;
         GameObject objectPage => view.ObjectPage;
         GameObject hirePage => view.HirePage;
         GameObject rosterPage => view.RosterPage;
@@ -58,7 +60,7 @@ namespace APC.UI
         TMP_Text sheetDesc => view.SheetDesc;
 
         // 순서 = Tab
-        static readonly string[] Titles = { "알바 공고", "알바 배치", "스탯 강화", "구역 배치", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매", "알바 목록" };
+        static readonly string[] Titles = { "알바 공고", "알바 배치", "스탯 강화", "구역 배치", "설비 강화", "트럭 강화", "벨트 설치", "물류 오브젝트 구매", "알바 목록", "쉼 오브젝트 구매", "꾸미기 구매" };
 
         Sequence transition;
         RectMask2D[] shuffleMasks; // 셔플 동안 끈 마스크 (명부 목록 등)
@@ -113,6 +115,12 @@ namespace APC.UI
                 foreach (var label in rosterTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "배치";
                 foreach (var label in hireTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "공고";
             }
+            if (view.RestTab == null) // 주문 전화기 4탭 (M56-3 보충, 사용자 2026-12-16): 트럭 · 물류 · 쉼 · 꾸미기
+            {
+                view.RestTab = CloneTab(objectTab, "RestTab", "쉼");
+                view.DecorTab = CloneTab(objectTab, "DecorTab", "꾸미기");
+                foreach (var label in objectTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "물류";
+            }
             SetViewArrays();
             closeButton.onClick.AddListener(Close);
             beltInstallButton.onClick.AddListener(() => CloseThen(() =>
@@ -143,12 +151,20 @@ namespace APC.UI
             SetViewArrays();
         }
 
+        static Button CloneTab(Button source, string name, string text)
+        {
+            var tab = Instantiate(source, source.transform.parent);
+            tab.name = name;
+            foreach (var label in tab.GetComponentsInChildren<TMP_Text>(true)) label.text = text;
+            return tab;
+        }
+
         void SetViewArrays()
         {
-            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab, listTab };
+            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab, listTab, restTab, decorTab };
             // `배치` = 칸 지도(ModulePanel). 옛 `구역` = 구역 구매(ZoneShopPanel)는 M55-1에서 삭제 (모듈이 다 오브젝트가 됨, M53 · M54)
             modulePage.gameObject.SetActive(false);
-            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage, objectPage, rosterPage }; // 목록 = 배치 페이지를 목록 모양으로 (M50-13)
+            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage, objectPage, rosterPage, objectPage, objectPage }; // 쉼 · 꾸미기 = 오브젝트 페이지를 분류만 바꿔 (M56-3 보충) // 목록 = 배치 페이지를 목록 모양으로 (M50-13)
             tabColors = view.TabColors;
             tabY = view.TabY;
             tabX = view.TabX;
@@ -186,7 +202,7 @@ namespace APC.UI
         /// <summary>사장실 기능 오브젝트 (M56-3): Hr = 인사 책상, Office = 센터 모형 탁자(옛 사무실 컴퓨터), Boss = 컴퓨터(사장 강화), Phone = 주문 전화기. 씬 · 프리팹에 숫자로 저장돼 순서를 바꾸지 않는다.</summary>
         public enum Desk { Hr, Office, Boss, Phone }
 
-        /// <param name="desk">인사 책상 = `공고 | 배치 | 목록`, 모형 탁자 = `설비 | 트럭 | 배치 | 벨트`, 컴퓨터 = `스탯`, 전화기 = `오브젝트 | 트럭(선물 받기 전)` (ShowView).</param>
+        /// <param name="desk">인사 책상 = `공고 | 배치 | 목록`, 모형 탁자 = `설비 | 트럭 | 배치 | 벨트`, 컴퓨터 = `스탯`, 전화기 = `트럭 | 물류 | 쉼 | 꾸미기` (ShowView).</param>
         public void Open(Desk desk) => Open(desk, desk switch { Desk.Office => Tab.Facility, Desk.Boss => Tab.Upgrade, Desk.Phone => Tab.Object, _ => Tab.Hire });
 
         /// <summary>
@@ -259,7 +275,7 @@ namespace APC.UI
             {
                 Desk.Office => beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab },
                 Desk.Boss => new[] { upgradeTab },
-                Desk.Phone => new[] { objectTab, truckTab }, // 트럭은 전화기에서 산다 (M56-5) — 강화는 M56-7에서 모형 탁자로만
+                Desk.Phone => new[] { truckTab, objectTab, restTab, decorTab }, // 트럭 · 물류 · 쉼 · 꾸미기 (M56-3 보충, 사용자 2026-12-16). 트럭 강화는 모형 탁자 (M56-7)
                 _ => new[] { hireTab, rosterTab, listTab },
             };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
@@ -299,7 +315,7 @@ namespace APC.UI
                 });
         }
 
-        public enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, List }
+        public enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, List, Rest, Decor } // Object = 전화기 `물류`, Rest · Decor = 전화기 `쉼` · `꾸미기` (M56-3 보충)
 
         // 선택 탭 크기 = 펀치 시작 크기, 펀치 최대 크기 = 시작 × (1 + TabPunch)
         const float ActiveTabScale = 1.03f;
@@ -325,6 +341,7 @@ namespace APC.UI
                 SetTabLook(i, i == index, instant);
             }
             if (pages[index].TryGetComponent<RosterPanel>(out var roster)) roster.SetListMode(tab == Tab.List);
+            if (pages[index].TryGetComponent<ObjectShopPanel>(out var shop)) shop.SetCategory(tab == Tab.Rest ? ObjectShopPanel.Category.Rest : tab == Tab.Decor ? ObjectShopPanel.Category.Decor : ObjectShopPanel.Category.Logistics);
             stampArea.SetActive(tab == Tab.Hire);
             sheetTitle.text = index == (int)Tab.Truck && openDesk == Desk.Phone ? "트럭 · 지게차 주문" : Titles[index]; // 전화기 = 사기만 (M56-7 · 8)
             if (sheetDesc != null) sheetDesc.gameObject.SetActive(false);

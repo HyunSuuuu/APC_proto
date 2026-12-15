@@ -51,6 +51,7 @@ namespace APC.UI
         internal Color[] TabColors;
         internal float[] TabY;
         internal float TabX;
+        internal Button RestTab, DecorTab; // 주문 전화기 `쉼` · `꾸미기` 탭 (M56-3 보충) — `오브젝트`(= 물류) 탭을 복제해 실행 중에 만든다, 페이지는 ObjectPage를 같이 씀
         internal Button ListTab; // 인사 담당실 `목록` 탭 — `배치`(옛 명부) 탭 버튼을 복제해 실행 중에 만든다, 페이지는 RosterPage를 같이 씀 (M50-13)
 
         public CanvasGroup Group => group;

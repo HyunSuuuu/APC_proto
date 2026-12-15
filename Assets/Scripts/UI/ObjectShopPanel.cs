@@ -66,6 +66,26 @@ namespace APC.UI
         readonly List<ZoneGroup> groups = new();
 
         ObjectKind kind = ObjectKind.Function;
+
+        /// <summary>주문 전화기 탭 (M56-3 보충, 사용자 2026-12-16): 물류 = 기능 중 쉼 아닌 것, 쉼 = 놓는 구역이 쉼(Rest)인 기능, 꾸미기 = 꾸미기.</summary>
+        public enum Category { Logistics, Rest, Decor }
+
+        Category category = Category.Logistics;
+
+        /// <summary>탭이 고른 분류로 바꾼다 (ContractPopup.SelectTab — 세 탭이 이 페이지를 같이 씀).</summary>
+        public void SetCategory(Category value)
+        {
+            EnsureInit();
+            if (category == value && kind == KindOf(value)) return;
+            category = value;
+            kind = KindOf(value);
+            zoneFilter = null;
+            if (isActiveAndEnabled) Rebuild(true);
+        }
+
+        static ObjectKind KindOf(Category c) => c == Category.Decor ? ObjectKind.Decor : ObjectKind.Function;
+
+        static bool IsRest(ObjectDefinition d) => d.zones != ObjectZone.All && (d.zones & ObjectZone.Rest) != 0;
         string zoneFilter; // null = 전체
         Sprite pillSprite;
         TMP_FontAsset uiFont;
@@ -116,6 +136,7 @@ namespace APC.UI
             EnsureContentLayout();
             EnsureFilterBarLayout();
 
+            if (kindToggle != null) kindToggle.gameObject.SetActive(false); // 기능 · 꾸미기는 전화기 탭으로 (M56-3 보충)
             if (kindToggle != null)
             {
                 kindToggle.SetLabels("기능", "꾸미기");
@@ -237,6 +258,7 @@ namespace APC.UI
             {
                 var definition = catalogObjects[i];
                 if (definition.kind != kind || definition.required || definition.id == UpgradePanel.ForkliftId) continue; // 지게차는 전화기 [트럭] 탭 (M56-8)
+                if (kind == ObjectKind.Function && IsRest(definition) != (category == Category.Rest)) continue; // 물류 · 쉼 탭 나눔
                 var title = ZoneText(definition.zones);
                 var group = FindGroup(title);
                 if (group == null)
