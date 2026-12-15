@@ -379,10 +379,11 @@ namespace APC.UI
             return quarter == 1 ? new Vector2Int(definition.size.y, definition.size.x) : definition.size;
         }
 
-        /// <summary>차지 칸 가운데를 1m 칸에 맞춘다 (홀수 칸 = 칸 가운데 .5, 짝수 칸 = 칸 경계).</summary>
+        /// <summary>차지 칸 가운데를 배치 칸(ObjectDefinition.Cell)에 맞춘다 (홀수 칸 = 칸 가운데, 짝수 칸 = 칸 경계).</summary>
         static Vector3 Snap(Vector3 p, Vector2Int size)
         {
-            float Axis(float v, int n) => (n & 1) == 1 ? Mathf.Floor(v) + 0.5f : Mathf.Round(v);
+            const float s = ObjectDefinition.Cell;
+            float Axis(float v, int n) => (n & 1) == 1 ? (Mathf.Floor(v / s) + 0.5f) * s : Mathf.Round(v / s) * s;
             return new Vector3(Axis(p.x, size.x), 0f, Axis(p.z, size.y));
         }
 
@@ -392,8 +393,8 @@ namespace APC.UI
         /// </summary>
         static Rect Body(ObjectDefinition definition, Vector3 center, float yaw)
         {
-            var hx = definition != null ? definition.size.x * 0.5f : 0.5f;
-            var hz = definition != null ? definition.size.y * 0.5f : 0.5f;
+            var hx = (definition != null ? definition.size.x : 1) * 0.5f * ObjectDefinition.Cell;
+            var hz = (definition != null ? definition.size.y : 1) * 0.5f * ObjectDefinition.Cell;
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             var a = center + rotation * new Vector3(-hx, 0f, -hz);
             var b = center + rotation * new Vector3(hx, 0f, hz);
@@ -501,7 +502,7 @@ namespace APC.UI
                 else minZ = c.z + RoomWallHalf;
             }
             // 벽 안쪽 면(예: 44.05)은 격자선(44)에서 0.05 안 — 그대로면 벽 안 가장자리 한 줄이 막혀 가까운 격자선에 맞춘다 (2026-12-13 사용자)
-            static float Grid(float v) => Mathf.Round(v); // 배치 격자 = 1m (CellSize는 구역 칸)
+            static float Grid(float v) => Mathf.Round(v / ObjectDefinition.Cell) * ObjectDefinition.Cell; // 배치 격자 (CellSize는 구역 칸)
             room = Rect.MinMaxRect(Grid(minX), Grid(minZ), Grid(maxX), Grid(maxZ));
             return count >= 4 && room.width > 0f && room.height > 0f;
         }
@@ -611,6 +612,7 @@ namespace APC.UI
 
         void DrawOverlay()
         {
+            const float s = ObjectDefinition.Cell;
             if (overlayMesh == null) return;
             verts.Clear();
             colors.Clear();
@@ -622,8 +624,8 @@ namespace APC.UI
                 if (module != null)
                 {
                     var m = ModuleRect(module);
-                    for (var x = 0; x <= Mathf.RoundToInt(m.width); x++) AddRect(new Vector2(m.xMin + x, m.center.y), new Vector2(0.04f, m.height), gridLineColor);
-                    for (var z = 0; z <= Mathf.RoundToInt(m.height); z++) AddRect(new Vector2(m.center.x, m.yMin + z), new Vector2(m.width, 0.04f), gridLineColor);
+                    for (var x = 0; x <= Mathf.RoundToInt(m.width / s); x++) AddRect(new Vector2(m.xMin + x * s, m.center.y), new Vector2(0.04f, m.height), gridLineColor);
+                    for (var z = 0; z <= Mathf.RoundToInt(m.height / s); z++) AddRect(new Vector2(m.center.x, m.yMin + z * s), new Vector2(m.width, 0.04f), gridLineColor);
                 }
                 var definition = Catalog.Get(selected.Id);
                 var ok = CanPlace(selected, t.position, t.eulerAngles.y, out _);
@@ -633,9 +635,9 @@ namespace APC.UI
                 ZoneRects(t, t.position, t.eulerAngles.y, ownZones);
                 foreach (var zoneRect in ownZones) AddRect(zoneRect.center, zoneRect.size - new Vector2(0.08f, 0.08f), work);
                 var body = BodyOf(selected);
-                for (var x = 0; x < Mathf.RoundToInt(body.width); x++)
+                for (var x = 0; x < Mathf.RoundToInt(body.width / s); x++)
                 {
-                    for (var z = 0; z < Mathf.RoundToInt(body.height); z++) AddRect(new Vector2(body.xMin + x + 0.5f, body.yMin + z + 0.5f), new Vector2(0.92f, 0.92f), color);
+                    for (var z = 0; z < Mathf.RoundToInt(body.height / s); z++) AddRect(new Vector2(body.xMin + (x + 0.5f) * s, body.yMin + (z + 0.5f) * s), new Vector2(s - 0.08f, s - 0.08f), color);
                 }
                 if (!ok && hasConflict) AddFrame(conflictRect, Blink(badColor)); // 걸린 상대
             }

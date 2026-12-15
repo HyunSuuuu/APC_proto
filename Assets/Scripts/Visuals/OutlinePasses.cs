@@ -36,7 +36,7 @@ namespace APC.Visuals
             var rig = camera.cameraType == CameraType.Game ? Cameras.CameraRig.Instance : null;
             if (rig == null || !rig.ZoomedOut.CurrentValue)
             {
-                renderer.EnqueuePass(Mask);
+                if (!GraphicsTier.Low) renderer.EnqueuePass(Mask); // 저사양 등급은 안쪽 선 없이 테두리만 (2026-12-15)
                 renderer.EnqueuePass(Hull);
             }
             renderer.EnqueuePass(Outer);

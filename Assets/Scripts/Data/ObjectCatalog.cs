@@ -27,10 +27,13 @@ namespace APC.Data
     [Serializable]
     public sealed class ObjectDefinition
     {
+        /// <summary>배치 칸 한 변 (m). size · 배치 격자 단위 (2026-12-15, 옛 1m).</summary>
+        public const float Cell = 0.5f;
+
         [Tooltip("저장 · 보관함 키. 바꾸면 세이브가 깨진다")] public string id;
         public string displayName;
         public ObjectKind kind;
-        [Tooltip("몸체 1m 칸 수 (x = 가로, y = 앞뒤). 회전 0° 기준 — 프리팹 원점 = 몸체 가운데. 상호작용 존은 칸에 안 들어감 (M32-3)")] public Vector2Int size = Vector2Int.one;
+        [Tooltip("몸체 0.5m 칸 수 (x = 가로, y = 앞뒤, 3 = 1.5m). 회전 0° 기준 — 프리팹 원점 = 몸체 가운데. 상호작용 존은 칸에 안 들어감 (M32-3)")] public Vector2Int size = new(2, 2);
         [Tooltip("놓을 수 있는 구역. 꾸미기는 All")] public ObjectZone zones = ObjectZone.All;
         [Tooltip("배치에서 뺄 수 없음 (옮기기 · 돌리기는 됨). 빠져 있으면 [적용] 불가")] public bool required;
         [Min(0)] public int price;
