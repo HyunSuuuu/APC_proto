@@ -503,12 +503,7 @@ namespace APC.Debugging
             ArrangeFinal(gm, grid);
             if (tutorial != null) tutorial.SkipGuides();
 
-            var placed = 0;
-            for (var row = 0; row < FinalLayout.GetLength(0); row++)
-            for (var col = 0; col < FinalLayout.GetLength(1); col++)
-            {
-                if (FinalLayout[row, col].StartsWith("Store")) placed += APC.UI.ObjectPlacer.DebugFill(new[] { FinalShelves[row] }, 1f, grid.ModuleAt(FinalCell(row, col)));
-            }
+            var placed = 0; // 보관 구역 · 선반 자리 채우기는 M53-4에서 뺐다 — 빈 바닥 채우기는 M53-10
             var definitions = new List<ObjectDefinition>();
             foreach (var definition in gm.Database.Objects.Objects)
             {
@@ -516,11 +511,6 @@ namespace APC.Debugging
             }
             var ids = definitions.ConvertAll(d => d.id);
             placed += APC.UI.ObjectPlacer.DebugFill(ids, 0.5f); // 절반 — 최대 개수는 S20에서 너무 무겁다 (2026-12-03)
-            while (expansion.CanBuyForklift)
-            {
-                gm.Wallet.Add(expansion.ForkliftCost);
-                expansion.BuyForklift();
-            }
             var staff = APC.Staff.StaffService.Instance;
             if (staff != null) HireFinalCrew(staff, expansion.Forklifts);
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시 (세이브 불러오기와 같음)
@@ -539,12 +529,11 @@ namespace APC.Debugging
         static readonly string[,] FinalLayout =
         {
             { "BossRoom", "BossRoom", "BossRoom", "", "" }, // 휴게실 모듈 삭제 (M53-3)
-            { "Out1", "Store1", "Scan", "Store2", "In1" },
-            { "Out2", "Store3", "", "Store4", "In2" },
-            { "Out3", "Store5", "", "Store6", "In3" },
-            { "Out4", "Store7", "Store8", "Store9", "ForkliftZone" },
+            { "Out1", "", "Scan", "", "In1" },
+            { "Out2", "", "", "", "In2" },
+            { "Out3", "", "", "", "In3" },
+            { "Out4", "", "", "", "" }, // 보관 · 지게차 구역 모듈 삭제 (M53-4)
         };
-        static readonly string[] FinalShelves = { "", "ShelfBrown", "ShelfGreen", "ShelfBlue", "ShelfPurple" }; // 줄마다 그 줄 상차 색
 
         static Vector2Int FinalCell(int row, int col) => new(col + 1, row + 1);
 

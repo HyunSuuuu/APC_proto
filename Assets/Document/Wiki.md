@@ -1642,6 +1642,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
+- **바뀜 — 오브젝트 (M53-4, 2026-12-15)**: 지게차 구역 모듈 삭제 → 오브젝트 상점 `지게차` 카드 1장 = **주차 자리 1 + 지게차 1대** (`Prefabs/Objects/ForkliftParking.prefab`, 루트 `PlacedObject` id `Forklift` + 이 컴포넌트, 자식 `Spot` 회전 180). 모든 주차 오브젝트를 static `all`로 묶음 — `Count` = 지게차 대수(= 열쇠 수), 목록 앞 `FreeCount`개에 주차 모델을 켬, 탈 때 · 세울 때 목록 자리를 맞바꿈(`SwapToLastShown`). 아래 옛 설명의 `spots` 4개 · 첫 구역만 봄은 없어짐.
 - **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용). **바뀜 — 열쇠** (2026-12-10, 사용자): 켜는 수 = `FreeCount`(`Forklifts` − `StaffWorker.CountRiding()` = 아무도 안 탄 지게차). `TryGetSpot(board)` = 탈 자리(켜진 것 중 마지막, 없으면 첫 자리에서 기다림) · 세울 자리(다음에 켜지는 자리). 첫 구역만 봄(`shortcut`).
 - **그림자** (M50-6, 2026-12-14): 서 있는 지게차는 그림자 끔(굽기 제외) + 블롭 지름 `ShadowSize` 2.4m(탄 알바 `StaffWorker.ApplyRide`와 같은 값).
 - `BoardRects()` (2026-12-14): 서 있는 지게차마다 놓으면 타는 바닥 사각형(판정 원 안) — `StaffDragger` 표시용.
@@ -1801,6 +1802,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **공고 (M50-5)**: 자동 후보 교체 · `TryManualRefresh` · `CandidateRefreshRemaining` 삭제 → `TryPost()`(가격 `PostCost` = 그날 첫 0, 뒤로 `StaffRules.GetManualRefreshCost(n−1)` ₩20 · 30 …). `PartService.Part`를 구독해 `Day`가 바뀌면 `OnDayChanged` = 횟수 0 + 후보 비움. 세이브 `SavePosts` / `RestorePosts`(`StaffData.posts` · `postDay`).
 - **알바 1명 = 칸 1개 = 파트 1개 (M50-3)**: `AssignRole`이 직무를 정하면 다른 파트 칸을 비움. 지금 그 파트에서 일하는 중이 아닌데 오늘 이미 일했고(`WorkedToday` = `DayShare` > 0) 오늘 남은 파트면 `StartsTomorrow` → `ApplyPart`가 퇴근으로 둠, `ResetDay`가 끔. `DayShare` = 출근하거나 파트를 끝내면 1(일급 하루 1번, 대기실 제외). `Assign`은 파트 0이면 오전 칸.
 - **모듈별 알바 자리 (M50-2)**: `SlotCount(role)` = 놓인 모듈 수(`PlacedModules`, 보관함 안 셈) — 하차 `In` · 분류 = `Scan`이 있으면 `In` 수(최대 3) · 보관 `Store` · 상차 `Out`, 부지 없는 씬은 무제한. `HasSlot(role, part)`, `AssignRole`이 다른 직무에서 올 때 자리가 없으면 false. `EnforceSlots` = `SiteGrid.OnUnlocked` · `SiteExpansion.OnShopChanged` 때 넘친 직무를 뒤에 뽑은 알바부터 그 파트에서 뺌. `Spawn`(디버그 · 불러오기)은 검사 안 함.
+- **바뀜 (M53-4)**: 보관 `SlotCount` = 놓인 선반 수(`Warehouse.Shelves.Count`, 옛 보관 모듈 수). `KeyCount` = `SiteExpansion.Forklifts` = `ForkliftYard.Count`(놓인 주차 오브젝트 수).
 - **지게차 열쇠 — 바뀜 (M50-1)**: `FreeKeys` = `KeyCount` − `CountKeysForPart`, `KeysOpen`(구역 있음 + 지게차 1대 이상), `ToggleKey` = 지금 파트 열쇠만 켜고 끔(보관 · 상차 · 빈 열쇠일 때 줌, 직무 그대로), `ReturnAllKeys` = 열쇠만 모두 지움(직무 그대로), `GiveKeyAllParts`(디버그), `IsRoleOpen(Forklift)` = 늘 false. 옛 설명 — (2026-12-10, 사용자 — GDD 5.1 `지게차 열쇠`): `KeyCount` = 지게차 대수, `FreeKeys` = 지금 파트에 더 줄 수 있는 열쇠(`KeyCount` − 그 파트 지게차 직무 수). `ToggleKey(worker)` = 있으면 거둬 `KeyReturnRole`(받기 전 직무, 모르면 운반)로 · 없으면 줌(지금 파트만). `ReturnAllKeys` = 지게차 구역을 보관함으로 치울 때 모든 파트 지게차 알바를 대기실로. 고용금 = `StaffRules.GetHireCost(statTotal)` — 옛 지게차 추가금 +300 삭제 (2026-12-11).
 - **바뀜** (2026-12-02, M34-2): 고정 직무 없음 — `RefreshCandidates` 후보는 모두 `Unload`(옛 열린 직무 무작위 · `Roles` 배열 삭제). 직무는 명부 또는 `StaffDragger`로 끌어 놓을 때 바뀜.
 
@@ -2239,6 +2241,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
+- **M53-4 (2026-12-15)**: `Forklifts` = `ForkliftYard.Count`(놓인 지게차 주차 오브젝트), `CanBuyForklift` 늘 false · `BuyForklift` 무시([구역] 탭 지게차 줄은 M54에서 탭과 함께 삭제), `Restore`는 대수를 안 덮음. 씬 `startOwned` = In1 · Out1(Store1 삭제 — 선반은 카탈로그 `ShelfBrown` 시작 1개).
 - **2026-12-11**: 위로 넓어지므로 `ShiftEdgeLots`는 오른쪽만(아래 · 남 270 분기 삭제), `OpenCells` 범위 = `StageBounds(마지막 장)` ± 1.
 - **M46-3 (2026-12-11)**: `startOwned`(기본 In1 · Store1 · Out1) = 새 게임에 산 것으로 보관함에(세이브를 불러오면 `Restore`가 덮음). 씬 시작 구역은 사장실 하나(아래 가운데).
 
@@ -2748,6 +2751,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
 
+- **M53-4**: 선반 카드를 모듈로 묶지 않음 — 이름 `{색} 선반 n번`(부지 전체 번호), 휴게 물건은 `휴게 · ` 앞말.
 - **2026-12-11**: 색 필터 글자를 `Start`에서 선반 이름 앞말로 바꿔 씀(씬 글자 `갈색` → `빨강`, 씬은 안 고침).
 - **M50-9**: [전체] 필터에 `휴게실 · 쓰레기통 n번` 카드(`TrashBinZone`) — 비용 = 휴게 물건과 같음(`restStageCosts` ₩300 · 750), 글 `쓰레기 최대 12 → 20`, `MaxStageOf`로 3단계에서 `최대`. 아이콘은 `GetComponentInParent<PlacedObject>`.
 - **M46-8**: [전체] 필터에 휴게 물건(`RestSeat`) 카드도 — 비용 `EconomyConfig.restStageCosts`, 글 `회복 +0% → +20%`. 선반 비용 ₩150 · 450 · 1,200

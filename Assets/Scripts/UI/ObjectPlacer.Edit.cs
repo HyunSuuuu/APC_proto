@@ -115,11 +115,6 @@ namespace APC.UI
             var definition = Catalog.Get(selected.Id);
             var size = RotatedSize(definition, selected.transform.eulerAngles.y);
             var target = Snap(ground + dragOffset, size);
-            if (CenterOnly(definition) && ModuleAt(ground) is { } over) // 선반은 끄는 동안 구역 정가운데로 붙음 (M45-6)
-            {
-                var c = ModuleRect(over).center;
-                target = new Vector3(c.x, 0f, c.y);
-            }
             target.y = selected.transform.position.y;
             selected.transform.position = target;
             if (CanPlace(selected, target, selected.transform.eulerAngles.y, out _)) lastValid = target;
@@ -225,7 +220,6 @@ namespace APC.UI
             var placed = Spawn(definition, stage, position);
             // 연속 배치 (M53-3, GDD 4.2): 보관함에 같은 것이 더 있으면 오른쪽(+x)으로 줄줄이 — 막힌 칸은 건너뛰고, 열린 바닥 끝에서 멈춤(남은 것은 보관함)
             var more = 0;
-            if (!CenterOnly(definition))
             {
                 var step = Body(definition, position, 0f).width;
                 var x = position.x + step;
@@ -258,31 +252,10 @@ namespace APC.UI
             return placed;
         }
 
-        /// <summary>ㄷ자 선반 (M45-6): 구역 정가운데에만 — 구역 하나에 1개, 회전만.</summary>
-        static bool CenterOnly(ObjectDefinition definition) => definition != null && definition.prefab != null && definition.prefab.TryGetComponent<Shelf>(out _);
 
-        /// <summary>center에서 가까운 칸부터 (배치 칸씩 바깥으로, 반경 spotSearch m) 놓을 수 있는 자리를 찾는다. 선반은 화면 가운데에서 가까운 구역 정가운데부터.</summary>
+        /// <summary>center에서 가까운 칸부터 (배치 칸씩 바깥으로, 반경 spotSearch m) 놓을 수 있는 자리를 찾는다.</summary>
         bool FindSpot(ObjectDefinition definition, Vector3 center, out Vector3 spot)
         {
-            if (CenterOnly(definition))
-            {
-                var found = false;
-                var best = float.MaxValue;
-                spot = center;
-                foreach (var entry in SiteGrid.Instance.Entries)
-                {
-                    if (entry.instance == null || !entry.instance.gameObject.activeInHierarchy) continue;
-                    var c = ModuleRect(entry.instance).center;
-                    var p = new Vector3(c.x, 0f, c.y);
-                    var d = (p - center).sqrMagnitude;
-                    if (d >= best || !CanPlaceAt(definition, null, p, 0f, out _)) continue;
-                    best = d;
-                    spot = p;
-                    found = true;
-                }
-                return found;
-            }
-
             var size = RotatedSize(definition, 0f);
             var origin = Snap(center, size);
             for (var r = 0; r <= Rings(spotSearch); r++)
@@ -551,8 +524,8 @@ namespace APC.UI
                 why = module.Kind == SiteModule.ModuleKind.Empty ? "열린 바닥 안에 놓으세요" : "구역 경계를 넘을 수 없어요";
                 return false;
             }
-            // 빈 바닥이면 무엇이든 (M53-3, GDD 4.2 — 선반은 M53-4 전까지 보관 구역 가운데만), 남은 모듈 방은 구역 규칙 그대로
-            var anywhere = module.Kind == SiteModule.ModuleKind.Empty && !CenterOnly(definition);
+            // 빈 바닥이면 무엇이든 (M53-3 · 선반도 M53-4, GDD 4.2 — 옛 ㄷ자 선반 구역 가운데 1개 M45-6 삭제), 남은 모듈 방은 구역 규칙 그대로
+            var anywhere = module.Kind == SiteModule.ModuleKind.Empty;
             if (definition != null && !anywhere && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
             // 휴게실은 모듈보다 방(벽)이 작다 — 벽 밖 띠(문 앞 등)에 놓이지 않게 방 안쪽만 (2026-12-12 사용자)
             if (ZoneOf(module) == ObjectZone.Rest && RoomRect(module, out var room)
@@ -562,7 +535,6 @@ namespace APC.UI
                 SetConflict(room);
                 return false;
             }
-            if (CenterOnly(definition) && (rect.center - moduleRect.center).sqrMagnitude > 0.01f) { why = "선반은 구역 정가운데에만 놓아요 (돌리기만 돼요)"; return false; }
             var inner = Shrink(rect);
             foreach (var other in PlacedObject.All)
             {

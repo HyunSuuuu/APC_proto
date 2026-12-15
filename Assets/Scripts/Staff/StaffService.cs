@@ -131,7 +131,7 @@ namespace APC.Staff
 
         const int MaxSortSlots = 3;
 
-        /// <summary>그 직무의 자리 수 (한 파트). 하차 = 놓인 하차 모듈 수 · 분류 = 분류 모듈이 있으면 하차 모듈 수(최대 3) · 보관 = 보관 모듈 수 · 상차 = 상차 모듈 수. 부지가 없는 씬은 제한 없음.</summary>
+        /// <summary>그 직무의 자리 수 (한 파트). 하차 = 놓인 하차 모듈 수 · 분류 = 분류 모듈이 있으면 하차 모듈 수(최대 3) · 보관 = 놓인 선반 수(M53-4) · 상차 = 상차 모듈 수. 부지가 없는 씬은 제한 없음.</summary>
         public static int SlotCount(StaffRole role)
         {
             if (SiteGrid.Instance == null || GameManager.Instance == null) return int.MaxValue;
@@ -139,7 +139,7 @@ namespace APC.Staff
             {
                 StaffRole.Unload => PlacedModules("In"),
                 StaffRole.Scan => PlacedModules("Scan") > 0 ? Mathf.Min(MaxSortSlots, PlacedModules("In")) : 0,
-                StaffRole.Sort => PlacedModules("Store"),
+                StaffRole.Sort => Logistics.Warehouse.Instance != null ? Logistics.Warehouse.Instance.Shelves.Count : 0, // 놓인 선반 수 (M53-4, 옛 보관 모듈 수)
                 StaffRole.Pick => PlacedModules("Out"),
                 _ => 0,
             };

@@ -73,30 +73,21 @@ namespace APC.UI
             var catalog = GameManager.Instance.Database.Objects;
             var id = filter < filterIds.Length ? filterIds[filter] : "";
 
-            // 보관 구역 번호 = SiteGrid 배치 순서, 색 번호 = 그 구역 안 같은 색 순서
-            var modules = new List<SiteModule>();
-            if (SiteGrid.Instance != null)
-            {
-                foreach (var entry in SiteGrid.Instance.Entries)
-                {
-                    if (entry.instance != null && entry.instance.GetComponentInChildren<Shelf>() != null) modules.Add(entry.instance);
-                }
-            }
+            // 색 번호 = 같은 색 선반 순서 (M53-4: 보관 구역이 없어 부지 전체에서 셈)
             foreach (var shelf in Warehouse.Instance.Shelves)
             {
                 if (shelf == null || !shelf.TryGetComponent<PlacedObject>(out var placed)) continue;
                 if (id.Length > 0 && placed.Id != id) continue;
-                var module = shelf.GetComponentInParent<SiteModule>();
                 var colorIndex = 0;
                 foreach (var other in Warehouse.Instance.Shelves)
                 {
-                    if (other == null || other.Item != shelf.Item || other.GetComponentInParent<SiteModule>() != module) continue;
+                    if (other == null || other.Item != shelf.Item) continue;
                     colorIndex++;
                     if (other == shelf) break;
                 }
                 var definition = catalog != null ? catalog.Get(placed.Id) : null;
                 var colorName = definition != null ? definition.displayName.Split(' ')[0] : shelf.Item.DisplayName;
-                names.Add($"보관 구역 {modules.IndexOf(module) + 1} · {colorName} {colorIndex}번");
+                names.Add($"{colorName} 선반 {colorIndex}번");
                 shelves.Add(shelf);
             }
             // 휴게 물건 (소파 · 자판기 · 간식 바구니, M46-8) — '전체' 필터에서만
@@ -107,7 +98,7 @@ namespace APC.UI
                 {
                     if (!seat.TryGetComponent<PlacedObject>(out var placed)) continue;
                     var definition = catalog != null ? catalog.Get(placed.Id) : null;
-                    names.Add($"휴게실 · {(definition != null ? definition.displayName : placed.Id)} {++n}번");
+                    names.Add($"휴게 · {(definition != null ? definition.displayName : placed.Id)} {++n}번");
                     shelves.Add(seat);
                 }
                 var b = 0;

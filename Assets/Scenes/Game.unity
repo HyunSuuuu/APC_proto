@@ -55013,8 +55013,6 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: Scan
     instance: {fileID: 0}
-  - id: Store1
-    instance: {fileID: 0}
   - id: Out1
     instance: {fileID: 0}
   - id: Empty_R3C3
@@ -55055,27 +55053,15 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: Out2
     instance: {fileID: 0}
-  - id: Store2
-    instance: {fileID: 0}
   - id: In3
-    instance: {fileID: 0}
-  - id: Store3
     instance: {fileID: 0}
   - id: Scan2
     instance: {fileID: 0}
   - id: Out3
     instance: {fileID: 0}
-  - id: Store4
-    instance: {fileID: 0}
   - id: In4
     instance: {fileID: 0}
   - id: Out4
-    instance: {fileID: 0}
-  - id: Store5
-    instance: {fileID: 0}
-  - id: Store6
-    instance: {fileID: 0}
-  - id: ForkliftZone
     instance: {fileID: 0}
   - id: Empty_R2C2
     instance: {fileID: 113637763}
@@ -55160,7 +55146,6 @@ MonoBehaviour:
   revealHold: 2.5
   startOwned:
   - In1
-  - Store1
   - Out1
   forkliftMax: 3
 --- !u!114 &811996145

@@ -104,21 +104,18 @@ namespace APC.Site
         [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음)")] string[] startOwned = { "In1", "Store1", "Out1" };
         [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 3;
 
-        /// <summary>가진 지게차 대수.</summary>
-        public int Forklifts { get; private set; }
+        /// <summary>가진 지게차 대수 = 놓인 지게차 오브젝트 수 (M53-4, 옛 [구역] 탭에서 산 대수).</summary>
+        public int Forklifts => Staff.ForkliftYard.Count;
         public int ForkliftCost => GameManager.Instance.Database.Economy.ForkliftCost;
         public int ForkliftMax => forkliftMax;
 
         /// <summary>지게차를 살 수 있는 상태인가 (지게차 구역을 놓았고 최대가 아님).</summary>
-        public bool CanBuyForklift => grid.IsUnlocked(ForkliftZoneId) && Forklifts < forkliftMax;
+        public bool CanBuyForklift => false; // M53-4: 지게차는 오브젝트 상점에서 산다 ([구역] 탭 카드는 M54에서 탭과 함께 삭제)
 
         /// <summary>지게차 1대를 산다. 실패하면 false.</summary>
         public bool BuyForklift()
         {
-            if (!CanBuyForklift || !GameManager.Instance.Wallet.TrySpend(ForkliftCost)) return false;
-            Forklifts++;
-            shopChanged.OnNext(Unit.Default);
-            return true;
+            return false; // M53-4: 오브젝트 상점
         }
 
         /// <summary>세이브용 (M31-9): 산 구역 id (보관함 + 지은 것 중 산 것).</summary>
@@ -133,7 +130,7 @@ namespace APC.Site
             while (stage.Value < savedStage && !IsMaxStage) Expand();
             owned.Clear();
             if (ownedIds != null) foreach (var id in ownedIds) owned.Add(id);
-            Forklifts = Mathf.Clamp(forklifts, 0, forkliftMax);
+            // 지게차 대수는 놓인 지게차 오브젝트로 되살아난다 (M53-4 — 저장된 forklifts는 안 씀)
             if (pad != null) pad.RestorePaid(padPaid);
             shopChanged.OnNext(Unit.Default);
         }

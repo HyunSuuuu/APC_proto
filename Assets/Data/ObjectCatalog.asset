@@ -477,3 +477,19 @@ MonoBehaviour:
     company: {fileID: 0}
     prefab: {fileID: 815617626228500060, guid: d3b8da0f3a473d94485e6e71efb98f8a, type: 3}
     icon: {fileID: -5627578585068828942, guid: a9c9ca1ac718e9546a3a0ba403695b87, type: 3}
+  - id: Forklift
+    displayName: "\uC9C0\uAC8C\uCC28"
+    kind: 0
+    size: {x: 4, y: 6}
+    zones: 64
+    required: 0
+    price: 750
+    unlockLevel: 4
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 1029942810611126213, guid: c12a29360c9c5cc48a3ce9ff9b4743fe, type: 3}
+    icon: {fileID: 0}
