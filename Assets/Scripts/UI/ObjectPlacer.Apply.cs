@@ -131,10 +131,10 @@ namespace APC.UI
         static readonly float[] FillYaws = { 0f, 180f, 90f, 270f };
 
         /// <summary>
-        /// 디버그 [최종 형태]: 열린 구역마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 최대 개수 × share까지(올림), 돈 없음 · 보관함에 있으면 거기서 꺼냄).
-        /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. only = 그 구역에만. 놓은 수.
+        /// 디버그 [최종 형태]: 열린 칸(빈 바닥 포함, M53-10)마다 1m 칸을 훑으며 ids를 돌아가며 놓는다 (id마다 counts개까지, 돈 없음 · 보관함에 있으면 거기서 꺼냄).
+        /// 판정은 배치 화면과 같은 CanPlaceAt, 놓을 때마다 동선 검사 — 닿던 작업 자리나 새 오브젝트의 작업 자리에 못 가게 되면 도로 뺀다. 벽 오브젝트는 그 줄 벽에 붙임. only = 그 구역에만. 놓은 수.
         /// </summary>
-        public static int DebugFill(IReadOnlyList<string> ids, float share = 1f, SiteModule only = null)
+        public static int DebugFill(IReadOnlyList<string> ids, IReadOnlyList<int> counts, SiteModule only = null)
         {
             var grid = SiteGrid.Instance;
             if (grid == null || ids.Count == 0) return 0;
@@ -144,7 +144,7 @@ namespace APC.UI
             for (var i = 0; i < ids.Count; i++)
             {
                 definitions[i] = Catalog.Get(ids[i]);
-                left[i] = definitions[i] != null && definitions[i].prefab != null ? Mathf.CeilToInt(definitions[i].maxCount * share) - PlacedObject.CountPlaced(ids[i]) : 0;
+                left[i] = definitions[i] != null && definitions[i].prefab != null ? counts[i] - PlacedObject.CountPlaced(ids[i]) : 0;
             }
             // 막 지은 구역은 팝(크기 0부터) 중 — 크기 0 부모 아래로는 놓을 수 없고 작업 자리 사각형도 틀어진다
             foreach (var entry in grid.Entries)
@@ -156,7 +156,7 @@ namespace APC.UI
             foreach (var entry in grid.Entries)
             {
                 var module = entry.instance;
-                if (module == null || only != null && module != only || !module.gameObject.activeInHierarchy || module.Kind == SiteModule.ModuleKind.Empty) continue;
+                if (module == null || only != null && module != only || !module.gameObject.activeInHierarchy) continue;
                 var zone = ZoneOf(module);
                 var rect = ModuleRect(module);
                 for (var z = rect.yMin + 0.5f; z < rect.yMax; z += 1f) // [최종 형태]는 1m 걸음으로 충분 (빠르게)
@@ -166,8 +166,8 @@ namespace APC.UI
                         for (var k = 0; k < ids.Count; k++)
                         {
                             var i = (next + k) % ids.Count;
-                            // 구역이 안 맞는 것은 판정 전에 거른다 (CanPlaceAt을 다 돌리면 15초 — 2026-12-03)
-                            if (left[i] <= 0 || (definitions[i].zones & zone) == 0 || !TryFill(definitions[i], module, new Vector3(x, 0f, z), ref reachable)) continue;
+                            // 구역이 안 맞는 것은 판정 전에 거른다 (CanPlaceAt을 다 돌리면 15초 — 2026-12-03). 빈 바닥은 무엇이든 (M53-3)
+                            if (left[i] <= 0 || zone != ObjectZone.Empty && (definitions[i].zones & zone) == 0 || !TryFill(definitions[i], module, new Vector3(x, 0f, z), ref reachable)) continue;
                             inventory?.Take(ids[i]);
                             left[i]--;
                             placed++;
@@ -183,12 +183,20 @@ namespace APC.UI
 
         static bool TryFill(ObjectDefinition definition, SiteModule module, Vector3 point, ref HashSet<InteractionZone> reachable)
         {
-            if (definition.mount != WallMount.None) return false; // 벽에 붙는 것은 안 채움 (M53-7)
-            foreach (var yaw in FillYaws)
+            var mounted = definition.mount != WallMount.None;
+            foreach (var yaw in mounted ? new[] { MountYaw(definition) } : FillYaws)
             {
-                var center = Snap(point, RotatedSize(definition, yaw));
-                if (!CanPlaceAt(definition, null, center, yaw, out _)) continue;
-                var go = Instantiate(definition.prefab, center, Quaternion.Euler(0f, yaw, 0f), ContentOf(module));
+                Vector3 center;
+                if (mounted)
+                {
+                    if (!FindWallSpot(definition, point, out center)) continue; // 벽 오브젝트 = 그 줄 바깥 벽 (M53-10)
+                }
+                else
+                {
+                    center = Snap(point, RotatedSize(definition, yaw));
+                    if (!CanPlaceAt(definition, null, center, yaw, out _)) continue;
+                }
+                var go = Instantiate(definition.prefab, center, Quaternion.Euler(0f, yaw, 0f), ContentOf(ModuleAt(center) ?? module));
                 var after = ReachableZones();
                 if (!LosesZone(reachable, after, go.transform))
                 {

@@ -309,23 +309,18 @@ namespace APC.UI
                         return true;
                     },
                 },
-                // 설치 (하차 · 보관 · 선반 · 상차) — 처음 세트는 보관함에 무료로 있음 (M46-3)
+                // 설치 (하차 · 상차 · 선반) — 처음 세트는 보관함에 무료로 있음 (M46-3, M53-10 오브젝트)
                 new()
                 {
-                    Message = "컴퓨터로 모듈을 놓아요 — 사장실 컴퓨터 앞에 서세요",
+                    Message = "컴퓨터로 시설을 놓아요 — 사장실 컴퓨터 앞에 서세요",
                     Begin = () => popup.SetTutorialTab(ContractPopup.Tab.Module),
                     Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => popup.IsOpen,
                 },
-                // 하차 · 보관 · 상차를 한 번에 놓고 [적용] 한 번 → 선반 (2026-12-13 사용자, 옛: 하차 · 보관 → 선반 → 상차 따로)
-                PlaceStep("하차 · 보관 · 상차를 모두 끌어 놓고 [적용]", "In1", "Store1", "Out1"),
-                new()
-                {
-                    Message = $"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — [오브젝트 배치]에서 보관 안에 놓고 [적용]",
-                    PlaceId = ShelfId,
-                    Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-                    Done = () => !Placing() && PlacedObject.CountPlaced(ShelfId) > 0,
-                },
+                // M53-10: 하차 · 상차 = 벽 오브젝트, 보관 구역 없음 → 하차 → 상차 → 선반 (옛: 하차 · 보관 · 상차 모듈을 한 번에 놓고 선반)
+                ObjectStep("하차를 놓아요 — [오브젝트 배치]에서 왼쪽 벽에 붙이고 [적용]", UnloadId),
+                ObjectStep("상차를 놓아요 — 오른쪽 벽에 붙이고 [적용]", "LoadBrown"),
+                ObjectStep($"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — 빈 바닥 어디든 놓고 [적용]", ShelfId),
                 new()
                 {
                     Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
@@ -400,25 +395,18 @@ namespace APC.UI
 
         const string ShelfId = "ShelfBrown"; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
-        /// <summary>보관함의 구역들을 사장실 [배치]에서 놓기 (M46-3 무료 세트) — 모두 지어져야 끝.</summary>
-        static Step PlaceStep(string message, params string[] placementIds) => new()
+        const string UnloadId = "Unload"; // 하차 오브젝트 (M53-7)
+
+        /// <summary>
+        /// 사장실 컴퓨터 [오브젝트]에서 그 오브젝트를 놓고 [적용] (M53-10, 옛 모듈 PlaceStep). 놓인 수가 count가 되면 끝.
+        /// 보관함에 있으면 무료, 없으면 놓을 때 산다.
+        /// </summary>
+        static Step ObjectStep(string message, string id, int count = 1) => new()
         {
             Message = message,
-            Begin = () =>
-            {
-                ModulePanel.ClearDragHint();
-                foreach (var id in placementIds)
-                {
-                    if (GameManager.Instance.Database.Site.TryGetPlacement(id, out var p)) ModulePanel.AddDragHint(id, new Vector2Int(p.column, p.row));
-                }
-            },
-            Target = () => DeskPc(ContractPopup.Desk.Boss),
-            Done = () =>
-            {
-                if (!System.Array.TrueForAll(placementIds, id => Built(id) || ModulePanel.IsPendingPlace(id))) return false; // [적용]으로 저장만 해도 (창을 닫으면 지어짐)
-                ModulePanel.ClearDragHint();
-                return true;
-            },
+            PlaceId = id,
+            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+            Done = () => !Placing() && PlacedObject.CountPlaced(id) >= count,
         };
 
         static bool Placing() => ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive;

@@ -456,7 +456,7 @@ namespace APC.Debugging
 
         /// <summary>
         /// [최종 형태] (치트, 2026-12-03 · 배치 2026-12-12): 튜토리얼 끝 · 최대 레벨 · 플레이어 업그레이드 최대 → 마지막 장까지 넓히고 구역을 모두 지어 정해진 자리(FinalLayout)로
-        /// → 보관마다 그 줄 상차 색 선반 하나, 나머지 기능 오브젝트(휴게)는 절반까지 동선 검사하며 놓기(ObjectPlacer.DebugFill) → 열림 안내 모두 끝낸 것으로 → 지게차 최대 → 알바 파트마다 20명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로 (지게차 값은 넣고 뺌).
+        /// → 오브젝트를 정해진 수(FinalObjects)만큼 동선 검사하며 놓기(ObjectPlacer.DebugFill, 벽 오브젝트는 벽에) → 열림 안내 모두 끝낸 것으로 → 알바 파트마다 20명(HireFinalCrew) → 다음 프레임 선반 단계 최대. 돈은 그대로.
         /// </summary>
         IEnumerator FinalForm(GameManager gm)
         {
@@ -483,14 +483,15 @@ namespace APC.Debugging
             ArrangeFinal(gm, grid);
             if (tutorial != null) tutorial.SkipGuides();
 
-            var placed = 0; // 보관 구역 · 선반 자리 채우기는 M53-4에서 뺐다 — 빈 바닥 채우기는 M53-10
-            var definitions = new List<ObjectDefinition>();
-            foreach (var definition in gm.Database.Objects.Objects)
+            // M53-10: 모듈 대신 오브젝트 — 정해진 수만 빈 바닥 · 벽에 (최대 100개씩은 S20에서 너무 무겁다)
+            var ids = new List<string>();
+            var counts = new List<int>();
+            foreach (var (id, count) in FinalObjects)
             {
-                if (definition.kind == ObjectKind.Function && !definition.required) definitions.Add(definition);
+                ids.Add(id);
+                counts.Add(count);
             }
-            var ids = definitions.ConvertAll(d => d.id);
-            placed += APC.UI.ObjectPlacer.DebugFill(ids, 0.5f); // 절반 — 최대 개수는 S20에서 너무 무겁다 (2026-12-03)
+            var placed = APC.UI.ObjectPlacer.DebugFill(ids, counts);
             var staff = APC.Staff.StaffService.Instance;
             if (staff != null) HireFinalCrew(staff, expansion.Forklifts);
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시 (세이브 불러오기와 같음)
@@ -504,6 +505,14 @@ namespace APC.Debugging
             }
             Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
         }
+
+        // [최종 형태] 오브젝트 수 `임시` — 하차 4 · 상차 색마다 1 (CrewPerRole과 맞춤), 선반 색마다 2, 지게차 4, 휴게
+        static readonly (string id, int count)[] FinalObjects =
+        {
+            ("Unload", 4), ("LoadBrown", 1), ("LoadGreen", 1), ("LoadBlue", 1), ("LoadPurple", 1),
+            ("ShelfBrown", 2), ("ShelfGreen", 2), ("ShelfBlue", 2), ("ShelfPurple", 2),
+            ("Forklift", 4), ("Sofa", 4), ("VendingMachine", 1), ("TrashBin", 1),
+        };
 
         // [최종 형태] 구역 자리 (5 × 5, 맨 위 = 행 1, M52-4 오른쪽 · 아래로 넓어짐) — 맨 위 줄 = 3 × 1 사무실(고정, 안 옮김) · 휴게실 2, 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류. "" = 빈 공간(가운데 통로)
         static readonly string[,] FinalLayout =
