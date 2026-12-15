@@ -1220,7 +1220,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/ConveyorBelt.cs](../Scripts/Logistics/ConveyorBelt.cs) · [UI/BeltPlacer.cs](../Scripts/UI/BeltPlacer.cs)
 
 - **역할**: 컨베이어 벨트 (GDD 7.10, 2026-11-24 축소). 2m 격자 경로로 화물을 초당 1칸 옮김, End가 차면 줄지어 멈춤, 착지 0.3초 뒤 가져감, '찼다' 계산에 벨트 위 수 포함(`CountOnBelts`). `BeltPlacer` = B책상 `벨트` 탭 [설치] 화면(위에서 보기 · 격자 · 비용 · 저장/취소 · 철거 확인). 재배치 때 걸친 벨트 철거는 `ModulePanel`.
-- **바뀜 (2026-12-15 사용자)**: ① 끝까지 이은 뒤 [저장] 전에도 끝(도착 존 쪽 끝 · 마지막 점)을 잡고 끌면 연결을 풀고 다시 그림(`TryReopen`, 뒤로 끌면 지워짐) ② 출발할 수 있는 존(하차 팔레트, 파랑 — 나가는 화살표) · 들어갈 수 있는 존(벨트 없는 분류 테이블, 초록 — 들어가는 화살표)을 바닥 화살표로(`AddZoneArrows`, 부지 가운데 쪽, 오감) ③ 용량 글자 대신 이름(`PlacementLabels`).
 
 - **연결**: 하차 칸 공간 → 스캔 모듈 팔레트 하나뿐. 씬 `HUD Canvas/BeltPlacer`, `ContractPopup` `beltTab` · `beltPage` · `beltInstallButton`.
 
@@ -2714,8 +2713,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/PlacementLabels.cs](../Scripts/UI/PlacementLabels.cs)
 
-- **역할**: 배치 화면 동안 시설 용량 글자(`Shelf` · `SharedStorage`의 `CountLabel`)를 숨김 (2026-12-15 사용자). 오브젝트 배치 = 숨김만, 벨트 설치 = 그 자리에 이름 사본("선반" · "하차 팔레트" · "분류 테이블" · "분류대").
-- **연결**: `ObjectPlacer.Begin/End` · `BeltPlacer.Begin/Finish`가 `Enter(이름 표시)` · `Exit()`.
+- **역할**: 오브젝트 배치 화면 동안 시설 용량 글자(`Shelf` · `SharedStorage`의 `CountLabel`)를 숨김 (2026-12-15 사용자). 벨트 화면 이름 표시는 `conveyorBelt` 브랜치.
+- **연결**: `ObjectPlacer.Begin/End`가 `Enter()` · `Exit()`.
 - **주의**: 숨김은 GameObject 끄기라 줌아웃 숨김(TMP `enabled`)과 겹치지 않는다. 배치 중 새로 생긴 시설 글자는 안 숨겨진다.
 
 #### ObjectPlacer
