@@ -38,7 +38,7 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
-    unlockLevel: 1
+    unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
@@ -55,7 +55,7 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
-    unlockLevel: 1
+    unlockLevel: 6
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
@@ -72,7 +72,7 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
-    unlockLevel: 4
+    unlockLevel: 10
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
@@ -531,7 +531,7 @@ MonoBehaviour:
     mount: 1
     required: 0
     price: 450
-    unlockLevel: 3
+    unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -565,7 +565,7 @@ MonoBehaviour:
     mount: 2
     required: 0
     price: 450
-    unlockLevel: 2
+    unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -582,7 +582,7 @@ MonoBehaviour:
     mount: 2
     required: 0
     price: 450
-    unlockLevel: 3
+    unlockLevel: 6
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -599,7 +599,7 @@ MonoBehaviour:
     mount: 2
     required: 0
     price: 450
-    unlockLevel: 4
+    unlockLevel: 10
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -616,7 +616,7 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 600
-    unlockLevel: 2
+    unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
     limitGroup: 

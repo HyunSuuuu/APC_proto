@@ -617,6 +617,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### GameSave
 
+- **M56-1 (2026-12-16)**: `Version` 9 → 10 — 15레벨 · 10 × 10 부지로 옛 세이브는 안 읽음.
 - **최종 스키마 (2026-12-15)**: `Version` 6 → 7. 세이브 = [SaveDto](../Scripts/Data/SaveDto.cs) `user` · `region` · `staff[]` · `modules[]`, 칼럼 원본은 `Assets/Data/Schema/{User · Region · Staff · Module}.csv`(`CsvRowCodeGen`이 `{이름}Dto.cs` 생성). `CaptureUser` · `CaptureRegion` · `CaptureStaff` · `CaptureModules` · `CaptureBelts` ↔ `LoadEconomy` · `LoadStructure` · `LoadStaff` · `LoadBelts`. CSV에 칼럼을 더하면 DTO · 서버 컬럼은 자동, **값을 채우고 되살리는 줄은 여기 손으로** 더한다. 버전이 다르면 새로 시작하고 옛 파일은 `save_local.old.json`(`ServerService.BackupLocal`). 아래 덩어리(`LayoutData` 등) · `MigrateShelves` 설명은 옛 기록.
 - **M52-3 (2026-12-15)**: `Version` 5 → 6 — 사무실 3 × 1 모듈이 맨 위 행으로 옮겨 옛 세이브는 안 읽음.
 - **M51-2 (2026-12-14)**: `Version` 4 → 5 — 인사 담당실 · 사무실 모듈 삭제로 옛 세이브는 안 읽고 새로 시작.
@@ -636,6 +637,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### LevelProgress
 
+- **M56-1 (2026-12-16)**: 장 15개(Lv.1 ~ 15 = 3 × 3 → 10 × 10) — 코드는 그대로, `SiteLayout` 데이터만 늘림(`MaxLevel` = 장 수).
 [Core/LevelProgress.cs](../Scripts/Core/LevelProgress.cs)
 
 - **역할**: 레벨과 누적 번 돈. **M46-1 (2026-12-11)**: 레벨 = 장(Lv.1~5) — 조건은 `SiteLayout.Stages.earnedRequired`(생성자에 `SiteLayout`), `LevelTable`은 안 봄. `Xp` · `TotalXp` = 처음부터 번 돈, `LevelStartXp` · `NextLevelXp` = 이번 · 다음 장 조건, `IsMax` · `MaxLevel` = 마지막 장. 최대 알바(`MaxStaff`) 삭제(제한 없음). `Restore(레벨, 누적)` = 세이브 불러오기(레벨업 이벤트 없이, M31-9).
