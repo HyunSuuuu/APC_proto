@@ -27,7 +27,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
-    startCount: 1
+    startCount: 4
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
@@ -179,7 +179,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
-    startCount: 0
+    startCount: 1
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
@@ -217,7 +217,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
-    startCount: 0
+    startCount: 1
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3655284690399256910, guid: ce570fd3e14cbdc4aa251b437dd7fbd3, type: 3}
@@ -255,7 +255,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
-    startCount: 0
+    startCount: 1
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3861276435424912873, guid: d5b95c229dbf48e48b86aed819e3a7b3, type: 3}
