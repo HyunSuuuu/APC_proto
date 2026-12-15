@@ -15,6 +15,7 @@ OfficeComputer,0,1,1,오브젝트,센터 모형 탁자
 HrDesk,0,1,1,오브젝트,인사 책상
 PiggyBank,0,1,1,오브젝트,돼지 저금통
 Sofa,90,1,1.1,오브젝트,휴게실 의자 (2자리)
+Table,90,4,1.1,오브젝트,테이블
 VendingMachine,150,1,1.1,오브젝트,자판기
 SnackBasket,0,1,1,오브젝트,간식 바구니
 TrashBin,60,1,1.1,오브젝트,쓰레기통

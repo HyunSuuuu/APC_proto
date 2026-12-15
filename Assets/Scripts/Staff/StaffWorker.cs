@@ -1515,7 +1515,7 @@ namespace APC.Staff
             restSofa = seat != null ? seat.GetComponentInParent<RestSeat>() : null;
             hasSeat = seat != null;
             restSpot = spot;
-            snackPoint = area.TakeSnack(transform.position, out snackRelief);
+            snackPoint = area.TakeSnack(spot, out snackRelief); // 고른 소파 자리에서 범위 안 자판기만 (M56-9)
             goingToRest = true;
             SetPath(snackPoint != null ? snackPoint.position : spot);
             State = Phase.Moving;

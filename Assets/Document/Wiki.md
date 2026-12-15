@@ -1673,6 +1673,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### RestArea
 
+- **M56-9 (2026-12-16)**: `TakeSnack(sofa)` = 고른 소파 자리에서 `vendingRange`(6m) 안 가장 가까운 재고 있는 자판기만(StaffWorker가 자리 위치를 넘김). 테이블(`Prefabs/Objects/RestTable.prefab`, 카탈로그 `Table`) = 자리 2개 `RestSeat`(소파와 같음, 모델은 `Decor_SofaTable` 메시 0.9배 임시). 강화 비용 `EconomyConfig.restStageCosts` 300 · 750 · 1,500(4단계)
+
 [Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
 - **M53-6 (GDD 11.0)**: 쓰레기 = **소파마다** — `DropTrash(sofa, point)` = 다 쉰 알바가 앉았던 소파 자리 앞(`trashForward` 0.9m, 옆으로 조금씩)에 1개, 소파 자식 · `RestSeat` 목록, 최대 `trashPerSofa` 5. `RecoverRate(sofa)` = 기본 × 소파 단계 배율 × `TrashMultiplier`(1개당 −`trashPenalty` 0.1, 최저 `trashFloor` 0.5), 앉기 전엔 기본. 막지 않음(`Usable` 삭제). `Current`(부지 하나) · `DebugFillTrash(n)` = 모든 소파. **삭제**: M49 휴게실 쓰레기 최대 · `TrashLevel` · `LevelIcon` · 정원 · `InsideCount` · 바닥 무작위 자리 · 쓰레기통 단계 최대. 아래 M49 설명은 옛 기록.
 

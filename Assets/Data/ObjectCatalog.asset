@@ -184,6 +184,25 @@ MonoBehaviour:
     company: {fileID: 0}
     prefab: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
     icon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
+  - id: Table
+    displayName: "\uD14C\uC774\uBE14"
+    kind: 0
+    size: {x: 4, y: 4}
+    zones: 32
+    mount: 0
+    required: 0
+    price: 90
+    priceRate: 1.1
+    priceGroup: 
+    unlockLevel: 4
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 4360537923523047217, guid: e6be0a6700e5fa64985dd39397ac0546, type: 3}
+    icon: {fileID: 7770822411469301643, guid: 81f7790ce56f38a4ba28836461ed4909, type: 3}
   - id: VendingMachine
     displayName: "\uC790\uD310\uAE30"
     kind: 0

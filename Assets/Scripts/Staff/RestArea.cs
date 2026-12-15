@@ -28,6 +28,7 @@ namespace APC.Staff
         [SerializeField, Tooltip("소파 앞 쓰레기 모델 (Prop/Trash)")] GameObject trashModel;
         [SerializeField, Min(0.1f), Tooltip("쓰레기 크기 배율 (모델이 0.2m라 작음) `임시`")] float trashScale = 5f;
         [SerializeField, Min(0f), Tooltip("간식을 꺼내는 시간 (초) `임시`")] float vendSeconds = 1.5f;
+        [SerializeField, Min(0f), Tooltip("고른 소파(테이블) 자리에서 이 거리 안 자판기만 들러 마심 (m, M56-9 레벨디자인 v2 `임시` 6)")] float vendingRange = 6f;
         [SerializeField, Min(0.01f), Tooltip("기본 회복 — 소파에서 초당 줄어드는 스트레스 (2026-12-11 사용자 `임시`)")] float standRecoverPerSecond = 3f;
 
         [Header("소파 쓰레기 (M53-6, GDD 11.0)")]
@@ -161,12 +162,16 @@ namespace APC.Staff
             return true;
         }
 
-        /// <summary>from에서 가장 가까운 재고 있는 간식(자판기 · 간식 바구니)에서 1개를 꺼낸다 (M53-3, 옛 무작위) → 서는 자리 · 먹으면 바로 줄어드는 양(M50-8). 다 비었으면 null (간식 없이 쉼, M44-4).</summary>
-        public Transform TakeSnack(Vector3 from, out float relief)
+        /// <summary>
+        /// 고른 소파 자리(sofa)에서 `vendingRange` 안 가장 가까운 재고 있는 자판기에서 1개를 꺼낸다 (M56-9, 옛 M53-3 거리 상관없이 가장 가까운 것) → 서는 자리 · 먹으면 바로 줄어드는 양(M50-8).
+        /// 범위 안에 없거나 다 비었으면 null (간식 없이 쉼, M44-4).
+        /// </summary>
+        public Transform TakeSnack(Vector3 sofa, out float relief)
         {
             relief = 0f;
             RestSeat pick = null;
-            var best = float.MaxValue;
+            var from = sofa;
+            var best = vendingRange * vendingRange;
             foreach (var seat in Seats)
             {
                 if (!seat.Vending || seat.Stock <= 0 || seat.Points.Length == 0 || seat.Points[0] == null) continue;
