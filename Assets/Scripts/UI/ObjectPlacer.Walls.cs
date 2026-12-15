@@ -102,17 +102,18 @@ namespace APC.UI
                 var yaw = placed.transform.eulerAngles.y;
                 var body = Body(definition, position, yaw);
                 var size = RotatedSize(definition, yaw);
+                const float s = ObjectDefinition.Cell;
                 if (alongX)
                 {
                     // 몸체 바깥 끝을 그만큼 옮긴 뒤 다음 격자선으로
-                    var edge = direction > 0f ? Mathf.Ceil(body.xMin + needed - 0.001f) : Mathf.Floor(body.xMax - needed + 0.001f);
-                    position.x = direction > 0f ? edge + size.x * 0.5f : edge - size.x * 0.5f;
+                    var edge = direction > 0f ? Mathf.Ceil((body.xMin + needed - 0.001f) / s) * s : Mathf.Floor((body.xMax - needed + 0.001f) / s) * s;
+                    position.x = direction > 0f ? edge + body.width * 0.5f : edge - body.width * 0.5f;
                     position.z = Snap(position, size).z;
                 }
                 else
                 {
-                    var edge = direction > 0f ? Mathf.Ceil(body.yMin + needed - 0.001f) : Mathf.Floor(body.yMax - needed + 0.001f);
-                    position.z = direction > 0f ? edge + size.y * 0.5f : edge - size.y * 0.5f;
+                    var edge = direction > 0f ? Mathf.Ceil((body.yMin + needed - 0.001f) / s) * s : Mathf.Floor((body.yMax - needed + 0.001f) / s) * s;
+                    position.z = direction > 0f ? edge + body.height * 0.5f : edge - body.height * 0.5f;
                     position.x = Snap(position, size).x;
                 }
 
