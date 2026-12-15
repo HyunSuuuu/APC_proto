@@ -28,6 +28,9 @@ namespace APC.Server
         /// <summary>로그인 (지금은 게스트 — 기기에 묶인 계정). 성공하면 true.</summary>
         Task<bool> LoginAsync();
 
+        /// <summary>로그인한 계정 ID. 로그인 전이면 null.</summary>
+        string UserId { get; }
+
         /// <summary>세이브 DAO (읽기 · 쓰기 · 지우기). 로그인 뒤에 쓴다.</summary>
         ISaveDao Save { get; }
 

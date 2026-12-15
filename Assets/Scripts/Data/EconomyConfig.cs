@@ -22,6 +22,8 @@ namespace APC.Data
         [SerializeField, Min(0f), Tooltip("휴게 물건 단계마다 회복 +비율 (M46-8 엑셀 +20%)")] float restStageBonus = 0.2f;
         [SerializeField, Tooltip("(안 씀 — 선반 단계는 shelfStageCosts)")] int[] storageCapacityUpgradeCosts = { 150, 300 };
 
+        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 750;
+
         [Header("현금 더미 (GDD 7.6)")]
         [SerializeField, Min(1), Tooltip("지폐 다발 1개의 금액. 나머지는 마지막 다발에 포함 (52원 = 6개)")] int cashPerBundle = 10;
         [SerializeField, Min(1), Tooltip("현금 존에 보이는 다발 최대 수 (넘으면 +금액 숫자)")] int cashMaxVisibleBundles = 40;
@@ -62,6 +64,7 @@ namespace APC.Data
         public int[] RestStageCosts => restStageCosts;
         public float RestStageBonus => restStageBonus;
         public int[] StorageCapacityUpgradeCosts => storageCapacityUpgradeCosts;
+        public int ForkliftCost => forkliftCost;
         public int CashPerBundle => cashPerBundle;
         public int CashMaxVisibleBundles => cashMaxVisibleBundles;
         public float CashPickupRadius => cashPickupRadius;

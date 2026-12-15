@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using APC.Data;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -9,63 +10,54 @@ using UnityEngine;
 namespace APC.Server
 {
     /// <summary>
-    /// 서버 세이브 컬럼 규칙 (2026-12-10, BackendSaveDao에서 뺌) — 뒤끝 `Save` 테이블과 Firebase `users/{uid}` 문서가 같은 컬럼을 쓴다.
-    /// `version` · `saved_at` + 숫자는 int 컬럼 하나씩(콘솔에서 바로 고침), 목록 덩어리 · `part` · `inventory`는 JSON 글자 컬럼.
-    /// GameSave JSON ↔ 컬럼 대응은 <see cref="Map"/> 한 곳. 옛 세이브(`data` 한 칸에 통째)도 읽는다.
+    /// 서버 세이브 컬럼 규칙 — 뒤끝 `Save` 테이블과 Firebase `users/{uid}` 문서가 같은 컬럼을 쓴다 (2026-12-15 최종 스키마).
+    /// 행 하나 = 유저 하나: `user_{칼럼}` · `region_{칼럼}`은 DTO 필드에서 자동으로(스키마 CSV에 칼럼을 더하면 여기도 늘어남), `staff` · `modules`는 표 전체를 JSON 글자 하나로.
+    /// int · enum은 int 컬럼(콘솔에서 바로 고침), 글자는 그대로, 나머지(bool · float · 목록)는 JSON 글자.
+    /// 스키마 전(세이브 버전 6까지) 컬럼은 읽지 않는다 — 행에 남아 있어도 무시.
+    /// shortcut: 지역이 하나라 region은 컬럼, 지역이 늘면 `regions` 목록으로 바꾼다.
     /// </summary>
     public static class SaveColumns
     {
-        public const string Version = "version", SavedAt = "saved_at";
-        public const string OldColumn = "data"; // 2026-12-09 전 세이브 통째로 — 읽기만
-
         enum Kind { Json, Int, Text } // Json = JSON 조각을 글자로 · Int = 숫자 · Text = JSON 문자열 값 그대로
 
-        /// <summary>컬럼 ← GameSave JSON 위치 (덩어리, 덩어리 안 키 — null이면 덩어리 통째로). 세이브 필드를 서버 컬럼으로 빼려면 여기 한 줄.</summary>
-        static readonly (string column, string chunk, string key, Kind kind)[] Map =
-        {
-            ("layout", "layout", null, Kind.Json),
-            ("objects", "objects", null, Kind.Json),
-            ("belts", "belts", null, Kind.Json),
-            ("staff", "staff", null, Kind.Json),
-            ("level", "progress", "level", Kind.Int),
-            ("xp", "progress", "xp", Kind.Int),
-            ("carry_step", "progress", "carryStep", Kind.Int),
-            ("speed_step", "progress", "speedStep", Kind.Int),
-            ("truck_step", "progress", "truckStep", Kind.Int),
-            ("cash", "economy", "cash", Kind.Int),
-            ("pad_paid", "economy", "padPaid", Kind.Int),
-            ("part", "economy", "part", Kind.Json),
-            ("inventory", "economy", "inventory", Kind.Text),
-        };
+        static readonly string VersionColumn = "user_" + nameof(UserDto.version);
 
-        /// <summary>읽을 컬럼 이름 전부 (version · saved_at · Map · 옛 data).</summary>
-        public static IEnumerable<string> AllColumns
+        /// <summary>컬럼 ← 세이브 JSON 위치 (표, 표 안 칼럼 — null이면 표 통째로).</summary>
+        static readonly List<(string column, string table, string field, Kind kind)> Map = BuildMap();
+
+        static List<(string, string, string, Kind)> BuildMap()
         {
-            get
+            var map = new List<(string, string, string, Kind)>();
+            Add("user", typeof(UserDto));
+            Add("region", typeof(RegionDto));
+            map.Add(("staff", "staff", null, Kind.Json));
+            map.Add(("modules", "modules", null, Kind.Json));
+            return map;
+
+            void Add(string table, Type dto)
             {
-                yield return Version;
-                yield return SavedAt;
-                foreach (var m in Map) yield return m.column;
-                yield return OldColumn;
+                foreach (var field in dto.GetFields())
+                    map.Add(($"{table}_{field.Name}", table, field.Name, field.FieldType == typeof(int) || field.FieldType.IsEnum ? Kind.Int : field.FieldType == typeof(string) ? Kind.Text : Kind.Json));
             }
         }
 
+        /// <summary>읽을 컬럼 이름 전부.</summary>
+        public static IEnumerable<string> AllColumns
+        {
+            get { foreach (var m in Map) yield return m.column; }
+        }
+
         /// <summary>
-        /// 서버 행(컬럼 → 값. 숫자는 int · long · 숫자 글자 아무거나)을 GameSave JSON 한 덩어리로 합친다.
+        /// 서버 행(컬럼 → 값. 숫자는 int · long · 숫자 글자 아무거나)을 세이브 JSON 한 덩어리로 합친다.
         /// written에는 서버에 있는 값을 쓸 때와 같은 꼴(int · string)로 채운다 (바뀐 것만 보내려고).
-        /// `version`이 없는 옛 행이면 `data` 칸을 그대로(없으면 null = 세이브 없음) 돌려주고 written은 비운다 — 다음 저장이 컬럼으로 나눠 씀.
-        /// 값이 깨져 있으면 예외.
+        /// 버전 컬럼이 없으면(스키마 전 행) null = 세이브 없음. 값이 깨져 있으면 예외.
         /// </summary>
         public static string Merge(IReadOnlyDictionary<string, object> row, Dictionary<string, object> written)
         {
             written.Clear();
-            if (!row.TryGetValue(Version, out var rawVersion) || rawVersion == null)
-                return row.TryGetValue(OldColumn, out var old) ? old?.ToString() : null;
+            if (!row.TryGetValue(VersionColumn, out var version) || version == null || version.ToString().Length == 0) return null;
 
-            var version = ToInt(rawVersion);
-            var root = new JObject { ["version"] = version };
-            written[Version] = version;
-            if (row.TryGetValue(SavedAt, out var at) && at != null) root["savedAt"] = (string)(written[SavedAt] = at.ToString());
+            var root = new JObject();
             foreach (var m in Map)
             {
                 if (!row.TryGetValue(m.column, out var raw) || raw == null) continue;
@@ -76,24 +68,20 @@ namespace APC.Server
                     _ => raw.ToString(),
                 };
                 written[m.column] = m.kind == Kind.Int ? (int)token : (object)raw.ToString();
-                if (m.key == null) root[m.chunk] = token;
-                else ((JObject)(root[m.chunk] ??= new JObject()))[m.key] = token;
+                if (m.field == null) root[m.table] = token;
+                else ((JObject)(root[m.table] ??= new JObject()))[m.field] = token;
             }
             return root.ToString(Formatting.None);
         }
 
-        /// <summary>GameSave JSON → 컬럼 값 (int 또는 string). JSON이 깨져 있으면 예외.</summary>
+        /// <summary>세이브 JSON → 컬럼 값 (int 또는 string). JSON이 깨져 있으면 예외.</summary>
         public static Dictionary<string, object> Split(string json)
         {
             var root = JObject.Parse(json);
-            var values = new Dictionary<string, object>
-            {
-                [Version] = root["version"]?.Value<int>() ?? 0,
-                [SavedAt] = root["savedAt"]?.Value<string>() ?? "",
-            };
+            var values = new Dictionary<string, object>();
             foreach (var m in Map)
             {
-                var token = m.key == null ? root[m.chunk] : root[m.chunk]?[m.key];
+                var token = m.field == null ? root[m.table] : root[m.table]?[m.field];
                 if (token == null || token.Type == JTokenType.Null) continue;
                 values[m.column] = m.kind switch
                 {

@@ -10,7 +10,7 @@ namespace APC.Site
     /// <summary>
     /// 오브젝트 보관함 (M31-3, GDD 19b 2026-11-30): 산 오브젝트 · 배치에서 뺀 오브젝트를 **종류 + 단계별 개수**로 든다. 칸 제한 없음, 판매 · 환불 없음.
     /// 가진 개수 = 보관함 + 부지에 놓인 것(`PlacedObject`). 처음엔 카탈로그 `startCount`만 든다 (갈색 선반 4, M33-3 — 시작 구역에 깔린 것은 '놓인 것').
-    /// 게임 중 메모리만 — 세이브(M31-9)는 `Export` · `Import`(JSON)를 쓴다. `GameManager.Objects`.
+    /// 게임 중 메모리만 — 세이브(M31-9)는 `Export` · `Import`를 쓴다. `GameManager.Objects`.
     /// </summary>
     public sealed class ObjectInventory : IDisposable
     {
@@ -123,39 +123,22 @@ namespace APC.Site
             return true;
         }
 
-        [Serializable]
-        sealed class Saved
+        /// <summary>세이브용 목록 (M31-9, 2026-12-15 `Region.inventory`).</summary>
+        public StoredObjectDto[] Export()
         {
-            public List<string> ids = new();
-            public List<int> stages = new();
-            public List<int> counts = new();
+            var saved = new List<StoredObjectDto>();
+            foreach (var pair in counts) saved.Add(new StoredObjectDto { id = pair.Key.id, stage = pair.Key.stage, count = pair.Value });
+            return saved.ToArray();
         }
 
-        /// <summary>세이브용 JSON (M31-9).</summary>
-        public string Export()
-        {
-            var saved = new Saved();
-            foreach (var pair in counts)
-            {
-                saved.ids.Add(pair.Key.id);
-                saved.stages.Add(pair.Key.stage);
-                saved.counts.Add(pair.Value);
-            }
-            return JsonUtility.ToJson(saved);
-        }
-
-        /// <summary>세이브 JSON을 불러와 보관함을 바꾼다. 목록에 없는 id는 버린다.</summary>
-        public void Import(string json)
+        /// <summary>세이브 목록을 불러와 보관함을 바꾼다. 카탈로그에 없는 id는 버린다.</summary>
+        public void Import(StoredObjectDto[] saved)
         {
             counts.Clear();
-            var saved = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<Saved>(json);
-            if (saved != null)
+            foreach (var o in saved)
             {
-                for (var i = 0; i < saved.ids.Count && i < saved.stages.Count && i < saved.counts.Count; i++)
-                {
-                    if (catalog.Get(saved.ids[i]) == null || saved.counts[i] <= 0) continue;
-                    counts[(saved.ids[i], Mathf.Max(1, saved.stages[i]))] = saved.counts[i];
-                }
+                if (catalog.Get(o.id) == null || o.count <= 0) continue;
+                counts[(o.id, Mathf.Max(1, o.stage))] = o.count;
             }
             changed.OnNext(Unit.Default);
         }

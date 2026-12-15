@@ -83,7 +83,7 @@
 |---|---|---|
 | `EconomyConfig` | 돈 · 파트 · 공과금 · 파산 · 오프라인 수익 · 선반/휴게 단계 비용 | 3.1 |
 | `SiteLayout` | 모듈 배치 · 해금 레벨 · 비용, 장(레벨) 조건 | 3.2 |
-| `Tables/LevelTable.csv` | 레벨업 배너 해금 메모 | 3.2 |
+| `Balance/*.csv` | 밸런스 값 표 4개 (Economy · Level · Upgrade · Price) — SO와 양방향, 어느 쪽을 고쳐도 됨 | 3.2 |
 | `Companies/Company_A~D` | 색(회사)별 단가 · 트럭 수 · 등장 레벨 | 3.3 |
 | `LogisticsConfig` | 트럭 · 보관 · 넘침 · 수리 · 벨트 · 분류 | 3.4 |
 | `OrderRules` | 상차 주문 수량 | 3.5 |
@@ -122,7 +122,7 @@
 - **레벨 = 장** (M46-1). 장을 넘어가는 조건 · 비용 · 부지 크기는 `SiteLayout` → `Stages`: `Element 0` = 1장. `Earned Required`(누적 번 돈) · `Cost`(사장실 저금통에 넣을 돈) · `Size`(열 × 행).
 - `Modules` 한 줄 = 모듈 하나. **`Unlock Level` · `Cost`만** 바꾼다. `Id` · `Module` · `Row` · `Column` · `Rotation`은 배치라 프로그래머와 같이.
 - `Unlock With`에 다른 배치 id를 적으면 그 배치와 같이 해금된다.
-- 레벨업 배너 해금 메모는 `Assets/Data/Tables/LevelTable.csv`의 `unlockNote` 열. Project 창에서 CSV 오른쪽 클릭 → `CSV 표로 편집`으로 고치고 저장하면 `LevelTable.asset`이 자동으로 다시 읽는다 (`LevelTable.asset` 인스펙터는 보기 전용).
+- 레벨업 배너 해금 메모는 `Assets/Data/Balance/Level.csv`의 `unlockNote` 열 또는 `LevelTable.asset`. 어느 쪽을 고쳐 저장해도 다른 쪽이 따라온다.
 
 ### 3.3 Companies/Company_A ~ D — 색(회사)별 값
 
