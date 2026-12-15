@@ -2823,7 +2823,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.UI.CashFlyEffect
   iconTemplate: {fileID: 76669450}
-  target: {fileID: 0}
+  target: {fileID: 1818317601}
   config: {fileID: 11400000, guid: 5074df6d689041a4d96dfd9a29f4b242, type: 2}
   amountTemplate: {fileID: 654048085}
   headHeight: 2.6

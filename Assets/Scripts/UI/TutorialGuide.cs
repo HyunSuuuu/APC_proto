@@ -237,7 +237,6 @@ namespace APC.UI
             ShowGlow(null);
             ModulePanel.ClearDragHint();
             ObjectPlacer.HintId = null;
-            CashZone.Hold = false;
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
             StartSequence.ReleaseTutorial(); // 이제 보통 게임 (파트 시계 · 하차 트럭)
@@ -368,39 +367,31 @@ namespace APC.UI
                 {
                     // 트럭에 바로 실은 것도 센다 — 선반만 세면 몇 개를 먼저 상차했을 때 영영 8개가 안 됐다 (2026-12-14 사용자)
                     Message = $"상자 {PartService.TutorialBoxes}개를 옮겨요 — 선반에 모으거나 바로 상차해도 돼요",
-                    Begin = () => CashZone.Hold = true, // 이때부터 상차할 수 있다 — 첫 돈은 '돈이 나왔어요'를 보여 준 뒤에 줍게
                     Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
-                    Done = () => ShelvedCount() + Loaded() >= PartService.TutorialBoxes || Cash() != null,
+                    Done = () => ShelvedCount() + Loaded() >= PartService.TutorialBoxes || Shipped(),
                 },
                 // 보관 → 상차
                 new()
                 {
                     Message = "빈손으로 선반 발판을 밟으면 꺼내요",
                     Target = () => Find<Shelf>(s => s.Item != null),
-                    Done = () => Carrying() || Loaded() > 0 || Cash() != null, // 이미 상차해 봤으면 넘어감
+                    Done = () => Carrying() || Loaded() > 0 || Shipped(), // 이미 상차해 봤으면 넘어감
                 },
                 new()
                 {
                     Message = "든 채로 상차 트럭 앞에 가면 실려요",
                     Target = () => Find<TruckLoadZone>(_ => true),
-                    Done = () => Loaded() > 0 || Cash() != null,
+                    Done = () => Loaded() > 0 || Shipped(),
                 },
                 new()
                 {
                     Message = $"{PartService.TutorialBoxes}개를 채우면 트럭이 떠나요",
                     Target = () => Find<Shelf>(s => s.Item != null),
                     NoSpotlight = true, // 1개 싣자마자 선반으로 줌인하면 나르던 흐름이 끊김 (2026-12-13 사용자)
-                    Done = () => Cash() != null,
+                    Done = () => Shipped(),
                 },
-                // 첫 돈
-                new() { Message = "돈이 나왔어요!", Target = Cash, Done = () => spotlit },
-                new()
-                {
-                    Message = "걸어가면 주워요",
-                    Begin = () => CashZone.Hold = false,
-                    Target = () => Cash() ?? Find<CashZone>(_ => true),
-                    Done = () => Cash() == null,
-                },
+                // 첫 돈 — 트럭이 떠나면 지갑에 바로 (M53-9, 옛: 돈 더미를 걸어가 주움)
+                new() { Message = "돈이 지갑에 들어왔어요! (화면을 누르세요)", Done = () => tapped },
                 // 다음 목표 = 돼지 저금통 (2026-12-14 사용자 — 첫 돈을 주운 뒤 뭘 할지 모름). 강조를 본 뒤의 탭만
                 new() { Message = "다음 목표는 돼지 저금통! 돈을 벌어 채우면 땅이 넓어져요 (화면을 누르세요)", Target = Pad, Done = () => tapped && (spotlit || Pad() == null) },
                 new() { Message = "잘했어요! 이제 혼자 해 봐요 (화면을 누르세요)", Done = () => tapped },
@@ -438,7 +429,7 @@ namespace APC.UI
 
         Vector2Int PlayerCell() => player == null || SiteGrid.Instance == null ? new Vector2Int(-99, -99) : SiteGrid.Instance.WorldToCell(player.transform.position);
 
-        static Transform Cash() => Find<CashZone>(c => c.StoredCash > 0);
+        static bool Shipped() => OutboundBay.ShippedCount > 0;
 
         /// <summary>정차한 상차 트럭들에 실린 수.</summary>
         static int Loaded()

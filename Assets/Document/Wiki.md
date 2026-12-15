@@ -252,7 +252,7 @@ void OnDestroy() { if (Instance == this) Instance = null; }
 
 | `SharedStorage.All` | `Warehouse.GetStock` — 재고 집계 |
 
-| `CashCollector.All` | `CashZone` — 현금을 흡수할 대상 찾기 |
+| `CashCollector.All` | 플레이어 찾기 (구매 발판 · 소파 쓰레기 · 넘침 — M53-9에 `CashZone` 삭제) |
 
 
 
@@ -498,11 +498,11 @@ MarkDocked ─ 상태 Docked ("도착") → 이때부터 수요(GetDemand)에 �
 
 Complete ─ 상태 Departed ("출발") → 큐에서 빠짐, XP 지급, 출고 현금(실린 상자 수 × 계약 단가) 반환
 
-   │  OutboundBay: CashZone.AddCash(출고 현금) → 트럭이 앞으로 나가 사라짐 → 1초 뒤 다음 주문
+   │  OutboundBay: 출고 돈을 지갑에 바로(+ HUD 지갑으로 지폐 연출, M53-9) → 트럭이 앞으로 나가 사라짐 → 1초 뒤 다음 주문
 
    ▼
 
-CashZone: 플레이어가 상차장 모듈 칸에 들어서면 다발이 하나씩 날아와 Wallet.AddToPiggy (저금통)
+(옛 CashZone 돈 더미 줍기는 M53-9에 삭제)
 
    ▼
 
@@ -1527,6 +1527,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
+- **바뀜 (M53-9)**: 출발하는 순간 `Pay` — 보상을 `Wallet.AddToPiggy`(= 지갑 · 번 돈)에 바로 더하고 `CashFlyEffect.Fly`로 트럭에서 HUD 지갑 아이콘으로 지폐 1~8장(20원당 1장). `cashZone` 필드 · 돈 더미 삭제. `ShippedCount`(출고 수) = 튜토리얼 '첫 돈'.
 - **바뀜 (M53-8)**: 상차 = 오른쪽 벽 오브젝트 `LoadDock_*`(`PlacedObject` 있음) — 색 `ColorOf` = 그 카드의 `company`(옛 `Module_Out{n}` 이름은 모듈 없는 테스트용). 트럭 대수는 색마다 공유(static `Fleets`, `ResetStatics`에서 비움) — 같은 색 상차 여러 개가 그 색 트럭을 나눠 씀.
 - **주차 자리 (2026-12-13 사용자 '입구와 더 가깝게')**: `Module_LotOutbound(_M)`의 `ParkPoint` x −11.14 → **−8.64**(하차 칸과 같음) — 트럭 뒷면이 모듈 로컬 x −6.44(입구 벽, 모듈 끝 −6)에 붙음. 싣는 존(`LoadZone` −4.32)은 그대로.
 - **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 이 색 트럭 대수(`PlayerUpgrades.TruckCount`)만큼 `readyAt`(트럭마다 다시 들어올 시각, 나가 있으면 MaxValue). 루프 = `FirstReady`(가장 먼저 돌아온 트럭) + 주문 생성 → 정차 · 상차 · 출발, 떠난 트럭은 `GetOutboundReturn(그 색 단계)` 뒤 다시 대기열, 다음 트럭은 나간 트럭이 빠진 뒤(떠나는 시간 + 0.25초) 바로. 머리 위 `QueueLabel` `대기 n대`(`Update` 10프레임마다 `SyncFleet` · `ShowQueue`, 0이면 숨김).
@@ -1610,23 +1611,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **분류 건너뛰기** (M45-2, 2026-12-10): 플레이어가 하차 칸에서 바로 가져온 분류 전 상자(Origin = `Unscanned`)도 받는다. 알바는 안 됨.
 
 - **D** (M31-8, 2026-11-30): 지게차가 D 선반에서 꺼낸 D(Origin = Shelf)를 바로 받는다(중간 공간은 D를 안 받음). **삭제**: 옛 지게차 예외(트럭에서 바로 꺼낸 D · `CanLoadDirect`) — D 전용 하차 트럭이 없어짐.
-
-
-
-#### CashZone
-
-[Logistics/CashZone.cs](../Scripts/Logistics/CashZone.cs)
-
-- **그림자** (M50-6, 2026-12-14): `RefreshShadow` — 더미 맨 아래 층 크기에 맞춘 블롭(`BlobShadow.Attach`, 다발이 없으면 끔). `CashBundle` 프리팹은 그림자 끔 — 높이 0.182m라 구운 그림자에 찍혀 주운 뒤에도 남을 수 있었다.
-
-- **`Hold` (2026-12-11)**: 정적 — 켜져 있으면 `Update`가 줍기를 시작 안 함 (튜토리얼 첫 돈).
-- **역할**: 상차 존 옆 현금 존. 출고 현금이 **10원당 다발 1개**로 보이되 **최대 40개**(4 × 5 × 2층), 넘으면 위에 `+금액`(`overflowLabel`). 플레이어가 **줍는 구역 안에 들어서면** **멈추지 않아도** 흡수 → **저금통**으로 (2026-11-19, 옛 반경 1.5m). 구역 = `useModuleArea`(기본 켬)면 부모 `SiteModule` 칸 전체(`Size × CellSize`, 모듈 루트 기준 · 회전 반영), 모듈이 없거나 끄면 존 바닥 타일 `tileSize`(2.4 × 2.9). **돈 있음 알림** (2026-12-01, 글로우 대신): 넘침 글자를 본떠 `MoneyAlert` "!"(노랑, 4.5m 위, 위아래 튐)를 만들고 돈이 있는 동안만 켠다. 벽을 뚫고 보이게 그린다(사본 재질 ZTest Always + 렌더 큐 Overlay 4000 — 트럭 문 간판 같은 투명 물체보다도 나중). 값 `alertHeight` · `alertScale` · `alertColor` · `alertBob` (상차 모듈 프리팹 2개).
-
-- **글로우**: 삭제 (2026-12-01, 사용자) — `TileGlow` · 셰이더 `APC_ZoneGlow` · 재질 `M_CashGlow`도 지움. 줍는 구역(모듈 칸 전체)은 그대로.
-
-- **동작**: 남은 금액(`StoredCash`)만 들고 다발은 보이는 수만큼만 만든다. `AddCash(amount)` — 다발이 위에서 떨어지며 쌓임. 수거 중엔 맨 위부터 하나씩 대상을 따라 날아가고, 다발마다 `남은 금액 ÷ 남은 다발 수`(마지막은 나머지 전부)를 싣는다. 플레이어에게 닿으면 바로 `Wallet.AddToPiggy` + `CashFlyEffect.PopAmount`로 머리 위 `+금액` (M41-9, 옛: 달러가 HUD로 날아간 뒤 더함). 줍지 않은 돈은 사라지지 않는다.
-
-- **주의**: `InteractionZone`이 아니다 (멈춤 규칙의 예외, GDD 7.6). 뭉치 오브젝트는 존 안에서 재사용한다. 수치는 `EconomyConfig`.
 
 
 
@@ -2600,6 +2584,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. ~~`DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`~~ → M52-5(2026-12-15): `사무실 · 사장실 · 인사 담당실 컴퓨터` (E02 · E05 컴퓨터 안내만은 그대로).
 - **M51-4 (2026-12-14)**: 첫 튜토리얼 끔 — 정적 `ReplayFirst`가 true일 때만(`HoldForTutorial` · `Run`), 새 게임도 세이브 이어 하기처럼 바로 `RunUnlocks`(열림 안내는 그대로). `Run` 시작 때 false로 돌림. 시작 세트(하차 · 보관 · 상차 · 갈색 선반 1)는 보관함, 첫 트럭 ₩0이라 막히지 않음.
+- **바뀜 (M53-9)**: 돈 더미가 없어져 `CashZone.Hold` · `Cash()` 삭제 — '돈이 나옴' = `OutboundBay.ShippedCount > 0`(`Shipped()`), '돈이 나왔어요' · '걸어가면 주워요' 두 단계 → `돈이 지갑에 들어왔어요! (화면을 누르세요)` 한 단계(문구 `임시`, 기획 오면 M53-10).
 - **2026-12-14 (사용자)**: ① 상자 8개 단계 = `ShelvedCount() + Loaded()`(또는 돈이 나옴) — 선반만 세어 먼저 상차하면 멈추던 버그. 다음 '꺼내요' 단계도 이미 상차했으면 넘어감. `CashZone.Hold`는 이 단계 `Begin`부터 ② `Step.PlaceId` = 놓을 오브젝트 → `RunSteps`가 `ObjectPlacer.HintId`에 넣음(`Finish` · `EndUnlock`에서 비움) ③ 돈을 주운 뒤 `Pad()`(돼지 저금통) 강조 단계.
 - **2026-12-13 (사용자)**: 강조 값(`flyDuration` · `holdTime` · `zoom` · `spotlightDelay` · `spotlightSkipDistance`)을 씬 컴포넌트에서 `ControlsConfig` `튜토리얼 강조`(`Spotlight*`)로 옮김 — `Spot` 프로퍼티로 읽음. 값은 그대로.
 - **2026-12-12 (사용자: 줌인이 너무 잦음)**: `RunSteps`가 강조 전 `NearPlayer` — 대상이 플레이어(`StaffWorker` 없는 `Interactor`)에게서 바닥 기준 `spotlightSkipDistance`(15m `임시`) 안이면 `Spotlight`(멈춤 · 줌인) 건너뜀, 화살표 · 배너만.
@@ -2636,6 +2621,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### CashFlyEffect
+
+- **M53-9**: Game 씬 `target`이 비어 있던 것을 `HUD Canvas/CashHud/Icon`(지갑)으로 연결 — 상차 출고 돈이 여기로 날아감.
 
 [UI/CashFlyEffect.cs](../Scripts/UI/CashFlyEffect.cs)
 
@@ -3408,7 +3395,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **Footprints** (2026-12-15, `[DEBUG]` Pause 아래): 발자국 켜고 끄기(`Footprints.enabled`). `Footprints`가 있는 Game 씬에서만 보임, 저장 안 함(시작하면 켜짐).
 - **Rest trash** (2026-12-11, `[DEBUG]` Staff 아래, `DrawRestTrash`): 휴게실이 있을 때만. `Fill 30` · `Fill 50` = 모든 휴게실 바닥 쓰레기를 그 수까지 채움(확률 무시, `RestArea.DebugFillTrash`, 이미 많으면 그대로). 머리에 첫 휴게실 `n/50`.
 
-- **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / **현금 존**: `Zone +200`(첫 현금 존에 쌓기) · `Collect n`(모든 현금 존 돈을 반경 무시하고 플레이어가 줍기 — 다발 · 달러 아이콘 연출 그대로, `CashZone.CollectBy`) / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
+- **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
 
 - **최종 형태** (2026-12-03, 배치 · 튜토리얼 2026-12-12): CHEAT 탭 맨 아래 `Final form (all max)` → 코루틴 `FinalForm`: `TutorialGuide.Stop`(사장실도 생김) → 최대 레벨 → `PlayerUpgrades.Restore`(적재 · 속도 · 트럭 최대) → `Expand`를 마지막 장까지 → `SiteExpansion.Catalog` 구역 모두 `Unlock` → `ArrangeFinal`: 벨트 전액 환불, `FinalLayout`(5 × 5 표, `""` = 통로, **바뀜** M52-4: 맨 위 줄 = 3 × 1 사무실(여러 칸 모듈은 안 옮김) · 휴게실 2, 방 회전 0 = 문 아래) 자리로 `SiteGrid.ApplyArrangement`, 플레이어는 사무실 문 앞 → `TutorialGuide.SkipGuides` → 보관마다 `FinalShelves`(그 줄 상차 색) 선반 하나 · 나머지 기능 오브젝트는 최대 개수의 절반까지 `ObjectPlacer.DebugFill`(`only` = 그 구역에만) → 지게차를 최대까지(값은 넣고 뺌) → 알바 `HireFinalCrew`: 기존 알바 모두 `Fire` 후 파트(교대 3)마다 20명(S20 부하로 40→20, 2026-12-03) `Spawn` + `SetShift` — 지게차 알바는 지게차 대수만큼 세 파트 모두 근무(지게차 알바 수 ≤ 대수 규칙이 파트를 안 가림), 나머지는 그 파트만: 하차 4 · 분류 3 · 상차 4(M45-2 검수 2 삭제) · 운반 = 나머지(`CrewPerRole` `임시`) → `SiteGrid.NotifyMoved` → 다음 프레임 모든 선반 `Warehouse.RaiseShelfStage`로 최대 단계. 돈은 그대로. 한 번에 약 12초 멈춤(해금 · 확장마다 벽 · 배경 · 길찾기를 다시 만듦).
 

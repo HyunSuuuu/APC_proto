@@ -191,7 +191,6 @@ namespace APC.Debugging
                 if (GUILayout.Button($"+{amount:N0}", buttonStyle)) gm.Wallet.Add(amount);
             }
             GUILayout.EndHorizontal();
-            DrawCashZones();
 
             Header("Level");
             GUILayout.BeginHorizontal();
@@ -327,25 +326,6 @@ namespace APC.Debugging
         }
 
         static string FormatMinutes(int minutes) => minutes >= 60 ? $"{minutes / 60}h" : $"{minutes}m";
-
-        /// <summary>현금 존 테스트:첫 현금 존에 돈 쌓기 / 모든 현금 존의 돈을 플레이어가 줍기 (걸어가지 않고 연출 · 저금통 확인).</summary>
-        void DrawCashZones()
-        {
-            var zones = FindObjectsByType<APC.Logistics.CashZone>(FindObjectsSortMode.None);
-            if (zones.Length == 0) return;
-            var stored = 0;
-            foreach (var zone in zones) stored += zone.StoredCash;
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Zone +200", buttonStyle)) zones[0].AddCash(200);
-            GUI.enabled = stored > 0 && APC.Logistics.CashCollector.All.Count > 0;
-            if (GUILayout.Button($"Collect {stored:N0}", buttonStyle))
-            {
-                foreach (var zone in zones) zone.CollectBy(APC.Logistics.CashCollector.All[0]);
-            }
-            GUI.enabled = true;
-            GUILayout.EndHorizontal();
-        }
 
         /// <summary>무료 알바 (치트): 직무 지정 생성 · 100명 섞어 생성. 고용금 · 최대 인원 없음.</summary>
         void DrawStaffCheats()
