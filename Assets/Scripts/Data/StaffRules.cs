@@ -7,7 +7,7 @@ namespace APC.Data
     // Sort = 운반 · Pick = 상차 (이름은 옛 그대로, M24-4). 3 = 옛 반품 (M23-1 삭제) — 저장된 숫자를 지키려고 비워 둠
     public enum StaffRole { Unload, Sort, Pick, Forklift = 4, Scan = 5, Idle = 7 } // 6 = 옛 검수 (M25-2, M45-2에서 없앰 — 세이브는 운반으로 바꿔 읽음), 7 = 대기실 (M35-1: 일 안 함, 인사실 근처에서 쉼)
 
-    /// <summary>알바 성격 (기획 CSV `Plan/Enums/Personality.csv` 값 그대로). 2026-12-10 자리만 — 효과 없음. 숫자 고정 — 끝에만 더한다.</summary>
+    /// <summary>알바 성격. 2026-12-10 자리만 — 효과 없음. 숫자 고정 — 끝에만 더한다.</summary>
     public enum Personality { MachineInept = 0, Hasty = 1, Relaxed = 2, Nocturnal = 3, Kleptomaniac = 4 } // 기계치 · 성급함 · 느긋함 · 야행성 · 도벽
 
     /// <summary>

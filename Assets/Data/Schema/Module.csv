@@ -1,0 +1,3 @@
+﻿id,col,row,yaw,placed,objects
+string,int,int,int,bool,PlacedObjectDto[]
+#ID (배치 id),모듈 위치: 열,모듈 위치: 행,회전각,모듈 배치상태 (맵 = true · 보관함 = false),오브젝트 배치 위치
