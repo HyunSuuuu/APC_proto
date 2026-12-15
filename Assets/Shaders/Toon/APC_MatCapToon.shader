@@ -110,8 +110,10 @@ Shader "APC/MatCapToon"
         // uv3가 없고 _OutlineCenterNormal이면 피벗 → 정점 방향(물체 행렬로 돌림)으로 헐을 민다 — Unity 기본 큐브(피벗 가운데)는 이게 모서리 부드러운 노멀이고,
         // 납작하게 늘린 벨트 큐브도 바깥을 향한다 (2026-12-11 사용자 '모든 오브젝트에도 동일하게'). 런타임 CreatePrimitive 큐브에는 uv3를 구울 수 없다.
         // shortcut: 피벗이 가운데가 아닌 메시에 켜면 헐이 한쪽으로 쏠림, 그런 메시는 uv3를 굽는다(SmoothNormals)
-        #define APC_OUTLINE_NORMAL_WS(input) (dot((input).smoothNormalOS, (input).smoothNormalOS) > 0.25 ? TransformObjectToWorldNormal((input).smoothNormalOS) \
-            : _OutlineCenterNormal > 0.5 ? SafeNormalize(TransformObjectToWorldDir((input).positionOS, false)) : TransformObjectToWorldNormal((input).normalOS))
+        // 정규화는 APC_Outline.hlsl의 OutlineHullVertWidth가 OutlineDir로 한 번만 (SafeNormalize는 옛 Mali에서 0 벡터에 NaN, 2026-12-15)
+        #define APC_OUTLINE_NORMAL_WS(input) (dot((input).smoothNormalOS, (input).smoothNormalOS) > 0.25 && dot((input).smoothNormalOS, (input).smoothNormalOS) < 4 \
+            ? TransformObjectToWorldNormal((input).smoothNormalOS, false) \
+            : _OutlineCenterNormal > 0.5 ? TransformObjectToWorldDir((input).positionOS, false) : TransformObjectToWorldNormal((input).normalOS, false))
         #include "../Outline/APC_Outline.hlsl"
 
         struct DepthAttributes

@@ -8,6 +8,16 @@
 #ifndef APC_OUTLINE_INCLUDED
 #define APC_OUTLINE_INCLUDED
 
+// 정규화 — 길이가 거의 0 · 너무 크거나 NaN이면 0. SafeNormalize(FLT_MIN 바닥)는 옛 Mali(G71 r20p0)에서 0 벡터에 NaN을 내
+// 헐 정점이 화면 끝까지 튀어 거대한 검은 삼각형이 됐다 (2026-12-15 fuffi, Vulkan · GLES 둘 다). 비교는 NaN이면 거짓 → 0.
+float3 OutlineDir(float3 v)
+{
+    float d = dot(v, v);
+    return d > 1e-8 && d < 1e8 ? v * rsqrt(d) : float3(0, 0, 0);
+}
+// uv3 부드러운 노멀이 있으면(길이 ≈ 1) 그것, 아니면 원래 노멀. 비정상 uv3(없는 채널 · 쓰레기 값)는 길이 범위로 거른다
+#define APC_OUTLINE_PICK_NORMAL_OS(input) (dot((input).smoothNormalOS, (input).smoothNormalOS) > 0.25 && dot((input).smoothNormalOS, (input).smoothNormalOS) < 4 ? (input).smoothNormalOS : (input).normalOS)
+
 // 월드 위치 손질 (APC/Toon = 지게차 지붕 높이로 누름). 넣는 셰이더가 include 전에 정의하지 않으면 그대로.
 #ifndef APC_OUTLINE_WS
 #define APC_OUTLINE_WS(p) (p)
@@ -15,7 +25,7 @@
 
 // 헐을 미는 월드 방향. 기본 = uv3 부드러운 노멀, 없으면 원래 노멀. 넣는 셰이더가 include 전에 바꿀 수 있다 (APC/MatCapToon = 피벗 기준 방향 옵션).
 #ifndef APC_OUTLINE_NORMAL_WS
-#define APC_OUTLINE_NORMAL_WS(input) TransformObjectToWorldNormal(dot((input).smoothNormalOS, (input).smoothNormalOS) > 0.25 ? (input).smoothNormalOS : (input).normalOS)
+#define APC_OUTLINE_NORMAL_WS(input) TransformObjectToWorldNormal(APC_OUTLINE_PICK_NORMAL_OS(input), false)
 #endif
 
 struct OutlineAttributes
@@ -65,10 +75,10 @@ OutlineVaryings OutlineHullVertWidth(OutlineAttributes input, float width)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
     float3 positionVS = TransformWorldToView(APC_OUTLINE_WS(TransformObjectToWorld(input.positionOS)));
-    float3 normalVS = TransformWorldToViewDir(APC_OUTLINE_NORMAL_WS(input));
+    float3 normalVS = TransformWorldToViewDir(APC_OUTLINE_NORMAL_WS(input), false);
     normalVS.z = 0;
     float clipW = mul(UNITY_MATRIX_P, float4(positionVS, 1)).w;
-    positionVS.xy += SafeNormalize(normalVS).xy * width / 540.0 * clipW / abs(UNITY_MATRIX_P[1][1]);
+    positionVS.xy += OutlineDir(normalVS).xy * width / 540.0 * clipW / abs(UNITY_MATRIX_P[1][1]);
     output.positionCS = TransformWViewToHClip(positionVS);
     return output;
 }
