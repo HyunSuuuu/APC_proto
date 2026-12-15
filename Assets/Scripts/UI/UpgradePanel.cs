@@ -103,11 +103,32 @@ namespace APC.UI
 
         // ── 트럭 탭 (2026-12-12 사용자) ──
 
-        // 상차 트럭 한 줄 (M56-5 색 없이): `n대 · s단계 (상차장 m곳 × 최대 k대)`, [+1대 ₩] · [강화 ₩]. 옛 2026-12-12: 색마다 한 줄
+        // 상차 트럭 한 줄 (M56-5 색 없이): `n대 · s단계 (상차장 m곳 × 최대 k대)`, [+1대 ₩] · [강화 ₩] + 하차 트럭 한 줄 (M56-6). 옛 2026-12-12: 색마다 한 줄
         void RefreshTrucks(GameManager gm)
         {
-            if (truckRows.Count == 0) truckRows.Add(MakeTruckRow(0));
+            while (truckRows.Count < 2) truckRows.Add(MakeTruckRow(truckRows.Count));
             FillTruck(truckRows[0], gm);
+            FillUnloadTruck(truckRows[1], gm);
+        }
+
+        static void FillUnloadTruck(TruckRow row, GameManager gm)
+        {
+            var upgrades = gm.Upgrades;
+            var count = upgrades.UnloadTrucks;
+            row.name.text = "하차 트럭";
+            row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대 · {upgrades.UnloadStage}단계  하차장 {Logistics.InboundBay.All.Count}곳 × 최대 {gm.Database.Logistics.InboundTrucksPerDock}대";
+            if (count >= upgrades.UnloadTruckCap)
+            {
+                row.buy.buyLabel.text = "하차장 더 필요";
+                row.buy.buyButton.interactable = false;
+            }
+            else
+            {
+                var cost = upgrades.UnloadTruckCost;
+                row.buy.buyLabel.text = cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
+                row.buy.buyButton.interactable = upgrades.CanBuyUnloadTruck;
+            }
+            row.upgrade.buyButton.gameObject.SetActive(false); // 하차 트럭 강화는 M56-7
         }
 
         static void FillTruck(TruckRow row, GameManager gm)
@@ -146,7 +167,7 @@ namespace APC.UI
         {
             var row = truckRows[index];
             var upgrades = GameManager.Instance.Upgrades;
-            if (!(upgrade ? upgrades.TryUpgradeLoadTrucks() : upgrades.TryBuyLoadTruck())) return;
+            if (!(index == 1 ? upgrades.TryBuyUnloadTruck() : upgrade ? upgrades.TryUpgradeLoadTrucks() : upgrades.TryBuyLoadTruck())) return;
             row.buy.valueLabel.rectTransform.DOKill(true);
             row.buy.valueLabel.rectTransform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();

@@ -25,6 +25,7 @@ namespace APC.Core
     public sealed class PlayerUpgrades : IDisposable
     {
         readonly PlayerConfig config;
+        readonly LogisticsConfig logistics;
         readonly Wallet wallet;
         readonly LevelProgress level;
         readonly ReactiveProperty<int> carryStep = new(0);
@@ -32,9 +33,10 @@ namespace APC.Core
         readonly ReactiveProperty<int> truckStep = new(0);
         readonly ReactiveProperty<int> workStep = new(0);
 
-        public PlayerUpgrades(PlayerConfig config, Wallet wallet, LevelProgress level)
+        public PlayerUpgrades(PlayerConfig config, LogisticsConfig logistics, Wallet wallet, LevelProgress level)
         {
             this.config = config;
+            this.logistics = logistics;
             this.wallet = wallet;
             this.level = level;
         }
@@ -109,19 +111,43 @@ namespace APC.Core
             return true;
         }
 
-        /// <summary>세이브용 (`truckCounts` · `truckStages` 칸을 그대로 씀 — 길이 1).</summary>
-        public int[] TruckCounts => new[] { LoadTrucks };
-        public int[] TruckStages => new[] { LoadStage };
+        // ── 하차 트럭 (M56-6): 색 없이 대수 · 단계. 시작 세트 1대 무료 ──
+        int unloadTrucks = 1;
+        int unloadStage = 1;
 
-        /// <summary>세이브 불러오기 · 디버그: 대수 = 합, 단계 = 가장 높은 값 (옛 색마다 세이브도 이렇게 합침).</summary>
+        /// <summary>가진 하차 트럭 수 (새 게임 = 시작 세트 1대).</summary>
+        public int UnloadTrucks => unloadTrucks;
+
+        /// <summary>하차 트럭 단계 1 ~ 4 (모든 트럭 같이, 강화는 M56-7).</summary>
+        public int UnloadStage => Math.Max(1, unloadStage);
+
+        /// <summary>살 수 있는 최대 = max(1, 놓인 하차장 × 1곳 최대).</summary>
+        public int UnloadTruckCap => Math.Max(1, Logistics.InboundBay.All.Count * logistics.InboundTrucksPerDock);
+
+        /// <summary>다음 1대 값: 첫 1대 무료, n번째 유료 = 기본 × 비율^(n−1).</summary>
+        public int UnloadTruckCost => unloadTrucks == 0 ? 0 : (int)Math.Round(logistics.InboundTruckPrice * Math.Pow(logistics.InboundTruckRate, unloadTrucks - 1));
+
+        public bool CanBuyUnloadTruck => unloadTrucks < UnloadTruckCap && wallet.Cash.CurrentValue >= UnloadTruckCost;
+
+        public bool TryBuyUnloadTruck()
+        {
+            if (!CanBuyUnloadTruck || !wallet.TrySpend(UnloadTruckCost)) return false;
+            unloadTrucks++;
+            trucksVersion.Value++;
+            return true;
+        }
+
+        /// <summary>세이브용 [상차, 하차] (`truckCounts` · `truckStages` 칸, 세이브 11).</summary>
+        public int[] TruckCounts => new[] { LoadTrucks, unloadTrucks };
+        public int[] TruckStages => new[] { LoadStage, UnloadStage };
+
+        /// <summary>세이브 불러오기 · 디버그: [0] 상차 · [1] 하차 대수 · 단계. 하차가 없으면 1대 · 1단계.</summary>
         public void RestoreTrucks(int[] counts, int[] stages)
         {
-            var total = 0;
-            if (counts != null) foreach (var n in counts) total += Math.Max(0, n);
-            var stage = 1;
-            if (stages != null) foreach (var n in stages) stage = Math.Max(stage, n);
-            loadStage = Math.Min(stage, config.TruckSteps.Length);
-            truckStep.Value = total;
+            truckStep.Value = counts != null && counts.Length > 0 ? Math.Max(0, counts[0]) : 0;
+            unloadTrucks = counts != null && counts.Length > 1 ? Math.Max(0, counts[1]) : 1;
+            loadStage = Math.Clamp(stages != null && stages.Length > 0 ? stages[0] : 1, 1, config.TruckSteps.Length);
+            unloadStage = Math.Clamp(stages != null && stages.Length > 1 ? stages[1] : 1, 1, 4);
             trucksVersion.Value++;
         }
 

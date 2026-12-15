@@ -466,7 +466,7 @@ namespace APC.Debugging
             while (!level.IsMax) level.LevelUpNow();
             var player = gm.Database.Player;
             gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.WorkSteps.Length);
-            gm.Upgrades.RestoreTrucks(new[] { player.OutboundTruckMax[player.OutboundTruckMax.Length - 1] }, new[] { player.TruckSteps.Length }); // 상차 트럭 최대 대수 · 단계 (M56-5)
+            gm.Upgrades.RestoreTrucks(new[] { player.OutboundTruckMax[player.OutboundTruckMax.Length - 1], 18 }, new[] { player.TruckSteps.Length, 4 }); // 하차 18 = 엑셀 Lv.15 하차 트럭 최대 // 상차 트럭 최대 대수 · 단계 (M56-5)
 
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;

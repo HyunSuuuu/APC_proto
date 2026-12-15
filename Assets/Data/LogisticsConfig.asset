@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: LogisticsConfig
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LogisticsConfig
   sharedStorageCapacity: 60
-  truckDumpInterval: 0.15
+  truckDumpInterval: 1
   shelfCapacity: 30
   shelfStageStepPerModel: 2
   shelfStageCapacities: 1e0000002d0000003c0000005a000000
@@ -26,8 +26,15 @@ MonoBehaviour:
   repairSeconds: 60
   truckReverseDuration: 2
   truckLeaveDuration: 3
-  inboundArrivalInterval: 60
   inboundQueueSize: 3
+  inboundTrucksPerDock: 2
+  inboundTruckPrice: 100
+  inboundTruckRate: 1.04
+  inboundReturnSeconds:
+  - 520
+  - 480
+  - 480
+  - 460
   outboundReverseDuration: 3
   outboundLeaveDuration: 1.5
   outboundRespawnDelay: 1
@@ -70,7 +77,7 @@ MonoBehaviour:
   scanPalletCapacity: 50
   scanTableVisibleMax: 30
   sortPalletCapacity: 25
-  normalTruckCapacity: 1e000000
+  normalTruckCapacity: 1e000000200000002400000028000000
   outboundLoadSeconds:
   - 0.8
   - 0.6

@@ -601,6 +601,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### PlayerUpgrades
 
+- **M56-6 (2026-12-16)**: 하차 트럭 `UnloadTrucks`(새 게임 1대) · `UnloadStage` · `UnloadTruckCost` · `UnloadTruckCap`(max(1, 하차장 × 2)) · `TryBuyUnloadTruck`. 생성자에 `LogisticsConfig` 추가. 세이브 칸 [상차, 하차]
 - **M56-5 (2026-12-16)**: 상차 트럭 = 색 없이 `LoadTrucks`(= `TruckStep`) · `LoadStage` 하나. `LoadTruckCost`(첫 1대 0, 뒤 `PlayerConfig.outboundTruckPrice × outboundTruckRate^(n−1)`), `LoadTruckCap` = max(1, min(레벨 최대 `outboundTruckMax`, 상차장 수 × `outboundTrucksPerDock`)), `TryBuyLoadTruck` · `TryUpgradeLoadTrucks`. 세이브는 `truckCounts` · `truckStages` 길이 1 — 옛 색마다 세이브는 합 · 최대로 불러옴. 옛 `TruckCount(color)` · `TruckStage(color)` · `truckBuyCosts` 삭제
 
 [Core/PlayerUpgrades.cs](../Scripts/Core/PlayerUpgrades.cs)
@@ -619,6 +620,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### GameSave
 
+- **M56-6 (2026-12-16)**: `Version` 10 → 11 — `truckCounts` · `truckStages` = [상차, 하차] (옛 색마다 칸).
 - **M56-1 (2026-12-16)**: `Version` 9 → 10 — 15레벨 · 10 × 10 부지로 옛 세이브는 안 읽음.
 - **최종 스키마 (2026-12-15)**: `Version` 6 → 7. 세이브 = [SaveDto](../Scripts/Data/SaveDto.cs) `user` · `region` · `staff[]` · `modules[]`, 칼럼 원본은 `Assets/Data/Schema/{User · Region · Staff · Module}.csv`(`CsvRowCodeGen`이 `{이름}Dto.cs` 생성). `CaptureUser` · `CaptureRegion` · `CaptureStaff` · `CaptureModules` · `CaptureBelts` ↔ `LoadEconomy` · `LoadStructure` · `LoadStaff` · `LoadBelts`. CSV에 칼럼을 더하면 DTO · 서버 컬럼은 자동, **값을 채우고 되살리는 줄은 여기 손으로** 더한다. 버전이 다르면 새로 시작하고 옛 파일은 `save_local.old.json`(`ServerService.BackupLocal`). 아래 덩어리(`LayoutData` 등) · `MigrateShelves` 설명은 옛 기록.
 - **M52-3 (2026-12-15)**: `Version` 5 → 6 — 사무실 3 × 1 모듈이 맨 위 행으로 옮겨 옛 세이브는 안 읽음.
@@ -1497,6 +1499,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### InboundQueue
+
+- **M56-6 (2026-12-16)**: 산 하차 트럭만 온다 — `fleets`(칸 → 트럭마다 다시 올 시각) · `slotOf`(나간 트럭 → 칸 · 자리). 대수(`PlayerUpgrades.UnloadTrucks`)를 칸마다 고르게(1곳 최대 `LogisticsConfig.inboundTrucksPerDock`), 줄은 칸마다 `inboundQueueSize`. `Returned(truck)`(InboundBay가 다 쏟고 부름) → `GetInboundReturn(단계)`초 뒤 다시. `inboundArrivalInterval` 삭제, `FillAtOnce` = 돌아오는 시간 0. 상자 1개 1초(`truckDumpInterval`), 싣고 오는 수 `normalTruckCapacity` 30 · 32 · 36 · 40
 
 [Logistics/InboundQueue.cs](../Scripts/Logistics/InboundQueue.cs)
 
@@ -2806,6 +2810,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### UpgradePanel
 
+- **M56-6**: 둘째 줄 `하차 트럭`(사기만 — 강화 버튼 숨김, M56-7)
 - **M56-5 (2026-12-16)**: 트럭 탭 = `상차 트럭` 한 줄(`n대 · s단계 상차장 m곳 × 최대 k대`, [+1대 ₩] · [강화]). 막힘 글 `최대 대수` / `상차장 더 필요`. 전화기에도 [트럭] 탭이 늘 보임
 
 [UI/UpgradePanel.cs](../Scripts/UI/UpgradePanel.cs)
