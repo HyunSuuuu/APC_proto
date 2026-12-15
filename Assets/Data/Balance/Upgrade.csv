@@ -17,9 +17,9 @@ work3,1.3,1,900,작업속도 배율
 work4,1.4,1,1800,작업속도 배율
 work5,1.5,1,3800,작업속도 배율
 truckStage1,,1,0,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
-truckStage2,,2,450,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
-truckStage3,,3,2200,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
-truckStage4,,4,3800,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
+truckStage2,,4,1200,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
+truckStage3,,8,4500,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
+truckStage4,,12,12000,상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄
 truckLoadA1,20,,,상차 트럭 싣는 수 (빨강)
 truckLoadA2,30,,,상차 트럭 싣는 수 (빨강)
 truckLoadA3,45,,,상차 트럭 싣는 수 (빨강)

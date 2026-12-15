@@ -103,56 +103,39 @@ namespace APC.UI
 
         // ── 트럭 탭 (2026-12-12 사용자) ──
 
-        // 상차 트럭 한 줄 (M56-5 색 없이): `n대 · s단계 (상차장 m곳 × 최대 k대)`, [+1대 ₩] · [강화 ₩] + 하차 트럭 한 줄 (M56-6). 옛 2026-12-12: 색마다 한 줄
+        // 상차 · 하차 트럭 두 줄 (M56-5 · 6). M56-7: 주문 전화기 = [+1대]만, 센터 모형 탁자 = [강화]만 (같은 종류 트럭 전체가 한 번에). 옛 2026-12-12: 색마다 한 줄
         void RefreshTrucks(GameManager gm)
         {
             while (truckRows.Count < 2) truckRows.Add(MakeTruckRow(truckRows.Count));
-            FillTruck(truckRows[0], gm);
-            FillUnloadTruck(truckRows[1], gm);
+            var phone = ContractPopup.Instance != null && ContractPopup.Instance.OpenedDesk == ContractPopup.Desk.Phone;
+            var u = gm.Upgrades;
+            var config = gm.Database.Logistics;
+            var brown = gm.Database.Companies[0];
+            FillTruck(truckRows[0], gm, phone, "상차 트럭", u.LoadTrucks, u.LoadStage, Logistics.OutboundBay.All.Count, "상차장", u.LoadTrucksPerDock,
+                u.LoadTrucks >= u.LoadTruckCap, u.LoadTrucks >= u.LoadTruckLevelMax, u.LoadTruckCost, u.CanBuyLoadTruck,
+                s => $"갈색 {brown.GetOutboundCapacity(s)}상자 · {brown.GetOutboundReturn(s):0}초 · 1개 {config.GetOutboundLoadSeconds(s):0.##}초",
+                u.TryGetNextLoadStage(out var nextLoad), nextLoad, u.CanUpgradeLoadTrucks);
+            FillTruck(truckRows[1], gm, phone, "하차 트럭", u.UnloadTrucks, u.UnloadStage, Logistics.InboundBay.All.Count, "하차장", config.InboundTrucksPerDock,
+                u.UnloadTrucks >= u.UnloadTruckCap, false, u.UnloadTruckCost, u.CanBuyUnloadTruck,
+                s => $"{config.GetNormalTruckCapacity(s - 1)}상자 · {config.GetInboundReturn(s):0}초",
+                u.TryGetNextUnloadStage(out var nextUnload), nextUnload, u.CanUpgradeUnloadTrucks);
         }
 
-        static void FillUnloadTruck(TruckRow row, GameManager gm)
+        static void FillTruck(TruckRow row, GameManager gm, bool phone, string title, int count, int stage, int docks, string dock, int perDock,
+            bool full, bool levelMax, int cost, bool canBuy, System.Func<int, string> effect, bool hasNext, Data.PlayerUpgradeStep next, bool canUpgrade)
         {
-            var upgrades = gm.Upgrades;
-            var count = upgrades.UnloadTrucks;
-            row.name.text = "하차 트럭";
-            row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대 · {upgrades.UnloadStage}단계  하차장 {Logistics.InboundBay.All.Count}곳 × 최대 {gm.Database.Logistics.InboundTrucksPerDock}대";
-            if (count >= upgrades.UnloadTruckCap)
+            row.name.text = title;
+            row.buy.buyButton.gameObject.SetActive(phone);
+            row.upgrade.buyButton.gameObject.SetActive(!phone);
+            if (phone)
             {
-                row.buy.buyLabel.text = "하차장 더 필요";
-                row.buy.buyButton.interactable = false;
+                row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대  {dock} {docks}곳 × 최대 {perDock}대";
+                row.buy.buyLabel.text = full ? (levelMax ? "최대 대수" : $"{dock} 더 필요") : cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
+                row.buy.buyButton.interactable = !full && canBuy;
+                return;
             }
-            else
-            {
-                var cost = upgrades.UnloadTruckCost;
-                row.buy.buyLabel.text = cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
-                row.buy.buyButton.interactable = upgrades.CanBuyUnloadTruck;
-            }
-            row.upgrade.buyButton.gameObject.SetActive(false); // 하차 트럭 강화는 M56-7
-        }
-
-        static void FillTruck(TruckRow row, GameManager gm)
-        {
-            var upgrades = gm.Upgrades;
-            var count = upgrades.LoadTrucks;
-            var stage = upgrades.LoadStage;
-            var docks = Logistics.OutboundBay.All.Count;
-            row.name.text = "상차 트럭";
-            row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대 · {stage}단계  상차장 {docks}곳 × 최대 {upgrades.LoadTrucksPerDock}대";
-
-            if (count >= upgrades.LoadTruckCap)
-            {
-                row.buy.buyLabel.text = count >= upgrades.LoadTruckLevelMax ? "최대 대수" : "상차장 더 필요";
-                row.buy.buyButton.interactable = false;
-            }
-            else
-            {
-                var cost = upgrades.LoadTruckCost;
-                row.buy.buyLabel.text = cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
-                row.buy.buyButton.interactable = upgrades.CanBuyLoadTruck;
-            }
-
-            if (!upgrades.TryGetNextLoadStage(out var next))
+            row.buy.valueLabel.text = hasNext ? $"{stage}단계 {effect(stage)}  →  {effect(stage + 1)}" : $"{stage}단계 {effect(stage)}";
+            if (!hasNext)
             {
                 row.upgrade.buyLabel.text = "최대 단계";
                 row.upgrade.buyButton.interactable = false;
@@ -160,14 +143,14 @@ namespace APC.UI
             }
             var locked = gm.Level.Level.CurrentValue < next.unlockLevel;
             row.upgrade.buyLabel.text = locked ? $"Lv.{next.unlockLevel} 해금" : count == 0 ? "트럭 먼저" : $"강화 ₩{next.cost:N0}";
-            row.upgrade.buyButton.interactable = upgrades.CanUpgradeLoadTrucks;
+            row.upgrade.buyButton.interactable = canUpgrade;
         }
 
         void BuyTruck(int index, bool upgrade)
         {
             var row = truckRows[index];
             var upgrades = GameManager.Instance.Upgrades;
-            if (!(index == 1 ? upgrades.TryBuyUnloadTruck() : upgrade ? upgrades.TryUpgradeLoadTrucks() : upgrades.TryBuyLoadTruck())) return;
+            if (!(index == 1 ? (upgrade ? upgrades.TryUpgradeUnloadTrucks() : upgrades.TryBuyUnloadTruck()) : upgrade ? upgrades.TryUpgradeLoadTrucks() : upgrades.TryBuyLoadTruck())) return;
             row.buy.valueLabel.rectTransform.DOKill(true);
             row.buy.valueLabel.rectTransform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();

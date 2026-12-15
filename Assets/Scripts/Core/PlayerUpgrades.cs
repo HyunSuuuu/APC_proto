@@ -118,7 +118,7 @@ namespace APC.Core
         /// <summary>가진 하차 트럭 수 (새 게임 = 시작 세트 1대).</summary>
         public int UnloadTrucks => unloadTrucks;
 
-        /// <summary>하차 트럭 단계 1 ~ 4 (모든 트럭 같이, 강화는 M56-7).</summary>
+        /// <summary>하차 트럭 단계 1 ~ 4 (모든 트럭 같이, M56-7 강화).</summary>
         public int UnloadStage => Math.Max(1, unloadStage);
 
         /// <summary>살 수 있는 최대 = max(1, 놓인 하차장 × 1곳 최대).</summary>
@@ -137,6 +137,27 @@ namespace APC.Core
             return true;
         }
 
+        /// <summary>하차 다음 단계 — 레벨 · 비용은 상차와 같은 표(`truckSteps`, 엑셀 같은 값 · 따로 삼, M56-7). 최대면 false.</summary>
+        public bool TryGetNextUnloadStage(out PlayerUpgradeStep next)
+        {
+            var steps = config.TruckSteps;
+            next = UnloadStage < steps.Length ? steps[UnloadStage] : default;
+            return UnloadStage < steps.Length;
+        }
+
+        public bool CanUpgradeUnloadTrucks
+            => unloadTrucks > 0 && TryGetNextUnloadStage(out var next) && level.Level.CurrentValue >= next.unlockLevel && wallet.Cash.CurrentValue >= next.cost;
+
+        public bool TryUpgradeUnloadTrucks()
+        {
+            if (!CanUpgradeUnloadTrucks) return false;
+            TryGetNextUnloadStage(out var next);
+            if (!wallet.TrySpend(next.cost)) return false;
+            unloadStage = UnloadStage + 1;
+            trucksVersion.Value++;
+            return true;
+        }
+
         /// <summary>세이브용 [상차, 하차] (`truckCounts` · `truckStages` 칸, 세이브 11).</summary>
         public int[] TruckCounts => new[] { LoadTrucks, unloadTrucks };
         public int[] TruckStages => new[] { LoadStage, UnloadStage };
@@ -147,7 +168,7 @@ namespace APC.Core
             truckStep.Value = counts != null && counts.Length > 0 ? Math.Max(0, counts[0]) : 0;
             unloadTrucks = counts != null && counts.Length > 1 ? Math.Max(0, counts[1]) : 1;
             loadStage = Math.Clamp(stages != null && stages.Length > 0 ? stages[0] : 1, 1, config.TruckSteps.Length);
-            unloadStage = Math.Clamp(stages != null && stages.Length > 1 ? stages[1] : 1, 1, 4);
+            unloadStage = Math.Clamp(stages != null && stages.Length > 1 ? stages[1] : 1, 1, config.TruckSteps.Length);
             trucksVersion.Value++;
         }
 

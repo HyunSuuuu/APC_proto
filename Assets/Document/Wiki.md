@@ -601,6 +601,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### PlayerUpgrades
 
+- **M56-7 (2026-12-16)**: `TryGetNextUnloadStage` · `CanUpgradeUnloadTrucks` · `TryUpgradeUnloadTrucks` — 레벨 · 비용은 상차와 같은 `truckSteps`(Lv.4 · 8 · 12, ₩1,200 · 4,500 · 12,000)
 - **M56-6 (2026-12-16)**: 하차 트럭 `UnloadTrucks`(새 게임 1대) · `UnloadStage` · `UnloadTruckCost` · `UnloadTruckCap`(max(1, 하차장 × 2)) · `TryBuyUnloadTruck`. 생성자에 `LogisticsConfig` 추가. 세이브 칸 [상차, 하차]
 - **M56-5 (2026-12-16)**: 상차 트럭 = 색 없이 `LoadTrucks`(= `TruckStep`) · `LoadStage` 하나. `LoadTruckCost`(첫 1대 0, 뒤 `PlayerConfig.outboundTruckPrice × outboundTruckRate^(n−1)`), `LoadTruckCap` = max(1, min(레벨 최대 `outboundTruckMax`, 상차장 수 × `outboundTrucksPerDock`)), `TryBuyLoadTruck` · `TryUpgradeLoadTrucks`. 세이브는 `truckCounts` · `truckStages` 길이 1 — 옛 색마다 세이브는 합 · 최대로 불러옴. 옛 `TruckCount(color)` · `TruckStage(color)` · `truckBuyCosts` 삭제
 
@@ -2810,7 +2811,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### UpgradePanel
 
-- **M56-6**: 둘째 줄 `하차 트럭`(사기만 — 강화 버튼 숨김, M56-7)
+- **M56-7 (2026-12-16)**: 전화기(`OpenedDesk == Phone`) = [+1대]만 · 대수, 모형 탁자 = [강화]만 · `s단계 효과 → 다음 효과`(상차 = 갈색 싣는 수 · 돌아옴 · 1개 싣는 초, 하차 = 상자 · 돌아옴). `FillTruck` 하나로 두 줄
+- **M56-6**: 둘째 줄 `하차 트럭`
 - **M56-5 (2026-12-16)**: 트럭 탭 = `상차 트럭` 한 줄(`n대 · s단계 상차장 m곳 × 최대 k대`, [+1대 ₩] · [강화]). 막힘 글 `최대 대수` / `상차장 더 필요`. 전화기에도 [트럭] 탭이 늘 보임
 
 [UI/UpgradePanel.cs](../Scripts/UI/UpgradePanel.cs)
