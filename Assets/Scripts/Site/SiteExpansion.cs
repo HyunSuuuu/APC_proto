@@ -102,12 +102,11 @@ namespace APC.Site
         /// <summary>지게차 구역 배치 id.</summary>
         public const string ForkliftZoneId = "ForkliftZone";
         [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음)")] string[] startOwned = { "In1", "Store1", "Out1" };
-        [SerializeField, Min(0), Tooltip("지게차 1대 값 (M28-5) `임시`")] int forkliftCost = 750;
         [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 3;
 
         /// <summary>가진 지게차 대수.</summary>
         public int Forklifts { get; private set; }
-        public int ForkliftCost => forkliftCost;
+        public int ForkliftCost => GameManager.Instance.Database.Economy.ForkliftCost;
         public int ForkliftMax => forkliftMax;
 
         /// <summary>지게차를 살 수 있는 상태인가 (지게차 구역을 놓았고 최대가 아님).</summary>
@@ -116,7 +115,7 @@ namespace APC.Site
         /// <summary>지게차 1대를 산다. 실패하면 false.</summary>
         public bool BuyForklift()
         {
-            if (!CanBuyForklift || !GameManager.Instance.Wallet.TrySpend(forkliftCost)) return false;
+            if (!CanBuyForklift || !GameManager.Instance.Wallet.TrySpend(ForkliftCost)) return false;
             Forklifts++;
             shopChanged.OnNext(Unit.Default);
             return true;

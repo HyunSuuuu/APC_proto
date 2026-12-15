@@ -1,3 +1,0 @@
-﻿id,uid,password,eventCurrency,bossIds
-int,string,string,int,int[]
-#ID,UID,(Password),이벤트 재화,사장님리스트

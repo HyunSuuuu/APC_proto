@@ -1,0 +1,57 @@
+﻿id,price,unlockLevel,#종류,#이름
+string,int,int,string,string
+#ID,"가격 (₩, 상자 = 1개당 수입)",해금 레벨,종류,이름
+BoxA,10,1,상자,빨강 상자
+BoxB,15,2,상자,초록 상자
+BoxC,25,3,상자,파랑 상자
+BoxD,40,4,상자,보라 상자
+BossRoom,0,1,모듈,"사무실 3 × 1 (사장실 · 사무실 · 인사 담당실, 고정)"
+In1,450,1,모듈,하차 1 (트럭은 위에서)
+Scan,600,2,모듈,분류 구역
+Store1,200,1,모듈,보관 구역 (빈 칸 — 시작 선반 4개는 보관함)
+Out1,450,1,모듈,상차 빨강 (트럭은 아래에서)
+In2,450,3,모듈,하차 2 (트럭은 위에서)
+Out2,450,2,모듈,상차 초록 (트럭은 아래에서)
+Store2,200,2,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+In3,450,5,모듈,하차 3 (트럭은 위에서)
+Rest,400,1,모듈,휴게실 (소파 · 자판기 · 쓰레기통)
+Store3,200,2,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+Out3,450,3,모듈,상차 파랑 (트럭은 아래에서)
+Store4,200,3,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+Out4,450,4,모듈,상차 보라 (트럭은 아래에서)
+Rest2,400,4,모듈,휴게실 ②
+Store5,200,3,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+Store6,200,4,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+Store7,200,5,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+Store8,200,5,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+Store9,200,5,모듈,보관 구역 (빈 칸 — 선반은 따로 삼)
+ForkliftZone,2200,4,모듈,지게차 구역 (주차 4)
+ShelfBrown,150,1,오브젝트,빨강 선반 (일반)
+ShelfGreen,150,1,오브젝트,초록 선반 (음식)
+ShelfBlue,150,1,오브젝트,파랑 선반 (전자)
+ShelfPurple,150,4,오브젝트,보라 선반 (가구)
+BossComputer,0,1,오브젝트,사장실 컴퓨터
+OfficeComputer,0,1,오브젝트,사무실 컴퓨터
+HrDesk,0,1,오브젝트,인사 담당 책상
+PiggyBank,0,1,오브젝트,확장 저금통
+Sofa,90,1,오브젝트,휴게실 의자 (2자리)
+VendingMachine,150,1,오브젝트,자판기
+SnackBasket,0,1,오브젝트,간식 바구니
+TrashBin,60,1,오브젝트,쓰레기통
+DecorSofa,60,1,오브젝트,소파
+DecorSofaTable,30,1,오브젝트,소파 탁자
+DecorWaterPurifier,40,1,오브젝트,정수기
+DecorTrashBin,20,1,오브젝트,쓰레기통 (꾸미기)
+DecorVending,50,1,오브젝트,자판기 (꾸미기)
+DecorOfficeShelfBox,40,1,오브젝트,사무실 책장 (상자)
+DecorOfficeShelfDocs,40,1,오브젝트,사무실 책장 (서류)
+DecorPlantPot,20,1,오브젝트,화분
+DecorTulip,30,1,오브젝트,튤립
+DecorTreeSmall,60,1,오브젝트,작은 나무
+DecorTreeLarge,90,1,오브젝트,큰 나무
+DecorPalmTree,150,1,오브젝트,야자수
+DecorHandPallet,50,1,오브젝트,핸드 파렛트 트럭
+DecorRolltainer,60,1,오브젝트,롤테이너
+DecorWagon,40,1,오브젝트,왜건
+DecorPalletBlue,30,1,오브젝트,빈 팔레트 (파랑)
+DecorPalletPurple,30,1,오브젝트,빈 팔레트 (보라)

@@ -21,6 +21,7 @@ MonoBehaviour:
   restStageCosts: 2c010000ee020000
   restStageBonus: 0.2
   storageCapacityUpgradeCosts: 960000002c010000
+  forkliftCost: 750
   cashPerBundle: 10
   cashMaxVisibleBundles: 40
   cashPickupRadius: 1.5

@@ -28,6 +28,7 @@ namespace APC.Server
         const int TimeoutMs = 10000;
 
         string uid;
+        public string UserId => uid;
 
         public ISaveDao Save { get; }
 
@@ -112,6 +113,7 @@ namespace APC.Server
             return value;
         }
 #else
+        public string UserId => null;
         public ISaveDao Save { get; } = new NoSdkSaveDao();
 
         public Task<bool> InitializeAsync()

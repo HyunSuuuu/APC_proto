@@ -18,6 +18,7 @@ namespace APC.Server
         public IMetricsSender Metrics { get; } = new BackendMetrics();
 
         public ServerProvider Provider => ServerProvider.Backend;
+        public string UserId => Backend.UserInDate;
 
         public Task<bool> InitializeAsync()
         {

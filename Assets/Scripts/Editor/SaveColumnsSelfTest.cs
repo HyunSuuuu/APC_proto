@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using System.IO;
+using APC.Data;
 using APC.Server;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
@@ -8,7 +8,7 @@ using UnityEngine;
 namespace APC.EditorTools
 {
     /// <summary>
-    /// 서버 세이브 컬럼 자가 점검 (2026-12-10): 로컬 세이브(`save_local.json`)를 컬럼으로 나눈 뒤 서버가 돌려주는 꼴로 바꿔 다시 합쳐 원래 JSON과 같은지 본다.
+    /// 서버 세이브 컬럼 자가 점검 (2026-12-10): 견본 세이브(`SaveDto`)를 컬럼으로 나눈 뒤 서버가 돌려주는 꼴로 바꿔 다시 합쳐 원래 JSON과 같은지 본다.
     /// 뒤끝 = 값이 전부 글자, Firestore = 숫자가 long. 두 경우 다 본다.
     /// </summary>
     static class SaveColumnsSelfTest
@@ -16,9 +16,13 @@ namespace APC.EditorTools
         [MenuItem("APC/Server/세이브 컬럼 자가 점검")]
         static void Run()
         {
-            var path = Path.Combine(Application.persistentDataPath, "save_local.json");
-            if (!File.Exists(path)) { Debug.LogWarning("[세이브 컬럼] 로컬 세이브가 없음 : " + path); return; }
-            var json = File.ReadAllText(path);
+            var json = JsonUtility.ToJson(new SaveDto
+            {
+                user = new UserDto { uid = "u", remaining = 41.5f, bankrupt = true, truckCounts = new[] { 1, 2 }, guides = new[] { "a,b" }, version = 7, savedAt = "2026-12-15 11:00:23", candidates = new[] { new CandidateDto { role = StaffRole.Pick, strength = 3 } } },
+                region = new RegionDto { level = 3, cash = -120, belts = new BeltsDto { belts = new[] { new BeltDto { points = new[] { Vector3.one, Vector3.zero }, gates = new[] { 1.5f } } } }, inventory = new[] { new StoredObjectDto { id = "Sofa", stage = 2, count = 1 } } },
+                staff = new[] { new StaffDto { id = 1, role = StaffRole.Scan, part = -1, state = StaffDayState.Tomorrow, currentStress = 12.5f } },
+                modules = new[] { new ModuleDto { id = "Store2", col = 4, row = 2, yaw = 90, placed = true, objects = new[] { new PlacedObjectDto { id = "ShelfBrown", position = new Vector3(0.5f, 0f, -1f), yaw = 90f, stage = 2 } } } },
+            });
             var original = JObject.Parse(json);
             var values = SaveColumns.Split(json);
 

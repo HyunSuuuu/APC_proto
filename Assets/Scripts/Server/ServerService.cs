@@ -187,13 +187,13 @@ namespace APC.Server
             OnOfflineChanged?.Invoke(IsOffline);
         }
 
-        /// <summary>세이브 JSON 맨 위 savedAt ("yyyy-MM-dd HH:mm:ss" — 글자 순서 = 시간 순서). 없으면 "".</summary>
+        /// <summary>세이브 JSON의 user.savedAt ("yyyy-MM-dd HH:mm:ss" — 글자 순서 = 시간 순서). 없으면 "".</summary>
         static string SavedAt(string json)
         {
             if (string.IsNullOrEmpty(json)) return "";
             try
             {
-                return JsonUtility.FromJson<SavedAtOnly>(json)?.savedAt ?? "";
+                return JsonUtility.FromJson<SavedAtOnly>(json)?.user?.savedAt ?? "";
             }
             catch (Exception)
             {
@@ -204,7 +204,10 @@ namespace APC.Server
         [Serializable]
         sealed class SavedAtOnly
         {
-            public string savedAt;
+            public User user;
+
+            [Serializable]
+            public sealed class User { public string savedAt; }
         }
 
         const string DeletePendingKey = "save_delete_pending";
@@ -225,6 +228,19 @@ namespace APC.Server
             {
                 Debug.LogWarning("[Server] 로컬 세이브 읽기 실패 : " + e.Message);
                 return null;
+            }
+        }
+
+        /// <summary>읽을 수 없는 옛 버전 세이브를 덮어쓰기 전에 `save_local.old.json`으로 남긴다 (지난 것은 덮어씀).</summary>
+        public static void BackupLocal()
+        {
+            try
+            {
+                if (File.Exists(LocalPath)) File.Copy(LocalPath, Path.ChangeExtension(LocalPath, ".old.json"), true);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Server] 옛 세이브 남기기 실패 : " + e.Message);
             }
         }
 
