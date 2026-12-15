@@ -55010,8 +55010,6 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: Scan
     instance: {fileID: 0}
-  - id: Out1
-    instance: {fileID: 0}
   - id: Empty_R3C3
     instance: {fileID: 320415634}
   - id: Empty_R1C4
@@ -55046,15 +55044,9 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: Empty_R5C5
     instance: {fileID: 0}
-  - id: Out2
-    instance: {fileID: 0}
   - id: Scan2
     instance: {fileID: 0}
-  - id: Out3
-    instance: {fileID: 0}
   - id: In4
-    instance: {fileID: 0}
-  - id: Out4
     instance: {fileID: 0}
   - id: Empty_R2C2
     instance: {fileID: 113637763}
@@ -55137,8 +55129,7 @@ MonoBehaviour:
   revealZoom: 1.8
   revealFly: 0.8
   revealHold: 2.5
-  startOwned:
-  - Out1
+  startOwned: []
   forkliftMax: 3
 --- !u!114 &811996145
 MonoBehaviour:

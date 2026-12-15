@@ -55,10 +55,11 @@ namespace APC.UI
         {
             wallPush = null;
             if (IsActive) return; // 배치 화면 중엔 손대지 않는다 — 나갈 때(End) 다시 부른다
+            var points = new List<Vector3>();
+            FollowWalls(points);
             var walls = WallBounds();
             if (walls.Count == 0) return;
 
-            var points = new List<Vector3>();
             foreach (var placed in new List<PlacedObject>(PlacedObject.All))
             {
                 if (placed == null || !placed.gameObject.activeInHierarchy) continue;
@@ -69,6 +70,49 @@ namespace APC.UI
                 Visuals.PaletteShade.Refresh(placed);
                 Debug.Log($"[ObjectPlacer] 벽에 박힌 {placed.Id}를 안쪽으로 옮김: {before} → {placed.transform.position}");
             }
+            if (points.Count == 0) return;
+            StaffNav.NotifyObstacleChanged(points, 3f);
+            foreach (var worker in StaffWorker.All) worker.Replan();
+            Reshadow();
+        }
+
+        /// <summary>
+        /// 벽에 붙는 오브젝트가 벽에서 떨어졌으면(확장으로 오른쪽 벽이 밀림, M53-8 · GDD 7.6) 같은 줄(z)로 새 벽에 붙인다.
+        /// 거기 놓을 수 없으면 보관함으로 (단계 그대로). 옮긴 자리는 points에 (길찾기 다시).
+        /// </summary>
+        void FollowWalls(List<Vector3> points)
+        {
+            var stored = 0;
+            foreach (var placed in new List<PlacedObject>(PlacedObject.All))
+            {
+                if (placed == null || !placed.gameObject.activeInHierarchy) continue;
+                var definition = Catalog.Get(placed.Id);
+                if (definition == null || definition.mount == WallMount.None) continue;
+                var t = placed.transform;
+                var yaw = MountYaw(definition);
+                if (CanPlaceAt(definition, placed, t.position, yaw, out _)) continue;
+                var before = t.position;
+                if (SnapToWall(definition, before, out var onWall) && CanPlaceAt(definition, placed, onWall, yaw, out _))
+                {
+                    onWall.y = before.y;
+                    t.SetPositionAndRotation(onWall, Quaternion.Euler(0f, yaw, 0f));
+                    var module = ModuleAt(onWall);
+                    if (module != null) t.SetParent(ContentOf(module), true);
+                    Debug.Log($"[ObjectPlacer] 벽을 따라 {placed.Id} 옮김: {before} → {onWall}");
+                }
+                else
+                {
+                    GameManager.Instance.Objects?.Add(placed.Id, placed.Stage);
+                    placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
+                    Destroy(placed.gameObject);
+                    stored++;
+                    Debug.Log($"[ObjectPlacer] 벽을 따라 옮길 자리가 없어 {placed.Id}를 보관함으로: {before}");
+                }
+                points.Add(before);
+                points.Add(t.position);
+                WallDoor.MarkDirty();
+            }
+            if (stored > 0) ToastQueue.Show(ToastKind.Info, $"벽을 따라 옮길 자리가 없어 {stored}개를 보관함에 넣었어요"); // 배치 화면 밖이라 HUD 토스트
             if (points.Count == 0) return;
             StaffNav.NotifyObstacleChanged(points, 3f);
             foreach (var worker in StaffWorker.All) worker.Replan();

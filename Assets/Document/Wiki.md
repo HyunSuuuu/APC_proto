@@ -1527,6 +1527,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
+- **바뀜 (M53-8)**: 상차 = 오른쪽 벽 오브젝트 `LoadDock_*`(`PlacedObject` 있음) — 색 `ColorOf` = 그 카드의 `company`(옛 `Module_Out{n}` 이름은 모듈 없는 테스트용). 트럭 대수는 색마다 공유(static `Fleets`, `ResetStatics`에서 비움) — 같은 색 상차 여러 개가 그 색 트럭을 나눠 씀.
 - **주차 자리 (2026-12-13 사용자 '입구와 더 가깝게')**: `Module_LotOutbound(_M)`의 `ParkPoint` x −11.14 → **−8.64**(하차 칸과 같음) — 트럭 뒷면이 모듈 로컬 x −6.44(입구 벽, 모듈 끝 −6)에 붙음. 싣는 존(`LoadZone` −4.32)은 그대로.
 - **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 이 색 트럭 대수(`PlayerUpgrades.TruckCount`)만큼 `readyAt`(트럭마다 다시 들어올 시각, 나가 있으면 MaxValue). 루프 = `FirstReady`(가장 먼저 돌아온 트럭) + 주문 생성 → 정차 · 상차 · 출발, 떠난 트럭은 `GetOutboundReturn(그 색 단계)` 뒤 다시 대기열, 다음 트럭은 나간 트럭이 빠진 뒤(떠나는 시간 + 0.25초) 바로. 머리 위 `QueueLabel` `대기 n대`(`Update` 10프레임마다 `SyncFleet` · `ShowQueue`, 0이면 숨김).
 - **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
@@ -1809,6 +1810,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **모듈별 알바 자리 (M50-2)**: `SlotCount(role)` = 놓인 모듈 수(`PlacedModules`, 보관함 안 셈) — 하차 `In` · 분류 = `Scan`이 있으면 `In` 수(최대 3) · 보관 `Store` · 상차 `Out`, 부지 없는 씬은 무제한. `HasSlot(role, part)`, `AssignRole`이 다른 직무에서 올 때 자리가 없으면 false. `EnforceSlots` = `SiteGrid.OnUnlocked` · `SiteExpansion.OnShopChanged` 때 넘친 직무를 뒤에 뽑은 알바부터 그 파트에서 뺌. `Spawn`(디버그 · 불러오기)은 검사 안 함.
 - **M53-5**: `MarkSlotsDirty()` = 오브젝트 [적용](`ObjectPlacer.Apply`) 뒤 다음 프레임 `EnforceSlots` — 넘친 직무에 더해 **열쇠도 `KeyCount`(지게차 주차 수)까지** 뒤에 뽑은 알바부터 거둠.
 - **바뀜 (M53-4)**: 보관 `SlotCount` = 놓인 선반 수(`Warehouse.Shelves.Count`, 옛 보관 모듈 수). `KeyCount` = `SiteExpansion.Forklifts` = `ForkliftYard.Count`(놓인 주차 오브젝트 수).
+- **바뀜 (M53-7 · 8)**: 하차 = `InboundBay.All` 수, 상차 = `OutboundBay.All` 수(벽 오브젝트).
 - **지게차 열쇠 — 바뀜 (M50-1)**: `FreeKeys` = `KeyCount` − `CountKeysForPart`, `KeysOpen`(구역 있음 + 지게차 1대 이상), `ToggleKey` = 지금 파트 열쇠만 켜고 끔(보관 · 상차 · 빈 열쇠일 때 줌, 직무 그대로), `ReturnAllKeys` = 열쇠만 모두 지움(직무 그대로), `GiveKeyAllParts`(디버그), `IsRoleOpen(Forklift)` = 늘 false. 옛 설명 — (2026-12-10, 사용자 — GDD 5.1 `지게차 열쇠`): `KeyCount` = 지게차 대수, `FreeKeys` = 지금 파트에 더 줄 수 있는 열쇠(`KeyCount` − 그 파트 지게차 직무 수). `ToggleKey(worker)` = 있으면 거둬 `KeyReturnRole`(받기 전 직무, 모르면 운반)로 · 없으면 줌(지금 파트만). `ReturnAllKeys` = 지게차 구역을 보관함으로 치울 때 모든 파트 지게차 알바를 대기실로. 고용금 = `StaffRules.GetHireCost(statTotal)` — 옛 지게차 추가금 +300 삭제 (2026-12-11).
 - **바뀜** (2026-12-02, M34-2): 고정 직무 없음 — `RefreshCandidates` 후보는 모두 `Unload`(옛 열린 직무 무작위 · `Roles` 배열 삭제). 직무는 명부 또는 `StaffDragger`로 끌어 놓을 때 바뀜.
 
@@ -2743,6 +2745,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### ObjectPlacer
 
 - **M53-7 벽에 붙는 오브젝트**: `ObjectDefinition.mount`(Left · Right)면 `SnapToWall` = 그쪽으로 열린 칸을 따라가 바깥 벽에 몸체 바깥 변을 붙임(끌기 · `FindWallSpot` 벽을 따라 60m), `OnWall` = 바깥 변이 열린 칸 끝이고 너머가 안 열린 칸(`CanPlaceAt` "왼쪽 바깥 벽에 붙여 놓으세요"), 회전 없음(`MountYaw` 0 · 180, [돌리기] 막음), 연속 배치 · 벽 겹침 · 벽 밀어내기 · [최종 형태] 채우기 제외, [적용] 동선 검사에서 장애물 아님(옛 모듈처럼 팔레트 위를 걷는다).
+- **M53-8 벽 따라가기**: `PushOutOfWalls`가 먼저 `FollowWalls` — 벽에 붙은 오브젝트가 지금 자리에서 `CanPlaceAt` 실패(확장으로 벽이 밀림)면 같은 줄로 `SnapToWall` 해 새 칸 `Content`로 옮기고, 못 붙으면 보관함 + 토스트. 그 뒤 `WallDoor.MarkDirty` · 길찾기 · 알바 재계획.
 
 - **안내 화살표 (2026-12-14, 사용자)**: 정적 `HintId`(튜토리얼이 넣음)가 있으면 카드 → [적용](바뀐 것 있음) → [닫기]를 가리킴(`HintTarget`). 그림 · 움직임은 `ModulePanel.CreateHintArrow` · `TapPoint`를 같이 씀.
 - **M45-6 (2026-12-10)**: `CenterOnly`(프리팹에 `Shelf`) = 선반은 구역 정가운데에만(`CanPlaceAt` "선반은 구역 정가운데에만 놓아요"), 끌면 그 구역 정가운데로 붙음(`DragTo`), 보관함에서 꺼내면 화면 가운데에서 가까운 빈 구역 정가운데(`FindSpot`). 8 × 8 몸체라 구역 하나에 1개. 회전만. [적용] 동선 검사(`ReachableZones`)에서 선반은 몸체 대신 모델 조각 충돌체만 막음 — 안쪽 작업 자리에 갈 수 있게.

@@ -540,3 +540,71 @@ MonoBehaviour:
     company: {fileID: 0}
     prefab: {fileID: 7447776141266342780, guid: c707149a5e4364649b95ec35cceab458, type: 3}
     icon: {fileID: 0}
+  - id: LoadBrown
+    displayName: "\uC0C1\uCC28 \uBE68\uAC15"
+    kind: 0
+    size: {x: 8, y: 8}
+    zones: 128
+    mount: 2
+    required: 0
+    price: 450
+    unlockLevel: 1
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 1
+    capacity: 0
+    company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
+    prefab: {fileID: 3037445510970623318, guid: 1c2c0a3d7183f3f4aad14f81568d21c8, type: 3}
+    icon: {fileID: 0}
+  - id: LoadGreen
+    displayName: "\uC0C1\uCC28 \uCD08\uB85D"
+    kind: 0
+    size: {x: 8, y: 8}
+    zones: 128
+    mount: 2
+    required: 0
+    price: 450
+    unlockLevel: 2
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
+    prefab: {fileID: 5408410687302164871, guid: 8d45d2e4fbfee824a9b98bbbd95c5def, type: 3}
+    icon: {fileID: 0}
+  - id: LoadBlue
+    displayName: "\uC0C1\uCC28 \uD30C\uB791"
+    kind: 0
+    size: {x: 8, y: 8}
+    zones: 128
+    mount: 2
+    required: 0
+    price: 450
+    unlockLevel: 3
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
+    prefab: {fileID: 6454745789655783407, guid: 780e75a37d9ed13449866012291ae8d0, type: 3}
+    icon: {fileID: 0}
+  - id: LoadPurple
+    displayName: "\uC0C1\uCC28 \uBCF4\uB77C"
+    kind: 0
+    size: {x: 8, y: 8}
+    zones: 128
+    mount: 2
+    required: 0
+    price: 450
+    unlockLevel: 4
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
+    prefab: {fileID: 4415781153898978893, guid: e0916d3a91453d3428c402ce2ed5a263, type: 3}
+    icon: {fileID: 0}

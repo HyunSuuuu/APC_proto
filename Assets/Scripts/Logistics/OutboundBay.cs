@@ -55,6 +55,9 @@ namespace APC.Logistics
 
         static CompanyDefinition ColorOf(Transform t)
         {
+            // 상차 오브젝트 (M53-8): 카탈로그 그 카드의 색 (상차 빨강 · 초록 · 파랑 · 보라)
+            var placed = t.GetComponentInParent<Site.PlacedObject>();
+            if (placed != null) return GameManager.Instance.Database.Objects.Get(placed.Id)?.company;
             var module = t.GetComponentInParent<Site.SiteModule>();
             const string prefix = "Module_Out";
             if (module == null || !module.name.StartsWith(prefix) || !int.TryParse(module.name.Substring(prefix.Length), out var n)) return null;
@@ -63,13 +66,31 @@ namespace APC.Logistics
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Registered.Clear();
+        static void ResetStatics()
+        {
+            Registered.Clear();
+            Fleets.Clear();
+            AnyFleet.Clear();
+        }
 
         void OnEnable() => Registered.Add(this);
         void OnDisable() => Registered.Remove(this);
 
         Order current; // 파트 · 하루가 바뀌어도 정차한 트럭은 다 실을 때까지 남는다 (M26-1)
-        readonly List<float> readyAt = new(); // 이 색 트럭마다 다시 들어올 수 있는 시각 (2026-12-12). 나가 있는 트럭 = MaxValue
+        // 이 색 트럭마다 다시 들어올 수 있는 시각 (2026-12-12). 나가 있는 트럭 = MaxValue.
+        // M53-8: 같은 색 상차가 여러 개면 그 색 트럭을 나눠 쓴다 (칸마다 따로면 산 대수의 배수로 왔다)
+        static readonly Dictionary<CompanyDefinition, List<float>> Fleets = new();
+        static readonly List<float> AnyFleet = new();
+
+        List<float> readyAt
+        {
+            get
+            {
+                if (Company == null) return AnyFleet;
+                if (!Fleets.TryGetValue(Company, out var fleet)) Fleets[Company] = fleet = new List<float>();
+                return fleet;
+            }
+        }
         TMPro.TextMeshPro queueLabel; // 대기 n대
 
         /// <summary>돌아와서 칸이 비기를 기다리는 트럭 수.</summary>
