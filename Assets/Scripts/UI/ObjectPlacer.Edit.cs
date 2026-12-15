@@ -521,9 +521,9 @@ namespace APC.UI
             var module = ModuleAt(new Vector3(rect.center.x, 0f, rect.center.y));
             if (module == null) { why = "열린 구역 안에 놓으세요"; return false; }
             var moduleRect = ModuleRect(module);
-            if (rect.xMin < moduleRect.xMin - 0.01f || rect.xMax > moduleRect.xMax + 0.01f || rect.yMin < moduleRect.yMin - 0.01f || rect.yMax > moduleRect.yMax + 0.01f)
+            if (!InsideFloor(rect, module, moduleRect))
             {
-                why = "구역 경계를 넘을 수 없어요";
+                why = module.Kind == SiteModule.ModuleKind.Empty ? "열린 바닥 안에 놓으세요" : "구역 경계를 넘을 수 없어요";
                 return false;
             }
             if (definition != null && (definition.zones & ZoneOf(module)) == 0) { why = $"{definition.displayName}은(는) 이 구역에 놓을 수 없어요"; return false; }
@@ -576,6 +576,32 @@ namespace APC.UI
                 }
             }
             why = null;
+            return true;
+        }
+
+        /// <summary>
+        /// 몸체가 놓일 바닥 안인가 (M53-2, GDD 4.2): 가운데가 빈 바닥 칸이면 몸체가 걸친 칸이 모두 열린 빈 바닥이면 된다(칸 경계 없음).
+        /// 그 밖의 모듈(분류 · 하차 · 상차 등 아직 남은 방)은 그 모듈 안에만.
+        /// </summary>
+        static bool InsideFloor(Rect rect, SiteModule module, Rect moduleRect)
+        {
+            const float e = 0.01f;
+            if (rect.xMin >= moduleRect.xMin - e && rect.xMax <= moduleRect.xMax + e && rect.yMin >= moduleRect.yMin - e && rect.yMax <= moduleRect.yMax + e) return true;
+            if (module.Kind != SiteModule.ModuleKind.Empty) return false;
+            // 걸친 칸마다 (칸 크기보다 촘촘히 찍어 본다) 열린 빈 바닥이어야 함
+            // 정수 횟수로 돈다 — float 끝값 비교(x >= max)는 JIT 정밀도 차이로 영영 안 맞아 에디터가 멈췄다 (2026-12-15)
+            var step = CellSize * 0.5f;
+            var nx = Mathf.Max(1, Mathf.CeilToInt(rect.width / step));
+            var nz = Mathf.Max(1, Mathf.CeilToInt(rect.height / step));
+            for (var i = 0; i <= nx; i++)
+            {
+                var x = Mathf.Lerp(rect.xMin + e, rect.xMax - e, (float)i / nx);
+                for (var j = 0; j <= nz; j++)
+                {
+                    var other = ModuleAt(new Vector3(x, 0f, Mathf.Lerp(rect.yMin + e, rect.yMax - e, (float)j / nz)));
+                    if (other == null || other.Kind != SiteModule.ModuleKind.Empty) return false;
+                }
+            }
             return true;
         }
 
