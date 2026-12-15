@@ -31,7 +31,7 @@ namespace APC.UI
             public static implicit operator Wall((Bounds box, Collider curve) t) => new(t.box, t.curve);
         }
 
-        const int WallEscapeSearch = 6; // 밀어도 벽에 남을 때 놓을 수 있는 칸을 찾는 반경 (칸, M43-2 `임시`)
+        const int WallEscapeSearch = 6; // 밀어도 벽에 남을 때 놓을 수 있는 칸을 찾는 반경 (m, 배치 칸씩, M43-2 `임시`)
 
         Tween wallPush;
 
@@ -129,7 +129,7 @@ namespace APC.UI
                 var yawNow = placed.transform.eulerAngles.y;
                 var origin = Snap(placed.transform.position, RotatedSize(definition, yawNow));
                 origin.y = placed.transform.position.y;
-                for (var r = 1; r <= WallEscapeSearch; r++)
+                for (var r = 1; r <= Rings(WallEscapeSearch); r++)
                 {
                     var best = float.MaxValue;
                     var spot = origin;
@@ -137,7 +137,7 @@ namespace APC.UI
                     for (var dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r || dx * dx + dz * dz >= best) continue;
-                        var p = origin + new Vector3(dx, 0f, dz);
+                        var p = origin + new Vector3(dx, 0f, dz) * ObjectDefinition.Cell;
                         if (!CanPlaceAt(definition, placed, p, yawNow, out _)) continue;
                         best = dx * dx + dz * dz;
                         spot = p;
@@ -146,7 +146,7 @@ namespace APC.UI
                     placed.transform.position = spot;
                     return true;
                 }
-                Debug.LogWarning($"[ObjectPlacer] {placed.Id}가 벽에 묻혔는데 {WallEscapeSearch}칸 안에 놓을 자리가 없어요: {placed.transform.position}");
+                Debug.LogWarning($"[ObjectPlacer] {placed.Id}가 벽에 묻혔는데 {WallEscapeSearch}m 안에 놓을 자리가 없어요: {placed.transform.position}");
             }
             return moved;
         }

@@ -13,7 +13,7 @@ namespace APC.UI
     /// <summary>
     /// 오브젝트 배치 화면 — 놓기 · 옮기기 · 돌리기 · 빼기 · 검사 · 격자 (M31-5 2단계, GDD 19b 2026-11-30).
     /// 실제 오브젝트를 바로 움직인다(게임은 멈춤). 처음 건드릴 때 원래 자리를 `edits`에 남겨 3단계 [되돌리기] · [적용]이 쓴다.
-    /// 칸 = 1m(모듈 12 × 12), 오브젝트 뿌리 = 몸체(차지 칸) 가운데, 작업 자리 = 프리팹의 상호작용 존(칸에 안 들어감, M32-3).
+    /// 칸 = 0.5m(`ObjectDefinition.Cell`, 바닥 타일 1장 = 2 × 2, GDD 4.2 M53), 오브젝트 뿌리 = 몸체(차지 칸) 가운데, 작업 자리 = 프리팹의 상호작용 존(칸에 안 들어감, M32-3).
     /// 못 놓음 = 몸체가 모듈 밖 · 경계 넘음 · 허용 구역 아님 · 다른 몸체와 겹침 · 벨트 칸 · 다른 작업 존을 덮음, 또는 내 작업 존을 다른 몸체가 덮음.
     /// 작업 자리(상호작용 존)는 칸 수에 안 들어가고 존끼리는 겹쳐도 된다 (2026-12-01).
     /// </summary>
@@ -30,8 +30,8 @@ namespace APC.UI
         [SerializeField] Color gridLineColor = new(1f, 1f, 1f, 0.35f);
         [SerializeField, Range(0f, 0.3f), Tooltip("화면 가장자리 이만큼(비율) 안으로 끌면 카메라가 따라감")] float edgePan = 0.08f;
         [SerializeField, Min(0f), Tooltip("가장자리 따라가기 속도 (px/초)")] float edgePanSpeed = 900f;
-        [SerializeField, Min(0), Tooltip("카드에서 꺼낼 때 화면 가운데에서 놓을 자리를 찾는 반경 (칸)")] int spotSearch = 8;
-        [SerializeField, Min(0), Tooltip("돌린 모양이 제자리에 안 들어가면 옆으로 옮겨 찾는 반경 (칸, M38 `임시`)")] int rotateSearch = 3;
+        [SerializeField, Min(0), Tooltip("카드에서 꺼낼 때 화면 가운데에서 놓을 자리를 찾는 반경 (m, 배치 칸 0.5m씩 찾음)")] int spotSearch = 8;
+        [SerializeField, Min(0), Tooltip("돌린 모양이 제자리에 안 들어가면 옆으로 옮겨 찾는 반경 (m, 배치 칸 0.5m씩 찾음, M38 `임시`)")] int rotateSearch = 3;
 
         const float OverlayHeight = 0.06f;
 
@@ -236,7 +236,7 @@ namespace APC.UI
         /// <summary>ㄷ자 선반 (M45-6): 구역 정가운데에만 — 구역 하나에 1개, 회전만.</summary>
         static bool CenterOnly(ObjectDefinition definition) => definition != null && definition.prefab != null && definition.prefab.TryGetComponent<Shelf>(out _);
 
-        /// <summary>center에서 가까운 칸부터 (1m씩 바깥으로, 반경 spotSearch) 놓을 수 있는 자리를 찾는다. 선반은 화면 가운데에서 가까운 구역 정가운데부터.</summary>
+        /// <summary>center에서 가까운 칸부터 (배치 칸씩 바깥으로, 반경 spotSearch m) 놓을 수 있는 자리를 찾는다. 선반은 화면 가운데에서 가까운 구역 정가운데부터.</summary>
         bool FindSpot(ObjectDefinition definition, Vector3 center, out Vector3 spot)
         {
             if (CenterOnly(definition))
@@ -260,14 +260,14 @@ namespace APC.UI
 
             var size = RotatedSize(definition, 0f);
             var origin = Snap(center, size);
-            for (var r = 0; r <= spotSearch; r++)
+            for (var r = 0; r <= Rings(spotSearch); r++)
             {
                 for (var dx = -r; dx <= r; dx++)
                 {
                     for (var dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
-                        spot = origin + new Vector3(dx, 0f, dz);
+                        spot = origin + new Vector3(dx, 0f, dz) * ObjectDefinition.Cell;
                         if (CanPlaceAt(definition, null, spot, 0f, out _)) return true;
                     }
                 }
@@ -313,7 +313,7 @@ namespace APC.UI
         {
             spot = origin;
             if (CanPlace(selected, origin, yaw, out why)) return true;
-            for (var r = 1; r <= rotateSearch; r++)
+            for (var r = 1; r <= Rings(rotateSearch); r++)
             {
                 var found = false;
                 var best = float.MaxValue;
@@ -324,7 +324,7 @@ namespace APC.UI
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue; // 이번 고리만
                         var d = dx * dx + dz * dz;
                         if (d >= best) continue;
-                        var p = origin + new Vector3(dx, 0f, dz);
+                        var p = origin + new Vector3(dx, 0f, dz) * ObjectDefinition.Cell;
                         if (!CanPlace(selected, p, yaw, out _)) continue;
                         best = d;
                         spot = p;
@@ -371,6 +371,9 @@ namespace APC.UI
         }
 
         // ── 칸 · 판정 ─────────────────────────────────────────
+
+        /// <summary>반경 m → 배치 칸 고리 수.</summary>
+        static int Rings(float meters) => Mathf.RoundToInt(meters / ObjectDefinition.Cell);
 
         static Vector2Int RotatedSize(ObjectDefinition definition, float yaw)
         {

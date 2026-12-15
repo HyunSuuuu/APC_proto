@@ -157,7 +157,7 @@ namespace APC.UI
                 if (module == null || only != null && module != only || !module.gameObject.activeInHierarchy || module.Kind == SiteModule.ModuleKind.Empty) continue;
                 var zone = ZoneOf(module);
                 var rect = ModuleRect(module);
-                for (var z = rect.yMin + 0.5f; z < rect.yMax; z += 1f)
+                for (var z = rect.yMin + 0.5f; z < rect.yMax; z += 1f) // [최종 형태]는 1m 걸음으로 충분 (빠르게)
                 {
                     for (var x = rect.xMin + 0.5f; x < rect.xMax; x += 1f)
                     {
