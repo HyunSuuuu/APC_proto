@@ -2199,6 +2199,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 타일 윗면이 칸을 빈틈 없이 덮는다는 전제(지금 타일 9종 모두 윗면 넓이 = 1칸). 옆면이 보이던 곳(주차장 인도 줄무늬)은 줌아웃에서 안 보인다.
 - **추가 (2026-12-12, 최적화 3차 M6)**: `CullHidden(mesh, parts)` — 합친 바닥(읽기 가능, `CombineMeshes` 바로 뒤)에서 밑면 · 같은 묶음 다른 타일 몸통(바닥 ~ 가장 낮은 윗면)에 묻힌 옆면을 빼고, 위치 · 노멀 · 색 · uv0만 남긴다(탄젠트 · uv3 버림, `Clear(false)`로 레이아웃까지). 1m 칸 해시로 이웃 타일을 찾는다. 연석처럼 높이가 다른 이웃 쪽 · 모듈 가장자리 옆면은 남는다. 바닥 재질이 탄젠트 · 외곽선(uv3)을 쓰게 되면 여기도 바꿔야 한다. 불러올 때 1회 약 0.32초(에디터).
 
+#### FloorChecker (2026-12-15, Game_duple 실험)
+
+[Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
+
+- **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Sat`, 팔레트 채도 ×2) 번갈아, 1줄은 `Floor_store`만. `Game_duple.unity`의 `Site`에만 붙어 있다.
+- **동작**: Awake에서 `ModuleFloor.BeforeCombine`을 걸고, 모듈마다 합치기 직전 P4 `Floor_store` 타일만 월드 1m 격자(칸 = floor(x), 줄 = floor(z)) 기준으로 바꾼다. 방(FloorArt 꺼짐) · 배경 풀밭 · 도로 · 주차장은 그대로.
+- **주의**: 실행 중에만 보인다(에디터 씬 뷰는 원래 타일). `DefaultExecutionOrder(-1000)`로 씬 모듈 Awake보다 먼저 건다.
+
 #### ModuleFloor
 
 [Site/ModuleFloor.cs](../Scripts/Site/ModuleFloor.cs)
