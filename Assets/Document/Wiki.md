@@ -2206,7 +2206,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
-- **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Sat`, 팔레트 채도 ×2) 번갈아, 1줄은 `Floor_store`만. `Game_duple.unity`의 `Site`에만 붙어 있다.
+- **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game_duple.unity`의 `Site`에만 붙어 있다.
 - **동작**: Awake에서 `ModuleFloor.BeforeCombine`을 걸고, 모듈마다 합치기 직전 P4 `Floor_store` 타일만 월드 1m 격자(칸 = floor(x), 줄 = floor(z)) 기준으로 바꾼다. 방(FloorArt 꺼짐) · 배경 풀밭 · 도로 · 주차장은 그대로.
 - **주의**: 실행 중에만 보인다(에디터 씬 뷰는 원래 타일). `DefaultExecutionOrder(-1000)`로 씬 모듈 Awake보다 먼저 건다.
 
@@ -2215,7 +2215,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Site/ModuleFloor.cs](../Scripts/Site/ModuleFloor.cs)
 
 - **역할**: 모듈 바닥 타일 데이터 (M14-2): 2m 칸마다 타일 fbx + 회전. 모듈 루트에 붙는다. 실행 중엔 `Awake`에서 `FloorArt` 타일 그림자(Cast Shadows)만 끈다 — 평평해서 안 보이는데 그림자 패스 드로우만 수천 개라서 (2026-11-24).
-- **바뀜 (2026-12-15 사용자)**: 바닥 타일 명도 ×1.1 `임시` (12-15 ×1.3 → ×1.1, 1.3은 낮 풀밭이 노랗게 바래 보임) — 합치기 전 `FloorArt` 렌더러 재질을 `Bright(재질)` 사본(`_BaseColor` × `Brightness`, 재질마다 하나)으로 바꾼다. 재질 자산(M_P4 · M_PropFloor)은 소품과 같이 써서 자산은 그대로. `RoomFloor`도 같은 사본. 배경 모듈 바닥도 포함.
+- **바뀜 (2026-12-15 사용자)**: 바닥 타일 명도 배율 없앰(×1.3 → ×1.1 → 원래로, 사용자). 옛 메모: ×1.1 (12-15 ×1.3 → ×1.1, 1.3은 낮 풀밭이 노랗게 바래 보임) — 합치기 전 `FloorArt` 렌더러 재질을 `Bright(재질)` 사본(`_BaseColor` × `Brightness`, 재질마다 하나)으로 바꾼다. 재질 자산(M_P4 · M_PropFloor)은 소품과 같이 써서 자산은 그대로. `RoomFloor`도 같은 사본. 배경 모듈 바닥도 포함.
 
 - **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다. **바뀜** (2026-12-05, 최적화 2차 M1): 합친 메시는 `UploadMeshData(true)`로 CPU 사본을 버린다 — 합친 것을 다시 읽거나 합칠 수 없다(`BakedShadows`는 `DrawRenderer`라 괜찮음).
 - **바뀜 (2026-12-12, 최적화 3차 V1)**: `Start`에서 원본 타일마다 `FloorTops.Of` 윗면을 재질별로 합친 `FloorFar_*`(꺼진 채, `FloorArt` 자식)를 만들고 `CameraRig.ZoomedOut`에 따라 합친 바닥(`near`) ↔ 멀리용(`far`)을 바꾼다 — 사이트 모듈 1개 2,880 → 576정점. 배경 모듈은 `FarByBackground`(SiteBackground가 켬)라 안 만든다. 못 바꾸는 타일이 하나라도 있거나 `FloorArt`가 꺼진 모듈(방)은 그대로.

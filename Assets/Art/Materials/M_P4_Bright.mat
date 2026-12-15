@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_P4_Sat
+  m_Name: M_P4_Bright
   m_Shader: {fileID: 4800000, guid: bcd7039e5351e604d805d5b85b539967, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0

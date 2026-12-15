@@ -12,7 +12,7 @@ namespace APC.Site
     {
         [SerializeField, Tooltip("바꿀 원래 타일 메시 (P4 Floor_store)")] Mesh store;
         [SerializeField, Tooltip("체크무늬 칸 메시 (P4 Floor_store2)")] Mesh store2;
-        [SerializeField, Tooltip("체크무늬 칸 재질 (M_P4_Sat)")] Material store2Material;
+        [SerializeField, Tooltip("체크무늬 칸 재질 (M_P4_Bright)")] Material store2Material;
 
         void Awake() => ModuleFloor.BeforeCombine = Apply;
 
