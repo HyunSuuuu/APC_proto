@@ -29,7 +29,27 @@ namespace APC.Site
             if (art == null) return;
             foreach (var r in art.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             BeforeCombine?.Invoke(art);
+            foreach (var r in art.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = Bright(r.sharedMaterial);
             Combine(art, ArtName, null, made);
+        }
+
+        /// <summary>바닥 타일 명도 배율 (2026-12-15 사용자 ×1.3 `임시`) — 재질 자산은 소품과 같이 써서 바닥 렌더러만 밝은 사본으로 바꾼다.</summary>
+        public const float Brightness = 1.3f;
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly System.Collections.Generic.Dictionary<Material, Material> bright = new();
+
+        /// <summary>바닥 재질의 밝은 사본 (재질마다 하나, 이미 사본이면 그대로).</summary>
+        public static Material Bright(Material material)
+        {
+            if (material == null || !material.HasProperty(BaseColorId) || bright.ContainsValue(material)) return material;
+            if (!bright.TryGetValue(material, out var copy))
+            {
+                var c = material.GetColor(BaseColorId);
+                copy = new Material(material) { name = material.name + " (Bright)" };
+                copy.SetColor(BaseColorId, new Color(c.r * Brightness, c.g * Brightness, c.b * Brightness, c.a));
+                bright[material] = copy;
+            }
+            return copy;
         }
 
         readonly System.Collections.Generic.List<Mesh> made = new();

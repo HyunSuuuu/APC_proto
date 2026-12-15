@@ -18,6 +18,7 @@ namespace APC.Site
         // 줌아웃이면 같은 바닥의 윗면만 (FloorTops, 최적화 3차 V1 — 1개 3,300 → 약 660정점)
         void Start()
         {
+            if (TryGetComponent<MeshRenderer>(out var renderer)) renderer.sharedMaterial = ModuleFloor.Bright(renderer.sharedMaterial);
             var rig = Cameras.CameraRig.Instance;
             if (rig != null) rig.ZoomedOut.Subscribe(far => { zoomedOut = far; Apply(); }).AddTo(this);
         }

@@ -291,10 +291,17 @@ Shader "APC/MatCapToon"
 
             half Luma(half3 c) { return dot(c, half3(0.2126729h, 0.7151522h, 0.0721750h)); }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 Frag(Varyings input, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
             #if defined(_WALL_CUTOUT)
+                // 컷아웃 사본은 양면(WallCutout이 _Cull Off) — 뒷면은 남긴 밑동 높이 안에서만 그려 잘린 단면이 속 빈 껍데기로 안 보이게 채운다 (2026-12-15 사용자)
+                if (!IS_FRONT_VFACE(face, true, false))
+                {
+                    clip(_WallCutoutCount > 0 && input.positionWS.y < _WallCutoutShelf.w ? 1 : -1);
+                    input.normalWS = -input.normalWS;
+                    input.normalVS = -input.normalVS;
+                }
                 WallCutoutClip(input.positionCS);
             #endif
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);

@@ -133,6 +133,7 @@ namespace APC.Site
             var cutout = Visuals.WallCutout.Active;
             foreach (var chunk in chunks.Values)
             {
+                foreach (var r in chunk.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterials = NoOutline(r.sharedMaterials);
                 SimplifyForFar(chunk);
                 ModuleFloor.Combine(chunk, "BgMerged", cutout != null ? cutout.IsWall : null, merged, mergedRenderers, sourceRenderers);
             }
@@ -146,6 +147,27 @@ namespace APC.Site
                 rig.ZoomedOut.Subscribe(UseMerged).AddTo(this);
             }
             else UseMerged(rig.ZoomedOut.CurrentValue);
+        }
+
+        static readonly Dictionary<Material, Material> noOutline = new();
+
+        /// <summary>건물 밖 배경(나무 · 꽃 · 가로등 · 바닥)은 외곽선 Mask · Hull을 안 그린다 (2026-12-15 사용자) — 재질 자산은 건물 안 소품과 같이 써서 사본으로.</summary>
+        static Material[] NoOutline(Material[] materials)
+        {
+            for (var i = 0; i < materials.Length; i++)
+            {
+                var m = materials[i];
+                if (m == null || !m.GetShaderPassEnabled("OutlineHull") && !m.GetShaderPassEnabled("OutlineMask")) continue;
+                if (!noOutline.TryGetValue(m, out var copy))
+                {
+                    copy = new Material(m) { name = m.name + " (NoOutline)" };
+                    copy.SetShaderPassEnabled("OutlineHull", false);
+                    copy.SetShaderPassEnabled("OutlineMask", false);
+                    noOutline[m] = copy;
+                }
+                materials[i] = copy;
+            }
+            return materials;
         }
 
         // 줌아웃 묶음에서 빼는 꽃 장식 (최적화 2차 V3) — shortcut: 메시 이름으로 고름, 배경 장식이 늘면 여기에 더한다

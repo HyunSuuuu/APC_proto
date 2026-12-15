@@ -33,6 +33,7 @@ namespace APC.Visuals
         const uint ShelfLayerBit = 1u << 8;
         static readonly int CentersId = Shader.PropertyToID("_WallCutoutCenters");
         static readonly int ShelfId = Shader.PropertyToID("_WallCutoutShelf");
+        static readonly int CullId = Shader.PropertyToID("_Cull");
         static readonly int CountId = Shader.PropertyToID("_WallCutoutCount");
         static readonly int ParamsId = Shader.PropertyToID("_WallCutoutParams");
         readonly Vector4[] centers = new Vector4[MaxTargets];
@@ -274,6 +275,7 @@ namespace APC.Visuals
             if (copies.TryGetValue(original, out var copy)) return copy;
             copy = new Material(original) { name = original.name + " (Cutout)" };
             copy.EnableKeyword(CutoutKeyword);
+            if (original.shader.name == MatCapToonShader && copy.HasProperty(CullId)) copy.SetFloat(CullId, 0f); // 양면: 셰이더가 뒷면을 밑동 안에서만 그려 잘린 단면을 채운다 (2026-12-15)
             copies[original] = copy;
             return copy;
         }

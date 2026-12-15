@@ -11,12 +11,11 @@ namespace APC.Debugging
     {
         [SerializeField] TMP_Text label;
         [SerializeField] float updateInterval = 0.5f;
-        [SerializeField, Tooltip("Application.targetFrameRate — 성능 패널과 같은 120")] int targetFPS = 120;
 
         float elapsed;
         int frames;
 
-        void Awake() => FrameLimit.Apply(targetFPS); // DEBUG에서 고른 값이 먼저 (M41-1)
+        void Awake() => FrameLimit.Apply(); // 고른 값이 없으면 30 (2026-12-15)
 
         void Update()
         {

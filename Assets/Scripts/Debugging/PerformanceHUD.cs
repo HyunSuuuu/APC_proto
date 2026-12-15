@@ -25,7 +25,6 @@ namespace APC.Debugging
 
         [Header("Settings")]
         [SerializeField] float updateInterval = 0.5f;
-        [SerializeField] int targetFPS = 120;
         [SerializeField] Key toggleKey = Key.F2;
         [SerializeField] bool startOpen = true;
 
@@ -71,7 +70,6 @@ namespace APC.Debugging
 
         void Awake()
         {
-            FrameLimit.Apply(targetFPS); // DEBUG에서 고른 값이 먼저 (M41-1)
             if (toggleButton != null) toggleButton.onClick.AddListener(Toggle);
             FitPortrait();
             SetOpen(startOpen);

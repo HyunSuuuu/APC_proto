@@ -836,6 +836,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
 - **M50-15 (2026-12-14)**: `LookAt(point)` — Toast 탭: 자유 모드로 바꾸고 초점만 `ReturnDuration`(0.4초)에 옮김 → HUD 버튼이 '내 캐릭터로'. 강조 · 위에서 보기 중엔 무시. `ReturnToFollow`는 남은 이동 트윈을 끊고 돌아옴.
+- **바뀜 (2026-12-15 사용자)**: 자유 시점에서 초점(화면 가운데)을 건물(열린 칸) + 반 칸 안으로 묶는다(`ClampFocusToSite`) — 건물이 화면에서 사라질 만큼 못 벗어남. 최대 줌아웃 거리는 기획 결정 대기.
 - **역할**: 쿼터뷰 카메라. `Main Camera`에 붙는다. **바뀜** (2026-12-01): 자유 카메라 화면 이동은 알바를 잡은 손가락(`StaffDragger.ClaimsPointer`)을 쓰지 않는다 — 카메라 모드에서 알바 끌기와 화면 이동이 같이 되던 것.
 
 - **M31-5 (2026-11-30)**: `BeginTopDown(area, 시간, pitch = 90, yaw = 0)` — 위에서 보기 각도를 받는다(벨트 = 수직 90, 오브젝트 배치 = `PlacementCameraConfig` 60°). `ApplyCamera`가 config 각도 ↔ `topDownPitch` · `topDownYaw`를 섞는다.
@@ -2158,6 +2159,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteBackground
 
 - **2026-12-11**: 둘레 · 도로 줄 = `SiteLayout.StageBounds` 기준(위 도로 = 맨 윗줄 − 2, 아래 도로 = 맨 아랫줄 + 2). 옛 `size`(1행부터) 계산 삭제.
+- **바뀜 (2026-12-15 사용자)**: 건물 밖 배경(나무 · 꽃 · 가로등 · 바닥)은 합치기 전 재질을 `(NoOutline)` 사본(외곽선 Mask · Hull 끔)으로 — `M_Prop`은 건물 안 소품과 같이 써서 자산은 그대로.
 - **M28-1 (2026-11-29)**: 장 확장이 있으면 `Rebuild()`(시작 · 장 확장 · 구역 이동 `OnMoved`) — 지금 장 크기 둘레 `ringDepth` 3칸: 하차 · 상차 구역이 바깥을 보는 칸 = `parking`(같은 회전), 위 · 아래 두 번째 줄 = `road`(`roadTopYaw` 270 · `roadBottomYaw` 90), 나머지 = `grass`. 장이 없으면 옛 `SiteLayout.Background` 표.
 - **디바운스 (2026-12-03)**: `OnUnlocked` · `OnMoved` · `SiteExpansion.Expand`는 `RequestRebuild()`(dirty)만 하고 `LateUpdate`에서 프레임당 한 번 `Rebuild()`. `Start`의 첫 배치는 즉시. `[DefaultExecutionOrder(-10)]` — 같은 프레임 `WallCutout.LateUpdate` 스캔보다 먼저 깔아야 새 `tree_*` · `street_lamp`가 컷아웃 재질로 바뀐다. 세이브 불러오기(5장 · 알바 112명, PC 에디터): 불러오기 프레임 11.1초 → 1.8초, 메시 메모리 최고 1,476MB → 192MB (한 프레임에 약 40번 다시 깔던 것).
 
@@ -2212,6 +2214,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Site/ModuleFloor.cs](../Scripts/Site/ModuleFloor.cs)
 
 - **역할**: 모듈 바닥 타일 데이터 (M14-2): 2m 칸마다 타일 fbx + 회전. 모듈 루트에 붙는다. 실행 중엔 `Awake`에서 `FloorArt` 타일 그림자(Cast Shadows)만 끈다 — 평평해서 안 보이는데 그림자 패스 드로우만 수천 개라서 (2026-11-24).
+- **바뀜 (2026-12-15 사용자)**: 바닥 타일 명도 ×1.3 `임시` — 합치기 전 `FloorArt` 렌더러 재질을 `Bright(재질)` 사본(`_BaseColor` × `Brightness`, 재질마다 하나)으로 바꾼다. 재질 자산(M_P4 · M_PropFloor)은 소품과 같이 써서 자산은 그대로. `RoomFloor`도 같은 사본. 배경 모듈 바닥도 포함.
 
 - **연결**: 칠하기 · 깔기는 에디터 `ModuleFloorEditor`(인스펙터 팔레트 + 칸 격자) → 자식 `FloorArt`에 저장. 사용법은 TechStack `Add Module Floor`. `Combine(root, prefix, keepApart, made, mergedOut, sourcesOut)`는 `SiteBackground`도 쓴다(2026-12-01). 만든 메시는 `OnDestroy`에서 지운다. **바뀜** (2026-12-05, 최적화 2차 M1): 합친 메시는 `UploadMeshData(true)`로 CPU 사본을 버린다 — 합친 것을 다시 읽거나 합칠 수 없다(`BakedShadows`는 `DrawRenderer`라 괜찮음).
 - **바뀜 (2026-12-12, 최적화 3차 V1)**: `Start`에서 원본 타일마다 `FloorTops.Of` 윗면을 재질별로 합친 `FloorFar_*`(꺼진 채, `FloorArt` 자식)를 만들고 `CameraRig.ZoomedOut`에 따라 합친 바닥(`near`) ↔ 멀리용(`far`)을 바꾼다 — 사이트 모듈 1개 2,880 → 576정점. 배경 모듈은 `FarByBackground`(SiteBackground가 켬)라 안 만든다. 못 바꾸는 타일이 하나라도 있거나 `FloorArt`가 꺼진 모듈(방)은 그대로.
@@ -3108,6 +3111,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/WallCutout.cs](../Scripts/Visuals/WallCutout.cs)
 
 - **밑동 남기기** (M50-5, 2026-12-14 사용자): `baseHeight` 0.4m `임시` → `_WallCutoutShelf.w`. hlsl이 월드 y가 이보다 낮은 픽셀은 안 버린다. 외곽선 헐 패스는 예외(그대로 버림) — 잘린 윗구멍으로 뒷면이 검게 보이지 않게.
+- **바뀜 (2026-12-15)**: 잘린 밑동이 속 빈 껍데기로 보이던 것(선반 맨 아래 판 윗면이 0.4m 위라 잘림) → `APC/MatCapToon` 사본은 `_Cull` Off, 셰이더가 **뒷면은 밑동 높이 아래에서만** 그리고 노멀을 뒤집어 단면을 채운다. 새 메시 없음.
 
 - **역할**: 플레이어를 가리는 구조물 · 배경에 원형 구멍 (**바뀜** 2026-12-05: 셰이더 `APC/Flat`의 `_WALL_CUTOUT` 키워드 + `Shaders/WallCutout.hlsl`, 재질 `M_WallCutout` — 옛 `APC/WallCutout`(URP Lit 복사본) 삭제). Game 씬 · ShaderTestScene의 Player에 붙음. `APC/Flat`의 `_WALL_GRADIENT` 키워드(`M_Wall`)는 `SiteWalls` 안쪽 면 그라데이션. `M_Wall`은 컷아웃 키워드가 이미 켜져 있어 이 스크립트가 사본을 만들지 않고 그대로 씀. 렌더링 레이어 비트 6(`KeepLayerBit`)이 켜진 렌더러는 셰이더가 안 뚫고 스캔도 건너뜀 — `SiteWalls`가 북쪽 벽 · 창문 · 뒤(북 · 서) 기둥, 북쪽을 보는 주차장(`WallFadeTarget`)에 켬 (2026-12-02). 셰이더는 대상 뒤쪽(카메라가 보는 쪽, 기본 시점 북 · 서)에 있는 벽을 안 뚫음 — 기둥(비트 7)은 피벗으로 (2026-12-02). **바뀜** (2026-12-06, 사용자): 픽셀 위치(`x < 0 || z > 0`)로 재서 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분이 구멍 안인데도 안 뚫렸다 → 세운 면은 그 면이 마주 보는 축으로만(동 · 서 벽 = x, 남 · 북 벽 = z), 윗면은 대상 뒤 사분면일 때만 건너뜀. 방향은 카메라 축 부호(`sign(axis.xz)`)라 시점 회전을 따른다(전엔 월드 고정). 사무실 방 벽은 스캔으로 뚫지 않는다 — 2026-12-06 판 비트(4 · 5) · `AdoptOccluder`는 지웠다. **추가** (M41-3, 2026-12-07): `Force(renderer, hole)` — `SiteWalls`가 사무실 방의 걸린 변만 뚫을 때, 켜면 컷아웃 사본으로 바꾸고 렌더링 레이어 비트 5(`ForceLayerBit`)를 켜며 KEEP(6)을 끔 → 셰이더(`WALL_CUTOUT_FORCE_BIT`)가 뒤쪽 건너뛰기 · 기둥 깊이 판정 없이 구멍. 끄면 비트 5 끄고 KEEP 켬. `OnDisable`에서도 비트 5를 지움.
  **바뀜** (2026-12-12 사용자 — 서 · 북쪽 벽은 캐릭터를 안 가림): FORCE도 뒤쪽 건너뛰기를 따른다(`if (skip) continue;`, 전엔 `skip && !force`). 모서리 조각이 선분에 걸리면 `PieceBits`가 그 모서리의 두 변을 다 뚫고 `LinkTouchingSides`가 붙은 방 변까지 넘겨, 대상 북 · 서쪽 방 벽(예: 인사 담당실 위 사무실 남쪽 벽)이 뚫렸었다. 지금은 대상 남 · 동쪽 면(카메라 축 기준)만 뚫린다.
@@ -3259,7 +3263,16 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 외곽선 셰이더(`APC/OutlineStencil` · `APC/Toon`)의 LightMode 패스 3개(Mask · Hull · Outer)를 카메라마다 넣는다 — 렌더러 에셋 수정 없음. Play 중에만(편집 화면엔 외곽선 없음).
 - **바뀜 (2026-12-11, 최적화 3차)**: 게임 카메라가 줌아웃(`CameraRig.ZoomedOut`, 40m 넘음)이면 Mask · Hull을 넣지 않는다 — 일반 외곽선이 모두(캐릭터 포함) 꺼지고 관찰 테두리(Outer)만 남음. 줌아웃 Batches 342 → 186 (Optimization.md 1.2i).
 
+- **바뀜 (2026-12-15)**: 저사양 등급(`GraphicsTier.Low`)이면 Mask(안쪽 선)를 넣지 않는다 — 테두리(Hull)만.
 - **주의**: 렌더러 에셋에 같은 LightMode Render Objects 피처를 넣으면 두 번 그려진다. 에디터 `OutlineValidator`가 확인.
+
+#### GraphicsTier
+
+[Visuals/GraphicsTier.cs](../Scripts/Visuals/GraphicsTier.cs)
+
+- **역할**: 저사양 등급 (2026-12-15 사용자). 기기 RAM 4GB 이하(`LowMemoryMb` `임시`)면 `Low` — 렌더 배율 0.65(`LowRenderScale`), `OutlinePasses`가 Mask를 뺀다.
+- **연결**: `GameManager.Awake`가 `Apply()` 한 번. 결과는 로그 `[GraphicsTier] RAM …MB → 저사양/보통`.
+- **주의**: 에디터는 건너뛴다(렌더 에셋 자산 `renderScale`을 고치게 됨). fuffi(2.8GB) = 저사양, 8GB 테스트 기기 = 보통.
 
 
 
@@ -3430,8 +3443,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Debugging/FrameLimit.cs](../Scripts/Debugging/FrameLimit.cs)
 
 - **역할**: 목표 프레임 고르기 (M41-1, 2026-12-07, GDD 14.5). 정적 `Options` {30, 60, 120} · `Set(fps)`(목표 프레임 + PlayerPrefs `APC.FrameLimit` 저장) · `Apply(기본값)`(저장 값 없으면 기본값).
-- **연결**: `DebugMenu` DEBUG 탭 Speed 아래 [30fps] [60fps] [120fps](고른 것 `[ ]`). `GameManager.Awake`(목표 프레임이 아직 없을 때, 기본 30) · `PerformanceHUD.Awake` · `FpsCounter.Awake`(기본 120)가 `Apply`.
-- **주의**: Game 씬의 `PerformanceHUD` 오브젝트는 꺼져 있어 Awake가 안 돈다 → 고르지 않으면 게임 기본은 `GameManager`의 **30**. 에디터에서는 `targetFrameRate`가 Play 사이에 남아 `GameManager`가 다시 읽지 않는다(저장 값은 같음).
+- **연결**: `DebugMenu` DEBUG 탭 Speed 아래 [30fps] [60fps] [120fps](고른 것 `[ ]`) · 설정 창 프레임 칸. `GameManager.Awake` · `PerformanceHUD.Awake` · `FpsCounter.Awake`가 `Apply()`.
+- **바뀜 (2026-12-15 사용자)**: 기본값을 `Default` = **30** 하나로 — 전엔 `Apply(기본값)`이라 성능 패널 · FPS 창이 120을 먼저 넣을 수 있었다. 60 · 120은 고를 때만.
 
 #### RenderingProbe
 
