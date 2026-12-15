@@ -19,7 +19,7 @@ namespace APC.Site
 
         public float TileSize => tileSize;
 
-        /// <summary>합치기 직전 `FloorArt`를 받는다 (비면 없음). Game_duple의 FloorChecker가 바닥 무늬를 바꿀 때 쓴다 (2026-12-15).</summary>
+        /// <summary>합치기 직전 `FloorArt`를 받는다 (비면 없음). Game 씬의 FloorChecker가 바닥 무늬를 바꿀 때 쓴다 (2026-12-15).</summary>
         public static System.Action<Transform> BeforeCombine;
 
         // 평평한 타일 그림자는 안 보이는데 캐스케이드마다 다시 그려져 비싸다 (2026-11-24 프로파일: 타일 2000개)

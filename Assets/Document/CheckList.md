@@ -8,6 +8,7 @@
 > 이 절은 사용자가 지시할 때만 **통째로 새로 쓴다** (지난 이력은 아래 작업 항목 메모 · git에). 목적: 새 대화가 **이미 답을 받은 질문을 다시 묻지 않고** 이어가는 것. 아래 "이미 정해진 것"은 다시 묻지 말 것.
 
 ### 1. 지금 상태
+- **2026-12-15 (93)**: **Game_duple → Game 합침** (사용자): Game은 Game_duple 복사 뒤 바뀐 적 없어 Game_duple 내용을 그대로 Game.unity에 덮음(GUID 유지) — 차이는 `FloorChecker` 체크무늬 · 사무실(BossRoom) 글자색 · HUD 기준 해상도 1080x2340(세로) · `dotEmptyColor`. `Game_duple.unity` 삭제, 빌드 씬은 Game만 켬. 합친 뒤 Play 확인은 아직 (그때 사용자가 Play 중이었음)
 - **2026-12-15 (92)**: 전체 바닥 명도 배율 코드 삭제(`ModuleFloor.Bright` · `RoomFloor`, 원래 밝기). `Floor_store2` 텍스처를 원본 팔레트에서 채도 그대로 · 명도(HSV V) ×1.2로 다시 만듦 → `background_pallet_bright.png` · `M_P4_Bright.mat`(옛 `_Sat` 이름 바꿈, GUID 같아 씬 연결 그대로). MCP Play Game_duple: 렌더러 1120개 적용 확인
 - **2026-12-15 (91)**: 바닥 명도 ×1.3 → **×1.1** (사용자). 바깥 풀 타일은 지운 적 없음(나무만 삭제) — ×1.3에서 낮 풀밭 색이 밝게 바래 풀이 없어 보였던 것. MCP Play ×1.1 / 원래 비교 스크린샷으로 풀 · 꽃 그대로 확인
 - **2026-12-15 (90)**: **벨트 작업은 브랜치 `conveyorBelt`로 옮김** (사용자 — 바닥 타일을 쪼갤 예정이라 이 브랜치에선 벨트 진행 못함): `conveyorBelt` = `9b7f1291`(아래 (89) 전부). `1215work`에서는 `BeltPlacer.cs`를 (89) 전으로 되돌리고 `PlacementLabels`는 숨김만(`Enter()`) 남김 — 남은 것: 오브젝트 배치 용량 글자 숨김 · 바깥 나무 삭제. 다음: 이 브랜치는 벨트 말고 다른 작업

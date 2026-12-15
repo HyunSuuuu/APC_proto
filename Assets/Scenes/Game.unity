@@ -30156,6 +30156,7 @@ MonoBehaviour:
   doneBtnColor: {r: 0.875, g: 0.835, b: 0.765, a: 1}
   cardNormalColor: {r: 1, g: 0.992, b: 0.965, a: 1}
   cardLockedColor: {r: 0.937, g: 0.906, b: 0.855, a: 1}
+  dotEmptyColor: {r: 1, g: 0.992, b: 0.965, a: 1}
   inkColor: {r: 0.231, g: 0.153, b: 0.102, a: 1}
 --- !u!1 &462484586
 GameObject:
@@ -50876,7 +50877,7 @@ MonoBehaviour:
   m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
-  m_ReferenceResolution: {x: 1920, y: 1080}
+  m_ReferenceResolution: {x: 1080, y: 2340}
   m_ScreenMatchMode: 0
   m_MatchWidthOrHeight: 1
   m_PhysicalUnit: 3
@@ -54638,6 +54639,7 @@ MonoBehaviour:
   doneBtnColor: {r: 0.875, g: 0.835, b: 0.765, a: 1}
   cardNormalColor: {r: 1, g: 0.992, b: 0.965, a: 1}
   cardLockedColor: {r: 0.937, g: 0.906, b: 0.855, a: 1}
+  dotEmptyColor: {r: 1, g: 0.992, b: 0.965, a: 1}
   inkColor: {r: 0.231, g: 0.153, b: 0.102, a: 1}
 --- !u!1 &807876211
 GameObject:
@@ -101869,9 +101871,53 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 811996138}
     m_Modifications:
+    - target: {fileID: 2093062198934748276, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
+    - target: {fileID: 2104458538727989093, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
+    - target: {fileID: 2285431192991800570, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
+    - target: {fileID: 5287488448498685022, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
+    - target: {fileID: 5732703455398092173, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
+      objectReference: {fileID: 0}
+    - target: {fileID: 5766946454403449371, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
+    - target: {fileID: 6376555777766398391, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
+      objectReference: {fileID: 0}
+    - target: {fileID: 6935903518793921337, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
+      objectReference: {fileID: 0}
+    - target: {fileID: 7513721681963875422, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4280825674
+      objectReference: {fileID: 0}
+    - target: {fileID: 7926291876412096621, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
+      objectReference: {fileID: 0}
     - target: {fileID: 8574131068637394180, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
       propertyPath: m_Name
       value: Module_BossRoom
+      objectReference: {fileID: 0}
+    - target: {fileID: 8609965285754426777, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
       objectReference: {fileID: 0}
     - target: {fileID: 8764895815392033711, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
       propertyPath: m_LocalPosition.x
@@ -101912,6 +101958,10 @@ PrefabInstance:
     - target: {fileID: 8764895815392033711, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8961786511527811793, guid: 53e30a1a8c74281488b29afbdf9515cb, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4283986058
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -121105,6 +121155,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1729456473}
   - component: {fileID: 1729456472}
+  - component: {fileID: 1729456474}
   m_Layer: 0
   m_Name: Site
   m_TagString: Untagged
@@ -121162,6 +121213,21 @@ Transform:
   - {fileID: 811996138}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1729456474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1729456470}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7a7ef28be1759945846d726d31e2527, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.FloorChecker
+  store: {fileID: -4264924664478711698, guid: 0c4797f8a2c64cb4292cb5a9670d41fd, type: 3}
+  store2: {fileID: -4264924664478711698, guid: 1c63931ea475ba54aab6534047966262, type: 3}
+  store2Material: {fileID: 2100000, guid: f70104f2305338848b341d45139887b2, type: 2}
 --- !u!1 &1731557066
 GameObject:
   m_ObjectHideFlags: 0
