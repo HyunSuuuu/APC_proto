@@ -833,6 +833,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### CameraRig
 
+- **2026-12-16 (해제)**: 알바 지켜보기는 `StaffInfoSheet.Hide`가 풂 — 시트가 열린 채 바닥을 탭하면 닫히며 플레이어로, UI(시점 회전 등) 탭은 그대로.
+- **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로.
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
 - **M50-15 (2026-12-14)**: `LookAt(point)` — Toast 탭: 자유 모드로 바꾸고 초점만 `ReturnDuration`(0.4초)에 옮김 → HUD 버튼이 '내 캐릭터로'. 강조 · 위에서 보기 중엔 무시. `ReturnToFollow`는 남은 이동 트윈을 끊고 돌아옴.
@@ -1171,6 +1173,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SharedStorage.cs](../Scripts/Logistics/SharedStorage.cs)
 
+- **M54-1 · 2 (2026-12-15)**: 분류 작업대 오브젝트(`Assets/Prefabs/Objects/SortStation` — 뿌리 `PlacedObject` + `SortColorCells`, 20 × 20칸(옛 `Module_Scan` 배치) = 가운데 `Buffer`(Scan, 임시 보관함 2 × 2 쌓기 · 존 = 앞 작업대 자리) · 앞 `Bench`(작업대 모델) · (±3, ±3)m 귀퉁이 `Line_Brown · Purple · Blue · Green/Storage`(옛 `SortPallet_*` 풀어 넣음, Sorted, 존 = 라인 + 바깥 두 면 1m · `visibleMax`)). 새 필드 `bench`(작업대 판 자리) · `visibleMax`(0보다 크면 `CargoPile.VisibleMax`). `BeginSort()` = 스캐너가 서면(`StorageZone`) 상자 1개를 판 위로 점프 → `SortOne`이 그 상자(`BenchIndex`)부터 색 라인으로. 같은 작업대 묶음 = `PlacedObject`(없으면 옛 `SiteModule`).
 - **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
 - **2026-12-09 용량 · 넘침**: 하차 팔레트 **500** · layout **3 × 3**(`Module_LotInbound` · `_M`), 스캔 작업대 · 분류대 · 상차 중간 공간 **100** (`LogisticsConfig`). **바뀜 (M45-4, 2026-12-10)**: 분류 대기 칸(작업대) **50** · 색 칸 **25**, 벨트 해금 Lv.2. `Stored` · `DumpAll` = `IOverflowStorage`, 넘침은 `StorageOverflow`.
@@ -1214,6 +1217,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ConveyorBelt · BeltPlacer
 
+- **2026-12-16 (꺾임 사이)**: `MinTurnGap` 2m — `TryRoute` 상태 = 칸 × 방향 × 꺾은 뒤 곧게 온 칸 수(1 ~ `runCap`), runCap 전엔 못 꺾음(문 도착 포함). `BentEndReason`에 `ShortestTurnGap` 검사를 더해 그리기 · 직각 잇기 · 합류도 막음.
+- **2026-12-16**: 하차 출구 = 면마다 3개(변 가운데 + 양옆 1m, 정확한 자리). `EndRect` 보관함 = 5칸(2.5m), `EndAxis` = 분류 작업대 보관함은 정확히 가운데 축(옛 분류 테이블은 1m 칸 가운데). 이어진 뒤에도 끝을 다시 누르면(`TryBeginStroke`) 그리던 상태로 돌아가 되돌려 끌 수 있다. `AddEntryArrows` = 분류 작업대 보관함 세 면에 들어가는 화살표 1개씩(벨트를 더 못 받으면 없음).
+- **M54-3 · 4 (2026-12-15)**: `EndRect` = 끝이 분류 작업대 보관함(`Storage.Bench` 있음)이면 몸체 2 × 2m 사각형 + 작업대 쪽 면 막음 → 나머지 3면 어디로든 붙음(`TryConnect` · `TryRoute`). 하차 팔레트 **출구** = `CollectExits`(벽 쪽 뺀 3면 × 1m 간격 3개, 쓴 출구 `ExitUsed` · 막힌 출구 `SegmentFree` 빼고) → 설치 화면에 화살표(`AddExitArrows`), 벨트는 화살표에서만 시작(`startExit`, 첫 직선 고정 — `TrimStart` · `Rewind`). 라운드로빈은 기존 `FeedAll`(막힌 벨트 건너뜀). `ZoneAt`도 `EndRect`로 봄(작업대 존이 보관함 밖이라). `DebugConnect(from, to)` = [최종 형태]가 설치 화면 그리기(Click · UpdatePreview · Save)를 그대로 흉내, 값은 돌려줌. to에 벨트가 있으면 그 벨트 1m마다에 합류를 시도. `CollectArea`가 분류 작업대 보관함 안쪽 1m · 분류대 앞 통로를 막음. `ConveyorBelt.CanTakeBelt` = 분류 작업대 보관함 3줄 · 옛 분류 테이블 1줄.
 - **M32-2 (2026-12-01)**: 테이블(`BeltScanZone`) 삭제 — 설치 화면 모드 = `BeltMode` · `GateMode`(씬 버튼, 옛 `ScanMode` 이름 바꿈, 필드 `gateModeButton`) 두 개, `ScanRemove` 버튼 삭제. `ConveyorBelt.ScanZones` · `UnsortedBefore` · `TakeUnsortedNear`, `LogisticsConfig.beltScanZoneCost`, 세이브 `tables` · `tableSides` 삭제. `TileTaken`은 게이트만 본다. 아래 M28-4 · M20-5의 테이블 · 스캔 구역 내용은 옛 기록.
 - **M28-4 (2026-11-29)**: 설치 화면 모드 = [벨트] · [테이블](옛 [스캔 구역], `scanMode`) · [게이트](새, 버튼은 실행 때 [테이블] 복제, `gateMode`). 칸마다 테이블 · 게이트 하나(`TileTaken`), 벨트당 테이블 여러 개. `ConveyorBelt`: `ScanZones` · `Gates` · `UnsortedBefore(d)` · `TakeUnsortedNear` · `Halted`(게이트에 플레이어 → 멈춤).
 - **M28-3 (2026-11-29)**: 1m 바닥 칸 맞춤 — 시작점 `TileCenter`(n + 0.5), 늘이기 `beltSnap`(1) 칸 가운데마다, 끝 존에 들어가는 축도 칸 가운데(변까지 거리는 실제 중심). 칸당 ₩20. `CanConnect` = 하차 팔레트 → 스캔 작업대 + `HasBeltInto(end)`가 없을 때만(작업대마다 1줄). `벨트` 탭은 Lv.7부터(`LogisticsConfig.beltUnlockLevel`, `ContractPopup`이 탭을 숨김).
@@ -1276,6 +1282,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SortColorCells.cs](../Scripts/Logistics/SortColorCells.cs)
 
+- **바뀜 (M54-1, 2026-12-15)**: 분류 작업대 오브젝트(`SortStation` 뿌리)의 색 라인 켜기 — 잠긴 색 라인은 칸 그림(`Image`, 보관함 밖)을 회색 `lockedColor`로, 열리면 원래 색. 아래는 옛 분류 모듈 기록.
 - **역할**: 분류 모듈(`Module_Scan` 뿌리)의 색 칸 켜기 (M45-3, 2026-12-10). 레벨이 바뀔 때마다 꺼진 `Sorted` 칸 중 그 색 회사 `UnlockLevel` ≤ 지금 레벨인 칸을 켠다. 끄지는 않는다(레벨은 오르기만 함).
 
 - **연결**: `Module_Scan/Content` = `ScanTable`(분류 테이블 = 대기 칸) + `SortPallet_Brown`(−4, 4) · `_Green`(4, −4) · `_Blue`(−4, −4) · `_Purple`(4, 4, 마지막 모서리) — 모두 모듈 고정 부품(`PlacedObject` 뗌, 색 칸은 꺼진 채 저장). 오브젝트 목록(`ObjectCatalog`)에서 `ScanTable` · `SortPallet*` 삭제.
@@ -1345,6 +1352,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### StorageRepair
 
+- **2026-12-16**: `cleanupOnly`(수습 중 색 라인)도 플레이어에게 말풍선 — 돈 · 광고 버튼만(직접 수리 없음), 내면 바로 끝.
 [Logistics/StorageRepair.cs](../Scripts/Logistics/StorageRepair.cs) (2026-12-10)
 
 - **역할**: 터진 보관함(팔레트 · 선반)의 고장 · 수리 (GDD 7.2). `StorageOverflow.Attach`가 함께 붙이고 `SharedStorage.Repair` · `Shelf.Repair`로 노출, 존은 `CargoZone.Repair`(StorageZone · ShelfZone이 재정의)로 찾는다.
@@ -1788,6 +1796,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffService.cs](../Scripts/Staff/StaffService.cs)
 
+- **M54-1 (2026-12-15)**: 분류 알바 자리 = 놓인 분류 작업대 수(`PlacedObject.CountPlaced(SortStationId)`), 옛 `MaxSortSlots` 삭제. 작업대 1개 1명 = `StaffWorker.StaffPerSortStation`.
 - **대기 명단 · 뽑기 한도 (M50-4)**: `ApplyPart`는 그 파트 직무가 없으면 퇴근(대기 명단 = 맵에 없음, 옛 대기실 Idle 출근 삭제). `TryHire`가 만든 알바를 바로 꺼서 대기 명단으로. `HireLimit` = `SlotCount` 합 × 3, `HireFull` → `HireBlock.Full`(HireCard `자리 꽉 참` · `알바 자리가 꽉 찼어요`, HirePanel `알바 n/한도`). 옛 세이브가 넘으면 고용만 막음.
 - **공고 (M50-5)**: 자동 후보 교체 · `TryManualRefresh` · `CandidateRefreshRemaining` 삭제 → `TryPost()`(가격 `PostCost` = 그날 첫 0, 뒤로 `StaffRules.GetManualRefreshCost(n−1)` ₩20 · 30 …). `PartService.Part`를 구독해 `Day`가 바뀌면 `OnDayChanged` = 횟수 0 + 후보 비움. 세이브 `SavePosts` / `RestorePosts`(`StaffData.posts` · `postDay`).
 - **알바 1명 = 칸 1개 = 파트 1개 (M50-3)**: `AssignRole`이 직무를 정하면 다른 파트 칸을 비움. 지금 그 파트에서 일하는 중이 아닌데 오늘 이미 일했고(`WorkedToday` = `DayShare` > 0) 오늘 남은 파트면 `StartsTomorrow` → `ApplyPart`가 퇴근으로 둠, `ResetDay`가 끔. `DayShare` = 출근하거나 파트를 끝내면 1(일급 하루 1번, 대기실 제외). `Assign`은 파트 0이면 오전 칸.
@@ -2215,6 +2224,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### FloorChecker (2026-12-15)
 
+- **2026-12-16**: `Floor_store` 타일마다 네 변 안쪽에 반 굵기 띠를 모아 `FloorLines` 메시 하나(모듈 아래, 그림자 · 외곽선 없음, 색 = 체크 칸 × 0.72 `임시`) — 칸 구분 선.
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
 - **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game.unity`의 `Site`에 붙어 있다 (12-15 `Game_duple` 실험 씬을 Game에 합치고 Game_duple 삭제).
@@ -2586,6 +2596,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **M54-1 (2026-12-15)**: 열림 안내 E14(분류) = 분류 작업대 오브젝트 사서 놓기(`ObjectTabStep`), E15 · E16 = `SortBuilt()`. 모듈 사기 · 놓기 도우미(`BuyModuleStep` · `PlaceModuleStep` 등) 삭제.
 - **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. ~~`DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`~~ → M52-5(2026-12-15): `사무실 · 사장실 · 인사 담당실 컴퓨터` (E02 · E05 컴퓨터 안내만은 그대로).
 - **M51-4 (2026-12-14)**: 첫 튜토리얼 끔 — 정적 `ReplayFirst`가 true일 때만(`HoldForTutorial` · `Run`), 새 게임도 세이브 이어 하기처럼 바로 `RunUnlocks`(열림 안내는 그대로). `Run` 시작 때 false로 돌림. 시작 세트(하차 · 보관 · 상차 · 갈색 선반 1)는 보관함, 첫 트럭 ₩0이라 막히지 않음.
 - **바뀜 (M53-10)**: 모듈 단계 → 오브젝트 단계. `ObjectStep(문구, id, count)`(놓인 수 ≥ count · 배치 끝) · `ObjectTabStep`(+ [오브젝트] 탭 잠금) · `LoadStep(지역)`. 첫 튜토리얼 = 하차(`Unload`) → 상차(`LoadBrown`) → 선반, 옛 `PlaceStep` 삭제. 열림: E06 소파(`Sofa` 값), E15 · E19 `LoadOf(지역)`(그 색 `mount = Right`) + `ShelfOf`(그 색 `limitGroup Shelf` — 전엔 색만 보아 상차 카드가 걸릴 수 있었음), `RegionReady` = 그 색 상차 놓임 + 선반, E20 `MoreInbound()` 하차 2개째 한 번(옛 In2 · In3 두 번), E21 지게차 오브젝트 한 단계. `ObjectLevel` · `ObjectPrice`. E14 분류만 `BuyModuleStep` · `PlaceModuleStep`(M54까지). `Gains`의 보관 · 휴게실 모듈 셈 삭제.
@@ -2736,6 +2747,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ObjectPlacer
 
+- **2026-12-16**: `Snap(definition, …)` — `BeltAligned`(하차 팔레트 · 작업대 있는 보관함이 있는 오브젝트)는 짝수 칸 축 중심을 1m 격자에, 둘레 찾기 걸음도 1m(`Step`). 출구와 보관함 가운데 축이 같은 격자에 맞게.
+- **2026-12-16 (입구)**: `CanPlaceAt` — 벽에 붙는 오브젝트끼리 입구 모델(`Exit` 렌더러, `DoorRect`) 바닥 사각형이 `DoorGap`(벽 한 칸 1m) 안으로 가까우면 못 놓음 — 입구 사이엔 항상 벽 하나. `WallDoor.width` = 입구 모델 폭 6m(벽이 입구와 안 겹침).
+- **M54 동선 (2026-12-15)**: `ReachableZones`가 분류 작업대(`SortColorCells`)도 선반처럼 충돌체만 막음 — 몸체 전체로 막아 '동선을 막을 수 없어요'가 나던 것.
+- **M54 (2026-12-15)**: `DebugPlaceAt(id, 자리, 방향)` = [최종 형태]가 정한 자리에 하나 놓기(`CanPlaceAt` + 작업 존 겹침 `ZonesOverlap`, 동선 검사는 뒤 `DebugFill`).
 - **바뀜 (2026-12-15 사용자) [확인] 아이콘 · 하나씩**: `applyButton` · 씬 `UI/Apply` 삭제. `SelectPanel` = `Confirm`(HUD_IconCheck, 초록) · `Rotate`(HUD_IconUndo, 파랑) · `Remove`(HUD_IconClose, 빨강) 100 × 100 아이콘. `ConfirmSelected` = `Apply()`(이제 bool) → 고른 것이 보관함에서 꺼낸 새것이면 `NextSpot`(오른쪽 +x로 열린 바닥 끝까지 → `FindSpot`, 벽 오브젝트는 벽을 따라)에 같은 id · 단계를 하나 더 꺼내 고름. `PickCard`는 1개만(옛 연속 배치 줄 삭제), 바뀐 게 있으면 먼저 `Apply`. `Press`: 빈 곳은 바뀐 게 있으면 고른 채 유지, 다른 오브젝트를 잡으면 먼저 `Apply`(실패면 안 잡음). `RemoveSelected` 뒤 바로 `Apply`. `HintTarget` = 바뀐 게 있으면 [확인]. [시점 회전] · [되돌리기] 오른쪽 아래(가로 x −340 · −124, 세로 `OrientationRect` 오른쪽 기준).
 - **M53-7 벽에 붙는 오브젝트**: `ObjectDefinition.mount`(Left · Right)면 `SnapToWall` = 그쪽으로 열린 칸을 따라가 바깥 벽에 몸체 바깥 변을 붙임(끌기 · `FindWallSpot` 벽을 따라 60m), `OnWall` = 바깥 변이 열린 칸 끝이고 너머가 안 열린 칸(`CanPlaceAt` "왼쪽 바깥 벽에 붙여 놓으세요"), 회전 없음(`MountYaw` 0 · 180, [돌리기] 막음), 연속 배치 · 벽 겹침 · 벽 밀어내기 · [최종 형태] 채우기 제외, [적용] 동선 검사에서 장애물 아님(옛 모듈처럼 팔레트 위를 걷는다).
 - **M53-8 벽 따라가기**: `PushOutOfWalls`가 먼저 `FollowWalls` — 벽에 붙은 오브젝트가 지금 자리에서 `CanPlaceAt` 실패(확장으로 벽이 밀림)면 같은 줄로 `SnapToWall` 해 새 칸 `Content`로 옮기고, 못 붙으면 보관함 + 토스트. 그 뒤 `WallDoor.MarkDirty` · 길찾기 · 알바 재계획.
@@ -3391,8 +3406,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### DebugMenu
 
+- **2026-12-16**: [최종 형태] 휴게(소파 · 자판기 · 휴지통)는 `DebugFill(..., fromEnd: true)`로 반대 끝부터 — 지게차와 떨어뜨림.
 [Debugging/DebugMenu.cs](../Scripts/Debugging/DebugMenu.cs)
 
+- **M54 (2026-12-15)**: [최종 형태] 오브젝트 순서 = 하차(`DebugFill`) → `PlaceSortStations`(하차 팔레트를 위에서부터: 벽 방향 5m 안에 작업대가 있으면 그 벨트에 합류, 없으면 바깥 9m에 새 작업대 — 열린 바닥 밖 · 존 겹침이면 벽 따라 ±1 ~ 5m. `ObjectPlacer.DebugPlaceAt` + `BeltPlacer.DebugConnect`) → 나머지 `DebugFill`. 분류 작업대 2개 = 팔레트 2개씩(여러 면으로 넣으면 작업대 안이 벨트에 둘러싸임).
 - **M51-4 (2026-12-14)**: [튜토리얼 다시 (세이브 지움)] = `TutorialGuide.ReplayFirst` 켜고 `GameSave.DeleteAndRestart`.
 - **역할**: 치트 메뉴 (IMGUI). 에디터 · Development 빌드에서 동작하고, `releaseBuild`(기본 켬, 2026-11-20)면 일반 빌드에서도 동작한다 — 출시 전에 끈다. **왼쪽 아래** `DEBUG` 버튼 또는 F1.
 
