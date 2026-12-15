@@ -1667,6 +1667,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### RestArea
 
 [Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
+- **M53-6 (GDD 11.0)**: 쓰레기 = **소파마다** — `DropTrash(sofa, point)` = 다 쉰 알바가 앉았던 소파 자리 앞(`trashForward` 0.9m, 옆으로 조금씩)에 1개, 소파 자식 · `RestSeat` 목록, 최대 `trashPerSofa` 5. `RecoverRate(sofa)` = 기본 × 소파 단계 배율 × `TrashMultiplier`(1개당 −`trashPenalty` 0.1, 최저 `trashFloor` 0.5), 앉기 전엔 기본. 막지 않음(`Usable` 삭제). `Current`(부지 하나) · `DebugFillTrash(n)` = 모든 소파. **삭제**: M49 휴게실 쓰레기 최대 · `TrashLevel` · `LevelIcon` · 정원 · `InsideCount` · 바닥 무작위 자리 · 쓰레기통 단계 최대. 아래 M49 설명은 옛 기록.
 
 - **바뀜 (M53-3, 2026-12-15 — 아래 방 · 정원 설명보다 우선)**: 휴게실 모듈 삭제. 씬 `SiteGrid`에 **하나만** 붙고, 부지 어디든 놓인 `RestSeat.All`을 쓴다. `Join` = 가장 가까운 빈 소파 자리(서서 쉬기 · 정원 삭제, 못 잡으면 false → `StaffWorker.WaitAngry` 소파 앞 대기 · 도망), `TakeSnack(from)` = 가장 가까운 재고 간식, `QueuePosition` = 가까운 소파 자리 앞, `AnyOpen` = 소파가 있음, `Usable` 늘 true. 쓰레기(`DropTrash`)는 M53-6 전까지 안 생김
 
@@ -1683,6 +1684,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `StaffWorker.GoRest`(자리를 Transform `restSeat`로 기억), `RestSeat`, `TrashBinZone`. 오브젝트 프리팹 `Assets/Prefabs/Objects/RestSofa`(자리 2 · 초당 3) · `RestVending`(자리 1 · 초당 6) · `RestSnackBasket`(M44-4, 자판기 복사 · 모델 = `Prop_old/Brown_Open_Box` ×1.667 임시 · id `SnackBasket` ₩100) · `RestTrashBin`(존이 앞 −z) — `Module_Rest`에 하나씩 깔림. **바뀜 (2026-12-10 사용자)**: 간식 바구니 = 테이블(`Table`, `Prop/Sofa_Table`) + 위에 바구니(높이 0.7), 카탈로그 크기 1 × 1 → 3 × 2, 휴게실 가운데(0, 0). 쓰레기는 자리 점(소파 뒤)을 소파 기준 앞뒤로 뒤집은 곳(카메라 쪽)에 — 소파에 가려졌음 (`DropTrash`). **바뀜 (2026-12-13 사용자)**: 벽에 붙이기 — 세 프리팹 모델 뒷면 = 몸체 −z 끝(소파 3 × 1 → −0.5, 간식 3 × 2 → −1, 자판기 → −0.5), 자리 점은 모델 **앞(+z)**으로 옮김(옛: 모델 뒤에 있어 `Module_Rest` 기본 자리가 벽 속 z 4.6이었음). 자판기 모델 = `Prop_3/Vendingmachine` + 새 재질 `M_Prop3`(팔레트 `Prop_3/background_pallet`, `M_Prop2` 사본 — Prop_3은 가져오기 규칙 밖이라 프리팹에서 직접 지정), 카탈로그 1 × 1 → 2 × 1. `Module_Rest` 기본: 소파 (−1.5, 3.5) · 자판기 (2, 3.5), 둘 다 180° → 뒷면이 북쪽 벽. `Module_Office`의 `Decor_Vending` 삭제.
 
 #### RestSeat
+- **M53-6**: 소파 앞 쓰레기 목록 — `TrashCount`, `AddTrash` · `RemoveTrash`(RestTrash가 주울 때). 쓰레기는 이 오브젝트 자식이라 옮기면 같이, 보관함으로 치우면 같이 사라짐.
 
 - **M53-3**: 정적 `All`(켜진 소파 · 간식 전부, OnEnable/OnDisable) — `RestArea`가 방 대신 이것을 모은다
 
@@ -1697,6 +1699,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### RestTrash
 
 [Staff/RestTrash.cs](../Scripts/Staff/RestTrash.cs) (2026-12-10)
+- **M53-6**: `Spawn(parent, …)` = 소파 자식, 크기는 부모 크기를 빼고 맞춤. `Owner`(RestSeat) — 주우면 그 소파 목록에서 빠짐 (옛 `RestArea.Remove`).
 
 - **역할**: 휴게실 쓰레기 1개 (GDD 19b). ~~휴게실 안 무작위 자리~~ → **바뀜 (M44-5)**: 간식을 먹고 다 쉰 알바가 `RestArea.DropTrash(앉았던 자리)`로 남긴다. → **바뀜 (M49)**: 확률로 휴게실 바닥 무작위 자리 (`RestArea.DropTrash()`).
 - **동작**: 매 프레임 플레이어(`CashCollector.All[0]`)가 1.2m `임시` 안이면 주움 → `RestArea.Remove` · static `Carried` +1 · 손으로 날아가 사라짐. 플레이어 머리 위 TMP 라벨 "쓰레기 N"(`Billboard`, 처음 주울 때 만듦, 0이면 숨김). `ClearCarried()` = 쓰레기통이 부름. **M44-5**: `MaxCarried` 10 `임시`까지, 플레이어가 상자를 들고 있으면 안 주움. 쓰레기를 들고 있으면 `Interactor.CanPickOrigin`이 상자 집기를 막음(플레이어만).
@@ -1710,6 +1713,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### TrashBinZone
 
 [Staff/TrashBinZone.cs](../Scripts/Staff/TrashBinZone.cs)
+- **M53-6**: 강화 단계(`Stage` · `capacities` · `CapacityAt` · `MaxStage`, M50-9) 삭제 — 통은 용량 무제한, 놓는 것은 선택. `FacilityPanel` 쓰레기통 카드 · `GameSave` · `PlacedObject.Stage` · `ObjectPlacer` 단계 복원도 뺌.
 
 - **M50-9**: `Stage`(1 ~ 3, 사무실 PC [설비]) · `CapacityAt(단계)` = `capacities` 12 · 20 · 30 `임시` · `MaxStage`. 단계는 `PlacedObject.Stage`(자식 쓰레기통도 봄)로 보관함 · 세이브에 남고 `GameSave` · `ObjectPlacer.Edit`가 되돌림.
 - **역할**: 휴게실 쓰레기통 둘레 존 (M27-3). 쉬고 나온 알바가 `TryAdd`로 1개씩, `capacity` 6 `임시`가 차면 `Full` → 그 휴게실 못 씀. 플레이어가 존에 멈추면(`Tick`, 알바는 무시) 한 번에 비우고 모델 펀치. 수량 `countLabel`(`3/6`, 가득이면 빨강).
@@ -3015,21 +3019,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 씬 `HUD Canvas/ForkliftKeyPanel`(전체 펼침 · `CanvasGroup` · 이 컴포넌트) 아래 **가로 `Landscape` · 세로 `Portrait` 패널**(각각 `Image` · `Button` · 자식 `KeyIcon` · `Label`)을 따로 둠 (2026-12-10 사용자 — 각각 손으로 고치게). `ScreenLayout.Portrait`에 맞는 쪽만 켜고, 글자 · 바탕색 · 날아가는 열쇠 출발점 · 머리 박스 스프라이트는 켜진 쪽(`Current`)을 씀. 숨길 때는 부모 `CanvasGroup`(알파 0 · 입력 막음) — 지게차 0대 · 배치 화면 · GameState가 Playing이 아닐 때, 열쇠 모드도 끝남. 머리 박스 · 날아가는 열쇠는 실행 중 만드는 `ForkliftKeyHeads` 캔버스(순서 1 = HUD 위, 1080 × 1920 · match 0.5), 박스는 풀로 재사용. 날아가는 중인 알바는 `flying`에 넣어 두 번 누르기 · 남은 열쇠 넘기기를 막음.
 - **주의**: 가로 · 세로 패널은 `OrientationRect`를 쓰지 않음(오브젝트를 나눔). 박스 크기 · 높이(`boxSize` 72 · `headHeight` 3.2m — 스트레스 막대 위) `임시`. 열쇠 그림은 샘플(정식 아이콘이 오면 `KeyIcon`을 Image로 바꾸고 날아가는 열쇠도 같은 스프라이트로).
 
-#### RestTrashToast
-
-[UI/RestTrashToast.cs](../Scripts/UI/RestTrashToast.cs) (2026-12-11, M49-5)
-
-- **역할**: 휴게실 쓰레기 캡슐 토스트 — 쓰레기가 가장 많은 휴게실이 노랑 · 빨강이고 화면 밖(`Camera.main` 뷰포트 밖)이면 화면 왼쪽 가운데에 띄운다.
-- **바뀜 — 씬 프리팹** (2026-12-11 사용자): 코드 생성(`Ensure`) 삭제. 프리팹 `Assets/Prefabs/UI/RestTrashToast.prefab`(메뉴 **APC/UI/Build Rest Trash Toast** = `RestTrashToastBuilder`)을 씬 `HUD Canvas/RestTrashToast`(늘 켜짐 · 판단)에 둠. 자식 **`Landscape`(높이 96) · `Portrait`(높이 120)** 를 따로 두고 `ScreenLayout.Portrait`에 맞는 쪽만 SetActive — 위치 · 크기는 씬에서 손으로(코드는 폭 늘이기 · 나타날 때 씬 자리 왼쪽에서 미끄러짐만). 접힌 크기 = 그 View 높이 정사각, 펼친 폭 = 테두리 · 글자 시작 · 글자 폭 · X 자리에서 잼. 직렬화 `View`(root · group · body · shadow · fill · gradient · glow · ring · glint · icon · textBox · textGroup · title · sub · close), `autoCollapseSeconds` 4.
-- **동작**: 각 View 아래 하이어라키 — 모양 = 기획 `토스트메세지 샘플UI.html` Ver 1 '원형 → 캡슐 확장형'(별 반짝임 뺌, 2026-12-11 사용자): `Glow`(`HUD_Glow` Sliced, 숨 쉬기 2.2초) · `Ring`(`UIShape` 고리, 접힘만 퍼짐) · `Shadow`(아래 단단한 그림자) · `Border`(흰 캡슐 = 누르는 곳) · `Fill`(`UIVerticalGradient` 노랑 #FBBF24 → #EA580C / 빨강 #FF5252 → #BE123C, `Mask`) 안에 `Glint`(3초마다 지나가는 광택) · `Icon` · `Text`(제목 `휴게실 쓰레기 n/50` + 부제) · `Close`(오른쪽 반원과 같은 중심 원 + `HUD_IconClose`). 누르면 폭이 0.5초 `OutQuint`로 늘며 글자가 페이드 · 슬라이드, 펼친 캡슐을 누르거나 4초 `임시` 지나면 접힘. 나타날 때 왼쪽에서 미끄러지며 페이드, 숨길 때 페이드. X = 숨김, 상태(노랑 ↔ 빨강 · 초록)가 바뀌면 다시 뜨고 접힌 상태. 애니메이션은 `unscaledTime`(팝업으로 멈춰도 돎). 글꼴은 처음 보일 때 `Logistics.ScanFont`.
-- **숨김 조건 추가** (2026-12-11 사용자): 플레이어(`CashCollector.All[0]`)가 휴게실 어느 곳이든 모듈 바닥 안(`RestArea.Contains`)이면 안 띄움. X는 접기 시작하자마자 숨김. 빨강(가득)이면 제목 `휴게실 쓰레기 가득 참`(그 밖엔 `n/50`).
-- **주의**: 빌더를 다시 돌리면 씬의 `RestTrashToast`를 지우고 새로 만들어 손으로 바꾼 위치 · 크기가 사라짐(프리팹도 덮어씀). 빌더는 씬을 저장하지 않음.
-
 #### UIVerticalGradient
 
 [UI/UIVerticalGradient.cs](../Scripts/UI/UIVerticalGradient.cs) (2026-12-11)
 
-- **역할**: `BaseMeshEffect` — Graphic 정점 색을 위 · 아래 두 색으로 바꿈(`SetColors`). Graphic `color`는 무시하고 알파만 곱함. 쓰는 곳: `RestTrashToast` 캡슐 바탕.
+- **역할**: `BaseMeshEffect` — Graphic 정점 색을 위 · 아래 두 색으로 바꿈(`SetColors`). Graphic `color`는 무시하고 알파만 곱함. 쓰는 곳: ~~`RestTrashToast` 캡슐 바탕~~ (M53-6 토스트 삭제 — 지금 쓰는 곳 없음).
 
 #### CameraModeButton
 
@@ -3050,14 +3044,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: 만드는 곳 = `RoomSignBuilder`. (옛 `StatusAnchor` 휴게실 상태 아이콘 자리는 삭제 — 문 옆 입간판 `RestStatusStand`로, 2026-12-11 사용자)
 
 
-#### RestStatusStand
-
-[UI/RestStatusStand.cs](../Scripts/UI/RestStatusStand.cs) (2026-12-11 사용자)
-
-- **역할**: 휴게실 문 옆 바깥 A자 입간판 — 양면(`Front` · `Back`, 위 경첩 축으로 14° 기움)에 휴게실 상태 아이콘(`RestArea.LevelIcon`: 초록 · 노랑 · 빨강). 머리띠에 "휴게실"(TMP 3D).
-- **동작**: `Update`에서 같은 모듈 `RestArea`를 찾고, `Level`이 바뀔 때만 `icons` 둘의 그림 · 크기(`iconSize` 0.55m `임시`)를 바꾼다.
-- **정원 글자 (2026-12-12, 사용자: 휴게실 용량 UI가 없음)**: 입간판 위 2.2m에 `휴식 n/정원`(`RestArea.MemberCount` · `Capacity`, 정원이 차면 빨강) — 처음 `RestArea`를 찾을 때 `BuildLabel`(RestSeat 재고 글자와 같은 모양 · Billboard), 수가 바뀔 때만 글자를 씀.
-- **연결**: 만드는 곳 = `RoomSignBuilder.BuildRestStand`. 모듈 바로 아래 `RestStatusStand`(Walls 밖), 콜라이더 없음(지나갈 수 있음).
 #### Billboard
 
 [UI/Billboard.cs](../Scripts/UI/Billboard.cs)
@@ -3549,14 +3535,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 방 이름 3D 안내판(4.9 RoomSign)을 모듈 바로 아래 `RoomSign`으로 만든다(옛 `RoomSign` · `Walls/RoomLabel`은 지움) — 천장 고정쇠 + 와이어 2줄 + 금색 리벳(구), 판 = 진한 몸통(두께 0.18m) + 왼쪽 방 색 띠 · 크림 앞판(0.04m 튀어나옴) · 아이콘 칸(`Art/Icons/Objects` HrDesk · OfficeComputer · BossComputer · Sofa) · 이름(TMP 3D 4.4) · 영문(2.2) — 판 내용은 `Board/Front`에 묶고 180° 돌린 복사본 `Board/Back`(복사 뒤 자식 위치를 앞면에서 다시 넣음 — TMP 위치가 (0,0)으로 풀리는 일 있음). 루트 yaw = `Controls.Yaw` − 45°(런타임 `RoomSign.Start`가 모듈 회전을 빼고 다시 맞춤). 재질 = 색마다 `Art/Materials/RoomSign/M_RoomSign_{색}.mat`(APC/Flat + `_LAMBERT` — 면마다 밝기가 달라 입체, 시간대 색 받음), 그림자 안 드리움. 방 색: 인사 담당실 #C86D44 · 사무실 #D49B35 · 사장실 #4A3728 · 휴게실 #6F825A. 판 아래끝 = 방 가운데, 벽 윗면(벽 메시 가장 높은 곳) + `Lift` 0.6m, 치수 모두 `임시`.
 - **연결**: `OfficeWalls.BuildRoom`이 방을 세울 때 부름. 메뉴 `APC/UI/Build Room Signs` = 네 방 프리팹의 안내판만 다시 만듦(벽 메시 안 건드림, 옛 TMP 글자면 그 자리에서 바꿈).
 - **바뀜 (2026-12-11 사용자, 모바일 가독성)**: 안내판 루트 배율 `SignScale` 1.5 `임시` — 판 아래끝(피벗, 벽 윗면 + `Lift`)은 그대로 위로 커짐. 판 폭(월드) 사무실 · 휴게실 4.6m · 사장실 4.6m · 인사 담당실 6.0m.
-- **바뀜 (2026-12-11 사용자, 휴게실 입간판)**: `BuildRestStand(walls)` = 합친 문 메시(`Walls/OfficeWall_side_S_door`) 오른쪽(+x 끝 + 0.75m) · 문 바깥(−z, 발이 벽에서 0.25m 띔)에 `RestStatusStand`(몸통 Ink · 머리띠 휴게실 색 · 크림 판 · 상태 아이콘 SpriteRenderer, 판 0.8 × 1.3m 14° `임시`). `OfficeWalls.BuildPrefab`(휴게실, Merge 뒤) · 메뉴 `Build Room Signs`(휴게실)이 부름. 안내판 `StatusAnchor` 만들기는 삭제.
-
-#### RestTrashToastBuilder (2026-12-11)
-
-[Editor/RestTrashToastBuilder.cs](../Scripts/Editor/RestTrashToastBuilder.cs)
-
-- **역할**: 메뉴 `APC/UI/Build Rest Trash Toast` — 열린 씬 `HUD Canvas`에 휴게실 쓰레기 토스트(4.9 RestTrashToast)를 가로 `Landscape`(높이 96) · 세로 `Portrait`(높이 120) 두 벌로 만들고 프리팹 `Assets/Prefabs/UI/RestTrashToast.prefab`으로 저장 · 연결. 치수 = 샘플 54px × (높이 / 54), 왼쪽 가운데 x 24, 폰트 = HUD 첫 TMP 글꼴.
-- **주의**: 이미 있으면 지우고 다시 만든다 — **손으로 고친 값이 사라짐**. 씬 저장은 하지 않음(직접 저장).
+- **삭제 (M53-6)**: 아래 휴게실 입간판 `BuildRestStand` · `RestStatusStand` 삭제(OfficeWalls 호출도). 옛: **바뀜 (2026-12-11 사용자, 휴게실 입간판)**: `BuildRestStand(walls)` = 합친 문 메시(`Walls/OfficeWall_side_S_door`) 오른쪽(+x 끝 + 0.75m) · 문 바깥(−z, 발이 벽에서 0.25m 띔)에 `RestStatusStand`(몸통 Ink · 머리띠 휴게실 색 · 크림 판 · 상태 아이콘 SpriteRenderer, 판 0.8 × 1.3m 14° `임시`). `OfficeWalls.BuildPrefab`(휴게실, Merge 뒤) · 메뉴 `Build Room Signs`(휴게실)이 부름. 안내판 `StatusAnchor` 만들기는 삭제.
 
 #### FlatMaterialImport (2026-12-05)
 

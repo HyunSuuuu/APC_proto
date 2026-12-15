@@ -151,11 +151,11 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E08", // 쓰레기 — 1210 규칙(쓰레기통 무제한)이라 '휴게실 바닥 쓰레기가 처음 가득 찼을 때'로 맞춤
+                    Id = "E08", // 쓰레기 — M53-6: '소파 앞 쓰레기가 처음 가득 찼을 때' (옛 M49 휴게실 바닥 가득)
                     Opened = () => FullRestArea() != null,
                     Steps = () => new List<Step>
                     {
-                        TapStep("쓰레기가 꽉 차면 알바가 못 쉬어요 (화면을 누르세요)", FullRestArea),
+                        TapStep("소파 앞 쓰레기가 쌓이면 그 소파에서 덜 쉬어요 (화면을 누르세요)", FullRestArea),
                         new()
                         {
                             Message = "지나가면 주워요 — 쓰레기 옆을 걸어요",
@@ -622,7 +622,7 @@ namespace APC.UI
 
         static Transform Pad() => SiteExpansion.Instance != null && SiteExpansion.Instance.Pad != null ? SiteExpansion.Instance.Pad.transform : null;
 
-        static Transform FullRestArea() => Find<Staff.RestArea>(r => !r.Usable);
+        static Transform FullRestArea() => Staff.RestArea.Current is { } area ? Find<Staff.RestSeat>(s => s.TrashCount >= area.TrashPerSofa) : null; // 쓰레기 가득인 소파 (M53-6)
 
         static Transform UpgradedShelf() => Find<Logistics.Shelf>(s => s.Stage >= 2);
 

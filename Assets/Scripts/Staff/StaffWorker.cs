@@ -704,7 +704,7 @@ namespace APC.Staff
             switch (State)
             {
                 case Phase.Moving when goingToRest:
-                    if (!RestBlocked() && Arrived()) StartResting();
+                    if (Arrived()) StartResting();
                     break;
                 case Phase.Moving when toYard:
                     if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance)
@@ -715,7 +715,7 @@ namespace APC.Staff
                     if (State == Phase.Moving && queueing && Arrived()) State = Phase.Waiting;
                     break;
                 case Phase.Resting:
-                    if (!RestBlocked()) TickRest(deltaTime);
+                    TickRest(deltaTime);
                     break;
                 case Phase.Moving when leaving:
                     // 출구까지 길이 없거나(벽에 갇힘) 너무 오래 걸리면 그 자리에서 사라진다 — 길 없음 → Hold → 다시 Leave를 끝없이 돌았다 (2026-12-02)
@@ -1501,11 +1501,6 @@ namespace APC.Staff
                 ReleaseAll();
                 restArea = area;
             }
-            if (!area.Usable)
-            {
-                WaitAngry(area);
-                return;
-            }
             if (!area.Join(this, out var seat, out var spot)) // 소파 자리가 다 찼다 — 앞에서 기다리다 도망 (M53-3, 옛 정원 = 시간 안 셈)
             {
                 WaitAngry(area);
@@ -1549,11 +1544,11 @@ namespace APC.Staff
                 Abort();
                 return;
             }
-            var sofa = seated && restSofa != null ? restSofa.SofaMultiplier : 1f; // 소파 단계 배율 (M50-8)
-            stress = Mathf.Max(0f, stress - restArea.RecoverRate(sofa) * deltaTime);
+            // 소파 단계 배율(M50-8) × 그 소파 쓰레기 배율(M53-6) — 앉기 전에는 기본
+            stress = Mathf.Max(0f, stress - restArea.RecoverRate(seated ? restSofa : null) * deltaTime);
             if (stress <= 0f)
             {
-                if (snackPoint != null) restArea.DropTrash(); // 확률로 휴게실 바닥에 쓰레기 (M49-1 · 2)
+                if (restSofa != null) restArea.DropTrash(restSofa, restSeat); // 소파 1번 사용 = 그 소파 앞 쓰레기 1개 (M53-6)
                 Abort();
                 return;
             }
@@ -1574,24 +1569,6 @@ namespace APC.Staff
                 StopPath();
                 if (hasSeat) transform.rotation = restSeat.rotation;
             }
-        }
-
-        /// <summary>
-        /// 잡은 휴게실이 쓰레기 가득(빨강)이면 쉬던 · 가던 알바를 내보내 앞에서 화난 채 기다리게 한다 (M49-3 → M50-10).
-        /// </summary>
-        bool RestBlocked()
-        {
-            if (restArea == null || restArea.Usable || queueing) return false;
-            var area = restArea;
-            ReleaseAll();
-            if (!NeedsRest) // 덜 쉬었으면 남은 스트레스를 가진 채 일하러 (M49-3 그대로)
-            {
-                Hold();
-                return true;
-            }
-            restArea = area;
-            WaitAngry(area);
-            return true;
         }
 
         // 휴게실 앞 줄 자리로 (이미 줄이면 그대로)

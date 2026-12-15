@@ -274,15 +274,15 @@ namespace APC.Debugging
             DrawSite();
         }
 
-        /// <summary>휴게실 쓰레기 (M49, 2026-12-11): 모든 휴게실 바닥 쓰레기를 30(노랑) · 50(빨강)개까지 채움 — 확률 무시.</summary>
+        /// <summary>소파 쓰레기 (M49 → M53-6): 모든 소파 앞 쓰레기를 1개 · 최대까지 채움.</summary>
         void DrawRestTrash()
         {
-            var areas = APC.Staff.RestArea.Open;
-            if (areas.Count == 0) return;
-            Header($"Rest trash ({areas[0].TrashCount}/{areas[0].TrashCapacity})");
+            var area = APC.Staff.RestArea.Current;
+            if (area == null) return;
+            Header($"Sofa trash (max {area.TrashPerSofa})");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button($"Fill {areas[0].TrashYellowAt}", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(area.TrashYellowAt);
-            if (GUILayout.Button($"Fill {areas[0].TrashCapacity}", buttonStyle)) foreach (var area in areas) area.DebugFillTrash(area.TrashCapacity);
+            if (GUILayout.Button("Fill 1", buttonStyle)) area.DebugFillTrash(1);
+            if (GUILayout.Button($"Fill {area.TrashPerSofa}", buttonStyle)) area.DebugFillTrash(area.TrashPerSofa);
             GUILayout.EndHorizontal();
         }
 

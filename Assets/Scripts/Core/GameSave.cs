@@ -447,7 +447,6 @@ namespace APC.Core
                     KeepRestSeatInRoom(go.transform, module, m.id, o.id);
                     if (o.stage > 1 && go.TryGetComponent<Logistics.Shelf>(out var shelf)) StartCoroutine(ApplyStage(shelf, o.stage));
                     if (o.stage > 1 && go.TryGetComponent<Staff.RestSeat>(out var seat)) seat.Stage = o.stage; // M46-8
-                    if (o.stage > 1 && go.GetComponentInChildren<Staff.TrashBinZone>() is { } bin) bin.Stage = o.stage; // M50-9
                 }
             }
             LoadBelts(data.region.belts.belts, data.region.belts.junctions);
