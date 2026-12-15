@@ -1886,6 +1886,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ContractPC
 
+- **M56-3 (2026-12-16)**: `Desk`에 `Phone` 추가(뒤에 붙임 — 프리팹이 숫자로 저장). 사장실 한 방 = 컴퓨터(`Boss`, 스탯) · 센터 모형 탁자(`Office` = 옛 사무실 컴퓨터 자리, 모델 대신 탁자 상자 6 × 3m) · 주문 전화기(`Phone`, `OrderPhone/PhoneZone`, 협탁 2 × 2m + 전화 상자) · 인사 책상(`Hr`). 모형 탁자 · 전화기 · 지도 모델은 임시 상자(`M_BossTable` · `M_BossTableMini` · `M_BossPhone` · `M_BossMap`).
+
 [Contracts/ContractPC.cs](../Scripts/Contracts/ContractPC.cs)
 
 - **역할**: 사무실 방 컴퓨터 게이지 존 (GDD 4.3, **M30-2 2026-11-30: 방마다 컴퓨터**). `room`(`ContractPopup.Desk`) = `Hr`(인사 담당실 `Module_HrRoom`의 `ClipboardDesk` → `고용 | 명부`) · `Office`(사무실 `Module_Office`의 `ComputerDesk`, `unlockLevel` 1(2026-12-01, 옛 3) → `설비 | 트럭 | 구역 | 벨트`) · `Boss`(사장실 `Module_BossRoom`의 `ComputerDesk` → `스탯`). 다 차면 `ContractPopup.Instance.Open(room)`. 나가면 게이지를 되돌린다. **바뀜**: 옛 bool `deskB`(A · B책상) 삭제.
@@ -2079,6 +2081,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 전체 그림은 [3.5](#35-부지-해금)와 TechStack 5.7 참고.
 
 
+
+#### MapBoard
+
+[Site/MapBoard.cs](../Scripts/Site/MapBoard.cs)
+
+- **역할**: 사장실 뒷벽 지도 (M56-3, 2026-12-16) — 다음 센터로 가는 입구. 다음 센터 규칙은 기획 미정이라 알림만.
+- **동작**: `GaugeZone` — 앞에 서서 게이지가 차면 토스트. `IsOpen` = 최대 레벨 + 누적 번 돈 ≥ `earnedRequired`(₩573,000 `임시`) → '다음 센터는 준비 중이에요', 아니면 'Lv.15에서 ₩573,000을 벌면 열려요'. 잠긴 동안 `board`를 회색(`_BaseColor` 프로퍼티 블록), 열리면 원래 색.
+- **연결**: `Module_OfficeSuite` `Content/Map`(판 `Board` 6 × 2m · 존 `MapZone` 2.2 × 1.9m).
 
 #### SiteModule
 
@@ -2858,6 +2868,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### ContractPopup
+
+- **바뀜 (M56-3, 2026-12-16)**: 책상마다 탭 — 컴퓨터 `스탯`, 모형 탁자 `설비 | 트럭 | 배치 | 벨트(Lv.3~)`, 전화기 `오브젝트 | 트럭(선물 받기 전)`, 인사 책상 `공고 | 배치 | 목록`. `BossTabs` 삭제(`ShowView` switch), `OpenPlacement` = 모형 탁자 [배치], [오브젝트 배치] 버튼은 모형 탁자에서만.
 
 - **바뀜 (M55-1, 2026-12-16 사용자)**: 사장실 `구역`(구역 구매) 탭 삭제 — `Tab.Zone` · `ContractPopupView.ZoneTab` · `zoneShopPage` · 제목 `구역 구매` 삭제, `ZoneShopPanel.cs`와 씬 `ZoneShopPage`(Game · RenderingTest · TycoonTest, 가로 · 세로) 삭제. 사장실 탭 = `스탯 | 배치 | 벨트 | 오브젝트 | 트럭(선물 전)`.
 

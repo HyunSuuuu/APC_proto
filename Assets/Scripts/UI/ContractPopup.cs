@@ -7,7 +7,8 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 사무실 책상 팝업 (GDD 4.3, 4.4, 5.1, 11.1, 11.3, 12.3). 방 3개의 컴퓨터가 같이 쓰고 연 방에 따라 탭이 다르다 (Open(Desk), M30-2 2026-11-30):
+    /// 사장실 기능 오브젝트 팝업 (GDD 4.3, 4.4, 5.1, 11.1, 11.3, 12.3). **M56-3 (2026-12-16)**: 사장실 한 방의 오브젝트 4개가 같이 쓰고 연 것에 따라 탭이 다르다 —
+    /// 컴퓨터 = `스탯`, 센터 모형 탁자 = `설비 | 트럭 | 배치 | 벨트(Lv.3~)`, 주문 전화기 = `오브젝트 | 트럭(선물 받기 전)`, 인사 책상 = `공고 | 배치 | 목록`. 아래는 옛 기록 (Open(Desk), M30-2 2026-11-30):
     /// 인사 담당실 = `공고 | 배치 | 목록`(M50-13, 옛 `고용 | 명부`), 사무실 = `설비 | 트럭`(강화만), 사장실 = `스탯 | 배치 | 벨트 | 오브젝트`(사는 곳 = 사장실, M46-2 — 옛: 사무실이 구역 · 벨트 · 오브젝트 구매, `구역` 탭은 M55-1 삭제). 옛: A책상 `고용 | 배치 | 스탯` · B책상. 열려 있는 동안 게임이 멈춘다.
     /// 모양은 클립보드 (UI 샘플 ClipboardScene 방식, 2026-11-19): 나무 판 위 종이 더미, 오른쪽 인덱스 탭(선택 탭은 앞 종이 위로),
     /// 탭을 바꾸면 종이가 흔들리고(셔플) 새 페이지가 아래에서 떠오르며 제목이 튄다.
@@ -182,11 +183,11 @@ namespace APC.UI
 
         static RectTransform Rect(Component c) => (RectTransform)c.transform;
 
-        /// <summary>사무실 방 3개 (M30-2, 2026-11-30): 방마다 컴퓨터, 여는 탭이 다르다.</summary>
-        public enum Desk { Hr, Office, Boss }
+        /// <summary>사장실 기능 오브젝트 (M56-3): Hr = 인사 책상, Office = 센터 모형 탁자(옛 사무실 컴퓨터), Boss = 컴퓨터(사장 강화), Phone = 주문 전화기. 씬 · 프리팹에 숫자로 저장돼 순서를 바꾸지 않는다.</summary>
+        public enum Desk { Hr, Office, Boss, Phone }
 
-        /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭`, 사장실 = `스탯 | 배치 | 벨트(Lv.2~) | 오브젝트 | 트럭(선물 받기 전)` (ShowView · BossTabs).</param>
-        public void Open(Desk desk) => Open(desk, desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
+        /// <param name="desk">인사 책상 = `공고 | 배치 | 목록`, 모형 탁자 = `설비 | 트럭 | 배치 | 벨트`, 컴퓨터 = `스탯`, 전화기 = `오브젝트 | 트럭(선물 받기 전)` (ShowView).</param>
+        public void Open(Desk desk) => Open(desk, desk switch { Desk.Office => Tab.Facility, Desk.Boss => Tab.Upgrade, Desk.Phone => Tab.Object, _ => Tab.Hire });
 
         /// <summary>
         /// 튜토리얼(M46-11) · 열림 안내(M48): 정해 두면 그 탭이 있는 컴퓨터는 그 탭으로 열리고 다른 탭을 못 누른다. 닫기(X)는 늘 된다 (2026-12-14 사용자 — 닫기 잠금 삭제, 갇히는 문제가 많았다).
@@ -237,10 +238,10 @@ namespace APC.UI
         public Desk OpenedDesk => openDesk;
 
         /// <summary>
-        /// 사장실 컴퓨터 `배치` 탭으로 연다 (M33-1, 옛 HUD [배치] 버튼 M28-2): 칸 지도(모듈 배치) — 보관함 구역 놓기 · 옮기기 · 돌리기 · [적용],
+        /// 센터 모형 탁자 `배치` 탭으로 연다 (M56-3, 옛 사장실 컴퓨터 M33-1): 칸 지도(모듈 배치) — 보관함 구역 놓기 · 옮기기 · 돌리기 · [적용],
         /// [오브젝트 배치] → 3D 오브젝트 배치. 오브젝트 배치 화면의 [구역 배치]가 부른다.
         /// </summary>
-        public void OpenPlacement() => Open(Desk.Boss, Tab.Module);
+        public void OpenPlacement() => Open(Desk.Office, Tab.Module);
 
         /// <summary>지금 화면을 켜고 연 책상의 탭만 놓은 뒤 tab 페이지를 바로 보인다 (열 때 · 열린 채 화면을 바꿀 때).</summary>
         void ShowView(int tab)
@@ -253,12 +254,16 @@ namespace APC.UI
             Canvas.ForceUpdateCanvases(); // 모듈 탭은 아직 코드 배치 — 켠 뒤에 새 캔버스 크기로 (세로 UI 분리 5단계에서 없앰)
             LayoutModules();
             modulePage.Begin();
-            var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.2부터 (M45-4, 옛 M28-3 Lv.7)
-            shownTabs = openDesk == Desk.Office ? new[] { facilityTab, truckTab }
-                : openDesk == Desk.Boss ? BossTabs(beltOpen, GameManager.Instance.Upgrades.TruckStep.CurrentValue == 0)
-                : new[] { hireTab, rosterTab, listTab };
+            var beltOpen = GameManager.Instance.Level.Level.CurrentValue >= GameManager.Instance.Database.Logistics.BeltUnlockLevel; // 벨트는 Lv.3부터 (M56-1, 옛 M45-4 Lv.2)
+            shownTabs = openDesk switch
+            {
+                Desk.Office => beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab },
+                Desk.Boss => new[] { upgradeTab },
+                Desk.Phone => GameManager.Instance.Upgrades.TruckStep.CurrentValue == 0 ? new[] { objectTab, truckTab } : new[] { objectTab },
+                _ => new[] { hireTab, rosterTab, listTab },
+            };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);
-            if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(openDesk == Desk.Boss);
+            if (view.ObjectsButton != null) view.ObjectsButton.gameObject.SetActive(openDesk == Desk.Office);
             PlaceTabs();
             ApplyTutorialLock();
             if (LockedHere()) tab = (int)TutorialTab.Value; // 튜토리얼 · 열림 안내가 고른 탭으로 연다
@@ -292,16 +297,6 @@ namespace APC.UI
                     body.SetActive(false);
                     GameManager.Instance.ClosePopup(stopTime: false);
                 });
-        }
-
-        /// <summary>사장실 탭. 상차 트럭을 사기 전엔 [트럭] 탭도 (M46-5 — 첫 구매 ₩0은 사장실, 2단계부터 사무실).</summary>
-        Button[] BossTabs(bool belt, bool truck)
-        {
-            var list = new System.Collections.Generic.List<Button> { upgradeTab, moduleTab };
-            if (belt) list.Add(beltTab);
-            list.Add(objectTab);
-            if (truck) list.Add(truckTab);
-            return list.ToArray();
         }
 
         public enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, List }

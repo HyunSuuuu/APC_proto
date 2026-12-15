@@ -176,7 +176,7 @@ namespace APC.UI
                     Opened = () => true, // M52: 사무실은 3 × 1 사무실 모듈에 처음부터 있음 — 컴퓨터 안내만
                     Steps = () => new List<Step>
                     {
-                        DeskStep("여기서 물건을 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office),
+                        DeskStep("여기서 물건을 키워요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office),
                     },
                 },
                 new()
@@ -186,7 +186,7 @@ namespace APC.UI
                     Owned = () => UpgradedShelf() != null,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("선반을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
+                        DeskStep("선반을 키울 수 있어요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
                         new() { Message = "선반마다 따로 올려요 — 선반 하나를 [올리기]", Done = () => UpgradedShelf() != null },
                         TapStep("상자가 더 많이 들어가요 (화면을 누르세요)", UpgradedShelf),
                     },
@@ -198,7 +198,7 @@ namespace APC.UI
                     Owned = BossUpgraded,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("사장님도 강해질 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
+                        DeskStep("사장님도 강해질 수 있어요 — 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
                         new() { Message = "한 번에 더 많이 들어요 — [힘]을 올려요", Done = BossUpgraded },
                         TapStep("걷기 · 일 속도도 올릴 수 있어요 (화면을 누르세요)", null),
                     },
@@ -214,7 +214,7 @@ namespace APC.UI
                         var assigned = 0;
                         return new List<Step>
                         {
-                            DeskStep("후보 3명이 와요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
+                            DeskStep("후보 3명이 와요 — 인사 책상 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
                             new()
                             {
                                 Message = "능력치를 보고 골라요 — 1명을 고용해요",
@@ -254,7 +254,7 @@ namespace APC.UI
                     Owned = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("휴게실 물건도 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
+                        DeskStep("쉼 물건도 키워요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
                         new() { Message = "[설비]에서 휴게 물건 하나를 올려요", Done = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null },
                     },
                 },
@@ -267,7 +267,7 @@ namespace APC.UI
                     Owned = () => startStage >= 2, // 이번 실행 전에 Lv.2가 됨 (옛 세이브)
                     Steps = () => new List<Step>
                     {
-                        DeskStep("놓인 것을 옮길 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Module),
+                        DeskStep("놓인 것을 옮길 수 있어요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Module),
                         new()
                         {
                             Message = "옮기는 건 무료예요 — 끌어서 옮기고 [적용] (안 옮기려면 닫기)",
@@ -285,7 +285,7 @@ namespace APC.UI
                     {
                         TapStep($"새 지역 '{Region(1).DisplayName}'{Josa(Region(1).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
                         TapStep("이제 색이 섞여 와요 (화면을 누르세요)", () => StorageOf(Logistics.StorageKind.Pallet, _ => true)),
-                        TapStep("색을 나누려면 분류가 필요해요 (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Boss)),
+                        TapStep("색을 나누려면 분류가 필요해요 (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Phone)),
                     },
                 },
                 new()
@@ -337,11 +337,11 @@ namespace APC.UI
                     Owned = () => Logistics.ConveyorBelt.All.Count > 0,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("상자를 나르는 벨트예요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Belt),
+                        DeskStep("상자를 나르는 벨트예요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Belt),
                         new()
                         {
                             Message = "하차에서 분류 작업대 임시 보관함까지 이어요",
-                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Office),
                             Done = () => Logistics.ConveyorBelt.All.Count > 0 && !Placing(),
                         },
                         new()
@@ -360,7 +360,7 @@ namespace APC.UI
                     Owned = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("트럭을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
+                        DeskStep("트럭을 키울 수 있어요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
                         new() { Message = "트럭은 색마다 따로 올려요 — 빨강 [강화]", Done = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2 },
                         TapStep("더 많이 싣고 더 빨리 와요 (화면을 누르세요)", () => Find<Logistics.OutboundBay>(_ => true)),
                     },
@@ -372,7 +372,7 @@ namespace APC.UI
                     Owned = () => DecorPlaced(),
                     Steps = () => new List<Step>
                     {
-                        DeskStep("센터를 꾸며 봐요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Object),
+                        DeskStep("센터를 꾸며 봐요 — 주문 전화기 앞에 서세요", ContractPopup.Desk.Phone, ContractPopup.Tab.Object),
                         new()
                         {
                             Message = "보기만 하는 물건이에요 — 놓거나 닫아요",
@@ -407,7 +407,7 @@ namespace APC.UI
                     Key = () => "E22@" + Level(),
                     Opened = () => Level() >= 2 && Gains(Level()) != null,
                     Owned = () => Level() <= startLevel,
-                    Steps = () => new List<Step> { TapStep($"더 놓을 수 있는 게 생겼어요 — {Gains(Level())} (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Boss)) },
+                    Steps = () => new List<Step> { TapStep($"더 놓을 수 있는 게 생겼어요 — {Gains(Level())} (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Phone)) },
                 },
             };
         }
@@ -575,13 +575,13 @@ namespace APC.UI
         /// <summary>그 지역 색 상차를 사서 오른쪽 벽에 (M53-8).</summary>
         static Step LoadStep(string message, int region) => ObjectTabStep(message, LoadOf(region).id);
 
-        /// <summary>그 지역 선반을 사서 놓는다 (사장실 [오브젝트]).</summary>
+        /// <summary>그 지역 선반을 사서 놓는다 (주문 전화기 [오브젝트], M56-3).</summary>
         Step ShelfStep(string message, int region) => new()
         {
             Message = message,
             PlaceId = ShelfOf(region)?.id,
             Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Phone),
             Done = () => !Placing() && Find<Logistics.Shelf>(s => s.Item == Region(region).Items[0]) != null,
         };
 

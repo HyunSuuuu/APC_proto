@@ -312,9 +312,9 @@ namespace APC.UI
                 // 설치 (하차 · 상차 · 선반) — 처음 세트는 보관함에 무료로 있음 (M46-3, M53-10 오브젝트)
                 new()
                 {
-                    Message = "컴퓨터로 시설을 놓아요 — 사장실 컴퓨터 앞에 서세요",
+                    Message = "시설을 놓아요 — 센터 모형 탁자 앞에 서세요",
                     Begin = () => popup.SetTutorialTab(ContractPopup.Tab.Module),
-                    Target = () => DeskPc(ContractPopup.Desk.Boss),
+                    Target = () => DeskPc(ContractPopup.Desk.Office),
                     Done = () => popup.IsOpen,
                 },
                 // M53-10: 하차 · 상차 = 벽 오브젝트, 보관 구역 없음 → 하차 → 상차 → 선반 (옛: 하차 · 보관 · 상차 모듈을 한 번에 놓고 선반)
@@ -323,9 +323,9 @@ namespace APC.UI
                 ObjectStep($"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — 빈 바닥 어디든 놓고 [확인]", ShelfId),
                 new()
                 {
-                    Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
+                    Message = "트럭 1대는 선물이에요 — 주문 전화기 [트럭]에서 받으세요",
                     Begin = () => popup.SetTutorialTab(ContractPopup.Tab.Truck),
-                    Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+                    Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Phone),
                     Done = () => GameManager.Instance.Upgrades.TruckStep.CurrentValue > 0,
                 },
                 new()
@@ -398,13 +398,13 @@ namespace APC.UI
         const string UnloadId = "Unload"; // 하차 오브젝트 (M53-7)
 
         /// <summary>
-        /// 사장실 컴퓨터 [오브젝트]에서 그 오브젝트를 보관함에서 꺼내 놓고 [확인] (M53-10, 옛 모듈 PlaceStep). 놓인 수가 count가 되면 끝.
+        /// 센터 모형 탁자 [배치]에서 그 오브젝트를 보관함에서 꺼내 놓고 [확인] (M53-10, 옛 모듈 PlaceStep · M56-3 사장실 컴퓨터 → 모형 탁자). 놓인 수가 count가 되면 끝.
         /// </summary>
         static Step ObjectStep(string message, string id, int count = 1) => new()
         {
             Message = message,
             PlaceId = id,
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Office),
             Done = () => !Placing() && PlacedObject.CountPlaced(id) >= count,
         };
 

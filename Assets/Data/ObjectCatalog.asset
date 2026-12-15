@@ -82,7 +82,7 @@ MonoBehaviour:
     prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
     icon: {fileID: -2712967502130293957, guid: fa4080f412e24d14295b4944ee4f2a2d, type: 3}
   - id: BossComputer
-    displayName: "\uC0AC\uC7A5\uC2E4 \uCEF4\uD4E8\uD130"
+    displayName: "\uCEF4\uD4E8\uD130"
     kind: 0
     size: {x: 4, y: 6}
     zones: 16
@@ -99,7 +99,7 @@ MonoBehaviour:
     prefab: {fileID: 755178412694677869, guid: b5382bd228557e246aaa726149e3ea16, type: 3}
     icon: {fileID: 4272283492758024949, guid: 72ec05876a5473d4f9258f15e0e8cad8, type: 3}
   - id: OfficeComputer
-    displayName: "\uC0AC\uBB34\uC2E4 \uCEF4\uD4E8\uD130"
+    displayName: "\uC13C\uD130 \uBAA8\uD615 \uD0C1\uC790"
     kind: 0
     size: {x: 4, y: 6}
     zones: 16
@@ -116,7 +116,7 @@ MonoBehaviour:
     prefab: {fileID: 5043565020119075037, guid: e15acbf57ecb72f428447dfbc78d6980, type: 3}
     icon: {fileID: 2949633250291660371, guid: 51c8ad27e2a0ab44bb7f0c73799317c9, type: 3}
   - id: HrDesk
-    displayName: "\uC778\uC0AC \uB2F4\uB2F9 \uCC45\uC0C1"
+    displayName: "\uC778\uC0AC \uCC45\uC0C1"
     kind: 0
     size: {x: 6, y: 6}
     zones: 16
@@ -133,7 +133,7 @@ MonoBehaviour:
     prefab: {fileID: 7000502206620883388, guid: c07618e4c138b9f40bbd421b5ca9e182, type: 3}
     icon: {fileID: -533356194972968637, guid: ee8e2902cd0b36b459c491148891b095, type: 3}
   - id: PiggyBank
-    displayName: "\uD655\uC7A5 \uC800\uAE08\uD1B5"
+    displayName: "\uB3FC\uC9C0 \uC800\uAE08\uD1B5"
     kind: 0
     size: {x: 4, y: 4}
     zones: 16
