@@ -19,6 +19,8 @@ namespace APC.UI
         GameObject panel;
         CanvasScaler scaler;
         int openedFrame;
+        float closedTime = -100f;
+        StaffWorker closedWorker;
 
         public static StaffWorker Shown => instance != null && instance.panel.activeSelf ? instance.worker : null;
 
@@ -35,10 +37,19 @@ namespace APC.UI
             instance.Refresh();
         }
 
+        /// <summary>닫으면 카메라도 플레이어로 (알바 지켜보기 끝, 2026-12-16 사용자: 아무 데나 탭하면 돌아옴).</summary>
         public static void Hide()
         {
-            if (instance != null) instance.panel.SetActive(false);
+            if (instance == null || !instance.panel.activeSelf) return;
+            instance.panel.SetActive(false);
+            instance.closedTime = Time.unscaledTime;
+            instance.closedWorker = instance.worker;
+            var rig = Cameras.CameraRig.Instance;
+            if (rig != null && rig.Watching != null) rig.Watch(null);
         }
+
+        /// <summary>이번 탭이 막 이 알바의 시트를 닫았나 — 같은 알바를 다시 탭하면 닫힌 채로 (StaffDragger가 다시 열지 않음).</summary>
+        public static bool JustClosed(StaffWorker who) => instance != null && instance.closedWorker == who && Time.unscaledTime - instance.closedTime < 0.5f; // 탭 = 누르고 떼기 (StaffDragger.HoldSeconds 안)
 
         void OnDestroy()
         {
@@ -59,7 +70,8 @@ namespace APC.UI
                 foreach (var pointer in Controls.PointerInput.Active)
                 {
                     if (pointer.Phase != TouchPhase.Began) continue;
-                    Hide(); // 아무 데나 탭하면 닫힘 (그 탭이 다른 알바면 StaffDragger가 다시 연다)
+                    if (Controls.UiHitTest.IsOverUi(pointer.Position)) continue; // 시점 회전 등 버튼은 알바를 계속 보며 누름 (2026-12-16 사용자) — 창을 여는 버튼은 위 입력 막힘으로 닫힘
+                    Hide(); // 바닥을 탭하면 닫힘 (그 탭이 다른 알바면 StaffDragger가 다시 연다)
                     return;
                 }
             }

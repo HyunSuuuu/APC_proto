@@ -210,7 +210,7 @@ namespace APC.Logistics
             tinted.Clear();
             if (storage.CountLabel != null) storage.CountLabel.color = labelColor;
             storage.SetBroken(false); // 글자 0/용량
-            if (cleanupOnly) return; // 분류대 수습 끝: 조용히
+            if (cleanupOnly) { if (paid) ShowNotice("뾰로롱~"); return; } // 분류대 수습 끝: 저절로면 조용히
 
             body.DOKill(true);
             body.DOPunchScale(Vector3.one * 0.2f, 0.4f, 6, 0.5f).SetLink(gameObject);
@@ -225,7 +225,8 @@ namespace APC.Logistics
         /// </summary>
         public void Tick(Interactor who)
         {
-            if (!IsBroken || cleanupOnly || repairer == who) return;
+            if (!IsBroken || repairer == who) return;
+            if (cleanupOnly) { if (!who.RestrictToTarget && promptFor != who) ShowPrompt(who); return; } // 수습 중 색 라인: 플레이어만 돈 · 광고로 바로 (2026-12-16 사용자)
             if (who.RestrictToTarget) { if (repairer == null) StartRepair(who); } // 알바 (고치러 온 알바만 — Target일 때만 불림)
             else if (promptFor != who) ShowPrompt(who);
         }
@@ -268,10 +269,9 @@ namespace APC.Logistics
                 progress += Time.deltaTime;
                 if (progress >= cleanup) Fix(paid: false);
                 else ShowCountdown("수습 중", cleanup);
-                return;
             }
-            if (repairer != null) TickRepair();
-            if (!IsBroken) return; // TickRepair가 고침
+            else if (repairer != null) TickRepair();
+            if (!IsBroken) return; // TickRepair · 수습이 고침
             if (promptFor != null)
             {
                 if (!InMyZone(promptFor)) HidePrompt();
@@ -282,7 +282,7 @@ namespace APC.Logistics
                     if (cam != null) prompt.transform.SetPositionAndRotation(body.position + Vector3.up * PromptHeight - cam.transform.forward * Shelf.LabelPull, cam.transform.rotation);
                     var cash = GameManager.Instance.Wallet.Cash.CurrentValue;
                     payButton.color = cash >= GameManager.Instance.Database.Logistics.RepairCost ? PayColor : Grey;
-                    fixButton.color = repairer == null ? FixColor : Grey; // 알바가 고치는 중이면 직접 수리 못 함
+                    if (fixButton != null) fixButton.color = repairer == null ? FixColor : Grey; // 알바가 고치는 중이면 직접 수리 못 함
                     var ads = Ads.AdService.Instance;
                     adButton.color = ads != null && !ads.IsShowing ? AdColor : Grey;
                 }
@@ -399,9 +399,9 @@ namespace APC.Logistics
             canvas.worldCamera = Camera.main;
             canvas.sortingOrder = 11;
             ((RectTransform)go.transform).sizeDelta = new Vector2(840f, 170f);
-            payButton = AddButton(go.transform, "Pay", -280f, $"₩{config.RepairCost:N0}\n<size=75%>바로 수리</size>", PayColor, OnPay);
-            adButton = AddButton(go.transform, "Ad", 0f, "광고 보고\n<size=75%>바로 수리</size>", AdColor, OnAd);
-            fixButton = AddButton(go.transform, "Fix", 280f, $"직접 수리\n<size=75%>{config.RepairSeconds:0}초</size>", FixColor, OnFix);
+            payButton = AddButton(go.transform, "Pay", cleanupOnly ? -140f : -280f, $"₩{config.RepairCost:N0}\n<size=75%>바로 수리</size>", PayColor, OnPay);
+            adButton = AddButton(go.transform, "Ad", cleanupOnly ? 140f : 0f, "광고 보고\n<size=75%>바로 수리</size>", AdColor, OnAd);
+            if (!cleanupOnly) fixButton = AddButton(go.transform, "Fix", 280f, $"직접 수리\n<size=75%>{config.RepairSeconds:0}초</size>", FixColor, OnFix);
             go.SetActive(false);
             return go;
         }

@@ -491,7 +491,13 @@ namespace APC.Debugging
                 ids.Add(id);
                 counts.Add(count);
             }
-            var placed = APC.UI.ObjectPlacer.DebugFill(ids, counts);
+            var placed = APC.UI.ObjectPlacer.DebugFill(new[] { "Unload" }, new[] { counts[ids.IndexOf("Unload")] }); // 하차 먼저 → 그 옆에 분류 작업대 · 벨트 (M54)
+            var linked = PlaceSortStations();
+            // 휴게(소파 · 자판기 · 휴지통)는 반대 끝부터 — 휴게실이 없어져 지게차와 한데 섞였다 (2026-12-16 사용자)
+            var rest = new List<string> { "Sofa", "VendingMachine", "TrashBin" };
+            var work = ids.FindAll(id => !rest.Contains(id));
+            placed += linked.stations + APC.UI.ObjectPlacer.DebugFill(work, work.ConvertAll(id => counts[ids.IndexOf(id)]));
+            placed += APC.UI.ObjectPlacer.DebugFill(rest, rest.ConvertAll(id => counts[ids.IndexOf(id)]), fromEnd: true);
             var staff = APC.Staff.StaffService.Instance;
             if (staff != null) HireFinalCrew(staff, expansion.Forklifts);
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시 (세이브 불러오기와 같음)
@@ -503,22 +509,80 @@ namespace APC.Debugging
             {
                 while (shelf.Stage < maxStage) APC.Logistics.Warehouse.Instance.RaiseShelfStage(shelf);
             }
-            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
+            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 분류 작업대 {linked.stations}개(벨트 {linked.belts}줄) · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
         }
 
-        // [최종 형태] 오브젝트 수 `임시` — 하차 4 · 상차 색마다 1 (CrewPerRole과 맞춤), 선반 색마다 2, 지게차 4, 휴게
+        // [최종 형태] 오브젝트 수 `임시` — 하차 4 · 상차 색마다 1 (CrewPerRole과 맞춤), 선반 색마다 2, 지게차 4, 휴게.
+        // 분류 작업대 2 = 하차 팔레트 2개마다 1개(보관함 세 면에 벨트, PlaceSortStations) — 자리가 없어 못 놓은 것은 DebugFill이 빈 바닥에
         static readonly (string id, int count)[] FinalObjects =
         {
             ("Unload", 4), ("LoadBrown", 1), ("LoadGreen", 1), ("LoadBlue", 1), ("LoadPurple", 1),
             ("ShelfBrown", 2), ("ShelfGreen", 2), ("ShelfBlue", 2), ("ShelfPurple", 2),
-            ("Forklift", 4), ("Sofa", 4), ("VendingMachine", 1), ("TrashBin", 1),
+            ("Forklift", 4), (APC.Staff.StaffService.SortStationId, 2), ("Sofa", 4), ("VendingMachine", 1), ("TrashBin", 1),
         };
+
+        // 하차 팔레트 중심 → 분류 작업대(10 × 10m) 중심 거리 = 팔레트 존 반 2.5 + 벨트 곧은 끝 1.5 + 작업대 반 5
+        const float SortStationDistance = 9f;
+        const float SortStationShare = 5f; // 팔레트와 작업대의 벽 방향 거리가 이만큼 안이면 새로 놓지 않고 그 작업대에 이음
+        static readonly float[] Shifts = { 0f, -1f, 1f, -2f, 2f, -3f, 3f, -4f, 4f, -5f, 5f };
+
+        /// <summary>
+        /// M54: 하차 팔레트를 위에서부터 — 가까운 분류 작업대(벽 방향 5m 안)가 있으면 그 보관함에 벨트를 잇고, 없으면 바깥(입구 반대)으로 새 작업대를 놓고 잇는다.
+        /// 작업대는 보관함 −x(왼쪽 틈)가 팔레트를 보게 돌리고, 열린 바닥 밖 · 다른 작업대 존과 겹치면 벽 따라 옮겨 본다. 다른 작업대를 가로지르는 벨트가 안 생기게 팔레트 2개에 1개.
+        /// </summary>
+        static (int stations, int belts) PlaceSortStations()
+        {
+            var pallets = new List<APC.Logistics.SharedStorage>();
+            foreach (var storage in APC.Logistics.SharedStorage.All)
+            {
+                if (storage.Kind == APC.Logistics.StorageKind.Pallet && storage.isActiveAndEnabled) pallets.Add(storage);
+            }
+            pallets.Sort((a, b) => b.transform.position.z.CompareTo(a.transform.position.z));
+            var max = 0;
+            foreach (var (id, count) in FinalObjects)
+            {
+                if (id == APC.Staff.StaffService.SortStationId) max = count;
+            }
+            var placer = APC.UI.BeltPlacer.Instance;
+            var buffers = new List<APC.Logistics.SharedStorage>();
+            var belts = 0;
+            foreach (var pallet in pallets)
+            {
+                var p = pallet.transform;
+                APC.Logistics.SharedStorage target = null;
+                foreach (var buffer in buffers)
+                {
+                    if (Mathf.Abs(Vector3.Dot(buffer.transform.position - p.position, p.forward)) <= SortStationShare && APC.Logistics.ConveyorBelt.CanTakeBelt(buffer)) target = buffer;
+                }
+                if (target == null && buffers.Count < max) target = PlaceSortStation(p);
+                if (target == null) continue;
+                if (!buffers.Contains(target)) buffers.Add(target);
+                if (placer != null && placer.DebugConnect(pallet, target)) belts++;
+            }
+            return (buffers.Count, belts);
+        }
+
+        static APC.Logistics.SharedStorage PlaceSortStation(Transform pallet)
+        {
+            var outward = pallet.right; // 하차 팔레트 −x = 벽(입구)
+            var yaw = Quaternion.LookRotation(outward).eulerAngles.y - 90f; // 작업대 −x = 팔레트 쪽
+            foreach (var shift in Shifts)
+            {
+                var station = APC.UI.ObjectPlacer.DebugPlaceAt(APC.Staff.StaffService.SortStationId, pallet.position + outward * SortStationDistance + pallet.forward * shift, yaw);
+                if (station == null) continue;
+                foreach (var storage in station.GetComponentsInChildren<APC.Logistics.SharedStorage>(true))
+                {
+                    if (storage.Kind == APC.Logistics.StorageKind.Scan) return storage;
+                }
+            }
+            return null;
+        }
 
         // [최종 형태] 구역 자리 (5 × 5, 맨 위 = 행 1, M52-4 오른쪽 · 아래로 넓어짐) — 맨 위 줄 = 3 × 1 사무실(고정, 안 옮김) · 휴게실 2, 왼쪽 벽 상차 · 오른쪽 벽 하차 (M46-2) · 가운데 보관과 분류. "" = 빈 공간(가운데 통로)
         static readonly string[,] FinalLayout =
         {
             { "BossRoom", "BossRoom", "BossRoom", "", "" }, // 휴게실 모듈 삭제 (M53-3)
-            { "", "", "Scan", "", "" },
+            { "", "", "", "", "" }, // 분류 모듈 삭제 (M54-1 — 분류 작업대 오브젝트)
             { "", "", "", "", "" },
             { "", "", "", "", "" },
             { "", "", "", "", "" }, // 보관 · 지게차 구역 모듈 삭제 (M53-4), 하차 · 상차 모듈 삭제 (M53-7 · 8 — 왼쪽 · 오른쪽 벽 오브젝트)

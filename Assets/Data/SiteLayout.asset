@@ -26,17 +26,6 @@ MonoBehaviour:
     content: "\uC0AC\uC7A5\uC2E4 \xB7 \uC0AC\uBB34\uC2E4 \xB7 \uC778\uC0AC \uB2F4\uB2F9\uC2E4
       (3 \xD7 1, \uACE0\uC815)"
     stage: 1
-  - id: Scan
-    module: {fileID: 603422459926453757, guid: 62658e51aa8029745a9b40f971ba6921, type: 3}
-    row: 2
-    column: 2
-    rotation: 0
-    isStartArea: 0
-    unlockLevel: 2
-    cost: 600
-    unlockWith: 
-    content: "\uBD84\uB958 \uAD6C\uC5ED"
-    stage: 0
   - id: Empty_R3C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 3

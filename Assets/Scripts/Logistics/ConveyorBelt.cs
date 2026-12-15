@@ -116,9 +116,21 @@ namespace APC.Logistics
         /// </summary>
         public static bool CanConnect(IBeltStart start, IBeltEnd end)
             => (start is SharedStorage { Kind: StorageKind.Pallet } || start is BeltJunction) // 합류 · 분리 지점도 (M40, GDD 7.10a)
-            && (end is SharedStorage { Kind: StorageKind.Scan } && !HasBeltInto(end) || end is BeltJunction); // 그리기 규칙(벨트 → 벨트 금지 등)은 설치 화면 (M40-2)
+            && (end is SharedStorage { Kind: StorageKind.Scan } && CanTakeBelt(end) || end is BeltJunction); // 그리기 규칙(벨트 → 벨트 금지 등)은 설치 화면 (M40-2)
 
         /// <summary>그 끝으로 들어오는 벨트가 이미 있는가 — 스캔 작업대마다 1줄 (M28-3).</summary>
+        /// <summary>벨트를 하나 더 받을 수 있나: 옛 분류 테이블 1줄 (M28-3), 분류 작업대 임시 보관함은 작업대 아닌 세 면에 1줄씩 (M54).</summary>
+        public static bool CanTakeBelt(IBeltEnd end)
+        {
+            if (end is not SharedStorage { Bench: not null }) return !HasBeltInto(end);
+            var n = 0;
+            foreach (var belt in Registered)
+            {
+                if (belt.End == end) n++;
+            }
+            return n < 3;
+        }
+
         public static bool HasBeltInto(IBeltEnd end)
         {
             foreach (var belt in Registered)

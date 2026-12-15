@@ -290,16 +290,15 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E14", // 분류 (옛 스캔, 자세히)
-                    Opened = () => doneGuides.Contains("E13") && CashAtLeast(ModuleCost("Scan")),
-                    Owned = () => Owns("Scan"),
+                    Id = "E14", // 분류 (옛 스캔, 자세히) — M54-1: 분류 모듈 → 분류 작업대 오브젝트
+                    Opened = () => doneGuides.Contains("E13") && Level() >= ObjectLevel(SortStationId) && CashAtLeast(ObjectPrice(SortStationId)),
+                    Owned = SortBuilt,
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep("색을 나눠 주는 곳이에요 — [구역]에서 분류 구역을 사요", "Scan"),
-                        PlaceModuleStep("분류 구역을 끌어 놓고 [적용]", "Scan"),
+                        ObjectTabStep("색을 나눠 주는 곳이에요 — [오브젝트]에서 분류 작업대를 사서 빈 바닥에", SortStationId),
                         new()
                         {
-                            Message = "하차 상자를 분류 대기 칸에 놓아요",
+                            Message = "하차 상자를 임시 보관함에 놓아요",
                             Begin = () => ContractPopup.Instance.SetTutorialTab(null),
                             Target = () => StorageOf(Logistics.StorageKind.Scan, _ => true),
                             Done = () => StorageOf(Logistics.StorageKind.Scan, s => s.Stored > 0) != null || SortedAny() != null,
@@ -316,7 +315,7 @@ namespace APC.UI
                 new()
                 {
                     Id = "E15", // 초록 상차 · 초록 선반 (자세히) — 끝나야 초록 상자가 섞여 온다 (SharedStorage.PickInboundItem)
-                    Opened = () => Built("Scan") && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadOf(1).price + ShelfPrice(1)),
+                    Opened = () => SortBuilt() && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadOf(1).price + ShelfPrice(1)),
                     Owned = () => RegionReady(1),
                     Steps = () => new List<Step>
                     {
@@ -334,14 +333,14 @@ namespace APC.UI
                 new()
                 {
                     Id = "E16", // 컨베이어 벨트 (짧게)
-                    Opened = () => Built("Scan") && Level() >= db.Logistics.BeltUnlockLevel && CashAtLeast(BeltPrice),
+                    Opened = () => SortBuilt() && Level() >= db.Logistics.BeltUnlockLevel && CashAtLeast(BeltPrice),
                     Owned = () => Logistics.ConveyorBelt.All.Count > 0,
                     Steps = () => new List<Step>
                     {
                         DeskStep("상자를 나르는 벨트예요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Belt),
                         new()
                         {
-                            Message = "하차에서 분류 대기 칸까지 이어요",
+                            Message = "하차에서 분류 작업대 임시 보관함까지 이어요",
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => Logistics.ConveyorBelt.All.Count > 0 && !Placing(),
                         },
@@ -454,6 +453,9 @@ namespace APC.UI
         }
 
         const string ForkliftId = "Forklift"; // 지게차 주차 자리 오브젝트 (M53-4)
+        const string SortStationId = Staff.StaffService.SortStationId; // 분류 작업대 오브젝트 (M54-1)
+
+        static bool SortBuilt() => Site.PlacedObject.CountPlaced(SortStationId) > 0;
 
         static int ObjectLevel(string id) => GameManager.Instance.Database.Objects.Get(id)?.unlockLevel ?? int.MaxValue;
 
@@ -626,41 +628,6 @@ namespace APC.UI
 
         static bool CashAtLeast(int amount) => GameManager.Instance.Wallet.Cash.CurrentValue >= amount;
 
-        static int ModuleCost(string id) => GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? p.cost : int.MaxValue;
-
-        static bool Owns(string id) => SiteExpansion.Instance != null && SiteExpansion.Instance.Owns(id);
-
-        /// <summary>사장실 컴퓨터 [구역]에서 산다 (보관함에 들어갈 때까지).</summary>
-        Step BuyModuleStep(string message, string id) => new()
-        {
-            Message = message,
-            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Zone),
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-            Done = () => Owns(id) || Built(id),
-        };
-
-        /// <summary>사장실 컴퓨터 [배치]에서 놓는다 — 엑셀 자리를 반짝인다.</summary>
-        Step PlaceModuleStep(string message, string id) => new()
-        {
-            Message = message,
-            Begin = () =>
-            {
-                ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Module);
-                // 반짝이는 칸 = 레이아웃 자리에서 가장 가까운 빈 칸 (시작 세트를 플레이어가 놓아 레이아웃 자리가 차 있을 수 있음)
-                var preferred = GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? new Vector2Int(p.column, p.row) : Vector2Int.zero;
-                if (!SiteGrid.Instance.TryFindEmptyCell(preferred, out var cell)) return;
-                ShowGlow(cell);
-                ModulePanel.SetDragHint(id, cell);
-            },
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-            Done = () =>
-            {
-                if (!Built(id) && !ModulePanel.IsPendingPlace(id)) return false; // [적용]으로 저장만 해도 (창을 닫으면 지어짐)
-                ShowGlow(null);
-                ModulePanel.ClearDragHint();
-                return true;
-            },
-        };
 
         /// <summary>대상을 보여 주고 화면을 누르면 끝 (컴퓨터 탭 잠금을 푼다 — 컴퓨터를 닫고 볼 수 있게). target null = 화살표 없음.</summary>
         Step TapStep(string message, Func<Transform> target) => new()

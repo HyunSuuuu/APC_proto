@@ -91,7 +91,13 @@ namespace APC.Controls
             if (PointerInput.TryGet(holdPointer, out var tap) && tap.IsEnding && holdWorker != null && holdTime < HoldSeconds
                 && Vector2.Distance(tap.Position, holdStart) <= HoldSlopPx)
             {
-                APC.UI.StaffInfoSheet.Show(holdWorker);
+                // 시트가 열려 있으면 누른 순간 닫히며 카메라도 돌아온다(StaffInfoSheet.Hide) — 같은 알바를 다시 탭한 것이면 그대로 닫힌 채
+                if (!APC.UI.StaffInfoSheet.JustClosed(holdWorker))
+                {
+                    APC.UI.StaffInfoSheet.Show(holdWorker);
+                    var rig = Cameras.CameraRig.Instance;
+                    if (rig != null) rig.Watch(holdWorker.transform); // 시트 + 카메라가 그 알바를 따라감
+                }
                 CancelHold();
                 return;
             }
