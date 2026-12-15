@@ -2256,6 +2256,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
+- **바뀜 (M55-1, 2026-12-16)**: 구역 · 지게차 사기 삭제(`Buy` · `BuyForklift` · `CanBuyForklift` · `ForkliftZoneId` · `ForkliftCost` · `ForkliftMax` · `forkliftMax`). 남은 것 = 장 확장, 구역 보관함(`owned` · `Owns` · `Inventory` — [배치]에서 뺀 구역), `startOwned`(빈 배열), `Forklifts` = 놓인 지게차 오브젝트 수. `EconomyConfig.forkliftCost`는 밸런스 CSV 연결이라 남김(값은 오브젝트 카탈로그 `Forklift` 가격을 씀).
+
 - **M53-4 (2026-12-15)**: `Forklifts` = `ForkliftYard.Count`(놓인 지게차 주차 오브젝트), `CanBuyForklift` 늘 false · `BuyForklift` 무시([구역] 탭 지게차 줄은 M54에서 탭과 함께 삭제), `Restore`는 대수를 안 덮음. 씬 `startOwned` = In1 · Out1(Store1 삭제 — 선반은 카탈로그 `ShelfBrown` 시작 1개).
 - **2026-12-11**: 위로 넓어지므로 `ShiftEdgeLots`는 오른쪽만(아래 · 남 270 분기 삭제), `OpenCells` 범위 = `StageBounds(마지막 장)` ± 1.
 - **M46-3 (2026-12-11)**: `startOwned`(기본 In1 · Store1 · Out1) = 새 게임에 산 것으로 보관함에(세이브를 불러오면 `Restore`가 덮음). 씬 시작 구역은 사장실 하나(아래 가운데).
@@ -2720,16 +2722,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### ZoneShopPanel
-
-- **M51-2 (2026-12-14)**: 사무실 · 인사 담당실 묶음(`ZoneGroupKind.Office` · `Hr`) · `officeIcon` 삭제 — 모듈이 없어짐.
-[UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
-- **M46-3 (2026-12-11)**: 사무실 · 인사 담당실 카드(`ZoneGroupKind.Office` · `Hr`, 아이콘 `officeIcon` — 비우면 없음).
-- **M46-2 (2026-12-11)**: 사장실 `구역` 탭. 레벨마다 최대 개수 = 배치 항목의 해금 레벨(예: 보관 Lv.1 1 · Lv.2 3 · Lv.3 5 · Lv.4 6 · Lv.5 9 — `Store7~9` 추가, `In4` 삭제), 값은 종류마다 하나(하차 · 상차 ₩450 · 보관 ₩200 · 휴게실 ₩400 · 분류 ₩600 · 지게차 구역 ₩2,200).
-- **역할**: B책상 `구역` 탭 (M28-2, 옛 `모듈` 탭 자리). 아직 안 지은 구역을 레벨 순서로 `maxRows` 5줄(스크롤 없음 `임시`) — 이름 = 배치 `content`(예: `보관 (초록 선반)`), 값 = `Lv.N에 열림` / `구매하면 보관함으로` / `보관함에 있음`, 버튼 = `잠김` / `₩가격` / `구매함`. 사면 `SiteExpansion.Buy`.
-- **연결**: 씬 `ZoneShopPage`(가로 · 세로, `FacilityPage` 복제 — 같은 줄 템플릿), `ContractPopupView.zoneShopPage`. 레벨 · 산 상태가 바뀌면 줄을 다시 만든다.
-- **바뀜** (2026-12-02, 통합 카드 UI): 같은 종류 구역을 카드 1장(`CardTemplate` = `Dots` · `IconBox` · `Name` · `Buy`)으로 묶는다. 이름 = `{종류} +1`(예: `하차 구역 +1`, 지게차 구매 단계는 `지게차 +1`), 다 사면 종류 이름. 역할 칩(`RoleChip`)은 삭제하고 그 자리에 구매 단계 `Dots`(30 × 30 둥근 사각 = `RoundedPanel` Sliced, PPU 배율 4). `IconBox`는 위 안쪽 여백 = 좌우 여백.
-
 #### ObjectShopPanel
 
 [UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)
@@ -2862,6 +2854,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### ContractPopup
+
+- **바뀜 (M55-1, 2026-12-16 사용자)**: 사장실 `구역`(구역 구매) 탭 삭제 — `Tab.Zone` · `ContractPopupView.ZoneTab` · `zoneShopPage` · 제목 `구역 구매` 삭제, `ZoneShopPanel.cs`와 씬 `ZoneShopPage`(Game · RenderingTest · TycoonTest, 가로 · 세로) 삭제. 사장실 탭 = `스탯 | 배치 | 벨트 | 오브젝트 | 트럭(선물 전)`.
 
 - **M50-13 인사 담당실 3탭**: `공고 | 배치 | 목록`(옛 `고용 | 명부`) — `Wire`에서 명부 탭 버튼을 복제해 `ListTab`(`목록`)을 만들고(ZoneTab처럼) 글자를 `공고` · `배치`로. `Tab.List` = 페이지는 RosterPage를 같이 씀(`pages[i] == pages[index]`로 켬, `RosterPanel.SetListMode`). 제목 `알바 공고` · `알바 배치` · `알바 목록`. 지도(모듈 자리 아이콘)는 안 만듦(사용자 2026-12-14).
 

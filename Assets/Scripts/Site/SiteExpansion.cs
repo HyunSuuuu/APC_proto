@@ -53,11 +53,11 @@ namespace APC.Site
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
 
-        // ── 구역 구매 (M28-2): 컴퓨터 `구역` 탭에서 사면 보관함 → HUD 배치에서 놓을 때 지어진다 ──
+        // ── 구역 보관함 (M28-2): 옛 `구역` 탭에서 산 구역 · [배치]에서 뺀 구역 (M55-1 — 사기는 삭제) ──
         readonly HashSet<string> owned = new();
         readonly Subject<Unit> shopChanged = new();
 
-        /// <summary>산 구역 · 보관함이 바뀌었다 (구역 탭 · 배치 화면이 다시 그린다).</summary>
+        /// <summary>산 구역 · 보관함이 바뀌었다 (배치 화면이 다시 그린다).</summary>
         public Observable<Unit> OnShopChanged => shopChanged;
 
         /// <summary>파는 구역 = 시작 세트 · 빈 공간이 아닌 배치 (PPT 레벨표 항목, 각각 한 번).</summary>
@@ -87,36 +87,10 @@ namespace APC.Site
             return list;
         }
 
-        /// <summary>산다: 레벨이 되고 · 안 샀고 · 돈이 있으면 지갑에서 빼고 보관함에. 실패하면 false.</summary>
-        public bool Buy(string id)
-        {
-            if (Owns(id) || !layout.TryGetPlacement(id, out var placement)) return false;
-            if (GameManager.Instance.Level.Level.CurrentValue < placement.unlockLevel) return false;
-            if (!GameManager.Instance.Wallet.TrySpend(placement.cost)) return false;
-            owned.Add(id);
-            shopChanged.OnNext(Unit.Default);
-            return true;
-        }
+        [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음). M53부터 비어 있음")] string[] startOwned = { };
 
-        // ── 지게차 (M28-5): 지게차 구역을 놓은 뒤 `구역` 탭에서 산다. 대수 = 지게차 알바 자리 수 ──
-        /// <summary>지게차 구역 배치 id.</summary>
-        public const string ForkliftZoneId = "ForkliftZone";
-        [SerializeField, Tooltip("새 게임에 산 것으로 보관함에 드는 구역 (M46-3 무료 시작 세트 — 플레이어가 [배치]에서 놓음)")] string[] startOwned = { "In1", "Store1", "Out1" };
-        [SerializeField, Min(1), Tooltip("지게차 최대 대수 = 지게차 구역 주차 자리 `임시`")] int forkliftMax = 3;
-
-        /// <summary>가진 지게차 대수 = 놓인 지게차 오브젝트 수 (M53-4, 옛 [구역] 탭에서 산 대수).</summary>
+        /// <summary>가진 지게차 대수 = 놓인 지게차 오브젝트 수 (M53-4). 옛 [구역] 탭 구역 · 지게차 사기(`Buy` · `BuyForklift`)는 M55-1에서 삭제.</summary>
         public int Forklifts => Staff.ForkliftYard.Count;
-        public int ForkliftCost => GameManager.Instance.Database.Economy.ForkliftCost;
-        public int ForkliftMax => forkliftMax;
-
-        /// <summary>지게차를 살 수 있는 상태인가 (지게차 구역을 놓았고 최대가 아님).</summary>
-        public bool CanBuyForklift => false; // M53-4: 지게차는 오브젝트 상점에서 산다 ([구역] 탭 카드는 M54에서 탭과 함께 삭제)
-
-        /// <summary>지게차 1대를 산다. 실패하면 false.</summary>
-        public bool BuyForklift()
-        {
-            return false; // M53-4: 오브젝트 상점
-        }
 
         /// <summary>세이브용 (M31-9): 산 구역 id (보관함 + 지은 것 중 산 것).</summary>
         public IReadOnlyCollection<string> OwnedIds => owned;

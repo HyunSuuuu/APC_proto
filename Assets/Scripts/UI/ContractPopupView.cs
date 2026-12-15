@@ -31,7 +31,6 @@ namespace APC.UI
         [SerializeField] GameObject upgradePage;
         [SerializeField, Tooltip("모듈 재배치 미니맵 (GDD 4.4)")] ModulePanel modulePage;
         [SerializeField] GameObject facilityPage;
-        [SerializeField, Tooltip("구역 구매 (M28-2) — B책상 `구역` 탭 (옛 `모듈` 탭 자리)")] GameObject zoneShopPage;
         [SerializeField] GameObject truckPage;
         [SerializeField] GameObject beltPage;
         [SerializeField, Tooltip("오브젝트 구매 페이지 (ObjectShopPanel, M31-4)")] GameObject objectPage;
@@ -52,7 +51,6 @@ namespace APC.UI
         internal Color[] TabColors;
         internal float[] TabY;
         internal float TabX;
-        internal Button ZoneTab; // 사장실 `구역`(구매) 탭 — `배치` 탭 버튼을 복제해 실행 중에 만든다 (M46-2)
         internal Button ListTab; // 인사 담당실 `목록` 탭 — `배치`(옛 명부) 탭 버튼을 복제해 실행 중에 만든다, 페이지는 RosterPage를 같이 씀 (M50-13)
 
         public CanvasGroup Group => group;
@@ -72,7 +70,6 @@ namespace APC.UI
         public GameObject UpgradePage => upgradePage;
         public ModulePanel ModulePage => modulePage;
         public GameObject FacilityPage => facilityPage;
-        public GameObject ZoneShopPage => zoneShopPage;
         public GameObject TruckPage => truckPage;
         public GameObject BeltPage => beltPage;
         public Button BeltInstallButton => beltInstallButton;
