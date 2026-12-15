@@ -529,10 +529,10 @@ namespace APC.Debugging
         static readonly string[,] FinalLayout =
         {
             { "BossRoom", "BossRoom", "BossRoom", "", "" }, // 휴게실 모듈 삭제 (M53-3)
-            { "Out1", "", "Scan", "", "In1" },
-            { "Out2", "", "", "", "In2" },
-            { "Out3", "", "", "", "In3" },
-            { "Out4", "", "", "", "" }, // 보관 · 지게차 구역 모듈 삭제 (M53-4)
+            { "Out1", "", "Scan", "", "" },
+            { "Out2", "", "", "", "" },
+            { "Out3", "", "", "", "" },
+            { "Out4", "", "", "", "" }, // 보관 · 지게차 구역 모듈 삭제 (M53-4), 하차 모듈 삭제 (M53-7 — 하차는 왼쪽 벽 오브젝트)
         };
 
         static Vector2Int FinalCell(int row, int col) => new(col + 1, row + 1);

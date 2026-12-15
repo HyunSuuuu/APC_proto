@@ -55008,8 +55008,6 @@ MonoBehaviour:
     instance: {fileID: 1475983461}
   - id: HrRoom
     instance: {fileID: 0}
-  - id: In1
-    instance: {fileID: 0}
   - id: Scan
     instance: {fileID: 0}
   - id: Out1
@@ -55048,11 +55046,7 @@ MonoBehaviour:
     instance: {fileID: 0}
   - id: Empty_R5C5
     instance: {fileID: 0}
-  - id: In2
-    instance: {fileID: 0}
   - id: Out2
-    instance: {fileID: 0}
-  - id: In3
     instance: {fileID: 0}
   - id: Scan2
     instance: {fileID: 0}
@@ -55144,7 +55138,6 @@ MonoBehaviour:
   revealFly: 0.8
   revealHold: 2.5
   startOwned:
-  - In1
   - Out1
   forkliftMax: 3
 --- !u!114 &811996145
@@ -55162,10 +55155,11 @@ MonoBehaviour:
   trashModel: {fileID: 919132149155446097, guid: d7bb2b7198026a84b931c069427a3795, type: 3}
   trashScale: 5
   vendSeconds: 1.5
-  trashChance: 100
-  capacity: 10
-  noBinTrashCapacity: 12
   standRecoverPerSecond: 3
+  trashPerSofa: 5
+  trashPenalty: 0.1
+  trashFloor: 0.5
+  trashForward: 0.9
 --- !u!1 &813174135
 GameObject:
   m_ObjectHideFlags: 0

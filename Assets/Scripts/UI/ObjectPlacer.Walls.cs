@@ -80,7 +80,7 @@ namespace APC.UI
         {
             var definition = Catalog.Get(placed.Id);
             var module = placed.GetComponentInParent<SiteModule>();
-            if (definition == null || module == null) return false;
+            if (definition == null || module == null || definition.mount != WallMount.None) return false; // 벽에 붙는 것은 벽 문이 벽을 비움 (M53-7)
             var moduleRect = ModuleRect(module);
             var moved = false;
             for (var step = 0; step < MaxWallPushSteps; step++)

@@ -1464,6 +1464,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### InboundBay
 
 [Logistics/InboundBay.cs](../Scripts/Logistics/InboundBay.cs)
+- **M53-7 (2026-12-15)**: 하차 모듈 삭제 → 하차 오브젝트 `Prefabs/Objects/UnloadDock.prefab`(옛 `Module_LotInbound_M`의 `Content`를 뿌리로, 팔레트 가운데 = 원점, 바깥 −x 2m = 벽 줄). 뿌리 = `SharedStorage` + `PlacedObject` id `Unload`, `TruckDock/Parking`에 `WallDoor`. 로컬 좌표만 쓰므로 코드는 그대로 — 트럭은 벽 밖 주차 · 줄(옛 규칙).
 
 - **회차 삭제** (M26-1, 2026-11-29): 옛 '상차 파트 시작에 정차 트럭 회차' 없음 — 트럭은 다 비울 때까지 남는다.
 
@@ -2123,6 +2124,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### SiteWalls
 
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
+- **M53-7**: 변마다 `SegmentAroundDoors` — 같은 벽 줄 · 같은 바깥 방향의 `WallDoor` 폭(6m)만 비움(칸 경계에 걸쳐도 됨). `Update`가 `WallDoor.ConsumeDirty()`면 다시 세움. 옛 하차 · 상차 모듈 트럭 쪽 틈(`IsTruckSide`)은 상차 모듈이 남은 동안 그대로.
+
+#### WallDoor
+
+[Site/WallDoor.cs](../Scripts/Site/WallDoor.cs) (M53-7)
+
+- **역할**: 외곽 벽에 붙는 오브젝트(하차 · 상차)의 벽 문 — 이 자리(벽 줄 위) 가운데로 `width`(6m) 벽을 비움. 바깥 = 이 트랜스폼 −x.
+- **동작**: static `All`, 켜고 끌 때 · `MarkDirty()`(배치 화면 끌기 끝 · 되돌리기) → `Dirty` → SiteWalls가 다음 프레임에 다시 세움.
 
 - **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleAlong`, fbx는 로컬 z가 위). **바뀜** (2026-12-01, 사용자): 낮은 벽 = 지금 열린 구역의 남 · 동쪽 바깥 벽 전부(`IsFrontSide`, 단계와 상관없음) — 옛 `IsFrontEdge`(더 나가면 잠긴 부지 칸이 없을 때만)는 1단계부터 캐릭터를 가렸다. 창문(`window_outside`, 8m)은 높은 벽에만 — 낮은 벽 쪽 사무실은 `wall_outside_S` 조각. **바뀜** (2026-12-02, 사용자 — 벽 경계 빛 샘): ① 모든 조각 밑면을 바닥 타일 윗면(−0.4) 아래 `FloorTop` −0.42까지 늘림(`SinkBelowFloor`, 윗면 높이 그대로) — 밑면 y 0이 바닥보다 떠서 그 틈으로 건너편 바닥 가장자리가 보였다(밤 = 안 빛이 밖으로, 아침 · 파산 = 바깥 빛이 안으로) ② 창문 몸통 두께 0.6 → 벽 0.7m(× `WallDepth / WindowDepth`) + 중심을 벽 선에(`WindowInset` 1.8mm) — 벽 조각 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. **바뀜** (2026-12-02 2차): 기둥(`pillar_s` · `pillar_L`)만 가로 · 세로 × `PillarGrow` 1.01 `임시` — 사장실 벽(두께 0.6) 늘림 조각 끝면이 기둥 면과 같은 평면이라 z-fighting.
 
@@ -2732,6 +2741,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 숨김은 GameObject 끄기라 줌아웃 숨김(TMP `enabled`)과 겹치지 않는다. 배치 중 새로 생긴 시설 글자는 안 숨겨진다.
 
 #### ObjectPlacer
+
+- **M53-7 벽에 붙는 오브젝트**: `ObjectDefinition.mount`(Left · Right)면 `SnapToWall` = 그쪽으로 열린 칸을 따라가 바깥 벽에 몸체 바깥 변을 붙임(끌기 · `FindWallSpot` 벽을 따라 60m), `OnWall` = 바깥 변이 열린 칸 끝이고 너머가 안 열린 칸(`CanPlaceAt` "왼쪽 바깥 벽에 붙여 놓으세요"), 회전 없음(`MountYaw` 0 · 180, [돌리기] 막음), 연속 배치 · 벽 겹침 · 벽 밀어내기 · [최종 형태] 채우기 제외, [적용] 동선 검사에서 장애물 아님(옛 모듈처럼 팔레트 위를 걷는다).
 
 - **안내 화살표 (2026-12-14, 사용자)**: 정적 `HintId`(튜토리얼이 넣음)가 있으면 카드 → [적용](바뀐 것 있음) → [닫기]를 가리킴(`HintTarget`). 그림 · 움직임은 `ModulePanel.CreateHintArrow` · `TapPoint`를 같이 씀.
 - **M45-6 (2026-12-10)**: `CenterOnly`(프리팹에 `Shelf`) = 선반은 구역 정가운데에만(`CanPlaceAt` "선반은 구역 정가운데에만 놓아요"), 끌면 그 구역 정가운데로 붙음(`DragTo`), 보관함에서 꺼내면 화면 가운데에서 가까운 빈 구역 정가운데(`FindSpot`). 8 × 8 몸체라 구역 하나에 1개. 회전만. [적용] 동선 검사(`ReachableZones`)에서 선반은 몸체 대신 모델 조각 충돌체만 막음 — 안쪽 작업 자리에 갈 수 있게.

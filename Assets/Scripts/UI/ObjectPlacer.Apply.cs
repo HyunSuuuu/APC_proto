@@ -99,6 +99,7 @@ namespace APC.UI
             edits.Clear();
             blockedRects.Clear();
             Select(null);
+            WallDoor.MarkDirty(); // 되돌린 벽 문 자리 (M53-7)
             Reshadow();
         }
 
@@ -182,6 +183,7 @@ namespace APC.UI
 
         static bool TryFill(ObjectDefinition definition, SiteModule module, Vector3 point, ref HashSet<InteractionZone> reachable)
         {
+            if (definition.mount != WallMount.None) return false; // 벽에 붙는 것은 안 채움 (M53-7)
             foreach (var yaw in FillYaws)
             {
                 var center = Snap(point, RotatedSize(definition, yaw));
@@ -228,6 +230,7 @@ namespace APC.UI
             var blockers = new List<Rect>();
             foreach (var placed in PlacedObject.All)
             {
+                if (Catalog.Get(placed.Id) is { mount: not WallMount.None }) continue; // 하차 · 상차 오브젝트는 옛 모듈처럼 팔레트 · 작업 자리 위를 걷는다 (M53-7)
                 var body = BodyOf(placed);
                 // ㄷ자 선반 (M45-6): 몸체 8 × 8 안쪽(작업 자리)은 걸을 수 있다 — 모델 조각 충돌체만 막음
                 if (placed.TryGetComponent<Shelf>(out _))
