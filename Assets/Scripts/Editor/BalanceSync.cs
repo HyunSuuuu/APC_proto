@@ -16,7 +16,7 @@ namespace APC.EditorTools
     /// 밸런스 CSV ↔ SO 양방향 맞추기 (2026-12-15): `Assets/Data/Balance/{Economy · Level · Upgrade · Price}.csv`.
     /// 게임은 지금처럼 SO만 읽는다. CSV를 저장하면 → SO, SO를 저장(Ctrl+S)하면 → CSV. 같이 바뀌면 CSV가 이긴다. 값이 같으면 아무 파일도 쓰지 않아 서로 되부르지 않는다.
     /// CSV에 잘못된 값이 하나라도 있으면 그 표는 SO에 넣지 않고 콘솔 에러만 낸다 (그동안 SO → CSV도 막아 고치던 CSV를 덮지 않음).
-    /// CSV로 줄을 더하고 뺄 수 있는 것은 Upgrade 단계(트럭 단계 빼고)뿐 — 모듈 · 오브젝트 · 레벨은 프리팹 · 부지가 필요해 SO에서 더하면 CSV에 생긴다.
+    /// CSV로 줄을 더하고 뺄 수 있는 것은 Upgrade 단계(트럭 단계 · 싣는 수 빼고)뿐 — 모듈 · 오브젝트 · 레벨은 프리팹 · 부지가 필요해 SO에서 더하면 CSV에 생긴다.
     /// `#` 열은 설명(SO → CSV 때 다시 씀)이라 고쳐도 게임에 안 들어간다.
     /// </summary>
     sealed class BalanceSync : AssetPostprocessor
@@ -154,7 +154,9 @@ namespace APC.EditorTools
             Steps("carry", Player, "carrySteps", 1, "힘 = 손으로 드는 상자 수");
             Steps("speed", Player, "speedSteps", 1, "이동속도 (m/s)");
             Steps("work", Player, "workSteps", 1, "작업속도 배율");
-            Steps("truckStage", Player, "truckSteps", 1, "상차 트럭 단계 — 효과 값은 화면 표시용, 실제 싣는 수는 Company 에셋", fixedLength: true);
+            Steps("truckStage", Player, "truckSteps", 1, "상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄", fixedLength: true);
+            foreach (var path in CompanyPaths()) // 색마다 다름 — truckLoad + 회사 ID + 단계
+                Steps("truckLoad" + a.Find(path, "id").stringValue, path, "outboundCapacity", 1, $"상차 트럭 싣는 수 ({a.Find(path, "displayName").stringValue})", fixedLength: true);
             Steps("truckBuy", Player, "truckBuyCosts", 1, "상차 트럭 n번째 구매 (색마다)");
             Steps("shelfStage", Economy, "shelfStageCosts", 2, "선반 단계 강화");
             Steps("restStage", Economy, "restStageCosts", 2, "휴게 물건 · 쓰레기통 단계 강화");
@@ -178,7 +180,9 @@ namespace APC.EditorTools
                     lines.Add(new Line
                     {
                         Id = kind + (i + first),
-                        Values = plain ? new[] { null, null, step } : new[] { step.FindPropertyRelative("value"), step.FindPropertyRelative("unlockLevel"), step.FindPropertyRelative("cost") },
+                        Values = field == "outboundCapacity" ? new[] { step, null, null }
+                            : plain ? new[] { null, null, step }
+                            : new[] { field == "truckSteps" ? null : step.FindPropertyRelative("value"), step.FindPropertyRelative("unlockLevel"), step.FindPropertyRelative("cost") }, // truckSteps의 value는 게임이 안 읽음
                         Notes = new[] { note },
                     });
                 }
@@ -188,7 +192,7 @@ namespace APC.EditorTools
         static List<Line> BuildPrice(Assets a)
         {
             var lines = new List<Line>();
-            foreach (var path in AssetDatabase.FindAssets("t:" + nameof(CompanyDefinition), new[] { Companies.TrimEnd('/') }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, StringComparer.Ordinal))
+            foreach (var path in CompanyPaths())
                 lines.Add(new Line { Id = "Box" + a.Find(path, "id").stringValue, Values = new[] { a.Find(path, "contractUnitPrice"), a.Find(path, "unlockLevel") }, Notes = new[] { "상자", a.Find(path, "displayName").stringValue + " 상자" } });
             foreach (var m in Elements(a.Find(Site, "modules")))
             {
@@ -200,6 +204,9 @@ namespace APC.EditorTools
                 lines.Add(new Line { Id = o.FindPropertyRelative("id").stringValue, Values = new[] { o.FindPropertyRelative("price"), o.FindPropertyRelative("unlockLevel") }, Notes = new[] { "오브젝트", o.FindPropertyRelative("displayName").stringValue } });
             return lines;
         }
+
+        static IEnumerable<string> CompanyPaths()
+            => AssetDatabase.FindAssets("t:" + nameof(CompanyDefinition), new[] { Companies.TrimEnd('/') }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, StringComparer.Ordinal);
 
         static IEnumerable<SerializedProperty> Elements(SerializedProperty array)
         {
