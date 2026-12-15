@@ -16,7 +16,7 @@ MonoBehaviour:
   - id: ShelfBrown
     displayName: "\uBE68\uAC15 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
@@ -33,7 +33,7 @@ MonoBehaviour:
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
@@ -50,7 +50,7 @@ MonoBehaviour:
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
@@ -67,7 +67,7 @@ MonoBehaviour:
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
@@ -526,7 +526,7 @@ MonoBehaviour:
   - id: Unload
     displayName: "\uD558\uCC28"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 1
     required: 0
@@ -543,7 +543,7 @@ MonoBehaviour:
   - id: LoadBrown
     displayName: "\uC0C1\uCC28 \uBE68\uAC15"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
@@ -560,7 +560,7 @@ MonoBehaviour:
   - id: LoadGreen
     displayName: "\uC0C1\uCC28 \uCD08\uB85D"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
@@ -577,7 +577,7 @@ MonoBehaviour:
   - id: LoadBlue
     displayName: "\uC0C1\uCC28 \uD30C\uB791"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
@@ -594,7 +594,7 @@ MonoBehaviour:
   - id: LoadPurple
     displayName: "\uC0C1\uCC28 \uBCF4\uB77C"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0

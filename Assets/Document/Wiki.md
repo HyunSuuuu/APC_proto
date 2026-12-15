@@ -1321,6 +1321,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### Shelf
 
+- **M56-2 (2026-12-16) 3 × 2m 색 판**: 네 프리팹(`Shelf_Brown · Green · Blue · Purple`)에서 `ArmL` · `ArmR` · `ArmBack` · `Model`(단계 모델 4개) 삭제 → `Plate` 하나(`ShelfModel` 3 × 2 칸 · 간격 0.95 · 5단, `BoxCollider` · `NavMeshObstacle` 3 × 2 × 2m, `NavMeshModifier` 빌드 제외, 자식 `Mesh` = 큐브 3 × 0.2 × 2 · `M_ShelfPlate`(MatCapToon, 텍스처 없음) — `Setup`이 품목 색으로 칠함). `stageModels` 비움 · `stageLevels` 5 · 글자 4.4m, `Zone` 5 × 4(몸체 + 1m 둘레) · `WorkSlot` (0, ±1.5) · (±2, 0), `ShelfSlot.footprintHalf` (1.5, 1), 카탈로그 크기 6 × 4. **주의**: 존이 4.2 × 3.2면 밀려 선 알바가 존 밖이라 못 넣었다. 아래 ㄷ자 줄은 옛 기록.
 [Logistics/Shelf.cs](../Scripts/Logistics/Shelf.cs)
 
 - **M46-8**: `CapacityAt(stage)` = 기본 용량이 `ShelfCapacity`(30)면 `LogisticsConfig.GetShelfStageCapacity` 30 · 45 · 60 · 90, 칸 수 정한 랙은 옛 공식
@@ -2127,6 +2128,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### WallDoor
 
+- **M56-2 (2026-12-16)**: 하차 · 상차 카탈로그 크기 8 × 8 → 8 × 12(벽 따라 6m = 문 폭), 프리팹은 그대로.
 - **다시 바뀜 (2026-12-16 사용자, M54 팀원)**: `width` 다시 **6m**(입구 모델 폭 — 4m면 양옆 벽이 입구 기둥과 겹침). 대신 입구끼리 겹쳐 놓지 못하고 사이에 벽 한 칸(`ObjectPlacer.DoorGap` 1m).
 - ~~**바뀜 (2026-12-15)**: `width` 6 → 4m(몸체 8칸 폭)~~ — 옛 기록.
 
