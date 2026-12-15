@@ -3477,7 +3477,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Editor/BalanceSync.cs](../Scripts/Editor/BalanceSync.cs)
 - **역할**: 밸런스 CSV 4개(`Assets/Data/Balance/{Economy · Level · Upgrade · Price}.csv`) ↔ SO 양방향. 게임은 SO만 읽는다(빌드 · 서버에 CSV 없음, DTO와 무관).
 - **동작**: CSV 저장 → `CsvToSo`, SO 저장(Ctrl+S) → `SoToCsv`(`OnPostprocessAllAssets` → 다음 틱 `Flush`). 같이 바뀌면 CSV 우선, 값이 같으면 안 씀. 값 오류(숫자 아님 · `[Min]` · `[Range]` 밖 · UTF-8 아님 · 모르는 줄) → 그 표는 SO에 안 넣고 콘솔 에러, 고칠 때까지 SO → CSV도 막음.
-- **연결**: Economy = `EconomyConfig` · `StaffRules` · `GoldenTruckConfig` · `LogisticsConfig`, Level = `SiteLayout.Stages` + `LevelTable`, Upgrade = `PlayerConfig` + `EconomyConfig` 단계 비용 + `CompanyDefinition.outboundCapacity`(`truckLoad{회사 ID}{단계}` = 색별 상차 트럭 싣는 수), Price = `CompanyDefinition` · `SiteLayout` 모듈 · `ObjectCatalog`. 메뉴 `APC/Data/밸런스 CSV 자가 점검`.
+- **연결**: Economy = `EconomyConfig` · `StaffRules`(알바 기본 수치 포함) · `PlayerConfig` 기본 적재 · 이동 속도 · `GoldenTruckConfig` · `LogisticsConfig`, Level = `SiteLayout.Stages` + `LevelTable`, Upgrade = `PlayerConfig` + `EconomyConfig` 단계 비용 + `CompanyDefinition.outboundCapacity`(`truckLoad{회사 ID}{단계}` = 색별 상차 트럭 싣는 수), Price = `CompanyDefinition` · `SiteLayout` 모듈 · `ObjectCatalog`. 메뉴 `APC/Data/밸런스 CSV 자가 점검`.
 - **주의**: CSV로 줄을 더하고 빼는 것은 Upgrade 단계만(`truckStage` · `truckLoad` 제외). `truckStage`의 효과 값은 빈칸 — `PlayerConfig.truckSteps`의 `value`는 게임이 안 읽는다. 모듈 · 오브젝트 · 레벨은 SO에서 더한다. `#` 열은 설명이라 고쳐도 다시 쓰인다.
 
 #### CsvTableEditorWindow (2026-12-10, 패키지 `com.company.csvsystem/Editor`)
