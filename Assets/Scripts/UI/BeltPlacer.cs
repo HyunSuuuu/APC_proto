@@ -158,6 +158,7 @@ namespace APC.UI
             rig = cam.GetComponent<CameraRig>();
             if (rig == null) return;
             IsActive = true;
+            PlacementLabels.Enter(true); // 용량 글자 대신 이름 (2026-12-15)
             GameManager.Instance.OpenPopup(); // 게임 멈춤 + 이동 · 상호작용 막음
             var banner = FindFirstObjectByType<LevelUpBanner>();
             if (banner != null) banner.Dismiss(); // 레벨업 배너는 게임 시간 연출 → 멈추면 화면에 남음
@@ -202,6 +203,7 @@ namespace APC.UI
         {
             if (!IsActive) return;
             IsActive = false;
+            PlacementLabels.Exit();
             EndStroke();
             CloseRemove();
             ui.SetActive(false);
@@ -371,7 +373,8 @@ namespace APC.UI
 
         bool TryBeginStroke(Vector2 position)
         {
-            if (gateMode || removeMode || done || !rig.ScreenToGround(position, out var ground)) return false;
+            if (gateMode || removeMode || !rig.ScreenToGround(position, out var ground)) return false;
+            if (done) return TryReopen(position, ground);
             strokeKeep = 1;
             if (!Started)
             {
@@ -382,13 +385,31 @@ namespace APC.UI
             }
             lastGround = ground;
             if (points.Count == 1 && startZone != null && startZone.Contains(ground)) return true;
-            var reach = GrabRadius; // 손가락 굵기(약 9mm)만큼은 화면을 줄여도 잡힌다
-            if (rig.ScreenToGround(position + Vector2.right * (Screen.dpi * 0.35f), out var side)) reach = Mathf.Max(reach, Vector3.Distance(ground, side));
-            var toTip = points[^1] - ground;
-            toTip.y = 0f;
-            if (toTip.magnitude > reach) return false;
+            if (!NearTip(position, ground, points[^1])) return false;
             strokeKeep = points.Count;
             return true;
+        }
+
+        /// <summary>끝까지 이은 뒤 [저장] 전: 끝(도착 존 쪽 끝 · 마지막 점)을 잡고 끌면 연결을 풀고 다시 그린다 — 뒤로 끌면 지워진다 (2026-12-15 사용자).</summary>
+        bool TryReopen(Vector2 position, Vector3 ground)
+        {
+            if (points.Count < 2 || !NearTip(position, ground, points[^1]) && (path.Count == 0 || !NearTip(position, ground, path[^1]))) return false;
+            done = false;
+            lastGround = ground;
+            ShowPoints();
+            Hint(drawHint);
+            strokeKeep = points.Count;
+            return true;
+        }
+
+        /// <summary>누른 바닥이 tip에서 잡는 거리 안인가 — 손가락 굵기(약 9mm)만큼은 화면을 줄여도 잡힌다.</summary>
+        bool NearTip(Vector2 position, Vector3 ground, Vector3 tip)
+        {
+            var reach = GrabRadius;
+            if (rig.ScreenToGround(position + Vector2.right * (Screen.dpi * 0.35f), out var side)) reach = Mathf.Max(reach, Vector3.Distance(ground, side));
+            var toTip = tip - ground;
+            toTip.y = 0f;
+            return toTip.magnitude <= reach;
         }
 
         const float GrabRadius = 1.5f; // 그리던 끝을 잡는 거리 (m) `임시`
@@ -1402,6 +1423,7 @@ namespace APC.UI
             if (startPoint is { } st) AddRect(st.Point, tapSize, PathHeight * 1.2f, startColor);
             if (endTap is { } et) AddRect(et.Point, tapSize, PathHeight * 1.2f, endColor);
             if (Started && !done && points.Count > 1) AddRect(drawing ? path[^1] : points[^1], tapSize * 1.25f, PathHeight * 1.2f, startColor); // 잡고 이어 끌 끝 (M50-11)
+            if (!gateMode && !removeMode && !done) AddZoneArrows();
 
             var cost = Cost;
             var affordable = GameManager.Instance.Wallet.Cash.CurrentValue >= cost;
@@ -1436,6 +1458,42 @@ namespace APC.UI
             beltModeButton.interactable = gateMode || removeMode;   // 지금 모드 버튼은 눌린 채(꺼짐)
             gateModeButton.interactable = !gateMode;
             if (removeModeButton != null) removeModeButton.interactable = !removeMode;
+        }
+
+        /// <summary>
+        /// 벨트가 출발할 수 있는 존(하차 팔레트, 파랑 — 존에서 나가는 화살표)과 들어갈 수 있는 존(벨트가 아직 없는 분류 테이블, 초록 — 존으로 들어가는 화살표) 표시 (2026-12-15 사용자).
+        /// 시작한 뒤엔 출발 화살표는 숨긴다. 화살표는 존에서 부지 가운데 쪽(큰 축)을 향하고 살짝 오간다.
+        /// </summary>
+        void AddZoneArrows()
+        {
+            var bob = Mathf.PingPong(Time.unscaledTime * 1.2f, 0.6f);
+            foreach (var zone in InteractionZone.Active)
+            {
+                var isStart = !Started && AsStart(zone) != null;
+                var isEnd = !isStart && AsEnd(zone) is { } candidate && zone != startZone && !ConveyorBelt.HasBeltInto(candidate);
+                if (!isStart && !isEnd) continue;
+                var center = Center(zone);
+                var toSite = siteArea.center - center;
+                var dir = Mathf.Abs(toSite.x) >= Mathf.Abs(toSite.z) ? new Vector3(Mathf.Sign(toSite.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(toSite.z));
+                var edge = Mathf.Abs(dir.x) > 0f ? zone.WorldRect.size.x * 0.5f : zone.WorldRect.size.y * 0.5f;
+                var near = center + dir * (edge + 0.3f);
+                var far = near + dir * ArrowLength;
+                if (isStart) AddArrow(near + dir * bob, far + dir * bob, startColor);
+                else AddArrow(far + dir * bob, near + dir * bob, endColor);
+            }
+        }
+
+        const float ArrowLength = 3f; // 존 화살표 길이 (m) `임시`
+
+        /// <summary>바닥 화살표: from → to, 몸통 + 촉.</summary>
+        void AddArrow(Vector3 from, Vector3 to, Color color)
+        {
+            var dir = (to - from).normalized;
+            var side = Vector3.Cross(Vector3.up, dir);
+            var up = Vector3.up * PathHeight * 1.5f;
+            var neck = to - dir * 1.1f;
+            AddQuad(from - side * 0.35f + up, neck - side * 0.35f + up, neck + side * 0.35f + up, from + side * 0.35f + up, color);
+            AddQuad(neck - side * 0.9f + up, to + up, to + up, neck + side * 0.9f + up, color);
         }
 
         void AddRect(Vector3 center, Vector2 size, float height, Color color)

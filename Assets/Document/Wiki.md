@@ -1220,6 +1220,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/ConveyorBelt.cs](../Scripts/Logistics/ConveyorBelt.cs) · [UI/BeltPlacer.cs](../Scripts/UI/BeltPlacer.cs)
 
 - **역할**: 컨베이어 벨트 (GDD 7.10, 2026-11-24 축소). 2m 격자 경로로 화물을 초당 1칸 옮김, End가 차면 줄지어 멈춤, 착지 0.3초 뒤 가져감, '찼다' 계산에 벨트 위 수 포함(`CountOnBelts`). `BeltPlacer` = B책상 `벨트` 탭 [설치] 화면(위에서 보기 · 격자 · 비용 · 저장/취소 · 철거 확인). 재배치 때 걸친 벨트 철거는 `ModulePanel`.
+- **바뀜 (2026-12-15 사용자)**: ① 끝까지 이은 뒤 [저장] 전에도 끝(도착 존 쪽 끝 · 마지막 점)을 잡고 끌면 연결을 풀고 다시 그림(`TryReopen`, 뒤로 끌면 지워짐) ② 출발할 수 있는 존(하차 팔레트, 파랑 — 나가는 화살표) · 들어갈 수 있는 존(벨트 없는 분류 테이블, 초록 — 들어가는 화살표)을 바닥 화살표로(`AddZoneArrows`, 부지 가운데 쪽, 오감) ③ 용량 글자 대신 이름(`PlacementLabels`).
 
 - **연결**: 하차 칸 공간 → 스캔 모듈 팔레트 하나뿐. 씬 `HUD Canvas/BeltPlacer`, `ContractPopup` `beltTab` · `beltPage` · `beltInstallButton`.
 
@@ -2184,6 +2185,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 배경 모듈 장식(`targets`)을 칸마다 다르게 흩는다 (2026-12-14, 잔디 모듈 나무 3그루).
 - **동작**: `Awake`에서 월드 위치로 시드 → x · z ±`range`(4.5m) 안, 서로 `minGap`(2.2m) 떨어진 자리(12번 시도) · 회전 0~360 · 크기 `scale`(0.85~1.15).
 - **주의**: 같은 칸이면 `SiteBackground.Rebuild` 뒤에도 같은 자리. `Awake`가 `MergeChunks`보다 먼저라 줌아웃 합친 메시에도 반영. 다른 장식(튤립 · 꽃)과는 안 피한다.
+- **바뀜 (2026-12-15 사용자)**: 잔디 모듈 나무 3그루 삭제(새 나무 에셋 예정) — 지금 이 컴포넌트를 쓰는 프리팹 없음, 새 나무에 다시 붙일 수 있게 스크립트는 남김.
 
 #### RoomFloor
 - **역할**: 방(사무실 · 사장실 · 인사 담당실 · 휴게실) 바닥 한 층 (2026-12-11 사용자). 방 프리팹 루트 자식 `RoomFloor`.
@@ -2707,6 +2709,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 카드 = `cardTemplate` 복제 — `Frame`(`ui_rounded_frame`, 상점은 늘 흰색 · 강화 색은 보관함 카드 M31-5) · `Icon`(`ObjectDefinition.icon`, 잠기면 `lockedTint`) · `Name` · `Info`(n×m칸 · 놓을 구역) · `Owned`(`가진 개수 n/최대` 또는 `Lv.N에 열림`) · `Buy`(`₩가격` / `잠김` / `최대`, `ObjectInventory.CanBuy`가 None일 때만 눌림). 사면 `ObjectInventory.Buy` → 카드 튐. 돈 · 레벨 · 보관함이 바뀌면 다시 그림.
 - **연결**: 씬 `ObjectPage`(가로 `Body` · 세로 `BodyPortrait`, MCP로 만듦): 하위 탭 = 설비 줄 `Buy` 버튼 복제, `Scroll`(ScrollRect 세로) / `Viewport`(RectMask2D) / `Content`(GridLayoutGroup 칸 가로 250×340 · 세로 275×360, ContentSizeFitter) / `CardTemplate`(바탕 `ui_rounded_square` 크림). 탭 `ObjectTab` = `BeltTab` 복제.
 - **주의**: 아이콘은 `ObjectIconBaker`가 카드 크림색 바탕으로 굽는다 — 카드 색을 바꾸면 다시 굽기.
+
+#### PlacementLabels
+
+[UI/PlacementLabels.cs](../Scripts/UI/PlacementLabels.cs)
+
+- **역할**: 배치 화면 동안 시설 용량 글자(`Shelf` · `SharedStorage`의 `CountLabel`)를 숨김 (2026-12-15 사용자). 오브젝트 배치 = 숨김만, 벨트 설치 = 그 자리에 이름 사본("선반" · "하차 팔레트" · "분류 테이블" · "분류대").
+- **연결**: `ObjectPlacer.Begin/End` · `BeltPlacer.Begin/Finish`가 `Enter(이름 표시)` · `Exit()`.
+- **주의**: 숨김은 GameObject 끄기라 줌아웃 숨김(TMP `enabled`)과 겹치지 않는다. 배치 중 새로 생긴 시설 글자는 안 숨겨진다.
 
 #### ObjectPlacer
 
