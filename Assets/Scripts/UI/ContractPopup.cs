@@ -259,7 +259,7 @@ namespace APC.UI
             {
                 Desk.Office => beltOpen ? new[] { facilityTab, truckTab, moduleTab, beltTab } : new[] { facilityTab, truckTab, moduleTab },
                 Desk.Boss => new[] { upgradeTab },
-                Desk.Phone => GameManager.Instance.Upgrades.TruckStep.CurrentValue == 0 ? new[] { objectTab, truckTab } : new[] { objectTab },
+                Desk.Phone => new[] { objectTab, truckTab }, // 트럭은 전화기에서 산다 (M56-5) — 강화는 M56-7에서 모형 탁자로만
                 _ => new[] { hireTab, rosterTab, listTab },
             };
             foreach (var t in tabs) t.gameObject.SetActive(System.Array.IndexOf(shownTabs, t) >= 0);

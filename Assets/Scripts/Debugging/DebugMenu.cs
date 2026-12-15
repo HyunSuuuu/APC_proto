@@ -466,11 +466,7 @@ namespace APC.Debugging
             while (!level.IsMax) level.LevelUpNow();
             var player = gm.Database.Player;
             gm.Upgrades.Restore(player.CarrySteps.Length, player.SpeedSteps.Length, player.WorkSteps.Length);
-            var colors = gm.Database.Companies.Count; // 상차 트럭: 색마다 최대 대수 · 최대 단계 (2026-12-12)
-            var truckCounts = new int[colors];
-            var truckStages = new int[colors];
-            for (var i = 0; i < colors; i++) { truckCounts[i] = player.TruckBuyCosts.Length; truckStages[i] = player.TruckSteps.Length; }
-            gm.Upgrades.RestoreTrucks(truckCounts, truckStages);
+            gm.Upgrades.RestoreTrucks(new[] { player.OutboundTruckMax[player.OutboundTruckMax.Length - 1] }, new[] { player.TruckSteps.Length }); // 상차 트럭 최대 대수 · 단계 (M56-5)
 
             var grid = SiteGrid.Instance;
             var expansion = SiteExpansion.Instance;

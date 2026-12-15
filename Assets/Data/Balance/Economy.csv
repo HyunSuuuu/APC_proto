@@ -23,6 +23,8 @@ unpaidRunawayChance,0.5,일급 1일 밀린 알바가 출근 때 도망갈 확률
 unpaidRunawayDays,2,일급이 이만큼 밀리면 반드시 도망 (일)
 restStageBonus,0.2,휴게 물건 단계마다 회복 +비율
 forkliftCost,750,지게차 1대 값 (₩)
+loadTruckPrice,100,"상차 트럭 기본 값 (₩, 첫 1대 무료 뒤 n번째 = 값 × 비율^(n−1))"
+loadTruckRate,1.04,상차 트럭 살수록 오르는 비율
 beltCostPerMeter,15,벨트 1m당 설치비 (₩)
 beltGateCost,30,게이트 설치비 (₩)
 beltJunctionCost,30,합류 · 분리 지점 설치비 (₩)

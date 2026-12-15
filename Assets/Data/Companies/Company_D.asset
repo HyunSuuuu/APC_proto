@@ -28,10 +28,10 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: b602b5d7272f2744592af11c281a41e4, type: 3}
   - {fileID: 919132149155446097, guid: b602b5d7272f2744592af11c281a41e4, type: 3}
   contractUnitPrice: 40
-  outboundCapacity: 28000000320000003c00000050000000
+  outboundCapacity: 28000000410000005a00000078000000
   outboundReturnSeconds:
   - 90
-  - 75
-  - 60
-  - 50
+  - 65
+  - 45
+  - 32
   shelfAreaId: StoreD

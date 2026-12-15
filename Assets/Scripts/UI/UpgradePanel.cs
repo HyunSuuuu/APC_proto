@@ -31,7 +31,6 @@ namespace APC.UI
         /// <summary>트럭 탭 한 줄 = 한 색.</summary>
         struct TruckRow
         {
-            public int color;
             public TMP_Text name;
             public Row buy;
             public Row upgrade;
@@ -104,51 +103,35 @@ namespace APC.UI
 
         // ── 트럭 탭 (2026-12-12 사용자) ──
 
-        // 상차 칸이 있는 색마다 한 줄: `n대 · s단계 (싣기 m · 돌아옴 t초)`, [+1대 ₩] · [강화 ₩]. 상차 칸이 늘면 줄도 는다
+        // 상차 트럭 한 줄 (M56-5 색 없이): `n대 · s단계 (상차장 m곳 × 최대 k대)`, [+1대 ₩] · [강화 ₩]. 옛 2026-12-12: 색마다 한 줄
         void RefreshTrucks(GameManager gm)
         {
-            var companies = gm.Database.Companies;
-            var shown = 0;
-            for (var color = 0; color < companies.Count; color++)
-            {
-                if (!HasOwnBay(companies[color])) continue;
-                if (shown == truckRows.Count) truckRows.Add(MakeTruckRow(shown));
-                var row = truckRows[shown++];
-                row.color = color;
-                truckRows[shown - 1] = row;
-                FillTruck(row, gm, companies[color]);
-            }
-            for (var i = 0; i < truckRows.Count; i++) SetTruckRowActive(truckRows[i], i < shown);
+            if (truckRows.Count == 0) truckRows.Add(MakeTruckRow(0));
+            FillTruck(truckRows[0], gm);
         }
 
-        static bool HasOwnBay(Data.CompanyDefinition company)
-        {
-            foreach (var bay in Logistics.OutboundBay.All)
-                if (bay.Company == company) return true;
-            return false;
-        }
-
-        static void FillTruck(TruckRow row, GameManager gm, Data.CompanyDefinition company)
+        static void FillTruck(TruckRow row, GameManager gm)
         {
             var upgrades = gm.Upgrades;
-            var color = row.color;
-            var count = upgrades.TruckCount(color);
-            var stage = upgrades.TruckStage(color);
-            row.name.text = $"<color=#{ColorUtility.ToHtmlStringRGB(company.Items[0].TapeColor)}>{company.DisplayName}</color> 트럭";
-            row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대 · {stage}단계  싣기 {company.GetOutboundCapacity(stage)} · 돌아옴 {company.GetOutboundReturn(stage):0}초";
+            var count = upgrades.LoadTrucks;
+            var stage = upgrades.LoadStage;
+            var docks = Logistics.OutboundBay.All.Count;
+            row.name.text = "상차 트럭";
+            row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대 · {stage}단계  상차장 {docks}곳 × 최대 {upgrades.LoadTrucksPerDock}대";
 
-            if (upgrades.TryGetTruckCost(color, out var cost))
+            if (count >= upgrades.LoadTruckCap)
             {
-                row.buy.buyLabel.text = cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
-                row.buy.buyButton.interactable = upgrades.CanBuyTruck(color);
+                row.buy.buyLabel.text = count >= upgrades.LoadTruckLevelMax ? "최대 대수" : "상차장 더 필요";
+                row.buy.buyButton.interactable = false;
             }
             else
             {
-                row.buy.buyLabel.text = "최대 대수";
-                row.buy.buyButton.interactable = false;
+                var cost = upgrades.LoadTruckCost;
+                row.buy.buyLabel.text = cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
+                row.buy.buyButton.interactable = upgrades.CanBuyLoadTruck;
             }
 
-            if (!upgrades.TryGetNextTruckStage(color, out var next))
+            if (!upgrades.TryGetNextLoadStage(out var next))
             {
                 row.upgrade.buyLabel.text = "최대 단계";
                 row.upgrade.buyButton.interactable = false;
@@ -156,14 +139,14 @@ namespace APC.UI
             }
             var locked = gm.Level.Level.CurrentValue < next.unlockLevel;
             row.upgrade.buyLabel.text = locked ? $"Lv.{next.unlockLevel} 해금" : count == 0 ? "트럭 먼저" : $"강화 ₩{next.cost:N0}";
-            row.upgrade.buyButton.interactable = upgrades.CanUpgradeTruck(color);
+            row.upgrade.buyButton.interactable = upgrades.CanUpgradeLoadTrucks;
         }
 
         void BuyTruck(int index, bool upgrade)
         {
             var row = truckRows[index];
             var upgrades = GameManager.Instance.Upgrades;
-            if (!(upgrade ? upgrades.TryUpgradeTruck(row.color) : upgrades.TryBuyTruck(row.color))) return;
+            if (!(upgrade ? upgrades.TryUpgradeLoadTrucks() : upgrades.TryBuyLoadTruck())) return;
             row.buy.valueLabel.rectTransform.DOKill(true);
             row.buy.valueLabel.rectTransform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();

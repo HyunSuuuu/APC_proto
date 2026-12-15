@@ -14,8 +14,9 @@ namespace APC.Logistics
     /// 칸이 비면 **새 주문을 바로 만들어**(OrderService.CreateForTruck) 그 트럭이 주차 칸 바깥쪽에 나타나 **후진으로 곧장** 주차하고,
     /// 주문을 다 실으면 앞으로 나가 사라지며 보상이 지갑에 바로 들어간다 (GDD 7.6 · 8.2, M53-9 — 옛: 옆 현금 존에 쌓임). InboundBay와 같은 방식이라 모듈이 어디에 붙든 혼자 동작한다.
     /// 파트 · 하루가 바뀌어도 정차한 트럭은 주문을 다 실을 때까지 남는다 (M26-1 — 옛: 하루 끝에 덜 실은 채 떠남).
-    /// **2026-12-12 (사용자)**: 이 칸 색의 트럭을 여러 대 산다(`PlayerUpgrades.TruckCount`). 트럭마다 떠난 뒤 돌아오는 시간(그 색 단계)이 따로 돌고,
-    /// 다 돈 트럭은 대기열에 서서(머리 위 `대기 n대`) 칸이 비고 주문이 생기면 차례로 들어온다. 트럭이 없으면 안 옴.
+    /// **M56-5 (2026-12-16, 레벨디자인 v2)**: 트럭은 색 없이 산다(`PlayerUpgrades.LoadTrucks`) — 상차장마다 고르게 나눠(1곳 최대 `LoadTrucksPerDock`) 이 칸 색을 따른다.
+    /// 트럭마다 떠난 뒤 돌아오는 시간(이 색 · 단계)이 따로 돌고, 다 돈 트럭은 대기열에 서서(머리 위 `대기 n대`) 칸이 비고 주문이 생기면 차례로 들어온다. 트럭이 없으면 안 옴.
+    /// 옛 2026-12-12: 색마다 사서 같은 색 칸끼리 나눠 씀.
     /// </summary>
     public sealed class OutboundBay : MonoBehaviour
     {
@@ -72,26 +73,27 @@ namespace APC.Logistics
         {
             Registered.Clear();
             ShippedCount = 0;
-            Fleets.Clear();
-            AnyFleet.Clear();
         }
 
         void OnEnable() => Registered.Add(this);
         void OnDisable() => Registered.Remove(this);
 
         Order current; // 파트 · 하루가 바뀌어도 정차한 트럭은 다 실을 때까지 남는다 (M26-1)
-        // 이 색 트럭마다 다시 들어올 수 있는 시각 (2026-12-12). 나가 있는 트럭 = MaxValue.
-        // M53-8: 같은 색 상차가 여러 개면 그 색 트럭을 나눠 쓴다 (칸마다 따로면 산 대수의 배수로 왔다)
-        static readonly Dictionary<CompanyDefinition, List<float>> Fleets = new();
-        static readonly List<float> AnyFleet = new();
+        // 이 칸 트럭마다 다시 들어올 수 있는 시각. 나가 있는 트럭 = MaxValue (M56-5: 칸마다 — 옛 색마다 공용)
+        readonly List<float> readyAt = new();
 
-        List<float> readyAt
+        /// <summary>이 칸에 배정된 트럭 수 (M56-5): 가진 대수를 칸마다 고르게(앞 칸부터 1대씩 더), 1곳 최대까지.</summary>
+        public int AssignedTrucks
         {
             get
             {
-                if (Company == null) return AnyFleet;
-                if (!Fleets.TryGetValue(Company, out var fleet)) Fleets[Company] = fleet = new List<float>();
-                return fleet;
+                var upgrades = GameManager.Instance.Upgrades;
+                var bays = Registered.Count;
+                var index = Registered.IndexOf(this);
+                if (bays == 0 || index < 0) return 0;
+                var perDock = upgrades.LoadTrucksPerDock;
+                var total = Mathf.Min(upgrades.LoadTrucks, bays * perDock);
+                return Mathf.Min(perDock, total / bays + (index < total % bays ? 1 : 0));
             }
         }
         TMPro.TextMeshPro queueLabel; // 대기 n대
@@ -110,7 +112,7 @@ namespace APC.Logistics
         // 산 대수에 맞춘다 — 새로 산 트럭은 바로 대기열에
         void SyncFleet()
         {
-            var count = GameManager.Instance.Upgrades.TruckCount(Company);
+            var count = AssignedTrucks;
             while (readyAt.Count < count) readyAt.Add(0f);
             while (readyAt.Count > count) readyAt.RemoveAt(readyAt.Count - 1);
         }
@@ -225,7 +227,7 @@ namespace APC.Logistics
                     .OnComplete(() => TruckPool.Release(truck));
                 // 이 트럭은 돌아오는 시간 뒤 다시 대기열 (M46-5 그 색 단계, 2026-12-12 트럭마다 따로). 다음 트럭은 나간 트럭이 빠진 뒤 바로
                 SyncFleet();
-                if (slot < readyAt.Count) readyAt[slot] = Time.time + order.Lines[0].Company.GetOutboundReturn(gm.Upgrades.TruckStage(order.Lines[0].Company));
+                if (slot < readyAt.Count) readyAt[slot] = Time.time + order.Lines[0].Company.GetOutboundReturn(gm.Upgrades.LoadStage);
                 yield return new WaitForSeconds(config.OutboundLeaveDuration + AppearDuration);
             }
         }

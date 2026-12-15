@@ -98,6 +98,8 @@ namespace APC.EditorTools
             ("unpaidRunawayDays", Staff, "unpaidRunawayDays", "일급이 이만큼 밀리면 반드시 도망 (일)"),
             ("restStageBonus", Economy, "restStageBonus", "휴게 물건 단계마다 회복 +비율"),
             ("forkliftCost", Economy, "forkliftCost", "지게차 1대 값 (₩)"),
+            ("loadTruckPrice", Player, "outboundTruckPrice", "상차 트럭 기본 값 (₩, 첫 1대 무료 뒤 n번째 = 값 × 비율^(n−1))"),
+            ("loadTruckRate", Player, "outboundTruckRate", "상차 트럭 살수록 오르는 비율"),
             ("beltCostPerMeter", Logistics, "beltCostPerMeter", "벨트 1m당 설치비 (₩)"),
             ("beltGateCost", Logistics, "beltGateCost", "게이트 설치비 (₩)"),
             ("beltJunctionCost", Logistics, "beltJunctionCost", "합류 · 분리 지점 설치비 (₩)"),
@@ -157,7 +159,8 @@ namespace APC.EditorTools
             Steps("truckStage", Player, "truckSteps", 1, "상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄", fixedLength: true);
             foreach (var path in CompanyPaths()) // 색마다 다름 — truckLoad + 회사 ID + 단계
                 Steps("truckLoad" + a.Find(path, "id").stringValue, path, "outboundCapacity", 1, $"상차 트럭 싣는 수 ({a.Find(path, "displayName").stringValue})", fixedLength: true);
-            Steps("truckBuy", Player, "truckBuyCosts", 1, "상차 트럭 n번째 구매 (색마다)");
+            Steps("truckMax", Player, "outboundTruckMax", 1, "레벨마다 상차 트럭 최대 (대, 비용 칸) — 번호 = 레벨");
+            Steps("truckPerDock", Player, "outboundTrucksPerDock", 1, "레벨마다 상차장 1곳에 들어오는 최대 (대, 비용 칸) — 번호 = 레벨");
             Steps("shelfStage", Economy, "shelfStageCosts", 2, "선반 단계 강화");
             Steps("restStage", Economy, "restStageCosts", 2, "휴게 물건 · 쓰레기통 단계 강화");
             return lines;

@@ -601,6 +601,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### PlayerUpgrades
 
+- **M56-5 (2026-12-16)**: 상차 트럭 = 색 없이 `LoadTrucks`(= `TruckStep`) · `LoadStage` 하나. `LoadTruckCost`(첫 1대 0, 뒤 `PlayerConfig.outboundTruckPrice × outboundTruckRate^(n−1)`), `LoadTruckCap` = max(1, min(레벨 최대 `outboundTruckMax`, 상차장 수 × `outboundTrucksPerDock`)), `TryBuyLoadTruck` · `TryUpgradeLoadTrucks`. 세이브는 `truckCounts` · `truckStages` 길이 1 — 옛 색마다 세이브는 합 · 최대로 불러옴. 옛 `TruckCount(color)` · `TruckStage(color)` · `truckBuyCosts` 삭제
+
 [Core/PlayerUpgrades.cs](../Scripts/Core/PlayerUpgrades.cs)
 
 - **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 상차 트럭 = 색(`Database.Companies` 순서)마다 `TruckCount` · `TruckStage`(1~4) — `TryBuyTruck`(`PlayerConfig.truckBuyCosts[n]`) · `TryUpgradeTruck`(그 색 1대 이상, `truckSteps[단계]` 비용 · 레벨), `RestoreTrucks`, `TrucksChanged`. `TruckStep` = 대수 합계(0 = 아직 안 삼 — 튜토리얼 · 사장실 [트럭] 탭 조건 그대로). `PlayerUpgradeKind.Truck` 삭제, `Restore`는 트럭 인자 빠짐. `ColorOf(회사)`. 세이브 `ProgressData.truckCounts` · `truckStages`(옛 `truckStep` = 모든 색 1대 · n단계로 읽음, GameSave).
@@ -1535,6 +1537,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### OutboundBay
+
+- **M56-5 (2026-12-16)**: 트럭 대기 시각 목록이 칸마다(옛 색마다 공용). `AssignedTrucks` = 가진 대수를 켜진 칸마다 고르게(앞 칸 +1), 1곳 최대까지. 싣는 수 · 돌아오는 시간 = 이 칸 색 × `LoadStage`
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
@@ -2801,6 +2805,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### UpgradePanel
+
+- **M56-5 (2026-12-16)**: 트럭 탭 = `상차 트럭` 한 줄(`n대 · s단계 상차장 m곳 × 최대 k대`, [+1대 ₩] · [강화]). 막힘 글 `최대 대수` / `상차장 더 필요`. 전화기에도 [트럭] 탭이 늘 보임
 
 [UI/UpgradePanel.cs](../Scripts/UI/UpgradePanel.cs)
 

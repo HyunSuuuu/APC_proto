@@ -10,7 +10,7 @@ namespace APC.Orders
 {
     /// <summary>
     /// 상차 트럭 주문 (GDD 8.1~8.4, 변경사항 2). 주문서 큐 · 생성 간격은 없다: **상차 칸이 비면** 그 칸이 `CreateForTruck`으로 새 주문을 바로 만든다.
-    /// 주문 = 1색 × 그 색 · 상차 트럭 단계 싣는 수 (M46-5, 옛 합계 3~6). 그 색 상차 트럭이 0대면 안 생긴다 (2026-12-12 색마다 구매 · 단계, 옛 공용 TruckStep). 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
+    /// 주문 = 1색 × 그 색 · 상차 트럭 단계 싣는 수 (M46-5, 옛 합계 3~6). 상차 트럭이 0대면 안 생긴다 (M56-5 색 없이 대수 · 단계 하나). 첫 주문(튜토리얼)만 선반에 있는 만큼, 그 뒤는 **선반 재고와 상관없이** 선반 있는 색으로 바로 생긴다 (2026-12-02, 옛 2026-11-19 '선반에 있을 때만').
     /// 다 실으면 Complete로 보상을 받는다. 씬에 하나 둔다 (Site/Logistics).
     /// </summary>
     public sealed class OrderService : MonoBehaviour
@@ -63,8 +63,8 @@ namespace APC.Orders
             var contracted = contracts.Contracted;
             for (var i = 0; i < contracted.Count; i++) // 1색만 (M45-5) — 한 색 여유가 그 색 싣는 수만큼
             {
-                if (!OutboundBay.HasBayFor(contracted[i]) || upgrades.TruckCount(contracted[i]) <= 0) continue; // 그 색 상차 칸 · 트럭이 없으면 못 옴 (2026-12-12 색마다 구매)
-                var stage = upgrades.TruckStage(contracted[i]);
+                if (!OutboundBay.HasBayFor(contracted[i]) || upgrades.LoadTrucks <= 0) continue; // 그 색 상차 칸 · 트럭이 없으면 못 옴 (M56-5 색 없이 삼)
+                var stage = upgrades.LoadStage;
                 var cap = contracted[i].GetOutboundCapacity(stage);
                 var n = Free(contracted[i].Items[0], cap);
                 if (firstOrderMade ? n >= cap : n > 0) return true;
@@ -91,8 +91,8 @@ namespace APC.Orders
             {
                 var company = contracted[i];
                 if (only != null && company != only) continue; // 상차 칸 = 지역 1색 (2026-12-11)
-                if (upgrades.TruckCount(company) <= 0) continue; // 그 색 트럭을 아직 안 삼 (2026-12-12 — 옛 공용 단계 0)
-                var n = Free(company.Items[0], company.GetOutboundCapacity(upgrades.TruckStage(company))); // 수량 = 그 색 · 단계 싣는 수 (M46-5, 옛 3~6 뽑기)
+                if (upgrades.LoadTrucks <= 0) continue; // 트럭을 아직 안 삼 (M56-5)
+                var n = Free(company.Items[0], company.GetOutboundCapacity(upgrades.LoadStage)); // 수량 = 그 색 · 단계 싣는 수 (M46-5, 옛 3~6 뽑기)
                 if (n <= 0) continue;
                 candidates.Add(company);
                 free[company] = n;
@@ -102,12 +102,12 @@ namespace APC.Orders
             {
                 for (var i = candidates.Count - 1; i >= 0; i--)
                 {
-                    if (free[candidates[i]] < candidates[i].GetOutboundCapacity(upgrades.TruckStage(candidates[i]))) candidates.RemoveAt(i);
+                    if (free[candidates[i]] < candidates[i].GetOutboundCapacity(upgrades.LoadStage)) candidates.RemoveAt(i);
                 }
             }
             if (candidates.Count == 0) return null; // 선반에 아직 모자람
             var first = StockBalancer.PickByWeight(candidates);
-            var total = first.GetOutboundCapacity(upgrades.TruckStage(first));
+            var total = first.GetOutboundCapacity(upgrades.LoadStage);
             if (!firstOrderMade && Economy.PartService.TutorialPhase) total = Mathf.Min(total, Economy.PartService.TutorialBoxes); // 튜토리얼 첫 상차 트럭 8개 (튜토리얼_1 설정)
             var lines = new List<OrderLine> { new(first, total) };
             firstOrderMade = true;
