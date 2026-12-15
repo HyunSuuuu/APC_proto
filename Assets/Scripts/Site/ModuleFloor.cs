@@ -33,8 +33,8 @@ namespace APC.Site
             Combine(art, ArtName, null, made);
         }
 
-        /// <summary>바닥 타일 명도 배율 (2026-12-15 사용자 ×1.3 `임시`) — 재질 자산은 소품과 같이 써서 바닥 렌더러만 밝은 사본으로 바꾼다.</summary>
-        public const float Brightness = 1.3f;
+        /// <summary>바닥 타일 명도 배율 (2026-12-15 사용자 ×1.3 → ×1.1 `임시`) — 재질 자산은 소품과 같이 써서 바닥 렌더러만 밝은 사본으로 바꾼다.</summary>
+        public const float Brightness = 1.1f;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly System.Collections.Generic.Dictionary<Material, Material> bright = new();
 
