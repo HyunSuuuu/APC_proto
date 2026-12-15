@@ -66,6 +66,7 @@ namespace APC.UI
             Select(null);
             StaffNav.NotifyObstacleChanged(points, 3f);
             foreach (var worker in StaffWorker.All) worker.Replan();
+            if (StaffService.Instance != null) StaffService.Instance.MarkSlotsDirty(); // 선반 수 = 보관 자리 수 (M53-5)
             if (SiteExpansion.Instance != null) SiteExpansion.Instance.MovePadToPiggy();
             reachableBefore = ReachableZones();
             Reshadow();

@@ -176,7 +176,7 @@ namespace APC.Staff
 
         static readonly StaffRole[] SlotRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick };
 
-        /// <summary>자리보다 많이 놓인 직무는 뒤에 뽑은 알바부터 그 파트에서 뺀다 (모듈을 치움 · 분류 자리가 줄어듦).</summary>
+        /// <summary>자리보다 많이 놓인 직무는 뒤에 뽑은 알바부터 그 파트에서 뺀다 (모듈 · 선반을 치움 · 분류 자리가 줄어듦). 열쇠도 지게차 수까지.</summary>
         void EnforceSlots()
         {
             var changed = false;
@@ -192,6 +192,19 @@ namespace APC.Staff
                         excess--;
                         changed = true;
                     }
+                }
+            }
+            // 열쇠 = 지게차 주차 오브젝트 수 (M53-5) — 치워서 줄면 뒤에 뽑은 알바부터 거둔다 (탄 알바는 배달 → 남은 자리에 세움, 자리가 없으면 그 자리에서 내림)
+            for (var part = 1; part <= PartService.PartsPerDay; part++)
+            {
+                var excess = CountKeysForPart(part) - KeyCount;
+                for (var i = workers.Count - 1; i >= 0 && excess > 0; i--)
+                {
+                    if (!workers[i].HasKeyForPart(part)) continue;
+                    workers[i].SetKeyForPart(part, false);
+                    if (part == CurrentPart) workers[i].KeyChanged();
+                    excess--;
+                    changed = true;
                 }
             }
             if (!changed) return;
@@ -278,6 +291,21 @@ namespace APC.Staff
         void Update()
         {
             TickArrivals();
+            if (slotsDirty && Time.frameCount > slotsDirtyFrame)
+            {
+                slotsDirty = false;
+                EnforceSlots();
+            }
+        }
+
+        bool slotsDirty;
+        int slotsDirtyFrame;
+
+        /// <summary>오브젝트 배치 [적용] 뒤 (M53-5): 치운 선반은 프레임 끝 Destroy에서야 목록에서 빠지므로 다음 프레임에 자리 수를 다시 맞춘다.</summary>
+        public void MarkSlotsDirty()
+        {
+            slotsDirty = true;
+            slotsDirtyFrame = Time.frameCount;
         }
 
         void OnDestroy()
