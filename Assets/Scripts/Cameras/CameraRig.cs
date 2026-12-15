@@ -176,6 +176,7 @@ namespace APC.Cameras
             if (mode.Value == CameraMode.Free)
             {
                 HandleFreeInput();
+                ClampFocusToSite();
             }
             else if (returnTween == null && !spotlight && !topDown && !dragPan)
             {
@@ -431,6 +432,19 @@ namespace APC.Cameras
                 if (!Mathf.Approximately(scroll, 0f))
                     distance = config.ClampDistance(distance - Mathf.Sign(scroll) * config.ScrollZoomStep);
             }
+        }
+
+        /// <summary>
+        /// 자유 시점에서 화면 가운데(초점)가 건물(열린 칸) + 반 칸 밖으로 못 나가게 — 건물이 화면에서 사라질 만큼 벗어나지 않게 (2026-12-15 사용자).
+        /// 최대 줌아웃 거리는 기획이 정한다(ControlsConfig.maxDistance).
+        /// </summary>
+        void ClampFocusToSite()
+        {
+            var grid = Site.SiteGrid.Instance;
+            if (grid == null || !grid.TryGetOpenRect(out var site)) return;
+            var margin = grid.CellSize * 0.5f;
+            focus.x = Mathf.Clamp(focus.x, site.xMin - margin, site.xMax + margin);
+            focus.z = Mathf.Clamp(focus.z, site.yMin - margin, site.yMax + margin);
         }
 
         /// <summary>UI 위에서 시작하지 않은 포인터만 모은다.</summary>

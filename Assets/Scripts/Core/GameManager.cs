@@ -46,8 +46,9 @@ namespace APC.Core
 
         void Awake()
         {
-            // 30 고정 — 저사양 기기가 20~50fps로 흔들려 60 목표면 끊김이 더 보임. 성능 패널(빌드에서 빠짐)이 먼저 정했으면 그 값을 둔다
-            if (Application.targetFrameRate <= 0) Debugging.FrameLimit.Apply(30); // DEBUG에서 고른 값이 있으면 그것 (M41-1)
+            // 기본 30 — 저사양 기기가 20~50fps로 흔들려 60 목표면 끊김이 더 보임. 설정 창 · DEBUG에서 고른 값이 있으면 그것 (M41-1)
+            Debugging.FrameLimit.Apply();
+            Visuals.GraphicsTier.Apply();
 
             if (Instance != null)
             {
