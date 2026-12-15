@@ -326,7 +326,7 @@ namespace APC.UI
             }
             if (pages[index].TryGetComponent<RosterPanel>(out var roster)) roster.SetListMode(tab == Tab.List);
             stampArea.SetActive(tab == Tab.Hire);
-            sheetTitle.text = Titles[index];
+            sheetTitle.text = index == (int)Tab.Truck && openDesk == Desk.Phone ? "트럭 · 지게차 주문" : Titles[index]; // 전화기 = 사기만 (M56-7 · 8)
             if (sheetDesc != null) sheetDesc.gameObject.SetActive(false);
 
             // 새 페이지: 아래 16에서 떠오르며 나타남

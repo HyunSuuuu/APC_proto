@@ -1647,6 +1647,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### ForkliftYard
+- **M56-8 (2026-12-16)**: `TryGetSpot(board)` — 서 있는 지게차가 없으면 세울 자리(`all[FreeCount]`, 돌아올 지게차가 서는 곳)에서 기다림(옛 첫 자리). 사는 곳 = 전화기 [트럭] 탭 셋째 줄(`UpgradePanel`), 값 = 카탈로그 `priceRate` 1.5
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
 - **바뀜 — 오브젝트 (M53-4, 2026-12-15)**: 지게차 구역 모듈 삭제 → 오브젝트 상점 `지게차` 카드 1장 = **주차 자리 1 + 지게차 1대** (`Prefabs/Objects/ForkliftParking.prefab`, 루트 `PlacedObject` id `Forklift` + 이 컴포넌트, 자식 `Spot` 회전 180). 모든 주차 오브젝트를 static `all`로 묶음 — `Count` = 지게차 대수(= 열쇠 수), 목록 앞 `FreeCount`개에 주차 모델을 켬, 탈 때 · 세울 때 목록 자리를 맞바꿈(`SwapToLastShown`). 아래 옛 설명의 `spots` 4개 · 첫 구역만 봄은 없어짐.
 - **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용). **바뀜 — 열쇠** (2026-12-10, 사용자): 켜는 수 = `FreeCount`(`Forklifts` − `StaffWorker.CountRiding()` = 아무도 안 탄 지게차). `TryGetSpot(board)` = 탈 자리(켜진 것 중 마지막, 없으면 첫 자리에서 기다림) · 세울 자리(다음에 켜지는 자리). 첫 구역만 봄(`shortcut`).
@@ -2811,6 +2812,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### UpgradePanel
 
+- **M56-8 (2026-12-16)**: 전화기에서만 셋째 줄 `지게차`(`FillForklift` — `n대 (보관함 m)`, `ObjectInventory.Buy(ForkliftId)` → 보관함, 막힘 `Lv.4 해금` / `최대 대수`). `ObjectShopPanel`은 지게차 카드를 뺌. 전화기 트럭 탭 제목 `트럭 · 지게차 주문`(`ContractPopup`)
 - **M56-7 (2026-12-16)**: 전화기(`OpenedDesk == Phone`) = [+1대]만 · 대수, 모형 탁자 = [강화]만 · `s단계 효과 → 다음 효과`(상차 = 갈색 싣는 수 · 돌아옴 · 1개 싣는 초, 하차 = 상자 · 돌아옴). `FillTruck` 하나로 두 줄
 - **M56-6**: 둘째 줄 `하차 트럭`
 - **M56-5 (2026-12-16)**: 트럭 탭 = `상차 트럭` 한 줄(`n대 · s단계 상차장 m곳 × 최대 k대`, [+1대 ₩] · [강화]). 막힘 글 `최대 대수` / `상차장 더 필요`. 전화기에도 [트럭] 탭이 늘 보임

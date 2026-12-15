@@ -572,7 +572,7 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 750
-    priceRate: 1
+    priceRate: 1.5
     priceGroup: 
     unlockLevel: 4
     maxCount: 100

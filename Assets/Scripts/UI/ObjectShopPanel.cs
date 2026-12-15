@@ -236,7 +236,7 @@ namespace APC.UI
             for (var i = 0; i < catalogObjects.Count; i++)
             {
                 var definition = catalogObjects[i];
-                if (definition.kind != kind || definition.required) continue;
+                if (definition.kind != kind || definition.required || definition.id == UpgradePanel.ForkliftId) continue; // 지게차는 전화기 [트럭] 탭 (M56-8)
                 var title = ZoneText(definition.zones);
                 var group = FindGroup(title);
                 if (group == null)

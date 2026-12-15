@@ -69,7 +69,7 @@ namespace APC.Staff
         public static int FreeCount => Mathf.Max(0, all.Count - StaffWorker.CountRiding());
 
         /// <summary>
-        /// 알바가 갈 주차 자리: board = from에서 가장 가까이 서 있는 지게차(없으면 첫 자리에서 기다림), 아니면 세울 빈 자리(서 있는 것 다음).
+        /// 알바가 갈 주차 자리: board = from에서 가장 가까이 서 있는 지게차(없으면 **돌아올 지게차가 설 자리**에서 기다림 — 세울 자리와 같음, M56-8), 아니면 세울 빈 자리(서 있는 것 다음).
         /// 자리가 없으면 false.
         /// </summary>
         public static bool TryGetSpot(bool board, Vector3 from, out Transform spot)
@@ -77,7 +77,8 @@ namespace APC.Staff
             spot = null;
             if (all.Count == 0) return false;
             var shownNow = Mathf.Min(FreeCount, all.Count);
-            spot = all[board ? Mathf.Max(0, NearestShown(from, shownNow)) : Mathf.Min(shownNow, all.Count - 1)].Spot;
+            var nearest = board ? NearestShown(from, shownNow) : -1;
+            spot = all[nearest >= 0 ? nearest : Mathf.Min(shownNow, all.Count - 1)].Spot;
             return true;
         }
 

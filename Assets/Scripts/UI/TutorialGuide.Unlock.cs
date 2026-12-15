@@ -391,7 +391,15 @@ namespace APC.UI
                     Owned = () => SiteExpansion.Instance.Forklifts > 0,
                     Steps = () => new List<Step>
                     {
-                        ObjectTabStep("지게차예요 — [오브젝트]에서 지게차를 사서 빈 바닥에", ForkliftId),
+                        new()
+                        {
+                            // M56-8: 지게차는 주문 전화기 [트럭]에서 산다 → 보관함 → 놓기
+                            Message = "지게차예요 — 전화기 [트럭]에서 사서 빈 바닥에",
+                            PlaceId = ForkliftId,
+                            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Truck),
+                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Phone),
+                            Done = () => !Placing() && Site.PlacedObject.CountPlaced(ForkliftId) > 0,
+                        },
                         new()
                         {
                             // M50-1: 지게차 직무 없음 → 열쇠 HUD에서 보관 · 상차 알바에게 열쇠
