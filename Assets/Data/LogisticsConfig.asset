@@ -31,10 +31,10 @@ MonoBehaviour:
   inboundTruckPrice: 100
   inboundTruckRate: 1.04
   inboundReturnSeconds:
-  - 520
-  - 480
-  - 480
-  - 460
+  - 50
+  - 40
+  - 30
+  - 20
   outboundReverseDuration: 3
   outboundLeaveDuration: 1.5
   outboundRespawnDelay: 1
