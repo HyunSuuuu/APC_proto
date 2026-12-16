@@ -17,9 +17,8 @@ namespace APC.Site
 
         public string Id => id;
 
-        /// <summary>강화 단계 (선반 · 휴게 물건 M46-8 · 쓰레기통 M50-9, 나머지 1).</summary>
-        public int Stage => TryGetComponent<Logistics.Shelf>(out var shelf) ? shelf.Stage : TryGetComponent<Staff.RestSeat>(out var seat) ? seat.Stage
-            : GetComponentInChildren<Staff.TrashBinZone>() is { } bin ? bin.Stage : 1;
+        /// <summary>강화 단계 (선반 · 휴게 물건 M46-8, 나머지 1 — 쓰레기통 강화는 M53-6에서 삭제).</summary>
+        public int Stage => TryGetComponent<Logistics.Shelf>(out var shelf) ? shelf.Stage : TryGetComponent<Staff.RestSeat>(out var seat) ? seat.Stage : 1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();

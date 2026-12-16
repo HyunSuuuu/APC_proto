@@ -151,11 +151,11 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E08", // 쓰레기 — 1210 규칙(쓰레기통 무제한)이라 '휴게실 바닥 쓰레기가 처음 가득 찼을 때'로 맞춤
+                    Id = "E08", // 쓰레기 — M53-6: '소파 앞 쓰레기가 처음 가득 찼을 때' (옛 M49 휴게실 바닥 가득)
                     Opened = () => FullRestArea() != null,
                     Steps = () => new List<Step>
                     {
-                        TapStep("쓰레기가 꽉 차면 알바가 못 쉬어요 (화면을 누르세요)", FullRestArea),
+                        TapStep("소파 앞 쓰레기가 쌓이면 그 소파에서 덜 쉬어요 (화면을 누르세요)", FullRestArea),
                         new()
                         {
                             Message = "지나가면 주워요 — 쓰레기 옆을 걸어요",
@@ -237,23 +237,14 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E06", // 휴게실 · 스트레스 (자세히) — 휴게실이 생긴 뒤부터 스트레스가 오른다 (이미 그 규칙, M27)
-                    Opened = () => staff != null && staff.Workers.Count > 0 && CashAtLeast(ModuleCost("Rest")),
-                    Owned = () => Owns("Rest"),
+                    Id = "E06", // 휴게 · 스트레스 (자세히) — M53-3: 휴게실 모듈 없음, 소파 = 부지 어디든
+                    Opened = () => staff != null && staff.Workers.Count > 0 && CashAtLeast(ObjectPrice("Sofa")),
+                    Owned = () => PlacedObject.CountPlaced("Sofa") > 0,
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep("알바가 쉬는 곳이에요 — [구역]에서 휴게실을 사요", "Rest"),
-                        PlaceModuleStep("휴게실을 끌어 놓고 [적용]", "Rest"),
-                        new()
-                        {
-                            Message = "쉴 곳을 놓아요 — [오브젝트]에서 소파를 사서 휴게실 안에",
-                            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
-                            PlaceId = "Sofa",
-                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-                            Done = () => !Placing() && PlacedObject.CountPlaced("Sofa") > 0,
-                        },
+                        ObjectTabStep("알바가 쉬는 곳이에요 — [오브젝트]에서 소파를 사서 빈 바닥에", "Sofa"),
                         TapStep("일하면 스트레스가 쌓여요 (화면을 누르세요)", NewestWorker),
-                        TapStep("쉬면 다시 줄어요 (화면을 누르세요)", () => Find<Staff.RestArea>(_ => true)),
+                        TapStep("쉬면 다시 줄어요 (화면을 누르세요)", () => Find<Staff.RestSeat>(_ => true)),
                     },
                 },
                 new()
@@ -299,16 +290,15 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E14", // 분류 (옛 스캔, 자세히)
-                    Opened = () => doneGuides.Contains("E13") && CashAtLeast(ModuleCost("Scan")),
-                    Owned = () => Owns("Scan"),
+                    Id = "E14", // 분류 (옛 스캔, 자세히) — M54-1: 분류 모듈 → 분류 작업대 오브젝트
+                    Opened = () => doneGuides.Contains("E13") && Level() >= ObjectLevel(SortStationId) && CashAtLeast(ObjectPrice(SortStationId)),
+                    Owned = SortBuilt,
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep("색을 나눠 주는 곳이에요 — [구역]에서 분류 구역을 사요", "Scan"),
-                        PlaceModuleStep("분류 구역을 끌어 놓고 [적용]", "Scan"),
+                        ObjectTabStep("색을 나눠 주는 곳이에요 — [오브젝트]에서 분류 작업대를 사서 빈 바닥에", SortStationId),
                         new()
                         {
-                            Message = "하차 상자를 분류 대기 칸에 놓아요",
+                            Message = "하차 상자를 임시 보관함에 놓아요",
                             Begin = () => ContractPopup.Instance.SetTutorialTab(null),
                             Target = () => StorageOf(Logistics.StorageKind.Scan, _ => true),
                             Done = () => StorageOf(Logistics.StorageKind.Scan, s => s.Stored > 0) != null || SortedAny() != null,
@@ -325,13 +315,12 @@ namespace APC.UI
                 new()
                 {
                     Id = "E15", // 초록 상차 · 초록 선반 (자세히) — 끝나야 초록 상자가 섞여 온다 (SharedStorage.PickInboundItem)
-                    Opened = () => Built("Scan") && CashAtLeast(ModuleCost(OutboundId(1)) + ShelfPrice(1)),
+                    Opened = () => SortBuilt() && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadOf(1).price + ShelfPrice(1)),
                     Owned = () => RegionReady(1),
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep($"{Region(1).DisplayName} 트럭이 오는 곳 — [구역]에서 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 사요", OutboundId(1)),
-                        PlaceModuleStep($"상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 끌어 놓고 [적용]", OutboundId(1)),
-                        ShelfStep($"{Region(1).DisplayName} 선반을 놓아요 — [오브젝트]에서 사서 보관 안에", 1),
+                        LoadStep($"{Region(1).DisplayName} 트럭이 오는 곳 — [오브젝트]에서 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 사서 오른쪽 벽에", 1),
+                        ShelfStep($"{Region(1).DisplayName} 선반을 놓아요 — [오브젝트]에서 사서 빈 바닥에", 1),
                         new()
                         {
                             Message = "같은 색만 같이 들어요 — 색 칸의 상자를 그 색 선반에",
@@ -344,14 +333,14 @@ namespace APC.UI
                 new()
                 {
                     Id = "E16", // 컨베이어 벨트 (짧게)
-                    Opened = () => Built("Scan") && Level() >= db.Logistics.BeltUnlockLevel && CashAtLeast(BeltPrice),
+                    Opened = () => SortBuilt() && Level() >= db.Logistics.BeltUnlockLevel && CashAtLeast(BeltPrice),
                     Owned = () => Logistics.ConveyorBelt.All.Count > 0,
                     Steps = () => new List<Step>
                     {
                         DeskStep("상자를 나르는 벨트예요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Belt),
                         new()
                         {
-                            Message = "하차에서 분류 대기 칸까지 이어요",
+                            Message = "하차에서 분류 작업대 임시 보관함까지 이어요",
                             Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
                             Done = () => Logistics.ConveyorBelt.All.Count > 0 && !Placing(),
                         },
@@ -394,24 +383,15 @@ namespace APC.UI
                 },
                 NewRegion(2),
                 NewRegion(3),
-                MoreInbound("In2"),
-                MoreInbound("In3"),
+                MoreInbound(),
                 new()
                 {
-                    Id = "E21", // 지게차 구역 · 지게차 (자세히)
-                    Opened = () => Level() >= UnlockOf(SiteExpansion.ForkliftZoneId) && CashAtLeast(ModuleCost(SiteExpansion.ForkliftZoneId) + SiteExpansion.Instance.ForkliftCost),
+                    Id = "E21", // 지게차 (자세히) — M53-4: 지게차 = 주차 자리 오브젝트 1개 = 1대
+                    Opened = () => Level() >= ObjectLevel(ForkliftId) && CashAtLeast(ObjectPrice(ForkliftId)),
                     Owned = () => SiteExpansion.Instance.Forklifts > 0,
                     Steps = () => new List<Step>
                     {
-                        BuyModuleStep("지게차가 서는 곳이에요 — [구역]에서 지게차 구역을 사요", SiteExpansion.ForkliftZoneId),
-                        PlaceModuleStep("지게차 구역을 끌어 놓고 [적용]", SiteExpansion.ForkliftZoneId),
-                        new()
-                        {
-                            Message = "지게차를 사요 — 사장실 [구역]",
-                            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Zone),
-                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-                            Done = () => SiteExpansion.Instance.Forklifts > 0,
-                        },
+                        ObjectTabStep("지게차예요 — [오브젝트]에서 지게차를 사서 빈 바닥에", ForkliftId),
                         new()
                         {
                             // M50-1: 지게차 직무 없음 → 열쇠 HUD에서 보관 · 상차 알바에게 열쇠
@@ -437,40 +417,31 @@ namespace APC.UI
         {
             Id = "E19",
             Key = () => "E19@" + i,
-            Opened = () => Level() >= Region(i).UnlockLevel && CashAtLeast(ModuleCost(OutboundId(i)) + ShelfPrice(i)),
+            Opened = () => Level() >= Math.Max(Region(i).UnlockLevel, LoadOf(i).unlockLevel) && CashAtLeast(LoadOf(i).price + ShelfPrice(i)),
             Owned = () => RegionReady(i),
             Steps = () => new List<Step>
             {
                 TapStep($"새 지역 '{Region(i).DisplayName}'{Josa(Region(i).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
-                BuyModuleStep($"[구역]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사요", OutboundId(i)),
-                PlaceModuleStep($"상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 끌어 놓고 [적용]", OutboundId(i)),
-                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 보관 안에", i),
+                LoadStep($"[오브젝트]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사서 오른쪽 벽에", i),
+                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 빈 바닥에", i),
             },
             Short = () => new List<Step>
             {
-                BuyModuleStep($"새 지역 '{Region(i).DisplayName}' — [구역]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사요", OutboundId(i)),
-                PlaceModuleStep($"상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 끌어 놓고 [적용]", OutboundId(i)),
-                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 보관 안에", i),
+                LoadStep($"새 지역 '{Region(i).DisplayName}' — [오브젝트]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사서 오른쪽 벽에", i),
+                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 빈 바닥에", i),
             },
         };
 
-        /// <summary>E20 하차 하나 더 (짧게, 하차 트럭은 사지 않음).</summary>
-        Unlock MoreInbound(string id) => new()
+        /// <summary>E20 하차 하나 더 (짧게, 하차 트럭은 사지 않음). M53-10: 하차 = 왼쪽 벽 오브젝트 — 두 번째 하차가 열리면 한 번.</summary>
+        Unlock MoreInbound() => new()
         {
             Id = "E20",
-            Key = () => "E20@" + id,
-            Opened = () => Level() >= UnlockOf(id) && CashAtLeast(ModuleCost(id)),
-            Owned = () => Owns(id) || Built(id),
+            Opened = () => Level() >= ObjectLevel(UnloadId) && CashAtLeast(ObjectPrice(UnloadId)),
+            Owned = () => PlacedObject.CountPlaced(UnloadId) >= 2,
             Steps = () => new List<Step>
             {
-                BuyModuleStep("하차를 하나 더 — [구역]에서 하차를 사요", id),
-                PlaceModuleStep("하차를 끌어 놓고 [적용]", id),
-                TapStep("트럭 줄이 하나 더 생겨요 (화면을 누르세요)", () => Find<SiteModule>(m => m.name == "Module_" + id)),
-            },
-            Short = () => new List<Step>
-            {
-                BuyModuleStep("하차를 하나 더 — [구역]에서 하차를 사요", id),
-                PlaceModuleStep("하차를 끌어 놓고 [적용]", id),
+                ObjectTabStep("하차를 하나 더 — [오브젝트]에서 사서 왼쪽 벽에", UnloadId, 2),
+                TapStep("트럭 줄이 하나 더 생겨요 (화면을 누르세요)", () => Logistics.InboundBay.All.Count > 1 ? Logistics.InboundBay.All[^1].transform : null),
             },
         };
 
@@ -481,7 +452,14 @@ namespace APC.UI
             return c >= '가' && c <= '힣' && (c - 0xAC00) % 28 != 0 ? a : b;
         }
 
-        static int UnlockOf(string id) => GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? p.unlockLevel : int.MaxValue;
+        const string ForkliftId = "Forklift"; // 지게차 주차 자리 오브젝트 (M53-4)
+        const string SortStationId = Staff.StaffService.SortStationId; // 분류 작업대 오브젝트 (M54-1)
+
+        static bool SortBuilt() => Site.PlacedObject.CountPlaced(SortStationId) > 0;
+
+        static int ObjectLevel(string id) => GameManager.Instance.Database.Objects.Get(id)?.unlockLevel ?? int.MaxValue;
+
+        static int ObjectPrice(string id) => GameManager.Instance.Database.Objects.Get(id)?.price ?? int.MaxValue;
 
         static bool ForkliftAssigned()
         {
@@ -500,15 +478,6 @@ namespace APC.UI
         {
             var db = GameManager.Instance.Database;
             var parts = new List<string>();
-            int store = 0, rest = 0;
-            foreach (var m in db.Site.Modules)
-            {
-                if (m.unlockLevel != level) continue;
-                if (m.id.StartsWith("Store")) store++;
-                else if (m.id.StartsWith("Rest")) rest++;
-            }
-            if (store > 0) parts.Add($"보관 +{store}");
-            if (rest > 0) parts.Add($"휴게실 +{rest}");
             var groups = new HashSet<string>();
             foreach (var o in db.Objects.Objects)
             {
@@ -534,21 +503,25 @@ namespace APC.UI
 
         static Data.CompanyDefinition Region(int index) => GameManager.Instance.Database.Companies[index];
 
-        static string OutboundId(int index) => "Out" + (index + 1); // 상차 칸 = 지역 1색 (M48-0)
-
         static int ShelfPrice(int index) => ShelfOf(index)?.price ?? 0;
 
-        static Data.ObjectDefinition ShelfOf(int index)
+        /// <summary>그 지역 색 선반 (선반 묶음 `Shelf`).</summary>
+        static Data.ObjectDefinition ShelfOf(int index) => ObjectOf(index, o => o.limitGroup == "Shelf");
+
+        /// <summary>그 지역 색 상차 = 오른쪽 벽 오브젝트 (M53-8 색마다 카드). 없으면 못 여는 값.</summary>
+        static Data.ObjectDefinition LoadOf(int index) => ObjectOf(index, o => o.mount == Data.WallMount.Right) ?? new Data.ObjectDefinition { unlockLevel = int.MaxValue, price = int.MaxValue / 2 };
+
+        static Data.ObjectDefinition ObjectOf(int index, Predicate<Data.ObjectDefinition> match)
         {
             foreach (var o in GameManager.Instance.Database.Objects.Objects)
             {
-                if (o.company == Region(index)) return o;
+                if (o.company == Region(index) && match(o)) return o;
             }
             return null;
         }
 
-        /// <summary>그 지역이 다 갖춰졌나 = 그 색 상차 칸 + 그 색 선반 (옛 세이브 건너뛰기).</summary>
-        static bool RegionReady(int index) => Built(OutboundId(index)) && Find<Logistics.Shelf>(s => s.Item == Region(index).Items[0]) != null;
+        /// <summary>그 지역이 다 갖춰졌나 = 그 색 상차 + 그 색 선반 (옛 세이브 건너뛰기).</summary>
+        static bool RegionReady(int index) => PlacedObject.CountPlaced(LoadOf(index).id) > 0 && Find<Logistics.Shelf>(s => s.Item == Region(index).Items[0]) != null;
 
         static bool AllDone(params string[] ids)
         {
@@ -591,6 +564,17 @@ namespace APC.UI
 
         static Transform SortedAny() => StorageOf(Logistics.StorageKind.Sorted, s => s.Stored > 0);
 
+        /// <summary>오브젝트 탭을 잠그고 그 오브젝트를 놓는다 (M53-10 — 옛 [구역] 사기 + [배치] 놓기 두 단계).</summary>
+        static Step ObjectTabStep(string message, string id, int count = 1)
+        {
+            var step = ObjectStep(message, id, count);
+            step.Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object);
+            return step;
+        }
+
+        /// <summary>그 지역 색 상차를 사서 오른쪽 벽에 (M53-8).</summary>
+        static Step LoadStep(string message, int region) => ObjectTabStep(message, LoadOf(region).id);
+
         /// <summary>그 지역 선반을 사서 놓는다 (사장실 [오브젝트]).</summary>
         Step ShelfStep(string message, int region) => new()
         {
@@ -622,7 +606,7 @@ namespace APC.UI
 
         static Transform Pad() => SiteExpansion.Instance != null && SiteExpansion.Instance.Pad != null ? SiteExpansion.Instance.Pad.transform : null;
 
-        static Transform FullRestArea() => Find<Staff.RestArea>(r => !r.Usable);
+        static Transform FullRestArea() => Staff.RestArea.Current is { } area ? Find<Staff.RestSeat>(s => s.TrashCount >= area.TrashPerSofa) : null; // 쓰레기 가득인 소파 (M53-6)
 
         static Transform UpgradedShelf() => Find<Logistics.Shelf>(s => s.Stage >= 2);
 
@@ -644,41 +628,6 @@ namespace APC.UI
 
         static bool CashAtLeast(int amount) => GameManager.Instance.Wallet.Cash.CurrentValue >= amount;
 
-        static int ModuleCost(string id) => GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? p.cost : int.MaxValue;
-
-        static bool Owns(string id) => SiteExpansion.Instance != null && SiteExpansion.Instance.Owns(id);
-
-        /// <summary>사장실 컴퓨터 [구역]에서 산다 (보관함에 들어갈 때까지).</summary>
-        Step BuyModuleStep(string message, string id) => new()
-        {
-            Message = message,
-            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Zone),
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-            Done = () => Owns(id) || Built(id),
-        };
-
-        /// <summary>사장실 컴퓨터 [배치]에서 놓는다 — 엑셀 자리를 반짝인다.</summary>
-        Step PlaceModuleStep(string message, string id) => new()
-        {
-            Message = message,
-            Begin = () =>
-            {
-                ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Module);
-                // 반짝이는 칸 = 레이아웃 자리에서 가장 가까운 빈 칸 (시작 세트를 플레이어가 놓아 레이아웃 자리가 차 있을 수 있음)
-                var preferred = GameManager.Instance.Database.Site.TryGetPlacement(id, out var p) ? new Vector2Int(p.column, p.row) : Vector2Int.zero;
-                if (!SiteGrid.Instance.TryFindEmptyCell(preferred, out var cell)) return;
-                ShowGlow(cell);
-                ModulePanel.SetDragHint(id, cell);
-            },
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-            Done = () =>
-            {
-                if (!Built(id) && !ModulePanel.IsPendingPlace(id)) return false; // [적용]으로 저장만 해도 (창을 닫으면 지어짐)
-                ShowGlow(null);
-                ModulePanel.ClearDragHint();
-                return true;
-            },
-        };
 
         /// <summary>대상을 보여 주고 화면을 누르면 끝 (컴퓨터 탭 잠금을 푼다 — 컴퓨터를 닫고 볼 수 있게). target null = 화살표 없음.</summary>
         Step TapStep(string message, Func<Transform> target) => new()

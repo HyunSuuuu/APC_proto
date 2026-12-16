@@ -31,7 +31,7 @@ namespace APC.UI
             public static implicit operator Wall((Bounds box, Collider curve) t) => new(t.box, t.curve);
         }
 
-        const int WallEscapeSearch = 6; // 밀어도 벽에 남을 때 놓을 수 있는 칸을 찾는 반경 (칸, M43-2 `임시`)
+        const int WallEscapeSearch = 6; // 밀어도 벽에 남을 때 놓을 수 있는 칸을 찾는 반경 (m, 배치 칸씩, M43-2 `임시`)
 
         Tween wallPush;
 
@@ -55,10 +55,11 @@ namespace APC.UI
         {
             wallPush = null;
             if (IsActive) return; // 배치 화면 중엔 손대지 않는다 — 나갈 때(End) 다시 부른다
+            var points = new List<Vector3>();
+            FollowWalls(points);
             var walls = WallBounds();
             if (walls.Count == 0) return;
 
-            var points = new List<Vector3>();
             foreach (var placed in new List<PlacedObject>(PlacedObject.All))
             {
                 if (placed == null || !placed.gameObject.activeInHierarchy) continue;
@@ -75,12 +76,55 @@ namespace APC.UI
             Reshadow();
         }
 
+        /// <summary>
+        /// 벽에 붙는 오브젝트가 벽에서 떨어졌으면(확장으로 오른쪽 벽이 밀림, M53-8 · GDD 7.6) 같은 줄(z)로 새 벽에 붙인다.
+        /// 거기 놓을 수 없으면 보관함으로 (단계 그대로). 옮긴 자리는 points에 (길찾기 다시).
+        /// </summary>
+        void FollowWalls(List<Vector3> points)
+        {
+            var stored = 0;
+            foreach (var placed in new List<PlacedObject>(PlacedObject.All))
+            {
+                if (placed == null || !placed.gameObject.activeInHierarchy) continue;
+                var definition = Catalog.Get(placed.Id);
+                if (definition == null || definition.mount == WallMount.None) continue;
+                var t = placed.transform;
+                var yaw = MountYaw(definition);
+                if (CanPlaceAt(definition, placed, t.position, yaw, out _)) continue;
+                var before = t.position;
+                if (SnapToWall(definition, before, out var onWall) && CanPlaceAt(definition, placed, onWall, yaw, out _))
+                {
+                    onWall.y = before.y;
+                    t.SetPositionAndRotation(onWall, Quaternion.Euler(0f, yaw, 0f));
+                    var module = ModuleAt(onWall);
+                    if (module != null) t.SetParent(ContentOf(module), true);
+                    Debug.Log($"[ObjectPlacer] 벽을 따라 {placed.Id} 옮김: {before} → {onWall}");
+                }
+                else
+                {
+                    GameManager.Instance.Objects?.Add(placed.Id, placed.Stage);
+                    placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
+                    Destroy(placed.gameObject);
+                    stored++;
+                    Debug.Log($"[ObjectPlacer] 벽을 따라 옮길 자리가 없어 {placed.Id}를 보관함으로: {before}");
+                }
+                points.Add(before);
+                points.Add(t.position);
+                WallDoor.MarkDirty();
+            }
+            if (stored > 0) ToastQueue.Show(ToastKind.Info, $"벽을 따라 옮길 자리가 없어 {stored}개를 보관함에 넣었어요"); // 배치 화면 밖이라 HUD 토스트
+            if (points.Count == 0) return;
+            StaffNav.NotifyObstacleChanged(points, 3f);
+            foreach (var worker in StaffWorker.All) worker.Replan();
+            Reshadow();
+        }
+
         /// <summary>벽과 겹치면 안쪽 격자로 옮긴다. 옮겼으면 true. 모듈 밖으로 나가게 되면 그 자리에서 멈춘다.</summary>
         static bool PushOut(PlacedObject placed, List<Wall> walls)
         {
             var definition = Catalog.Get(placed.Id);
             var module = placed.GetComponentInParent<SiteModule>();
-            if (definition == null || module == null) return false;
+            if (definition == null || module == null || definition.mount != WallMount.None) return false; // 벽에 붙는 것은 벽 문이 벽을 비움 (M53-7)
             var moduleRect = ModuleRect(module);
             var moved = false;
             for (var step = 0; step < MaxWallPushSteps; step++)
@@ -108,13 +152,13 @@ namespace APC.UI
                     // 몸체 바깥 끝을 그만큼 옮긴 뒤 다음 격자선으로
                     var edge = direction > 0f ? Mathf.Ceil((body.xMin + needed - 0.001f) / s) * s : Mathf.Floor((body.xMax - needed + 0.001f) / s) * s;
                     position.x = direction > 0f ? edge + body.width * 0.5f : edge - body.width * 0.5f;
-                    position.z = Snap(position, size).z;
+                    position.z = Snap(definition, position, size).z;
                 }
                 else
                 {
                     var edge = direction > 0f ? Mathf.Ceil((body.yMin + needed - 0.001f) / s) * s : Mathf.Floor((body.yMax - needed + 0.001f) / s) * s;
                     position.z = direction > 0f ? edge + body.height * 0.5f : edge - body.height * 0.5f;
-                    position.x = Snap(position, size).x;
+                    position.x = Snap(definition, position, size).x;
                 }
 
                 var next = Body(definition, position, yaw);
@@ -127,9 +171,9 @@ namespace APC.UI
             if (TryVisualBounds(placed, out var still) && TryFindOverlap(still, walls, out _))
             {
                 var yawNow = placed.transform.eulerAngles.y;
-                var origin = Snap(placed.transform.position, RotatedSize(definition, yawNow));
+                var origin = Snap(definition, placed.transform.position, RotatedSize(definition, yawNow));
                 origin.y = placed.transform.position.y;
-                for (var r = 1; r <= WallEscapeSearch; r++)
+                for (var r = 1; r <= Rings(WallEscapeSearch); r++)
                 {
                     var best = float.MaxValue;
                     var spot = origin;
@@ -137,7 +181,7 @@ namespace APC.UI
                     for (var dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r || dx * dx + dz * dz >= best) continue;
-                        var p = origin + new Vector3(dx, 0f, dz);
+                        var p = origin + new Vector3(dx, 0f, dz) * Step(definition);
                         if (!CanPlaceAt(definition, placed, p, yawNow, out _)) continue;
                         best = dx * dx + dz * dz;
                         spot = p;
@@ -146,7 +190,7 @@ namespace APC.UI
                     placed.transform.position = spot;
                     return true;
                 }
-                Debug.LogWarning($"[ObjectPlacer] {placed.Id}가 벽에 묻혔는데 {WallEscapeSearch}칸 안에 놓을 자리가 없어요: {placed.transform.position}");
+                Debug.LogWarning($"[ObjectPlacer] {placed.Id}가 벽에 묻혔는데 {WallEscapeSearch}m 안에 놓을 자리가 없어요: {placed.transform.position}");
             }
             return moved;
         }

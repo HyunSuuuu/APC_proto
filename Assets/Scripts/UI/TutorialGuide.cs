@@ -237,7 +237,6 @@ namespace APC.UI
             ShowGlow(null);
             ModulePanel.ClearDragHint();
             ObjectPlacer.HintId = null;
-            CashZone.Hold = false;
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
             StartSequence.ReleaseTutorial(); // 이제 보통 게임 (파트 시계 · 하차 트럭)
@@ -310,23 +309,18 @@ namespace APC.UI
                         return true;
                     },
                 },
-                // 설치 (하차 · 보관 · 선반 · 상차) — 처음 세트는 보관함에 무료로 있음 (M46-3)
+                // 설치 (하차 · 상차 · 선반) — 처음 세트는 보관함에 무료로 있음 (M46-3, M53-10 오브젝트)
                 new()
                 {
-                    Message = "컴퓨터로 모듈을 놓아요 — 사장실 컴퓨터 앞에 서세요",
+                    Message = "컴퓨터로 시설을 놓아요 — 사장실 컴퓨터 앞에 서세요",
                     Begin = () => popup.SetTutorialTab(ContractPopup.Tab.Module),
                     Target = () => DeskPc(ContractPopup.Desk.Boss),
                     Done = () => popup.IsOpen,
                 },
-                // 하차 · 보관 · 상차를 한 번에 놓고 [적용] 한 번 → 선반 (2026-12-13 사용자, 옛: 하차 · 보관 → 선반 → 상차 따로)
-                PlaceStep("하차 · 보관 · 상차를 모두 끌어 놓고 [적용]", "In1", "Store1", "Out1"),
-                new()
-                {
-                    Message = $"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — [오브젝트 배치]에서 보관 안에 놓고 [적용]",
-                    PlaceId = ShelfId,
-                    Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-                    Done = () => !Placing() && PlacedObject.CountPlaced(ShelfId) > 0,
-                },
+                // M53-10: 하차 · 상차 = 벽 오브젝트, 보관 구역 없음 → 하차 → 상차 → 선반 (옛: 하차 · 보관 · 상차 모듈을 한 번에 놓고 선반)
+                ObjectStep("하차를 놓아요 — [오브젝트 배치]에서 왼쪽 벽에 붙이고 [확인]", UnloadId),
+                ObjectStep("상차를 놓아요 — 오른쪽 벽에 붙이고 [확인]", "LoadBrown"),
+                ObjectStep($"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — 빈 바닥 어디든 놓고 [확인]", ShelfId),
                 new()
                 {
                     Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
@@ -368,39 +362,31 @@ namespace APC.UI
                 {
                     // 트럭에 바로 실은 것도 센다 — 선반만 세면 몇 개를 먼저 상차했을 때 영영 8개가 안 됐다 (2026-12-14 사용자)
                     Message = $"상자 {PartService.TutorialBoxes}개를 옮겨요 — 선반에 모으거나 바로 상차해도 돼요",
-                    Begin = () => CashZone.Hold = true, // 이때부터 상차할 수 있다 — 첫 돈은 '돈이 나왔어요'를 보여 준 뒤에 줍게
                     Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
-                    Done = () => ShelvedCount() + Loaded() >= PartService.TutorialBoxes || Cash() != null,
+                    Done = () => ShelvedCount() + Loaded() >= PartService.TutorialBoxes || Shipped(),
                 },
                 // 보관 → 상차
                 new()
                 {
                     Message = "빈손으로 선반 발판을 밟으면 꺼내요",
                     Target = () => Find<Shelf>(s => s.Item != null),
-                    Done = () => Carrying() || Loaded() > 0 || Cash() != null, // 이미 상차해 봤으면 넘어감
+                    Done = () => Carrying() || Loaded() > 0 || Shipped(), // 이미 상차해 봤으면 넘어감
                 },
                 new()
                 {
                     Message = "든 채로 상차 트럭 앞에 가면 실려요",
                     Target = () => Find<TruckLoadZone>(_ => true),
-                    Done = () => Loaded() > 0 || Cash() != null,
+                    Done = () => Loaded() > 0 || Shipped(),
                 },
                 new()
                 {
                     Message = $"{PartService.TutorialBoxes}개를 채우면 트럭이 떠나요",
                     Target = () => Find<Shelf>(s => s.Item != null),
                     NoSpotlight = true, // 1개 싣자마자 선반으로 줌인하면 나르던 흐름이 끊김 (2026-12-13 사용자)
-                    Done = () => Cash() != null,
+                    Done = () => Shipped(),
                 },
-                // 첫 돈
-                new() { Message = "돈이 나왔어요!", Target = Cash, Done = () => spotlit },
-                new()
-                {
-                    Message = "걸어가면 주워요",
-                    Begin = () => CashZone.Hold = false,
-                    Target = () => Cash() ?? Find<CashZone>(_ => true),
-                    Done = () => Cash() == null,
-                },
+                // 첫 돈 — 트럭이 떠나면 지갑에 바로 (M53-9, 옛: 돈 더미를 걸어가 주움)
+                new() { Message = "돈이 지갑에 들어왔어요! (화면을 누르세요)", Done = () => tapped },
                 // 다음 목표 = 돼지 저금통 (2026-12-14 사용자 — 첫 돈을 주운 뒤 뭘 할지 모름). 강조를 본 뒤의 탭만
                 new() { Message = "다음 목표는 돼지 저금통! 돈을 벌어 채우면 땅이 넓어져요 (화면을 누르세요)", Target = Pad, Done = () => tapped && (spotlit || Pad() == null) },
                 new() { Message = "잘했어요! 이제 혼자 해 봐요 (화면을 누르세요)", Done = () => tapped },
@@ -409,25 +395,17 @@ namespace APC.UI
 
         const string ShelfId = "ShelfBrown"; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
 
-        /// <summary>보관함의 구역들을 사장실 [배치]에서 놓기 (M46-3 무료 세트) — 모두 지어져야 끝.</summary>
-        static Step PlaceStep(string message, params string[] placementIds) => new()
+        const string UnloadId = "Unload"; // 하차 오브젝트 (M53-7)
+
+        /// <summary>
+        /// 사장실 컴퓨터 [오브젝트]에서 그 오브젝트를 보관함에서 꺼내 놓고 [확인] (M53-10, 옛 모듈 PlaceStep). 놓인 수가 count가 되면 끝.
+        /// </summary>
+        static Step ObjectStep(string message, string id, int count = 1) => new()
         {
             Message = message,
-            Begin = () =>
-            {
-                ModulePanel.ClearDragHint();
-                foreach (var id in placementIds)
-                {
-                    if (GameManager.Instance.Database.Site.TryGetPlacement(id, out var p)) ModulePanel.AddDragHint(id, new Vector2Int(p.column, p.row));
-                }
-            },
-            Target = () => DeskPc(ContractPopup.Desk.Boss),
-            Done = () =>
-            {
-                if (!System.Array.TrueForAll(placementIds, id => Built(id) || ModulePanel.IsPendingPlace(id))) return false; // [적용]으로 저장만 해도 (창을 닫으면 지어짐)
-                ModulePanel.ClearDragHint();
-                return true;
-            },
+            PlaceId = id,
+            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+            Done = () => !Placing() && PlacedObject.CountPlaced(id) >= count,
         };
 
         static bool Placing() => ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive;
@@ -438,7 +416,7 @@ namespace APC.UI
 
         Vector2Int PlayerCell() => player == null || SiteGrid.Instance == null ? new Vector2Int(-99, -99) : SiteGrid.Instance.WorldToCell(player.transform.position);
 
-        static Transform Cash() => Find<CashZone>(c => c.StoredCash > 0);
+        static bool Shipped() => OutboundBay.ShippedCount > 0;
 
         /// <summary>정차한 상차 트럭들에 실린 수.</summary>
         static int Loaded()

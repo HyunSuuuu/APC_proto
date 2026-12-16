@@ -153,8 +153,6 @@ namespace APC.EditorTools
                     new Color(0.85f, 0.65f, 0.45f), new Color(1f, 0.6f, 0.25f), "상차");
                 BuildKit.SetRef(zone, "bay", bay);
                 WorkSlots(zone, new Vector3(0.3f, 0f, -0.7f), new Vector3(0.3f, 0f, 0.7f));
-                // 현금 존: 상차 존 바로 옆 (GDD 7.6 확정), 주차 칸 반대쪽
-                BuildKit.SetRef(bay, "cashZone", BuildCashZone(content, new Vector3(-3.6f, 0f, -3.3f * parkSide)));
             }
         }
 
@@ -214,28 +212,6 @@ namespace APC.EditorTools
                 if (offsets[i].sqrMagnitude > 0f) go.transform.rotation = Quaternion.LookRotation(-offsets[i]);
                 go.AddComponent<WorkSlot>();
             }
-        }
-
-        /// <summary>현금 존: 바닥 + 뭉치가 쌓이는 자리. 흡수 반경은 EconomyConfig.</summary>
-        static CashZone BuildCashZone(Transform parent, Vector3 position)
-        {
-            var go = new GameObject("CashZone");
-            go.transform.SetParent(parent, false);
-            go.transform.position = position;
-            // 다발 4 × 5 × 2층 = 40개가 들어가는 바닥 (GDD 7.6)
-            BuildKit.Cube("Floor", go.transform, position + new Vector3(0f, 0.01f, 0f), new Vector3(2.4f, 0.02f, 2.9f), BuildKit.Mat("M_CashFloor", new Color(0.55f, 0.8f, 0.55f)));
-            var pile = new GameObject("Pile").transform;
-            pile.SetParent(go.transform, false);
-            pile.position = position + new Vector3(0f, 0.02f, 0f);
-            BuildKit.FlatLabel(go.transform, "현금", position + new Vector3(0f, 0.03f, 1.9f), 3.6f, Color.white);
-            var overflow = BuildKit.BillboardLabel(go.transform, "+0", position + new Vector3(0f, 1.2f, 0f), 7f);
-            overflow.name = "Overflow";
-
-            var zone = go.AddComponent<CashZone>();
-            BuildKit.SetRef(zone, "pileRoot", pile);
-            BuildKit.SetRef(zone, "bundlePrefab", CashBundlePrefab());
-            BuildKit.SetRef(zone, "overflowLabel", overflow);
-            return zone;
         }
 
         /// <summary>

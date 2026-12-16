@@ -1037,7 +1037,7 @@ namespace APC.UI
                 else
                 {
                     var (name, color, textColor) = Look(module, grid, layout);
-                    view.Show(name, color, textColor);
+                    view.Show(OfficeRoomName(module, cell) ?? name, color, textColor);
                 }
             }
             RenderInventory(layout);
@@ -1080,6 +1080,20 @@ namespace APC.UI
                 pair.Value.SetMarks(border, width, target, changed, dashed: isPlacingHere);
             }
             RenderInventoryMarks();
+        }
+
+        static readonly string[] OfficeRooms = { "사장실", "사무실", "인사 담당실" }; // 3 × 1 사무실 왼쪽 칸부터 (M52-2, 고정 · 회전 없음)
+
+        /// <summary>3 × 1 사무실 칸이면 그 칸의 방 이름 (2026-12-15 사용자 — 옛: 세 칸 모두 '사무실 3 × 1'). 아니면 null.</summary>
+        string OfficeRoomName(SiteModule module, Vector2Int cell)
+        {
+            if (module.Size.x != OfficeRooms.Length) return null;
+            var left = cell.x;
+            foreach (var pair in staged)
+            {
+                if (pair.Value == module) left = Mathf.Min(left, pair.Key.x);
+            }
+            return OfficeRooms[Mathf.Clamp(cell.x - left, 0, OfficeRooms.Length - 1)];
         }
 
         /// <summary>칸에 보일 이름 · 칸 색 · 글자 색.</summary>

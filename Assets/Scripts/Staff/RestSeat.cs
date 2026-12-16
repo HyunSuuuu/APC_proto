@@ -8,6 +8,7 @@ namespace APC.Staff
     /// 휴게실 의자 · 간식 오브젝트 (M31-2 3단계, 2026-11-30): 자리들 + 회복 속도. 같은 모듈의 `RestArea`가 모아 쓴다.
     /// **M44 (2026-12-10, 규칙 1210)**: `vending` = 간식(자판기 음료 · 간식 바구니 과자, 효과 같음) — 앉는 자리가 아니라 쉬러 온 알바가 들러 1개 꺼내는 곳.
     /// 재고 `stockMax`(임시), 비면 플레이어가 `RefillRadius` 안에 들어오면 무료로 가득 채운다. 의자 = 앉는 자리(쓰레기가 놓이면 못 씀).
+    /// **M53-6**: 소파 앞 쓰레기(`RestTrash`)를 소파마다 들고 있다 — 이 오브젝트 자식이라 옮기면 같이 가고, 보관함으로 치우면 같이 사라진다.
     /// </summary>
     public sealed class RestSeat : MonoBehaviour
     {
@@ -20,6 +21,17 @@ namespace APC.Staff
         [SerializeField, Min(1), Tooltip("간식 재고 최대 (M44-4 임시)")] int stockMax = 10;
 
         TextMeshPro label;
+
+        static readonly System.Collections.Generic.List<RestSeat> all = new();
+
+        /// <summary>켜진 소파 · 간식 전부 (M53-3: 휴게실 방 없이 부지 어디든).</summary>
+        public static System.Collections.Generic.IReadOnlyList<RestSeat> All => all;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => all.Clear();
+
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
 
         public Transform[] Points => points;
         /// <summary>강화 단계 (M46-8, 사무실 PC [설비]). 1 = 처음.</summary>
@@ -35,6 +47,20 @@ namespace APC.Staff
         public float SofaMultiplier => 1f + BonusAt(Stage);
         public bool Vending => vending;
         public int Stock { get; private set; }
+
+        readonly System.Collections.Generic.List<RestTrash> trash = new();
+
+        /// <summary>이 소파 앞 쓰레기 수 (M53-6) — 1개마다 이 소파 회복이 줄어든다 (RestArea.TrashMultiplier).</summary>
+        public int TrashCount => trash.Count;
+
+        internal void AddTrash(RestTrash piece)
+        {
+            if (piece == null) return;
+            piece.Owner = this;
+            trash.Add(piece);
+        }
+
+        internal void RemoveTrash(RestTrash piece) => trash.Remove(piece);
 
         void Awake()
         {

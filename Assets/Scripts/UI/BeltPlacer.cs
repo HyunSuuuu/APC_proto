@@ -92,6 +92,9 @@ namespace APC.UI
         InteractionZone startZone;
         IBeltStart start;
         InteractionZone hoverZone;  // Start 고르기 전: 누르면 Start가 될 존
+        Exit? hoverExit;            // Start 고르기 전: 누르면 시작할 하차 팔레트 출구 (M54-4)
+        Exit? startExit;            // 시작한 출구 — 첫 점이 이미 존 변 (TrimStart 안 함), 앞 곧은 1칸은 지우지 않음
+        bool fromExit => startExit != null;
         InteractionZone endZone;    // End가 될 (또는 된) 존
         IBeltEnd end;
         bool pathValid;
@@ -232,6 +235,60 @@ namespace APC.UI
             GameSave.PlacementSaved("belt");
         }
 
+        /// <summary>
+        /// [최종 형태] (M54): from 하차 팔레트의 출구(to에 가까운 것부터)에서 to 보관함까지 벨트 1줄 — 설치 화면의 그리기 · 길 찾기를 그대로 쓰고 값은 돌려준다.
+        /// to에 벨트가 이미 있으면 그 벨트에 합류(7.10a) — 작업대 여러 면으로 벨트를 넣으면 작업대 안이 벨트에 둘러싸여 알바가 못 들어간다.
+        /// </summary>
+        public bool DebugConnect(SharedStorage from, SharedStorage to)
+        {
+            var opened = !IsActive;
+            if (opened) Begin();
+            if (!IsActive) return false;
+            CollectExits();
+            var candidates = exits.FindAll(e => ReferenceEquals(AsStart(e.Zone), from));
+            var targets = new List<Vector3>();
+            foreach (var belt in ConveyorBelt.All)
+            {
+                if (!ReferenceEquals(belt.End, to)) continue;
+                for (var i = 1; i < belt.Points.Count; i++) // 합류 자리 = 깔린 벨트 1m마다 (시작 · 끝 2m는 빼고)
+                {
+                    var a = belt.Points[i - 1];
+                    var b = belt.Points[i];
+                    for (var t = 0f; t <= Vector3.Distance(a, b); t += 1f) targets.Add(Vector3.MoveTowards(a, b, t));
+                }
+                var first = belt.Points[0];
+                var last = belt.Points[^1];
+                targets.RemoveAll(p => Vector3.Distance(p, first) < 2f || Vector3.Distance(p, last) < 2f);
+            }
+            if (targets.Count == 0) targets.Add(to.transform.position);
+            var home = from.transform.position;
+            targets.Sort((a, b) => (a - home).sqrMagnitude.CompareTo((b - home).sqrMagnitude));
+            var aim = targets[0];
+            candidates.Sort((a, b) => (a.Edge - aim).sqrMagnitude.CompareTo((b.Edge - aim).sqrMagnitude));
+            var linked = false;
+            foreach (var target in targets)
+            {
+                foreach (var exit in candidates)
+                {
+                    ResetDrawing();
+                    hoverExit = exit;
+                    hoverZone = exit.Zone;
+                    Click();
+                    UpdatePreview(target);
+                    Click();
+                    if (!done) continue;
+                    GameManager.Instance.Wallet.Add(Cost);
+                    Save();
+                    linked = true;
+                    break;
+                }
+                if (linked) break;
+            }
+            ResetDrawing();
+            if (opened) Finish();
+            return linked;
+        }
+
         int Cost => path.Count < 2 ? 0 : ConveyorBelt.CostOf(path) + NewJunctions * Config.BeltJunctionCost;
 
         /// <summary>저장하면 새로 생길 지점 수 (깔린 구간 위에 붙는 끝마다 1, 이미 있는 지점은 0).</summary>
@@ -254,6 +311,8 @@ namespace APC.UI
             path.Clear();
             startZone = hoverZone = endZone = null;
             startTap = endTap = hoverTap = null;
+            hoverExit = null;
+            startExit = null;
             shownReason = null;
             start = null;
             end = null;
@@ -371,7 +430,7 @@ namespace APC.UI
 
         bool TryBeginStroke(Vector2 position)
         {
-            if (gateMode || removeMode || done || !rig.ScreenToGround(position, out var ground)) return false;
+            if (gateMode || removeMode || !rig.ScreenToGround(position, out var ground)) return false;
             strokeKeep = 1;
             if (!Started)
             {
@@ -387,6 +446,12 @@ namespace APC.UI
             var toTip = points[^1] - ground;
             toTip.y = 0f;
             if (toTip.magnitude > reach) return false;
+            if (done) // 이어진 뒤에도 끝을 다시 잡으면 되돌려 끌 수 있다 (2026-12-16 사용자)
+            {
+                done = false;
+                Hint(drawHint);
+                ShowPoints();
+            }
             strokeKeep = points.Count;
             return true;
         }
@@ -443,11 +508,13 @@ namespace APC.UI
             if (done) return;
             if (!Started)
             {
-                if (hoverZone != null)
+                if (hoverZone != null && hoverExit is { } exit)
                 {
                     startZone = hoverZone;
                     start = AsStart(startZone);
-                    points.Add(TileCenter(Center(startZone))); // 시작도 1m 칸 가운데 (M28-3)
+                    startExit = exit;
+                    points.Add(exit.Edge); // 출구 = 존 변 (M54-4, 옛: 존 가운데 1m 칸에서 첫 방향으로)
+                    points.Add(exit.Edge + exit.Out * (EndStraight + ConveyorBelt.Width * 0.5f)); // 끝 1칸은 곧게 (M40-9)
                     drawHint = "끝을 잡고 이어 끌어 분류 테이블이나 깔린 벨트(합류) 위에서 떼세요";
                 }
                 else if (hoverTap != null)
@@ -589,10 +656,13 @@ namespace APC.UI
             if (done) return;
             if (!Started)
             {
-                hoverZone = ZoneAt(ground, z => AsStart(z) != null);
+                // 하차 팔레트는 출구 화살표에서만 시작 (M54-4) — 팔레트 안을 누르면 안내만
+                hoverExit = NearestExit(ground);
+                hoverZone = hoverExit?.Zone;
                 hoverTap = null;
                 string why = null;
-                if (hoverZone == null && TryTap(ground, true, out var tap, out why)) hoverTap = tap;
+                if (hoverZone == null && ZoneAt(ground, z => AsStart(z) != null) != null) why = "하차 팔레트 둘레의 화살표에서 끌어 시작하세요";
+                else if (hoverZone == null && TryTap(ground, true, out var tap, out why)) hoverTap = tap;
                 Reason(hoverZone == null && hoverTap == null ? why : null, StartHint);
                 return;
             }
@@ -606,7 +676,7 @@ namespace APC.UI
 
             var target = ZoneAt(ground, z => AsEnd(z) != null);
             var candidate = AsEnd(target);
-            if (candidate != null && target != startZone && !ConveyorBelt.HasBeltInto(candidate)) // 분류 테이블 1줄 (M28-3) — 분리 줄들도 서로 다른 작업대로
+            if (candidate != null && target != startZone && ConveyorBelt.CanTakeBelt(candidate)) // 분류 테이블 1줄 (M28-3) · 분류 작업대 3줄 (M54)
             {
                 endZone = target;
                 string bent = null;
@@ -708,11 +778,13 @@ namespace APC.UI
                 if (DistanceToSegment(point, points[i - 1], points[i]) > 0.01f) continue;
                 points.RemoveRange(i, points.Count - i);
                 if ((point - points[^1]).sqrMagnitude > 0.0001f) points.Add(point);
-                if (points.Count == 2 && startZone != null) // 하차 팔레트 앞 곧은 1칸보다 짧아지면 처음부터
+                if (startExit is { } se && points.Count < 2) points.Add(se.Edge + se.Out * (EndStraight + ConveyorBelt.Width * 0.5f)); // 출구 앞 곧은 1칸 (M54-4)
+                else if (points.Count == 2 && startZone != null) // 하차 팔레트 앞 곧은 1칸보다 짧아지면 처음부터
                 {
                     var out1 = points[1] - points[0];
-                    var extent = Mathf.Abs(out1.x) > Mathf.Abs(out1.z) ? startZone.WorldRect.width * 0.5f : startZone.WorldRect.height * 0.5f;
-                    if (out1.magnitude < extent + EndStraight + ConveyorBelt.Width * 0.5f - 0.01f) points.RemoveAt(1);
+                    var need = EndStraight + ConveyorBelt.Width * 0.5f;
+                    if (fromExit) points[1] = points[0] + out1.normalized * need; // 출구 앞 곧은 1칸은 남긴다 (M54-4)
+                    else if (out1.magnitude < (Mathf.Abs(out1.x) > Mathf.Abs(out1.z) ? startZone.WorldRect.width : startZone.WorldRect.height) * 0.5f + need - 0.01f) points.RemoveAt(1);
                 }
                 strokeKeep = Mathf.Min(strokeKeep, points.Count);
                 while (undoCounts.Count > 0 && undoCounts.Peek() >= strokeKeep) undoCounts.Pop();
@@ -743,6 +815,7 @@ namespace APC.UI
 
         // ── 저절로 꺾이는 길 (M50-11) — 누르기 · 막힌 곳 돌아가기 ──────
 
+        const float MinTurnGap = 2f; // 꺾임과 꺾임 사이 곧은 길이 m — 짧으면 앞뒤 곡선 모델(반지름 0.5)이 겹친다 (2026-12-16 사용자) `임시`
         const int TurnCost = 4; // 한 번 꺾기 = 4칸 돌아가기와 같은 값 `임시` — 클수록 덜 꺾는다
         static readonly Vector3[] Directions = { Vector3.right, Vector3.forward, Vector3.left, Vector3.back }; // (d + 2) % 4 = 반대쪽
 
@@ -795,11 +868,12 @@ namespace APC.UI
             var gates = new List<(int cell, int into, Vector3 edge)>();
             if (zone != null)
             {
-                var rect = zone.WorldRect;
-                var axis = TileCenter(Center(zone));
+                var rect = EndRect(zone, out var closed);
+                var axis = EndAxis(zone, rect);
                 for (var d = 0; d < 4; d++)
                 {
                     var outward = -Directions[d];
+                    if (outward == closed) continue; // 분류 작업대 쪽 변 (M54-3)
                     var edge = d % 2 == 0 ? new Vector3(outward.x > 0f ? rect.xMax : rect.xMin, 0f, axis.z) : new Vector3(axis.x, 0f, outward.z > 0f ? rect.yMax : rect.yMin);
                     var cell = Cell(edge + outward * (need + size * 0.5f - 0.01f)); // 반올림해도 need보다 가깝지 않게
                     if (cell < 0) continue;
@@ -811,13 +885,14 @@ namespace APC.UI
             }
             else if (exact && (goal < 0 || (At(goal) - target).sqrMagnitude > 0.0001f)) return false;
 
-            var states = w * h * 4;
+            var runCap = Mathf.Max(1, Mathf.RoundToInt(MinTurnGap / size));
+            var states = w * h * 4 * runCap;
             if (routeCost.Length < states)
             {
                 routeCost = new int[states];
                 routeFrom = new int[states];
-                cellFree = new sbyte[states / 4];
             }
+            if (cellFree.Length < w * h) cellFree = new sbyte[w * h];
             System.Array.Fill(routeCost, int.MaxValue);
             var cells = (p, points.Count, endTap?.Point ?? Vector3.positiveInfinity);
             if (!cells.Equals(cellsKey)) System.Array.Clear(cellFree, 0, cellFree.Length);
@@ -841,19 +916,22 @@ namespace APC.UI
 
             var first = Cell(p);
             if (first < 0) return false;
+            // 상태 = (칸, 방향, 꺾은 뒤 곧게 온 칸 수 1 ~ runCap) — runCap 칸을 와야 다시 꺾을 수 있다 (MinTurnGap)
+            int State(int c, int d, int run) => (c * 4 + d) * runCap + Mathf.Clamp(run, 1, runCap) - 1;
             for (var d = 0; d < 4; d++)
             {
                 if (points.Count > 1)
                 {
-                    if (Vector3.Dot(points[^1] - points[^2], Directions[d]) > 0.01f) Reach(first * 4 + d, 0, -1);
+                    var run = StraightRun(points, true); // 이미 그린 마지막 꺾임부터
+                    if (Vector3.Dot(points[^1] - points[^2], Directions[d]) > 0.01f) Reach(State(first, d, float.IsInfinity(run) ? runCap : Mathf.FloorToInt(run / size + 0.05f)), 0, -1);
                 }
-                else if (startZone == null) Reach(first * 4 + d, 0, -1); // 분리: 깔린 벨트 쪽은 칸 검사가 막는다
+                else if (startZone == null) Reach(State(first, d, runCap), 0, -1); // 분리: 깔린 벨트 쪽은 칸 검사가 막는다
                 else // 하차 팔레트: 변에서 1칸 곧게 나간 자리부터
                 {
                     var extent = d % 2 == 0 ? startZone.WorldRect.width * 0.5f : startZone.WorldRect.height * 0.5f;
                     var n = Mathf.CeilToInt((extent + need - 0.01f) / size);
                     var exit = p + Directions[d] * (n * size);
-                    if (Cell(exit) >= 0 && SegmentFree(p, exit, null)) Reach(Cell(exit) * 4 + d, Mathf.Min(n, buckets.Length - 1), -1);
+                    if (Cell(exit) >= 0 && SegmentFree(p, exit, null)) Reach(State(Cell(exit), d, n), Mathf.Min(n, buckets.Length - 1), -1);
                 }
             }
 
@@ -869,13 +947,14 @@ namespace APC.UI
                     var state = bucket[i];
                     waiting--;
                     if (routeCost[state] != cost) continue; // 더 싼 길로 이미 지나감
-                    var cell = state / 4;
-                    var dir = state % 4;
+                    var cell = state / (4 * runCap);
+                    var dir = state / runCap % 4;
+                    var straight = state % runCap + 1;
                     if (zone != null)
                     {
                         foreach (var gate in gates)
                         {
-                            if (gate.cell != cell || dir == (gate.into + 2) % 4) continue;
+                            if (gate.cell != cell || dir == (gate.into + 2) % 4 || dir != gate.into && straight < runCap) continue;
                             var total = cost + (dir == gate.into ? 0 : TurnCost);
                             if (total >= bestScore) continue;
                             bestScore = total;
@@ -899,9 +978,9 @@ namespace APC.UI
                     }
                     for (var d = 0; d < 4; d++)
                     {
-                        if (d == (dir + 2) % 4) continue;
+                        if (d == (dir + 2) % 4 || d != dir && straight < runCap) continue;
                         var next = Cell(At(cell) + Directions[d] * size);
-                        if (next >= 0 && Free(next)) Reach(next * 4 + d, cost + 1 + (d == dir ? 0 : TurnCost), state);
+                        if (next >= 0 && Free(next)) Reach(State(next, d, d == dir ? straight + 1 : 1), cost + 1 + (d == dir ? 0 : TurnCost), state);
                     }
                 }
                 bucket.Clear();
@@ -911,7 +990,7 @@ namespace APC.UI
 
             // 되짚어 꺾이는 점만 남긴다
             if (zone != null) route.Add(bestEdge);
-            for (var state = best; state >= 0; state = routeFrom[state]) route.Add(At(state / 4));
+            for (var state = best; state >= 0; state = routeFrom[state]) route.Add(At(state / (4 * runCap)));
             route.Add(p);
             route.Reverse();
             for (var i = route.Count - 2; i > 0; i--)
@@ -958,9 +1037,9 @@ namespace APC.UI
         {
             bent = null;
             var p = points[^1];
-            var rect = zone.WorldRect;
+            var rect = EndRect(zone, out var closed);
             var c = new Vector3(rect.center.x, 0f, rect.center.y);
-            var axis = TileCenter(c); // 들어가는 축은 1m 칸 가운데 (M28-3) — 변까지 거리는 실제 중심 c 기준
+            var axis = EndAxis(zone, rect); // 들어가는 축 — 변까지 거리는 실제 중심 c 기준
             var gapX = Mathf.Abs(p.x - c.x) - rect.width * 0.5f;
             var gapZ = Mathf.Abs(p.z - c.z) - rect.height * 0.5f;
             var sideFirst = gapX >= gapZ;
@@ -970,6 +1049,7 @@ namespace APC.UI
                 var horizontal = sideFirst == (i == 0); // true = End 옆 변(가로 축)으로 들어감
                 if (horizontal ? gapX <= 0f : gapZ <= 0f) continue;
                 var sign = Mathf.Sign(horizontal ? p.x - c.x : p.z - c.z); // End 중심에서 P 쪽
+                if ((horizontal ? new Vector3(sign, 0f, 0f) : new Vector3(0f, 0f, sign)) == closed) continue; // 분류 작업대 쪽 변 (M54-3)
                 var edge = horizontal
                     ? new Vector3(c.x + sign * rect.width * 0.5f, 0f, axis.z)
                     : new Vector3(axis.x, 0f, c.z + sign * rect.height * 0.5f);
@@ -1007,7 +1087,7 @@ namespace APC.UI
         /// <summary>경로 첫 점(Start 존 중심)을 첫 구간 방향의 존 변으로 옮긴다 — 벨트는 존 가장자리에서 나간다.</summary>
         void TrimStart(List<Vector3> line)
         {
-            if (line.Count < 2 || startZone == null) return; // 분리는 지점 점에서 바로 나감
+            if (line.Count < 2 || startZone == null || fromExit) return; // 분리는 지점 점에서 바로 나감, 출구(M54-4)는 이미 변
             var rect = startZone.WorldRect;
             var offset = line[1] - line[0];
             var dir = offset.normalized;
@@ -1024,7 +1104,33 @@ namespace APC.UI
             var need = EndStraight + ConveyorBelt.Width * 0.5f - 0.01f;
             if (startZone != null && StraightRun(line, false) < need) return "하차 팔레트에서 1칸은 곧게 나간 뒤 꺾어 주세요";
             if (endAtZone && StraightRun(line, true) < need) return "분류 테이블 앞 1칸은 곧게 들어가게 해 주세요";
+            if (ShortestTurnGap(line) < MinTurnGap - 0.05f) return $"꺾은 뒤 {MinTurnGap:0}칸은 곧게 가야 해요";
             return null;
+        }
+
+        /// <summary>이웃한 두 꺾임 사이 곧은 길이 중 가장 짧은 것. 꺾임이 둘 미만이면 무한.</summary>
+        static float ShortestTurnGap(List<Vector3> line)
+        {
+            var shortest = float.PositiveInfinity;
+            var dir = Vector3.zero;
+            var corner = Vector3.zero;
+            var hasCorner = false;
+            for (var i = 1; i < line.Count; i++)
+            {
+                var step = line[i] - line[i - 1];
+                step.y = 0f;
+                var length = step.magnitude;
+                if (length < 0.001f) continue;
+                var d = step / length;
+                if (dir != Vector3.zero && Vector3.Dot(dir, d) < 0.99f)
+                {
+                    if (hasCorner) shortest = Mathf.Min(shortest, Flat(line[i - 1] - corner).magnitude);
+                    corner = line[i - 1];
+                    hasCorner = true;
+                }
+                dir = d;
+            }
+            return shortest;
         }
 
         /// <summary>끝(앞 또는 뒤)에서 처음 꺾이는 점까지 곧은 길이. 안 꺾이면 무한.</summary>
@@ -1275,12 +1381,143 @@ namespace APC.UI
 
         static IBeltEnd AsEnd(InteractionZone zone) => zone is StorageZone { Storage: { Kind: StorageKind.Scan } storage } ? storage : null;
 
+        // ── 하차 팔레트 출구 (M54-4, GDD 7.10) ──────
+
+        /// <summary>하차 팔레트 출구 하나: 존 변 위 점 · 바깥 방향.</summary>
+        struct Exit
+        {
+            public InteractionZone Zone;
+            public Vector3 Edge;
+            public Vector3 Out;
+        }
+
+        static readonly float[] Lanes = { 0f, -1f, 1f }; // 가운데 출구 + 양옆 1m (1m 칸) `임시`
+        const float ExitPickRadius = 0.9f; // 화살표를 누르는 거리 (m) `임시`
+        readonly List<Exit> exits = new();
+
+        /// <summary>
+        /// 모든 하차 팔레트의 출구 = 하차 입구(바깥 벽 쪽 = 오브젝트 로컬 −x, M53-7)를 뺀 3면 × 가운데 · 좌 · 우 = 최대 9개.
+        /// 이미 벨트가 나가는 출구와 앞 곧은 1칸이 막힌 출구는 뺀다 — 막힌 출구는 화살표가 없다.
+        /// </summary>
+        void CollectExits()
+        {
+            exits.Clear();
+            var need = EndStraight + ConveyorBelt.Width * 0.5f;
+            foreach (var zone in InteractionZone.Active)
+            {
+                if (AsStart(zone) is not SharedStorage storage) continue;
+                var rect = zone.WorldRect;
+                var c = new Vector3(rect.center.x, 0f, rect.center.y);
+                var wall = -storage.transform.right;
+                wall = new Vector3(Mathf.Round(wall.x), 0f, Mathf.Round(wall.z));
+                foreach (var d in Directions)
+                {
+                    if (d == wall) continue;
+                    var horizontal = d.x != 0f;
+                    var along = horizontal ? Vector3.forward : Vector3.right;
+                    // 면마다 가운데 + 양옆 3개, 변 가운데 기준 대칭 (2026-12-16 사용자) — 하차 · 분류 작업대는 중심이 1m 격자 위(ObjectPlacer.BeltAligned)라 보관함 가운데 축과 맞는다
+                    foreach (var offset in Lanes)
+                    {
+                        var lane = c + along * offset; // 칸 중심에 다시 맞추면 0.5m 치우친다
+                        var edge = horizontal ? new Vector3(c.x + d.x * rect.width * 0.5f, 0f, lane.z) : new Vector3(lane.x, 0f, c.z + d.z * rect.height * 0.5f);
+                        if (ExitUsed(storage, edge) || !SegmentFree(edge, edge + d * need, zone)) continue;
+                        exits.Add(new Exit { Zone = zone, Edge = edge, Out = d });
+                    }
+                }
+            }
+        }
+
+        static bool ExitUsed(SharedStorage storage, Vector3 edge)
+        {
+            foreach (var belt in ConveyorBelt.All)
+            {
+                if (ReferenceEquals(belt.Start, storage) && belt.Points.Count > 0 && Flat(belt.Points[0] - edge).sqrMagnitude < 0.25f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>누른 자리에서 가장 가까운 출구 화살표 (화살표 = 변 바깥 0.5m).</summary>
+        Exit? NearestExit(Vector3 ground)
+        {
+            CollectExits();
+            Exit? best = null;
+            var bestDistance = ExitPickRadius;
+            foreach (var exit in exits)
+            {
+                var distance = Flat(exit.Edge + exit.Out * 0.5f - ground).magnitude;
+                if (distance >= bestDistance) continue;
+                best = exit;
+                bestDistance = distance;
+            }
+            return best;
+        }
+
+        /// <summary>출구 화살표 (바깥을 가리키는 삼각형). 고른 것은 끝 색.</summary>
+        /// <summary>분류 작업대 임시 보관함으로 들어가는 화살표 — 작업대 아닌 세 면에 하나씩 (2026-12-16 사용자). 벨트를 더 못 받으면 안 그림.</summary>
+        void AddEntryArrows()
+        {
+            foreach (var storage in SharedStorage.All)
+            {
+                if (storage.Bench == null || !storage.isActiveAndEnabled || !ConveyorBelt.CanTakeBelt(storage)) continue;
+                var zone = storage.GetComponentInChildren<StorageZone>();
+                if (zone == null) continue;
+                var rect = EndRect(zone, out var closed);
+                var c = new Vector3(rect.center.x, 0f, rect.center.y);
+                foreach (var d in Directions)
+                {
+                    if (d == closed) continue;
+                    var edge = c + d * (rect.width * 0.5f);
+                    var side = Vector3.Cross(Vector3.up, d) * 0.35f;
+                    var up = Vector3.up * PathHeight;
+                    var baseCenter = edge + d * 0.85f + up;
+                    var tip = edge + d * 0.15f + up;
+                    AddQuad(baseCenter + side, tip, tip, baseCenter - side, endColor);
+                }
+            }
+        }
+
+        void AddExitArrows()
+        {
+            CollectExits();
+            foreach (var exit in exits)
+            {
+                var side = Vector3.Cross(Vector3.up, exit.Out) * 0.35f;
+                var baseCenter = exit.Edge + exit.Out * 0.15f;
+                var tip = exit.Edge + exit.Out * 0.85f + Vector3.up * PathHeight;
+                var up = Vector3.up * PathHeight;
+                var hovered = hoverExit is { } h && (h.Edge - exit.Edge).sqrMagnitude < 0.0001f;
+                AddQuad(baseCenter - side + up, tip, tip, baseCenter + side + up, hovered ? endColor : startColor); // 위에서 시계 방향 (AddRect와 같게)
+            }
+        }
+
+        /// <summary>
+        /// 벨트 끝이 붙는 사각형 (M54-3, GDD 7.10): 분류 작업대 임시 보관함은 존(작업대 앞뒤 사람 자리까지 넓음)이 아니라 보관함 몸체(4 × 4칸 = 2m),
+        /// 들어가는 축은 그 가운데의 1m 칸 — 0.5m 칸 배치라 연결 칸이 (2, 3) 또는 (1, 2) · (3, 4). 작업대 쪽 변은 막음(`closed` = 보관함 → 작업대 방향). 그 밖은 존 그대로.
+        /// </summary>
+        static Rect EndRect(InteractionZone zone, out Vector3 closed)
+        {
+            closed = Vector3.zero;
+            if (zone is not StorageZone { Storage: { Bench: { } bench } storage }) return zone.WorldRect;
+            const float Half = 2.5f * Data.ObjectDefinition.Cell; // 보관함 5칸(2.5m)의 절반 — 가운데 칸으로 벨트가 곧게 (2026-12-16 사용자, 옛 4칸)
+            var c = storage.transform.position;
+            var d = bench.position - c;
+            closed = Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+            return new Rect(c.x - Half, c.z - Half, Half * 2f, Half * 2f);
+        }
+
+        /// <summary>끝으로 들어가는 축: 분류 작업대 보관함 = 정확히 가운데 (5칸이라 가운데 칸), 옛 분류 테이블 = 1m 칸 가운데 (M28-3).</summary>
+        static Vector3 EndAxis(InteractionZone zone, Rect rect)
+        {
+            var c = new Vector3(rect.center.x, 0f, rect.center.y);
+            return zone is StorageZone { Storage: { Bench: not null } } ? c : TileCenter(c);
+        }
+
         /// <summary>그 자리의 벨트를 이을 수 있는 존. `InteractionZone.FindAt`은 겹친 존 중 하나만 줘서 트럭 픽업 존이 하차 팔레트를 가렸다 (2026-12-15 버그).</summary>
         static InteractionZone ZoneAt(Vector3 ground, System.Predicate<InteractionZone> match)
         {
             foreach (var zone in InteractionZone.Active)
             {
-                if (match(zone) && zone.Contains(ground)) return zone;
+                if (match(zone) && (zone.Contains(ground) || EndRect(zone, out _).Contains(new Vector2(ground.x, ground.z)))) return zone; // 분류 작업대 = 존(작업대 앞)이 아니라 보관함 몸체 위 (M54)
             }
             return null;
         }
@@ -1348,6 +1585,20 @@ namespace APC.UI
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 AddFacility(b);
             }
+            // 분류 작업대 임시 보관함(M54): 충돌체 · 존이 없어 다른 벨트가 가로질렀다 — 안쪽 1m만 막음 (변에 붙는 벨트 끝은 0.5m 덜 들어가 안 닿음)
+            foreach (var storage in SharedStorage.All)
+            {
+                if (storage.Bench == null) continue;
+                var c = storage.transform.position;
+                facilityRects.Add(new Rect(c.x - 0.5f, c.z - 0.5f, 1f, 1f));
+                // 분류대 앞 통로(보관함 중심에서 3 ~ 5m, 분류대 폭 2m): 벨트가 지나가면 분류하는 알바가 못 들어감
+                var d = storage.Bench.position - c;
+                var toBench = Mathf.Abs(d.x) > Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+                var side = new Vector3(toBench.z, 0f, toBench.x);
+                var p0 = c + toBench * 3f - side;
+                var p1 = c + toBench * 5f + side;
+                facilityRects.Add(Rect.MinMaxRect(Mathf.Min(p0.x, p1.x), Mathf.Min(p0.z, p1.z), Mathf.Max(p0.x, p1.x), Mathf.Max(p0.z, p1.z)));
+            }
         }
 
         void AddFacility(Bounds b) => facilityRects.Add(Rect.MinMaxRect(b.min.x, b.min.z, b.max.x, b.max.z));
@@ -1402,6 +1653,8 @@ namespace APC.UI
             if (startPoint is { } st) AddRect(st.Point, tapSize, PathHeight * 1.2f, startColor);
             if (endTap is { } et) AddRect(et.Point, tapSize, PathHeight * 1.2f, endColor);
             if (Started && !done && points.Count > 1) AddRect(drawing ? path[^1] : points[^1], tapSize * 1.25f, PathHeight * 1.2f, startColor); // 잡고 이어 끌 끝 (M50-11)
+            if (!gateMode && !removeMode) AddEntryArrows(); // 분류 작업대 입구
+            if (!Started && !gateMode && !removeMode) AddExitArrows(); // 하차 팔레트 출구 (M54-4)
 
             var cost = Cost;
             var affordable = GameManager.Instance.Wallet.Cash.CurrentValue >= cost;

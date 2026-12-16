@@ -12,7 +12,7 @@ namespace APC.Logistics
     /// <summary>
     /// 상차 베이 1곳 (GDD 7.6, 8.3). 상차 주차장 모듈 안에 있다.
     /// 칸이 비면 **새 주문을 바로 만들어**(OrderService.CreateForTruck) 그 트럭이 주차 칸 바깥쪽에 나타나 **후진으로 곧장** 주차하고,
-    /// 주문을 다 실으면 앞으로 나가 사라지며 옆 현금 존에 보상이 쌓인다 (GDD 7.6 · 8.2). InboundBay와 같은 방식이라 모듈이 어디에 붙든 혼자 동작한다.
+    /// 주문을 다 실으면 앞으로 나가 사라지며 보상이 지갑에 바로 들어간다 (GDD 7.6 · 8.2, M53-9 — 옛: 옆 현금 존에 쌓임). InboundBay와 같은 방식이라 모듈이 어디에 붙든 혼자 동작한다.
     /// 파트 · 하루가 바뀌어도 정차한 트럭은 주문을 다 실을 때까지 남는다 (M26-1 — 옛: 하루 끝에 덜 실은 채 떠남).
     /// **2026-12-12 (사용자)**: 이 칸 색의 트럭을 여러 대 산다(`PlayerUpgrades.TruckCount`). 트럭마다 떠난 뒤 돌아오는 시간(그 색 단계)이 따로 돌고,
     /// 다 돈 트럭은 대기열에 서서(머리 위 `대기 n대`) 칸이 비고 주문이 생기면 차례로 들어온다. 트럭이 없으면 안 옴.
@@ -24,12 +24,14 @@ namespace APC.Logistics
         [SerializeField] OutboundTruck truckPrefab;
         [SerializeField, Tooltip("주차 위치 · 방향. 앞(+z) = 바깥쪽, 뒷문은 물류센터 쪽")] Transform parkPoint;
         [SerializeField, Tooltip("트럭이 나타나고 사라지는 위치 (주차 위치에서 바깥쪽)")] Transform spawnPoint;
-        [SerializeField, Tooltip("주문 보상 현금이 쌓이는 곳 (상차 존 옆)")] CashZone cashZone;
 
         /// <summary>정차해서 상차를 받는 중인 트럭. 없으면 null.</summary>
         public OutboundTruck DockedTruck { get; private set; }
 
         static readonly List<OutboundBay> Registered = new();
+
+        /// <summary>이번 실행에서 출고한 트럭 수 (튜토리얼 '첫 돈').</summary>
+        public static int ShippedCount { get; private set; }
 
         /// <summary>켜진 상차 칸 전부 (남은 시간 보너스 판단, M17-3).</summary>
         public static IReadOnlyList<OutboundBay> All => Registered;
@@ -55,6 +57,9 @@ namespace APC.Logistics
 
         static CompanyDefinition ColorOf(Transform t)
         {
+            // 상차 오브젝트 (M53-8): 카탈로그 그 카드의 색 (상차 빨강 · 초록 · 파랑 · 보라)
+            var placed = t.GetComponentInParent<Site.PlacedObject>();
+            if (placed != null) return GameManager.Instance.Database.Objects.Get(placed.Id)?.company;
             var module = t.GetComponentInParent<Site.SiteModule>();
             const string prefix = "Module_Out";
             if (module == null || !module.name.StartsWith(prefix) || !int.TryParse(module.name.Substring(prefix.Length), out var n)) return null;
@@ -63,13 +68,32 @@ namespace APC.Logistics
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Registered.Clear();
+        static void ResetStatics()
+        {
+            Registered.Clear();
+            ShippedCount = 0;
+            Fleets.Clear();
+            AnyFleet.Clear();
+        }
 
         void OnEnable() => Registered.Add(this);
         void OnDisable() => Registered.Remove(this);
 
         Order current; // 파트 · 하루가 바뀌어도 정차한 트럭은 다 실을 때까지 남는다 (M26-1)
-        readonly List<float> readyAt = new(); // 이 색 트럭마다 다시 들어올 수 있는 시각 (2026-12-12). 나가 있는 트럭 = MaxValue
+        // 이 색 트럭마다 다시 들어올 수 있는 시각 (2026-12-12). 나가 있는 트럭 = MaxValue.
+        // M53-8: 같은 색 상차가 여러 개면 그 색 트럭을 나눠 쓴다 (칸마다 따로면 산 대수의 배수로 왔다)
+        static readonly Dictionary<CompanyDefinition, List<float>> Fleets = new();
+        static readonly List<float> AnyFleet = new();
+
+        List<float> readyAt
+        {
+            get
+            {
+                if (Company == null) return AnyFleet;
+                if (!Fleets.TryGetValue(Company, out var fleet)) Fleets[Company] = fleet = new List<float>();
+                return fleet;
+            }
+        }
         TMPro.TextMeshPro queueLabel; // 대기 n대
 
         /// <summary>돌아와서 칸이 비기를 기다리는 트럭 수.</summary>
@@ -188,7 +212,7 @@ namespace APC.Logistics
                 yield return new WaitForSeconds(gm.Database.Carry.FlyDuration);
                 var reward = orders.Complete(order);
                 Economy.PartService.Instance?.CountShipment(order.LoadedCount, reward); // 영수증 집계
-                if (cashZone != null) cashZone.AddCash(reward);
+                Pay(gm.Wallet, reward, t.position);
                 if (rig != null) // 문을 닫고 나서 출발
                 {
                     rig.SetDoorsOpen(false);
@@ -204,6 +228,20 @@ namespace APC.Logistics
                 if (slot < readyAt.Count) readyAt[slot] = Time.time + order.Lines[0].Company.GetOutboundReturn(gm.Upgrades.TruckStage(order.Lines[0].Company));
                 yield return new WaitForSeconds(config.OutboundLeaveDuration + AppearDuration);
             }
+        }
+
+        /// <summary>
+        /// 출고 돈은 지갑에 바로 (M53-9, GDD 7.6). 금액은 바로 더하고(종료돼도 안 사라지게) 트럭에서 HUD 지갑으로 지폐 몇 장을 날린다.
+        /// </summary>
+        static void Pay(Wallet wallet, int reward, Vector3 from)
+        {
+            ShippedCount++;
+            if (reward <= 0) return;
+            wallet.AddToPiggy(reward); // DirectToCash = 지갑 · 번 돈(장 확장 조건)에도 셈
+            var fly = UI.CashFlyEffect.Instance;
+            if (fly == null) return;
+            var count = Mathf.Clamp(reward / 20, 1, 8);
+            for (var i = 0; i < count; i++) fly.Fly(from + Vector3.up, null);
         }
 
         void OnDrawGizmos()

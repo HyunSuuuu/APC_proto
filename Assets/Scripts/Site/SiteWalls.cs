@@ -160,7 +160,7 @@ namespace APC.Site
                         Segment(middle, along, yaw, from, -ExitWidth * 0.5f, cutout);
                         Segment(middle, along, yaw, ExitWidth * 0.5f, to, cutout);
                     }
-                    else Segment(middle, along, yaw, from, to, cutout);
+                    else SegmentAroundDoors(middle, along, outward, yaw, from, to, cutout);
                 }
             }
 
@@ -536,15 +536,50 @@ namespace APC.Site
         /// </summary>
         public static bool IsRoom(SiteModule module) => module != null && module.transform.Find("Walls/OfficeWall_side_N") != null;
 
-        /// <summary>하차 · 상차장 모듈의 주차장 쪽 (모듈 로컬 −x, SiteLayout 회전 규칙).</summary>
+        /// <summary>
+        /// 하차 · 상차장 모듈의 주차장 쪽 (모듈 로컬 −x, SiteLayout 회전 규칙). 벽 오브젝트(M53-7 · 8)의 베이는 빈 바닥 칸 Content 아래에 있어도 세지 않는다 —
+        /// 셌더니 칸 회전에 따라 칸 가운데 벽이 6m씩 엉뚱하게 비었다 (2026-12-15 사용자). 그 문은 `WallDoor`가 비운다.
+        /// </summary>
         static bool IsTruckSide(SiteModule module, Vector3 outward)
         {
             if (module == null) return false;
-            var isLot = module.GetComponentInChildren<InboundBay>(true) != null || module.GetComponentInChildren<OutboundBay>(true) != null;
+            var isLot = IsModuleBay(module.GetComponentInChildren<InboundBay>(true)) || IsModuleBay(module.GetComponentInChildren<OutboundBay>(true));
             return isLot && Vector3.Dot(module.transform.rotation * Vector3.left, outward) > 0.7f;
         }
 
+        static bool IsModuleBay(Component bay) => bay != null && bay.GetComponentInParent<PlacedObject>(true) == null;
+
         /// <summary>변 위 from ~ to(변 가운데 기준 m) 구간을 직선 조각 하나로 (OfficeWalls.Row처럼 — 1m 조각을 이으면 컷아웃 구멍 안에 이음매 줄이 보였다).</summary>
+        readonly List<(float from, float to)> doorGaps = new();
+
+        /// <summary>벽에 붙는 오브젝트의 문(`WallDoor`, M53-7)이 이 변 줄 위에 있으면 그 폭만 비우고 나머지를 세운다. 문은 칸 경계에 걸쳐도 된다.</summary>
+        void SegmentAroundDoors(Vector3 middle, Vector3 along, Vector3 outward, Quaternion yaw, float from, float to, bool cutout)
+        {
+            doorGaps.Clear();
+            foreach (var door in WallDoor.All)
+            {
+                if (door == null || Vector3.Dot(door.Outward, outward) < 0.9f) continue;
+                var offset = door.transform.position - middle;
+                if (Mathf.Abs(Vector3.Dot(offset, outward)) > 0.5f) continue; // 다른 벽 줄
+                var c = Vector3.Dot(offset, along);
+                doorGaps.Add((c - door.Width * 0.5f, c + door.Width * 0.5f));
+            }
+            doorGaps.Sort();
+            var start = from;
+            foreach (var (a, b) in doorGaps)
+            {
+                if (b <= start || a >= to) continue;
+                Segment(middle, along, yaw, start, a, cutout);
+                start = Mathf.Max(start, b);
+            }
+            Segment(middle, along, yaw, start, to, cutout);
+        }
+
+        void Update()
+        {
+            if (WallDoor.ConsumeDirty() && root != null) Build(); // 벽 문을 놓거나 옮기거나 뺐다 (M53-7)
+        }
+
         void Segment(Vector3 middle, Vector3 along, Quaternion yaw, float from, float to, bool cutout)
         {
             if (to - from <= 0.01f) return;

@@ -73,30 +73,21 @@ namespace APC.UI
             var catalog = GameManager.Instance.Database.Objects;
             var id = filter < filterIds.Length ? filterIds[filter] : "";
 
-            // 보관 구역 번호 = SiteGrid 배치 순서, 색 번호 = 그 구역 안 같은 색 순서
-            var modules = new List<SiteModule>();
-            if (SiteGrid.Instance != null)
-            {
-                foreach (var entry in SiteGrid.Instance.Entries)
-                {
-                    if (entry.instance != null && entry.instance.GetComponentInChildren<Shelf>() != null) modules.Add(entry.instance);
-                }
-            }
+            // 색 번호 = 같은 색 선반 순서 (M53-4: 보관 구역이 없어 부지 전체에서 셈)
             foreach (var shelf in Warehouse.Instance.Shelves)
             {
                 if (shelf == null || !shelf.TryGetComponent<PlacedObject>(out var placed)) continue;
                 if (id.Length > 0 && placed.Id != id) continue;
-                var module = shelf.GetComponentInParent<SiteModule>();
                 var colorIndex = 0;
                 foreach (var other in Warehouse.Instance.Shelves)
                 {
-                    if (other == null || other.Item != shelf.Item || other.GetComponentInParent<SiteModule>() != module) continue;
+                    if (other == null || other.Item != shelf.Item) continue;
                     colorIndex++;
                     if (other == shelf) break;
                 }
                 var definition = catalog != null ? catalog.Get(placed.Id) : null;
                 var colorName = definition != null ? definition.displayName.Split(' ')[0] : shelf.Item.DisplayName;
-                names.Add($"보관 구역 {modules.IndexOf(module) + 1} · {colorName} {colorIndex}번");
+                names.Add($"{colorName} 선반 {colorIndex}번");
                 shelves.Add(shelf);
             }
             // 휴게 물건 (소파 · 자판기 · 간식 바구니, M46-8) — '전체' 필터에서만
@@ -107,15 +98,8 @@ namespace APC.UI
                 {
                     if (!seat.TryGetComponent<PlacedObject>(out var placed)) continue;
                     var definition = catalog != null ? catalog.Get(placed.Id) : null;
-                    names.Add($"휴게실 · {(definition != null ? definition.displayName : placed.Id)} {++n}번");
+                    names.Add($"휴게 · {(definition != null ? definition.displayName : placed.Id)} {++n}번");
                     shelves.Add(seat);
-                }
-                var b = 0;
-                foreach (var bin in FindObjectsByType<TrashBinZone>(FindObjectsSortMode.InstanceID)) // 쓰레기통 = 휴게실 쓰레기 최대 (M50-9)
-                {
-                    if (bin.GetComponentInParent<PlacedObject>() == null) continue;
-                    names.Add($"휴게실 · 쓰레기통 {++b}번");
-                    shelves.Add(bin);
                 }
             }
             if (emptyLabel != null) emptyLabel.gameObject.SetActive(shelves.Count == 0);
@@ -138,10 +122,10 @@ namespace APC.UI
         }
 
         static int[] CostsOf(Component c) => c is Shelf ? GameManager.Instance.Database.Economy.ShelfStageCosts : GameManager.Instance.Database.Economy.RestStageCosts;
-        static int StageOf(Component c) => c is Shelf s ? s.Stage : c is TrashBinZone bin ? bin.Stage : ((RestSeat)c).Stage;
+        static int StageOf(Component c) => c is Shelf s ? s.Stage : ((RestSeat)c).Stage;
 
-        /// <summary>마지막 단계 (그 뒤 '최대'). 쓰레기통은 최대 값 칸 수까지.</summary>
-        static int MaxStageOf(Component c) => c is TrashBinZone bin ? Mathf.Min(bin.MaxStage, CostsOf(c).Length + 1) : CostsOf(c).Length + 1;
+        /// <summary>마지막 단계 (그 뒤 '최대'). 쓰레기통 강화는 M53-6에서 삭제.</summary>
+        static int MaxStageOf(Component c) => CostsOf(c).Length + 1;
 
         void Buy(Component target)
         {
@@ -151,8 +135,7 @@ namespace APC.UI
             if (target is Shelf shelf) Warehouse.Instance.RaiseShelfStage(shelf);
             else
             {
-                if (target is TrashBinZone bin) bin.Stage++;
-                else ((RestSeat)target).Stage++;
+                ((RestSeat)target).Stage++;
                 target.transform.DOKill(true);
                 target.transform.DOPunchScale(Vector3.one * 0.12f, 0.35f, 6, 0.5f).SetLink(target.gameObject);
             }
@@ -178,10 +161,9 @@ namespace APC.UI
                 var label = buy.GetComponentInChildren<TMP_Text>();
                 var shelf = shelves[i] as Shelf;
                 var seat = shelves[i] as RestSeat;
-                var bin = shelves[i] as TrashBinZone;
                 card.Find("Owned").GetComponent<TMP_Text>().text = shelf != null ? $"{stage}단계 · 상자 {shelf.Count.CurrentValue}/{shelf.Capacity}" : $"{stage}단계";
-                var prefix = shelf != null ? "상자" : bin != null ? "쓰레기 최대" : "회복";
-                string Value(int s) => shelf != null ? shelf.CapacityAt(s).ToString() : bin != null ? bin.CapacityAt(s).ToString() : $"+{Mathf.RoundToInt(seat.BonusAt(s) * 100f)}%";
+                var prefix = shelf != null ? "상자" : "회복";
+                string Value(int s) => shelf != null ? shelf.CapacityAt(s).ToString() : $"+{Mathf.RoundToInt(seat.BonusAt(s) * 100f)}%";
                 if (stage >= MaxStageOf(shelves[i]))
                 {
                     info.text = $"{prefix} {Value(stage)} (최대)";

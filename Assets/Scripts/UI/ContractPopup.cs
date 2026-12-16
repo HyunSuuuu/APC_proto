@@ -8,7 +8,7 @@ namespace APC.UI
 {
     /// <summary>
     /// 사무실 책상 팝업 (GDD 4.3, 4.4, 5.1, 11.1, 11.3, 12.3). 방 3개의 컴퓨터가 같이 쓰고 연 방에 따라 탭이 다르다 (Open(Desk), M30-2 2026-11-30):
-    /// 인사 담당실 = `공고 | 배치 | 목록`(M50-13, 옛 `고용 | 명부`), 사무실 = `설비 | 트럭`(강화만), 사장실 = `스탯 | 구역 | 배치 | 벨트 | 오브젝트`(사는 곳 = 사장실, M46-2 — 옛: 사무실이 구역 · 벨트 · 오브젝트 구매). 옛: A책상 `고용 | 배치 | 스탯` · B책상. 열려 있는 동안 게임이 멈춘다.
+    /// 인사 담당실 = `공고 | 배치 | 목록`(M50-13, 옛 `고용 | 명부`), 사무실 = `설비 | 트럭`(강화만), 사장실 = `스탯 | 배치 | 벨트 | 오브젝트`(사는 곳 = 사장실, M46-2 — 옛: 사무실이 구역 · 벨트 · 오브젝트 구매, `구역` 탭은 M55-1 삭제). 옛: A책상 `고용 | 배치 | 스탯` · B책상. 열려 있는 동안 게임이 멈춘다.
     /// 모양은 클립보드 (UI 샘플 ClipboardScene 방식, 2026-11-19): 나무 판 위 종이 더미, 오른쪽 인덱스 탭(선택 탭은 앞 종이 위로),
     /// 탭을 바꾸면 종이가 흔들리고(셔플) 새 페이지가 아래에서 떠오르며 제목이 튄다.
     /// 모듈 탭(ModulePanel)의 재배치는 [적용]으로 부지에 반영하고, 적용하지 않고 닫으면 확인창을 띄운다.
@@ -37,7 +37,6 @@ namespace APC.UI
         Button truckTab => view.TruckTab;
         Button beltTab => view.BeltTab;
         Button objectTab => view.ObjectTab;
-        Button zoneTab => view.ZoneTab;
         Button listTab => view.ListTab;
         GameObject objectPage => view.ObjectPage;
         GameObject hirePage => view.HirePage;
@@ -58,7 +57,7 @@ namespace APC.UI
         TMP_Text sheetDesc => view.SheetDesc;
 
         // 순서 = Tab
-        static readonly string[] Titles = { "알바 공고", "알바 배치", "스탯 강화", "구역 배치", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매", "구역 구매", "알바 목록" };
+        static readonly string[] Titles = { "알바 공고", "알바 배치", "스탯 강화", "구역 배치", "설비 강화", "트럭 강화", "벨트 설치", "오브젝트 구매", "알바 목록" };
 
         Sequence transition;
         RectMask2D[] shuffleMasks; // 셔플 동안 끈 마스크 (명부 목록 등)
@@ -104,13 +103,7 @@ namespace APC.UI
         /// <summary>지금 화면(view) 한 벌의 버튼을 연결하고 탭 색 · 자리를 기억한다 (Awake에서 화면마다 한 번).</summary>
         void Wire()
         {
-            if (view.ZoneTab == null)
-            {
-                view.ZoneTab = Instantiate(moduleTab, moduleTab.transform.parent);
-                view.ZoneTab.name = "ZoneTab";
-                foreach (var label in view.ZoneTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "구역";
-                foreach (var label in moduleTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "배치";
-            }
+            foreach (var label in moduleTab.GetComponentsInChildren<TMP_Text>(true)) label.text = "배치"; // [구역] 구매 탭은 삭제 (M55-1, 2026-12-16 — 살 구역이 없음)
             if (view.ListTab == null) // 인사 담당실 3탭 (M50-13): 공고 · 배치 · 목록
             {
                 view.ListTab = Instantiate(rosterTab, rosterTab.transform.parent);
@@ -151,11 +144,10 @@ namespace APC.UI
 
         void SetViewArrays()
         {
-            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab, zoneTab, listTab };
-            // `배치` = 칸 지도(ModulePanel), `구역` = 구역 구매(ZoneShopPanel) — M46-2부터 둘 다 사장실, 탭 따로
-            view.ZoneShopPage.SetActive(false);
+            tabs = new[] { hireTab, rosterTab, upgradeTab, moduleTab, facilityTab, truckTab, beltTab, objectTab, listTab };
+            // `배치` = 칸 지도(ModulePanel). 옛 `구역` = 구역 구매(ZoneShopPanel)는 M55-1에서 삭제 (모듈이 다 오브젝트가 됨, M53 · M54)
             modulePage.gameObject.SetActive(false);
-            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage, objectPage, view.ZoneShopPage, rosterPage }; // 목록 = 배치 페이지를 목록 모양으로 (M50-13)
+            pages = new[] { hirePage, rosterPage, upgradePage, modulePage.gameObject, facilityPage, truckPage, beltPage, objectPage, rosterPage }; // 목록 = 배치 페이지를 목록 모양으로 (M50-13)
             tabColors = view.TabColors;
             tabY = view.TabY;
             tabX = view.TabX;
@@ -193,7 +185,7 @@ namespace APC.UI
         /// <summary>사무실 방 3개 (M30-2, 2026-11-30): 방마다 컴퓨터, 여는 탭이 다르다.</summary>
         public enum Desk { Hr, Office, Boss }
 
-        /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭`, 사장실 = `스탯 | 구역 | 배치 | 벨트(Lv.2~) | 오브젝트 | 트럭(선물 받기 전)` (ShowView · BossTabs).</param>
+        /// <param name="desk">인사 담당실 = `고용 | 명부`, 사무실 = `설비 | 트럭`, 사장실 = `스탯 | 배치 | 벨트(Lv.2~) | 오브젝트 | 트럭(선물 받기 전)` (ShowView · BossTabs).</param>
         public void Open(Desk desk) => Open(desk, desk == Desk.Office ? Tab.Facility : desk == Desk.Boss ? Tab.Upgrade : Tab.Hire);
 
         /// <summary>
@@ -305,14 +297,14 @@ namespace APC.UI
         /// <summary>사장실 탭. 상차 트럭을 사기 전엔 [트럭] 탭도 (M46-5 — 첫 구매 ₩0은 사장실, 2단계부터 사무실).</summary>
         Button[] BossTabs(bool belt, bool truck)
         {
-            var list = new System.Collections.Generic.List<Button> { upgradeTab, zoneTab, moduleTab };
+            var list = new System.Collections.Generic.List<Button> { upgradeTab, moduleTab };
             if (belt) list.Add(beltTab);
             list.Add(objectTab);
             if (truck) list.Add(truckTab);
             return list.ToArray();
         }
 
-        public enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, Zone, List }
+        public enum Tab { Hire, Roster, Upgrade, Module, Facility, Truck, Belt, Object, List }
 
         // 선택 탭 크기 = 펀치 시작 크기, 펀치 최대 크기 = 시작 × (1 + TabPunch)
         const float ActiveTabScale = 1.03f;

@@ -20,6 +20,9 @@ namespace APC.Data
         All = ~0,
     }
 
+    /// <summary>외곽 벽에 붙여 놓는 쪽 (M53-7 하차 = 왼쪽 · M53-8 상차 = 오른쪽, GDD 7.1 · 7.6). 붙는 것은 회전 없음 — 왼쪽 = 회전 0, 오른쪽 = 180 (로컬 −x = 바깥).</summary>
+    public enum WallMount { None, Left, Right }
+
     /// <summary>기능 = 업무에 쓰임, 일반 = 꾸미기 (GDD 19b 오브젝트 배치).</summary>
     public enum ObjectKind { Function, Decor }
 
@@ -35,6 +38,7 @@ namespace APC.Data
         public ObjectKind kind;
         [Tooltip("몸체 0.5m 칸 수 (x = 가로, y = 앞뒤, 3 = 1.5m). 회전 0° 기준 — 프리팹 원점 = 몸체 가운데. 상호작용 존은 칸에 안 들어감 (M32-3)")] public Vector2Int size = new(2, 2);
         [Tooltip("놓을 수 있는 구역. 꾸미기는 All")] public ObjectZone zones = ObjectZone.All;
+        [Tooltip("외곽 벽에 붙여 놓음 (M53-7): 몸체 바깥 변 = 그쪽 바깥 벽, 회전 없음, 벽 문(WallDoor)이 벽을 비움")] public WallMount mount;
         [Tooltip("배치에서 뺄 수 없음 (옮기기 · 돌리기는 됨). 빠져 있으면 [적용] 불가")] public bool required;
         [Min(0)] public int price;
         [Min(1)] public int unlockLevel = 1;

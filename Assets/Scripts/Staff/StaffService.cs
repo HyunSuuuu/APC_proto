@@ -129,32 +129,21 @@ namespace APC.Staff
 
         // ── 모듈별 알바 자리 (M50-2, 알바 기획서 v1.7 4.2): 파트마다 자리 1명. 일 범위는 같은 직무 존 어디서나 (자리 = 인원 한도) ──
 
-        const int MaxSortSlots = 3;
+        /// <summary>분류 작업대 오브젝트 id (M54-1, `ObjectCatalog`).</summary>
+        public const string SortStationId = "SortStation";
 
-        /// <summary>그 직무의 자리 수 (한 파트). 하차 = 놓인 하차 모듈 수 · 분류 = 분류 모듈이 있으면 하차 모듈 수(최대 3) · 보관 = 보관 모듈 수 · 상차 = 상차 모듈 수. 부지가 없는 씬은 제한 없음.</summary>
+        /// <summary>그 직무의 자리 수 (한 파트). 하차 = 놓인 하차 오브젝트 수(M53-7) · 분류 = 놓인 분류 작업대 수(M54-1) · 보관 = 놓인 선반 수(M53-4) · 상차 = 놓인 상차 오브젝트 수(M53-8). 부지가 없는 씬은 제한 없음.</summary>
         public static int SlotCount(StaffRole role)
         {
             if (SiteGrid.Instance == null || GameManager.Instance == null) return int.MaxValue;
             return role switch
             {
-                StaffRole.Unload => PlacedModules("In"),
-                StaffRole.Scan => PlacedModules("Scan") > 0 ? Mathf.Min(MaxSortSlots, PlacedModules("In")) : 0,
-                StaffRole.Sort => PlacedModules("Store"),
-                StaffRole.Pick => PlacedModules("Out"),
+                StaffRole.Unload => Logistics.InboundBay.All.Count, // 놓인 하차 오브젝트 수 (M53-7, 옛 하차 모듈 수)
+                StaffRole.Scan => PlacedObject.CountPlaced(SortStationId), // 분류 작업대 1개 = 1명 (M54-1, 옛: 분류 모듈이 있으면 하차 수 최대 3)
+                StaffRole.Sort => Logistics.Warehouse.Instance != null ? Logistics.Warehouse.Instance.Shelves.Count : 0, // 놓인 선반 수 (M53-4, 옛 보관 모듈 수)
+                StaffRole.Pick => Logistics.OutboundBay.All.Count, // 놓인 상차 오브젝트 수 (M53-8)
                 _ => 0,
             };
-        }
-
-        /// <summary>놓인(지어진) 모듈 수 — 보관함에 든 것은 안 셈.</summary>
-        static int PlacedModules(string prefix)
-        {
-            var grid = SiteGrid.Instance;
-            var n = 0;
-            foreach (var placement in GameManager.Instance.Database.Site.Modules)
-            {
-                if (SiteLayout.IsKind(placement.id, prefix) && grid.IsUnlocked(placement.id)) n++;
-            }
-            return n;
         }
 
         /// <summary>뽑을 수 있는 수 = 알바 자리 수 × 3파트 (대기 명단 포함, M50-4). 부지가 없는 씬은 제한 없음.</summary>
@@ -176,7 +165,7 @@ namespace APC.Staff
 
         static readonly StaffRole[] SlotRoles = { StaffRole.Unload, StaffRole.Scan, StaffRole.Sort, StaffRole.Pick };
 
-        /// <summary>자리보다 많이 놓인 직무는 뒤에 뽑은 알바부터 그 파트에서 뺀다 (모듈을 치움 · 분류 자리가 줄어듦).</summary>
+        /// <summary>자리보다 많이 놓인 직무는 뒤에 뽑은 알바부터 그 파트에서 뺀다 (모듈 · 선반을 치움 · 분류 자리가 줄어듦). 열쇠도 지게차 수까지.</summary>
         void EnforceSlots()
         {
             var changed = false;
@@ -192,6 +181,19 @@ namespace APC.Staff
                         excess--;
                         changed = true;
                     }
+                }
+            }
+            // 열쇠 = 지게차 주차 오브젝트 수 (M53-5) — 치워서 줄면 뒤에 뽑은 알바부터 거둔다 (탄 알바는 배달 → 남은 자리에 세움, 자리가 없으면 그 자리에서 내림)
+            for (var part = 1; part <= PartService.PartsPerDay; part++)
+            {
+                var excess = CountKeysForPart(part) - KeyCount;
+                for (var i = workers.Count - 1; i >= 0 && excess > 0; i--)
+                {
+                    if (!workers[i].HasKeyForPart(part)) continue;
+                    workers[i].SetKeyForPart(part, false);
+                    if (part == CurrentPart) workers[i].KeyChanged();
+                    excess--;
+                    changed = true;
                 }
             }
             if (!changed) return;
@@ -278,6 +280,21 @@ namespace APC.Staff
         void Update()
         {
             TickArrivals();
+            if (slotsDirty && Time.frameCount > slotsDirtyFrame)
+            {
+                slotsDirty = false;
+                EnforceSlots();
+            }
+        }
+
+        bool slotsDirty;
+        int slotsDirtyFrame;
+
+        /// <summary>오브젝트 배치 [적용] 뒤 (M53-5): 치운 선반은 프레임 끝 Destroy에서야 목록에서 빠지므로 다음 프레임에 자리 수를 다시 맞춘다.</summary>
+        public void MarkSlotsDirty()
+        {
+            slotsDirty = true;
+            slotsDirtyFrame = Time.frameCount;
         }
 
         void OnDestroy()

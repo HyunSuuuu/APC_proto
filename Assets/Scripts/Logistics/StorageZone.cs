@@ -130,6 +130,7 @@ namespace APC.Logistics
                     scanner = who;
                     scanProgress = 0f;
                     scanElapsed = 0f;
+                    storage.BeginSort(); // 상자 1개를 작업대 판 위로 (M54-2)
                     break;
                 }
             }

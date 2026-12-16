@@ -704,7 +704,7 @@ namespace APC.Staff
             switch (State)
             {
                 case Phase.Moving when goingToRest:
-                    if (!RestBlocked() && Arrived()) StartResting();
+                    if (Arrived()) StartResting();
                     break;
                 case Phase.Moving when toYard:
                     if (pathFailed || !OnNav || StaffNav.Shared.Remaining(crowdId) <= ArriveDistance)
@@ -715,7 +715,7 @@ namespace APC.Staff
                     if (State == Phase.Moving && queueing && Arrived()) State = Phase.Waiting;
                     break;
                 case Phase.Resting:
-                    if (!RestBlocked()) TickRest(deltaTime);
+                    TickRest(deltaTime);
                     break;
                 case Phase.Moving when leaving:
                     // 출구까지 길이 없거나(벽에 갇힘) 너무 오래 걸리면 그 자리에서 사라진다 — 길 없음 → Hold → 다시 Leave를 끝없이 돌았다 (2026-12-02)
@@ -1042,7 +1042,7 @@ namespace APC.Staff
             foreach (var candidate in InteractionZone.Active)
             {
                 if (candidate is not IScanStation station || candidate.Slots.Length == 0 || !IsSettled(candidate)) continue;
-                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= GameManager.Instance.Database.Logistics.MaxScanners) continue;
+                if (!station.StaffScanWanted || !station.HasScanRoom(interactor) || ScanTakersOther(candidate) >= StaffPerSortStation) continue;
                 var distance = NearestSlotDistance(candidate, from) + ScanTakersOther(candidate) * rules.WorkCrowdPenalty; // 빈 분류대부터 (M50-7)
                 if (distance >= bestDistance) continue;
                 best = candidate;
@@ -1050,6 +1050,9 @@ namespace APC.Staff
             }
             return best;
         }
+
+        /// <summary>분류 작업대 1개에 분류 알바 1명 (M54-1, GDD 7.2a — 옛: 같이 스캔 최대 `MaxScanners`). 플레이어는 같이 할 수 있다.</summary>
+        const int StaffPerSortStation = 1;
 
         /// <summary>이 스캔 자리로 가거나 스캔 중인 다른 알바 수 (같이 스캔 최대 인원 확인).</summary>
         int ScanTakersOther(InteractionZone target)
@@ -1501,23 +1504,18 @@ namespace APC.Staff
                 ReleaseAll();
                 restArea = area;
             }
-            if (!area.Usable)
+            if (!area.Join(this, out var seat, out var spot)) // 소파 자리가 다 찼다 — 앞에서 기다리다 도망 (M53-3, 옛 정원 = 시간 안 셈)
             {
                 WaitAngry(area);
                 return;
             }
-            blockedSince = -1f; // 사장이 치웠다 → 바로 쉼
-            if (!area.Join(this, out var seat, out var spot)) // 정원(10)이 찼다 — 앞에서 기다림 (시간 안 셈)
-            {
-                QueueAt(area);
-                return;
-            }
+            blockedSince = -1f; // 자리 남 → 바로 쉼
             queueing = false;
             restSeat = seat;
             restSofa = seat != null ? seat.GetComponentInParent<RestSeat>() : null;
             hasSeat = seat != null;
             restSpot = spot;
-            snackPoint = area.TakeSnack(out snackRelief);
+            snackPoint = area.TakeSnack(transform.position, out snackRelief);
             goingToRest = true;
             SetPath(snackPoint != null ? snackPoint.position : spot);
             State = Phase.Moving;
@@ -1549,11 +1547,11 @@ namespace APC.Staff
                 Abort();
                 return;
             }
-            var sofa = seated && restSofa != null ? restSofa.SofaMultiplier : 1f; // 소파 단계 배율 (M50-8)
-            stress = Mathf.Max(0f, stress - restArea.RecoverRate(sofa) * deltaTime);
+            // 소파 단계 배율(M50-8) × 그 소파 쓰레기 배율(M53-6) — 앉기 전에는 기본
+            stress = Mathf.Max(0f, stress - restArea.RecoverRate(seated ? restSofa : null) * deltaTime);
             if (stress <= 0f)
             {
-                if (snackPoint != null) restArea.DropTrash(); // 확률로 휴게실 바닥에 쓰레기 (M49-1 · 2)
+                if (restSofa != null) restArea.DropTrash(restSofa, restSeat); // 소파 1번 사용 = 그 소파 앞 쓰레기 1개 (M53-6)
                 Abort();
                 return;
             }
@@ -1576,24 +1574,6 @@ namespace APC.Staff
             }
         }
 
-        /// <summary>
-        /// 잡은 휴게실이 쓰레기 가득(빨강)이면 쉬던 · 가던 알바를 내보내 앞에서 화난 채 기다리게 한다 (M49-3 → M50-10).
-        /// </summary>
-        bool RestBlocked()
-        {
-            if (restArea == null || restArea.Usable || queueing) return false;
-            var area = restArea;
-            ReleaseAll();
-            if (!NeedsRest) // 덜 쉬었으면 남은 스트레스를 가진 채 일하러 (M49-3 그대로)
-            {
-                Hold();
-                return true;
-            }
-            restArea = area;
-            WaitAngry(area);
-            return true;
-        }
-
         // 휴게실 앞 줄 자리로 (이미 줄이면 그대로)
         void QueueAt(RestArea area)
         {
@@ -1603,12 +1583,11 @@ namespace APC.Staff
             State = Phase.Moving;
         }
 
-        // 쓰레기 가득으로 못 쉼 (M50-10): 앞에서 화남 + 남은 시간(StressGauge), 다 지나면 도망 = 퇴사(명단에서 빠짐, 열쇠도 같이)
+        // 못 쉼 (M50-10 쓰레기 가득 → M53-3 소파 자리가 다 참): 앞에서 화남 + 남은 시간(StressGauge), 다 지나면 도망 = 퇴사(명단에서 빠짐, 열쇠도 같이)
         void WaitAngry(RestArea area)
         {
             if (blockedSince < 0f)
             {
-                if (!AnyBlocked()) UI.ToastQueue.Show(UI.ToastKind.TrashFull, GameManager.Instance.Database.AlbaMessage("msg_trash_full"), area.transform.position, "휴게실"); // 처음 1명이 못 쉬기 시작할 때 (M50-15)
                 blockedSince = Time.time;
             }
             if (RunawayRemaining <= 0f)
@@ -1620,16 +1599,6 @@ namespace APC.Staff
                 return;
             }
             QueueAt(area);
-        }
-
-        static bool AnyBlocked()
-        {
-            if (StaffService.Instance == null) return false;
-            foreach (var other in StaffService.Instance.Workers)
-            {
-                if (other != null && other.blockedSince >= 0f) return true;
-            }
-            return false;
         }
 
         /// <summary>화물 예약 · 서는 / 대기 위치 · 대상 존을 모두 푼다.</summary>

@@ -252,7 +252,7 @@ void OnDestroy() { if (Instance == this) Instance = null; }
 
 | `SharedStorage.All` | `Warehouse.GetStock` — 재고 집계 |
 
-| `CashCollector.All` | `CashZone` — 현금을 흡수할 대상 찾기 |
+| `CashCollector.All` | 플레이어 찾기 (구매 발판 · 소파 쓰레기 · 넘침 — M53-9에 `CashZone` 삭제) |
 
 
 
@@ -498,11 +498,11 @@ MarkDocked ─ 상태 Docked ("도착") → 이때부터 수요(GetDemand)에 �
 
 Complete ─ 상태 Departed ("출발") → 큐에서 빠짐, XP 지급, 출고 현금(실린 상자 수 × 계약 단가) 반환
 
-   │  OutboundBay: CashZone.AddCash(출고 현금) → 트럭이 앞으로 나가 사라짐 → 1초 뒤 다음 주문
+   │  OutboundBay: 출고 돈을 지갑에 바로(+ HUD 지갑으로 지폐 연출, M53-9) → 트럭이 앞으로 나가 사라짐 → 1초 뒤 다음 주문
 
    ▼
 
-CashZone: 플레이어가 상차장 모듈 칸에 들어서면 다발이 하나씩 날아와 Wallet.AddToPiggy (저금통)
+(옛 CashZone 돈 더미 줍기는 M53-9에 삭제)
 
    ▼
 
@@ -833,6 +833,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### CameraRig
 
+- **2026-12-16 (해제)**: 알바 지켜보기는 `StaffInfoSheet.Hide`가 풂 — 시트가 열린 채 바닥을 탭하면 닫히며 플레이어로, UI(시점 회전 등) 탭은 그대로.
+- **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로.
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
 - **M50-15 (2026-12-14)**: `LookAt(point)` — Toast 탭: 자유 모드로 바꾸고 초점만 `ReturnDuration`(0.4초)에 옮김 → HUD 버튼이 '내 캐릭터로'. 강조 · 위에서 보기 중엔 무시. `ReturnToFollow`는 남은 이동 트윈을 끊고 돌아옴.
@@ -1171,6 +1173,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SharedStorage.cs](../Scripts/Logistics/SharedStorage.cs)
 
+- **M54-1 · 2 (2026-12-15)**: 분류 작업대 오브젝트(`Assets/Prefabs/Objects/SortStation` — 뿌리 `PlacedObject` + `SortColorCells`, 20 × 20칸(옛 `Module_Scan` 배치) = 가운데 `Buffer`(Scan, 임시 보관함 2 × 2 쌓기 · 존 = 앞 작업대 자리) · 앞 `Bench`(작업대 모델) · (±3, ±3)m 귀퉁이 `Line_Brown · Purple · Blue · Green/Storage`(옛 `SortPallet_*` 풀어 넣음, Sorted, 존 = 라인 + 바깥 두 면 1m · `visibleMax`)). 새 필드 `bench`(작업대 판 자리) · `visibleMax`(0보다 크면 `CargoPile.VisibleMax`). `BeginSort()` = 스캐너가 서면(`StorageZone`) 상자 1개를 판 위로 점프 → `SortOne`이 그 상자(`BenchIndex`)부터 색 라인으로. 같은 작업대 묶음 = `PlacedObject`(없으면 옛 `SiteModule`).
 - **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
 - **2026-12-09 용량 · 넘침**: 하차 팔레트 **500** · layout **3 × 3**(`Module_LotInbound` · `_M`), 스캔 작업대 · 분류대 · 상차 중간 공간 **100** (`LogisticsConfig`). **바뀜 (M45-4, 2026-12-10)**: 분류 대기 칸(작업대) **50** · 색 칸 **25**, 벨트 해금 Lv.2. `Stored` · `DumpAll` = `IOverflowStorage`, 넘침은 `StorageOverflow`.
@@ -1214,6 +1217,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ConveyorBelt · BeltPlacer
 
+- **2026-12-16 (꺾임 사이)**: `MinTurnGap` 2m — `TryRoute` 상태 = 칸 × 방향 × 꺾은 뒤 곧게 온 칸 수(1 ~ `runCap`), runCap 전엔 못 꺾음(문 도착 포함). `BentEndReason`에 `ShortestTurnGap` 검사를 더해 그리기 · 직각 잇기 · 합류도 막음.
+- **2026-12-16**: 하차 출구 = 면마다 3개(변 가운데 + 양옆 1m, 정확한 자리). `EndRect` 보관함 = 5칸(2.5m), `EndAxis` = 분류 작업대 보관함은 정확히 가운데 축(옛 분류 테이블은 1m 칸 가운데). 이어진 뒤에도 끝을 다시 누르면(`TryBeginStroke`) 그리던 상태로 돌아가 되돌려 끌 수 있다. `AddEntryArrows` = 분류 작업대 보관함 세 면에 들어가는 화살표 1개씩(벨트를 더 못 받으면 없음).
+- **M54-3 · 4 (2026-12-15)**: `EndRect` = 끝이 분류 작업대 보관함(`Storage.Bench` 있음)이면 몸체 2 × 2m 사각형 + 작업대 쪽 면 막음 → 나머지 3면 어디로든 붙음(`TryConnect` · `TryRoute`). 하차 팔레트 **출구** = `CollectExits`(벽 쪽 뺀 3면 × 1m 간격 3개, 쓴 출구 `ExitUsed` · 막힌 출구 `SegmentFree` 빼고) → 설치 화면에 화살표(`AddExitArrows`), 벨트는 화살표에서만 시작(`startExit`, 첫 직선 고정 — `TrimStart` · `Rewind`). 라운드로빈은 기존 `FeedAll`(막힌 벨트 건너뜀). `ZoneAt`도 `EndRect`로 봄(작업대 존이 보관함 밖이라). `DebugConnect(from, to)` = [최종 형태]가 설치 화면 그리기(Click · UpdatePreview · Save)를 그대로 흉내, 값은 돌려줌. to에 벨트가 있으면 그 벨트 1m마다에 합류를 시도. `CollectArea`가 분류 작업대 보관함 안쪽 1m · 분류대 앞 통로를 막음. `ConveyorBelt.CanTakeBelt` = 분류 작업대 보관함 3줄 · 옛 분류 테이블 1줄.
 - **M32-2 (2026-12-01)**: 테이블(`BeltScanZone`) 삭제 — 설치 화면 모드 = `BeltMode` · `GateMode`(씬 버튼, 옛 `ScanMode` 이름 바꿈, 필드 `gateModeButton`) 두 개, `ScanRemove` 버튼 삭제. `ConveyorBelt.ScanZones` · `UnsortedBefore` · `TakeUnsortedNear`, `LogisticsConfig.beltScanZoneCost`, 세이브 `tables` · `tableSides` 삭제. `TileTaken`은 게이트만 본다. 아래 M28-4 · M20-5의 테이블 · 스캔 구역 내용은 옛 기록.
 - **M28-4 (2026-11-29)**: 설치 화면 모드 = [벨트] · [테이블](옛 [스캔 구역], `scanMode`) · [게이트](새, 버튼은 실행 때 [테이블] 복제, `gateMode`). 칸마다 테이블 · 게이트 하나(`TileTaken`), 벨트당 테이블 여러 개. `ConveyorBelt`: `ScanZones` · `Gates` · `UnsortedBefore(d)` · `TakeUnsortedNear` · `Halted`(게이트에 플레이어 → 멈춤).
 - **M28-3 (2026-11-29)**: 1m 바닥 칸 맞춤 — 시작점 `TileCenter`(n + 0.5), 늘이기 `beltSnap`(1) 칸 가운데마다, 끝 존에 들어가는 축도 칸 가운데(변까지 거리는 실제 중심). 칸당 ₩20. `CanConnect` = 하차 팔레트 → 스캔 작업대 + `HasBeltInto(end)`가 없을 때만(작업대마다 1줄). `벨트` 탭은 Lv.7부터(`LogisticsConfig.beltUnlockLevel`, `ContractPopup`이 탭을 숨김).
@@ -1276,6 +1282,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SortColorCells.cs](../Scripts/Logistics/SortColorCells.cs)
 
+- **바뀜 (M54-1, 2026-12-15)**: 분류 작업대 오브젝트(`SortStation` 뿌리)의 색 라인 켜기 — 잠긴 색 라인은 칸 그림(`Image`, 보관함 밖)을 회색 `lockedColor`로, 열리면 원래 색. 아래는 옛 분류 모듈 기록.
 - **역할**: 분류 모듈(`Module_Scan` 뿌리)의 색 칸 켜기 (M45-3, 2026-12-10). 레벨이 바뀔 때마다 꺼진 `Sorted` 칸 중 그 색 회사 `UnlockLevel` ≤ 지금 레벨인 칸을 켠다. 끄지는 않는다(레벨은 오르기만 함).
 
 - **연결**: `Module_Scan/Content` = `ScanTable`(분류 테이블 = 대기 칸) + `SortPallet_Brown`(−4, 4) · `_Green`(4, −4) · `_Blue`(−4, −4) · `_Purple`(4, 4, 마지막 모서리) — 모두 모듈 고정 부품(`PlacedObject` 뗌, 색 칸은 꺼진 채 저장). 오브젝트 목록(`ObjectCatalog`)에서 `ScanTable` · `SortPallet*` 삭제.
@@ -1345,6 +1352,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### StorageRepair
 
+- **2026-12-16**: `cleanupOnly`(수습 중 색 라인)도 플레이어에게 말풍선 — 돈 · 광고 버튼만(직접 수리 없음), 내면 바로 끝.
 [Logistics/StorageRepair.cs](../Scripts/Logistics/StorageRepair.cs) (2026-12-10)
 
 - **역할**: 터진 보관함(팔레트 · 선반)의 고장 · 수리 (GDD 7.2). `StorageOverflow.Attach`가 함께 붙이고 `SharedStorage.Repair` · `Shelf.Repair`로 노출, 존은 `CargoZone.Repair`(StorageZone · ShelfZone이 재정의)로 찾는다.
@@ -1464,6 +1472,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### InboundBay
 
 [Logistics/InboundBay.cs](../Scripts/Logistics/InboundBay.cs)
+- **M53-7 (2026-12-15)**: 하차 모듈 삭제 → 하차 오브젝트 `Prefabs/Objects/UnloadDock.prefab`(옛 `Module_LotInbound_M`의 `Content`를 뿌리로, 팔레트 가운데 = 원점, 바깥 −x 2m = 벽 줄). 뿌리 = `SharedStorage` + `PlacedObject` id `Unload`, `TruckDock/Parking`에 `WallDoor`. 로컬 좌표만 쓰므로 코드는 그대로 — 트럭은 벽 밖 주차 · 줄(옛 규칙).
 
 - **회차 삭제** (M26-1, 2026-11-29): 옛 '상차 파트 시작에 정차 트럭 회차' 없음 — 트럭은 다 비울 때까지 남는다.
 
@@ -1526,6 +1535,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/OutboundBay.cs](../Scripts/Logistics/OutboundBay.cs)
 
+- **바뀜 (M53-9)**: 출발하는 순간 `Pay` — 보상을 `Wallet.AddToPiggy`(= 지갑 · 번 돈)에 바로 더하고 `CashFlyEffect.Fly`로 트럭에서 HUD 지갑 아이콘으로 지폐 1~8장(20원당 1장). `cashZone` 필드 · 돈 더미 삭제. `ShippedCount`(출고 수) = 튜토리얼 '첫 돈'.
+- **바뀜 (M53-8)**: 상차 = 오른쪽 벽 오브젝트 `LoadDock_*`(`PlacedObject` 있음) — 색 `ColorOf` = 그 카드의 `company`(옛 `Module_Out{n}` 이름은 모듈 없는 테스트용). 트럭 대수는 색마다 공유(static `Fleets`, `ResetStatics`에서 비움) — 같은 색 상차 여러 개가 그 색 트럭을 나눠 씀.
 - **주차 자리 (2026-12-13 사용자 '입구와 더 가깝게')**: `Module_LotOutbound(_M)`의 `ParkPoint` x −11.14 → **−8.64**(하차 칸과 같음) — 트럭 뒷면이 모듈 로컬 x −6.44(입구 벽, 모듈 끝 −6)에 붙음. 싣는 존(`LoadZone` −4.32)은 그대로.
 - **2026-12-12 (사용자: 트럭 구매 · 강화 분리)**: 이 색 트럭 대수(`PlayerUpgrades.TruckCount`)만큼 `readyAt`(트럭마다 다시 들어올 시각, 나가 있으면 MaxValue). 루프 = `FirstReady`(가장 먼저 돌아온 트럭) + 주문 생성 → 정차 · 상차 · 출발, 떠난 트럭은 `GetOutboundReturn(그 색 단계)` 뒤 다시 대기열, 다음 트럭은 나간 트럭이 빠진 뒤(떠나는 시간 + 0.25초) 바로. 머리 위 `QueueLabel` `대기 n대`(`Update` 10프레임마다 `SyncFleet` · `ShowQueue`, 0이면 숨김).
 - **M46-5 (2026-12-11)**: 트럭이 떠난 뒤 다음 트럭까지 = 그 색 · 단계 **돌아오는 시간**(`CompanyDefinition.GetOutboundReturn`, 옛 `OutboundRespawnDelay` 안 씀). 트럭 모델 = 주문 색, 크기 = 단계(1 · 2 작은 · 3 중간 · 4 큰, `OutboundTruck.Assign`)
@@ -1611,23 +1622,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### CashZone
-
-[Logistics/CashZone.cs](../Scripts/Logistics/CashZone.cs)
-
-- **그림자** (M50-6, 2026-12-14): `RefreshShadow` — 더미 맨 아래 층 크기에 맞춘 블롭(`BlobShadow.Attach`, 다발이 없으면 끔). `CashBundle` 프리팹은 그림자 끔 — 높이 0.182m라 구운 그림자에 찍혀 주운 뒤에도 남을 수 있었다.
-
-- **`Hold` (2026-12-11)**: 정적 — 켜져 있으면 `Update`가 줍기를 시작 안 함 (튜토리얼 첫 돈).
-- **역할**: 상차 존 옆 현금 존. 출고 현금이 **10원당 다발 1개**로 보이되 **최대 40개**(4 × 5 × 2층), 넘으면 위에 `+금액`(`overflowLabel`). 플레이어가 **줍는 구역 안에 들어서면** **멈추지 않아도** 흡수 → **저금통**으로 (2026-11-19, 옛 반경 1.5m). 구역 = `useModuleArea`(기본 켬)면 부모 `SiteModule` 칸 전체(`Size × CellSize`, 모듈 루트 기준 · 회전 반영), 모듈이 없거나 끄면 존 바닥 타일 `tileSize`(2.4 × 2.9). **돈 있음 알림** (2026-12-01, 글로우 대신): 넘침 글자를 본떠 `MoneyAlert` "!"(노랑, 4.5m 위, 위아래 튐)를 만들고 돈이 있는 동안만 켠다. 벽을 뚫고 보이게 그린다(사본 재질 ZTest Always + 렌더 큐 Overlay 4000 — 트럭 문 간판 같은 투명 물체보다도 나중). 값 `alertHeight` · `alertScale` · `alertColor` · `alertBob` (상차 모듈 프리팹 2개).
-
-- **글로우**: 삭제 (2026-12-01, 사용자) — `TileGlow` · 셰이더 `APC_ZoneGlow` · 재질 `M_CashGlow`도 지움. 줍는 구역(모듈 칸 전체)은 그대로.
-
-- **동작**: 남은 금액(`StoredCash`)만 들고 다발은 보이는 수만큼만 만든다. `AddCash(amount)` — 다발이 위에서 떨어지며 쌓임. 수거 중엔 맨 위부터 하나씩 대상을 따라 날아가고, 다발마다 `남은 금액 ÷ 남은 다발 수`(마지막은 나머지 전부)를 싣는다. 플레이어에게 닿으면 바로 `Wallet.AddToPiggy` + `CashFlyEffect.PopAmount`로 머리 위 `+금액` (M41-9, 옛: 달러가 HUD로 날아간 뒤 더함). 줍지 않은 돈은 사라지지 않는다.
-
-- **주의**: `InteractionZone`이 아니다 (멈춤 규칙의 예외, GDD 7.6). 뭉치 오브젝트는 존 안에서 재사용한다. 수치는 `EconomyConfig`.
-
-
-
 #### CashCollector
 
 [Logistics/CashCollector.cs](../Scripts/Logistics/CashCollector.cs)
@@ -1642,6 +1636,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ForkliftYard
 [Staff/ForkliftYard.cs](../Scripts/Staff/ForkliftYard.cs)
+- **바뀜 — 오브젝트 (M53-4, 2026-12-15)**: 지게차 구역 모듈 삭제 → 오브젝트 상점 `지게차` 카드 1장 = **주차 자리 1 + 지게차 1대** (`Prefabs/Objects/ForkliftParking.prefab`, 루트 `PlacedObject` id `Forklift` + 이 컴포넌트, 자식 `Spot` 회전 180). 모든 주차 오브젝트를 static `all`로 묶음 — `Count` = 지게차 대수(= 열쇠 수), 목록 앞 `FreeCount`개에 주차 모델을 켬, 탈 때 · 세울 때 목록 자리를 맞바꿈(`SwapToLastShown`). 아래 옛 설명의 `spots` 4개 · 첫 구역만 봄은 없어짐.
 - **역할**: 지게차 구역 (M28-5, `Module_ForkliftZone` 1칸 · `Content/ForkliftYard`). 주차 자리 `spots` 4개에 **알바가 안 탄 지게차**(= `SiteExpansion.Forklifts` − 지게차 알바 수)만큼 `forkliftModel`(Prop `Forklift`, M_Prop)을 켠다 (자리마다 처음 한 번 만들고 팝). **바뀜** (M36-2): `forkliftModel` = `Prefabs/Objects/ForkliftModel.prefab` — 새 `Forklift.fbx`가 본체 z≈15 · 포크 −z라 자식을 회전 (0,180,0) · z 14.85로 보정해 가운데에 둠. `CanBoard(ground)` (2026-12-05) = 근처 주차 지게차가 있는지만 봄(`TryBoard`와 같은 `Nearest`, 자리 맞바꾸기 없음 — StaffDragger가 매 프레임 표시용). **바뀜 — 열쇠** (2026-12-10, 사용자): 켜는 수 = `FreeCount`(`Forklifts` − `StaffWorker.CountRiding()` = 아무도 안 탄 지게차). `TryGetSpot(board)` = 탈 자리(켜진 것 중 마지막, 없으면 첫 자리에서 기다림) · 세울 자리(다음에 켜지는 자리). 첫 구역만 봄(`shortcut`).
 - **그림자** (M50-6, 2026-12-14): 서 있는 지게차는 그림자 끔(굽기 제외) + 블롭 지름 `ShadowSize` 2.4m(탄 알바 `StaffWorker.ApplyRide`와 같은 값).
 - `BoardRects()` (2026-12-14): 서 있는 지게차마다 놓으면 타는 바닥 사각형(판정 원 안) — `StaffDragger` 표시용.
@@ -1666,6 +1661,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### RestArea
 
 [Staff/RestArea.cs](../Scripts/Staff/RestArea.cs)
+- **M53-6 (GDD 11.0)**: 쓰레기 = **소파마다** — `DropTrash(sofa, point)` = 다 쉰 알바가 앉았던 소파 자리 앞(`trashForward` 0.9m, 옆으로 조금씩)에 1개, 소파 자식 · `RestSeat` 목록, 최대 `trashPerSofa` 5. `RecoverRate(sofa)` = 기본 × 소파 단계 배율 × `TrashMultiplier`(1개당 −`trashPenalty` 0.1, 최저 `trashFloor` 0.5), 앉기 전엔 기본. 막지 않음(`Usable` 삭제). `Current`(부지 하나) · `DebugFillTrash(n)` = 모든 소파. **삭제**: M49 휴게실 쓰레기 최대 · `TrashLevel` · `LevelIcon` · 정원 · `InsideCount` · 바닥 무작위 자리 · 쓰레기통 단계 최대. 아래 M49 설명은 옛 기록.
+
+- **바뀜 (M53-3, 2026-12-15 — 아래 방 · 정원 설명보다 우선)**: 휴게실 모듈 삭제. 씬 `SiteGrid`에 **하나만** 붙고, 부지 어디든 놓인 `RestSeat.All`을 쓴다. `Join` = 가장 가까운 빈 소파 자리(서서 쉬기 · 정원 삭제, 못 잡으면 false → `StaffWorker.WaitAngry` 소파 앞 대기 · 도망), `TakeSnack(from)` = 가장 가까운 재고 간식, `QueuePosition` = 가까운 소파 자리 앞, `AnyOpen` = 소파가 있음, `Usable` 늘 true. 쓰레기(`DropTrash`)는 M53-6 전까지 안 생김
 
 - **M50-9**: `TrashCapacity` = 이 모듈(`scope`) 쓰레기통 중 가장 높은 단계 값(12 · 20 · 30), 없으면 `noBinTrashCapacity` 12 (옛 인스펙터 `trashCapacity` 50 삭제), 프레임마다 한 번 셈. `TrashYellowAt` = 60%. 넘친 채면 `Usable` false — 치울 때까지 못 씀.
 - **역할**: 휴게실 (M27-1, 2026-11-29). `Module_Rest` 안 `Content/RestArea`. **M31-2 3단계 (2026-11-30)**: 자리 · 쓰레기통은 따로 놓는 오브젝트 — 같은 모듈(`SiteModule`) 안의 `RestSeat` · `TrashBinZone`을 그때그때 모은다(옛 직렬화 `seats` · `queuePoint` · `bin` 삭제).
@@ -1680,6 +1678,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `StaffWorker.GoRest`(자리를 Transform `restSeat`로 기억), `RestSeat`, `TrashBinZone`. 오브젝트 프리팹 `Assets/Prefabs/Objects/RestSofa`(자리 2 · 초당 3) · `RestVending`(자리 1 · 초당 6) · `RestSnackBasket`(M44-4, 자판기 복사 · 모델 = `Prop_old/Brown_Open_Box` ×1.667 임시 · id `SnackBasket` ₩100) · `RestTrashBin`(존이 앞 −z) — `Module_Rest`에 하나씩 깔림. **바뀜 (2026-12-10 사용자)**: 간식 바구니 = 테이블(`Table`, `Prop/Sofa_Table`) + 위에 바구니(높이 0.7), 카탈로그 크기 1 × 1 → 3 × 2, 휴게실 가운데(0, 0). 쓰레기는 자리 점(소파 뒤)을 소파 기준 앞뒤로 뒤집은 곳(카메라 쪽)에 — 소파에 가려졌음 (`DropTrash`). **바뀜 (2026-12-13 사용자)**: 벽에 붙이기 — 세 프리팹 모델 뒷면 = 몸체 −z 끝(소파 3 × 1 → −0.5, 간식 3 × 2 → −1, 자판기 → −0.5), 자리 점은 모델 **앞(+z)**으로 옮김(옛: 모델 뒤에 있어 `Module_Rest` 기본 자리가 벽 속 z 4.6이었음). 자판기 모델 = `Prop_3/Vendingmachine` + 새 재질 `M_Prop3`(팔레트 `Prop_3/background_pallet`, `M_Prop2` 사본 — Prop_3은 가져오기 규칙 밖이라 프리팹에서 직접 지정), 카탈로그 1 × 1 → 2 × 1. `Module_Rest` 기본: 소파 (−1.5, 3.5) · 자판기 (2, 3.5), 둘 다 180° → 뒷면이 북쪽 벽. `Module_Office`의 `Decor_Vending` 삭제.
 
 #### RestSeat
+- **M53-6**: 소파 앞 쓰레기 목록 — `TrashCount`, `AddTrash` · `RemoveTrash`(RestTrash가 주울 때). 쓰레기는 이 오브젝트 자식이라 옮기면 같이, 보관함으로 치우면 같이 사라짐.
+
+- **M53-3**: 정적 `All`(켜진 소파 · 간식 전부, OnEnable/OnDisable) — `RestArea`가 방 대신 이것을 모은다
 
 [Staff/RestSeat.cs](../Scripts/Staff/RestSeat.cs)
 
@@ -1692,6 +1693,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### RestTrash
 
 [Staff/RestTrash.cs](../Scripts/Staff/RestTrash.cs) (2026-12-10)
+- **M53-6**: `Spawn(parent, …)` = 소파 자식, 크기는 부모 크기를 빼고 맞춤. `Owner`(RestSeat) — 주우면 그 소파 목록에서 빠짐 (옛 `RestArea.Remove`).
 
 - **역할**: 휴게실 쓰레기 1개 (GDD 19b). ~~휴게실 안 무작위 자리~~ → **바뀜 (M44-5)**: 간식을 먹고 다 쉰 알바가 `RestArea.DropTrash(앉았던 자리)`로 남긴다. → **바뀜 (M49)**: 확률로 휴게실 바닥 무작위 자리 (`RestArea.DropTrash()`).
 - **동작**: 매 프레임 플레이어(`CashCollector.All[0]`)가 1.2m `임시` 안이면 주움 → `RestArea.Remove` · static `Carried` +1 · 손으로 날아가 사라짐. 플레이어 머리 위 TMP 라벨 "쓰레기 N"(`Billboard`, 처음 주울 때 만듦, 0이면 숨김). `ClearCarried()` = 쓰레기통이 부름. **M44-5**: `MaxCarried` 10 `임시`까지, 플레이어가 상자를 들고 있으면 안 주움. 쓰레기를 들고 있으면 `Interactor.CanPickOrigin`이 상자 집기를 막음(플레이어만).
@@ -1705,6 +1707,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### TrashBinZone
 
 [Staff/TrashBinZone.cs](../Scripts/Staff/TrashBinZone.cs)
+- **M53-6**: 강화 단계(`Stage` · `capacities` · `CapacityAt` · `MaxStage`, M50-9) 삭제 — 통은 용량 무제한, 놓는 것은 선택. `FacilityPanel` 쓰레기통 카드 · `GameSave` · `PlacedObject.Stage` · `ObjectPlacer` 단계 복원도 뺌.
 
 - **M50-9**: `Stage`(1 ~ 3, 사무실 PC [설비]) · `CapacityAt(단계)` = `capacities` 12 · 20 · 30 `임시` · `MaxStage`. 단계는 `PlacedObject.Stage`(자식 쓰레기통도 봄)로 보관함 · 세이브에 남고 `GameSave` · `ObjectPlacer.Edit`가 되돌림.
 - **역할**: 휴게실 쓰레기통 둘레 존 (M27-3). 쉬고 나온 알바가 `TryAdd`로 1개씩, `capacity` 6 `임시`가 차면 `Full` → 그 휴게실 못 씀. 플레이어가 존에 멈추면(`Tick`, 알바는 무시) 한 번에 비우고 모델 펀치. 수량 `countLabel`(`3/6`, 가득이면 빨강).
@@ -1793,10 +1796,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffService.cs](../Scripts/Staff/StaffService.cs)
 
+- **M54-1 (2026-12-15)**: 분류 알바 자리 = 놓인 분류 작업대 수(`PlacedObject.CountPlaced(SortStationId)`), 옛 `MaxSortSlots` 삭제. 작업대 1개 1명 = `StaffWorker.StaffPerSortStation`.
 - **대기 명단 · 뽑기 한도 (M50-4)**: `ApplyPart`는 그 파트 직무가 없으면 퇴근(대기 명단 = 맵에 없음, 옛 대기실 Idle 출근 삭제). `TryHire`가 만든 알바를 바로 꺼서 대기 명단으로. `HireLimit` = `SlotCount` 합 × 3, `HireFull` → `HireBlock.Full`(HireCard `자리 꽉 참` · `알바 자리가 꽉 찼어요`, HirePanel `알바 n/한도`). 옛 세이브가 넘으면 고용만 막음.
 - **공고 (M50-5)**: 자동 후보 교체 · `TryManualRefresh` · `CandidateRefreshRemaining` 삭제 → `TryPost()`(가격 `PostCost` = 그날 첫 0, 뒤로 `StaffRules.GetManualRefreshCost(n−1)` ₩20 · 30 …). `PartService.Part`를 구독해 `Day`가 바뀌면 `OnDayChanged` = 횟수 0 + 후보 비움. 세이브 `SavePosts` / `RestorePosts`(`StaffData.posts` · `postDay`).
 - **알바 1명 = 칸 1개 = 파트 1개 (M50-3)**: `AssignRole`이 직무를 정하면 다른 파트 칸을 비움. 지금 그 파트에서 일하는 중이 아닌데 오늘 이미 일했고(`WorkedToday` = `DayShare` > 0) 오늘 남은 파트면 `StartsTomorrow` → `ApplyPart`가 퇴근으로 둠, `ResetDay`가 끔. `DayShare` = 출근하거나 파트를 끝내면 1(일급 하루 1번, 대기실 제외). `Assign`은 파트 0이면 오전 칸.
 - **모듈별 알바 자리 (M50-2)**: `SlotCount(role)` = 놓인 모듈 수(`PlacedModules`, 보관함 안 셈) — 하차 `In` · 분류 = `Scan`이 있으면 `In` 수(최대 3) · 보관 `Store` · 상차 `Out`, 부지 없는 씬은 무제한. `HasSlot(role, part)`, `AssignRole`이 다른 직무에서 올 때 자리가 없으면 false. `EnforceSlots` = `SiteGrid.OnUnlocked` · `SiteExpansion.OnShopChanged` 때 넘친 직무를 뒤에 뽑은 알바부터 그 파트에서 뺌. `Spawn`(디버그 · 불러오기)은 검사 안 함.
+- **M53-5**: `MarkSlotsDirty()` = 오브젝트 [적용](`ObjectPlacer.Apply`) 뒤 다음 프레임 `EnforceSlots` — 넘친 직무에 더해 **열쇠도 `KeyCount`(지게차 주차 수)까지** 뒤에 뽑은 알바부터 거둠.
+- **바뀜 (M53-4)**: 보관 `SlotCount` = 놓인 선반 수(`Warehouse.Shelves.Count`, 옛 보관 모듈 수). `KeyCount` = `SiteExpansion.Forklifts` = `ForkliftYard.Count`(놓인 주차 오브젝트 수).
+- **바뀜 (M53-7 · 8)**: 하차 = `InboundBay.All` 수, 상차 = `OutboundBay.All` 수(벽 오브젝트).
 - **지게차 열쇠 — 바뀜 (M50-1)**: `FreeKeys` = `KeyCount` − `CountKeysForPart`, `KeysOpen`(구역 있음 + 지게차 1대 이상), `ToggleKey` = 지금 파트 열쇠만 켜고 끔(보관 · 상차 · 빈 열쇠일 때 줌, 직무 그대로), `ReturnAllKeys` = 열쇠만 모두 지움(직무 그대로), `GiveKeyAllParts`(디버그), `IsRoleOpen(Forklift)` = 늘 false. 옛 설명 — (2026-12-10, 사용자 — GDD 5.1 `지게차 열쇠`): `KeyCount` = 지게차 대수, `FreeKeys` = 지금 파트에 더 줄 수 있는 열쇠(`KeyCount` − 그 파트 지게차 직무 수). `ToggleKey(worker)` = 있으면 거둬 `KeyReturnRole`(받기 전 직무, 모르면 운반)로 · 없으면 줌(지금 파트만). `ReturnAllKeys` = 지게차 구역을 보관함으로 치울 때 모든 파트 지게차 알바를 대기실로. 고용금 = `StaffRules.GetHireCost(statTotal)` — 옛 지게차 추가금 +300 삭제 (2026-12-11).
 - **바뀜** (2026-12-02, M34-2): 고정 직무 없음 — `RefreshCandidates` 후보는 모두 `Unload`(옛 열린 직무 무작위 · `Roles` 배열 삭제). 직무는 명부 또는 `StaffDragger`로 끌어 놓을 때 바뀜.
 
@@ -2111,7 +2118,20 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteWalls
 
+- **고침 (2026-12-15 사용자 '상 · 하차 벽이 불규칙하게 빔')**: `IsTruckSide`가 빈 바닥 칸 Content 아래 벽 오브젝트의 베이까지 세어, 칸 회전에 따라 칸 가운데 벽이 6m씩 엉뚱하게 비었다 → `IsModuleBay`(`PlacedObject` 안 베이는 뺌). 벽 오브젝트의 틈은 `WallDoor`만.
+
 [Site/SiteWalls.cs](../Scripts/Site/SiteWalls.cs)
+- **M53-7**: 변마다 `SegmentAroundDoors` — 같은 벽 줄 · 같은 바깥 방향의 `WallDoor` 폭(6m)만 비움(칸 경계에 걸쳐도 됨). `Update`가 `WallDoor.ConsumeDirty()`면 다시 세움. 옛 하차 · 상차 모듈 트럭 쪽 틈(`IsTruckSide`)은 상차 모듈이 남은 동안 그대로.
+
+#### WallDoor
+
+- **다시 바뀜 (2026-12-16 사용자, M54 팀원)**: `width` 다시 **6m**(입구 모델 폭 — 4m면 양옆 벽이 입구 기둥과 겹침). 대신 입구끼리 겹쳐 놓지 못하고 사이에 벽 한 칸(`ObjectPlacer.DoorGap` 1m).
+- ~~**바뀜 (2026-12-15)**: `width` 6 → 4m(몸체 8칸 폭)~~ — 옛 기록.
+
+[Site/WallDoor.cs](../Scripts/Site/WallDoor.cs) (M53-7)
+
+- **역할**: 외곽 벽에 붙는 오브젝트(하차 · 상차)의 벽 문 — 이 자리(벽 줄 위) 가운데로 `width`(6m) 벽을 비움. 바깥 = 이 트랜스폼 −x.
+- **동작**: static `All`, 켜고 끌 때 · `MarkDirty()`(배치 화면 끌기 끝 · 되돌리기) → `Dirty` → SiteWalls가 다음 프레임에 다시 세움.
 
 - **역할**: 부지 바깥 벽 (M14-2). 열린 칸과 안 열린 칸 · 부지 밖 사이 변에만 1m 조각(`wall_s` 앞 · `wall_l` 뒤)을 이어 세우고 꼭짓점에 기둥(`pillar_s` · `pillar_L`). 앞 / 뒤 = 변 바깥 방향이 카메라 쪽이면 앞(낮은 벽). **바뀜** (2026-11-26, M22): **부지 맨 아래(남쪽) 변만 낮은 벽**, 나머지는 모두 높은 벽 — `IsBottomEdge` = 남쪽을 보는 변이고 그 열에 더 아래 **부지 칸**(잠긴 칸 포함, `SiteLayout.Modules`)이 없을 때 — 열린 칸만 보면 아래 칸이 잠겼을 때 중간 벽이 낮아짐 (2026-11-26 수정). **바뀜** (2026-12-01): `IsFrontEdge` — 화면 왼쪽 아래(남, 행 +1) **와 오른쪽 아래(동, 열 +1)** 맨 바깥 변 모두 낮은 벽 (카메라 yaw −45° 기준, 같은 '그 방향에 부지 칸 없음' 판정). 하차 · 상차장 트럭 쪽 변은 비우되, 주차장 모델(가운데 10m)이 못 덮는 **양 끝 조각 1개씩 + 끝 기둥은 높은 벽**(`wall_outside_L`)으로 메운다 (2026-12-01 사용자 — 틈). **바뀜** (2026-12-01, 사용자): 앞(남 · 동) 낮은 벽 · 기둥 높이 × `lowHeightScale` 0.55(wall_s 3.6m → 약 2m, `임시`) — 벽에 붙은 캐릭터 얼굴이 보이게. 위쪽 로컬 축만 줄인다(`ScaleAlong`, fbx는 로컬 z가 위). **바뀜** (2026-12-01, 사용자): 낮은 벽 = 지금 열린 구역의 남 · 동쪽 바깥 벽 전부(`IsFrontSide`, 단계와 상관없음) — 옛 `IsFrontEdge`(더 나가면 잠긴 부지 칸이 없을 때만)는 1단계부터 캐릭터를 가렸다. 창문(`window_outside`, 8m)은 높은 벽에만 — 낮은 벽 쪽 사무실은 `wall_outside_S` 조각. **바뀜** (2026-12-02, 사용자 — 벽 경계 빛 샘): ① 모든 조각 밑면을 바닥 타일 윗면(−0.4) 아래 `FloorTop` −0.42까지 늘림(`SinkBelowFloor`, 윗면 높이 그대로) — 밑면 y 0이 바닥보다 떠서 그 틈으로 건너편 바닥 가장자리가 보였다(밤 = 안 빛이 밖으로, 아침 · 파산 = 바깥 빛이 안으로) ② 창문 몸통 두께 0.6 → 벽 0.7m(× `WallDepth / WindowDepth`) + 중심을 벽 선에(`WindowInset` 1.8mm) — 벽 조각 끝면(팔레트 연두 칸)이 이음매에 세로 줄로 보였다. **바뀜** (2026-12-02 2차): 기둥(`pillar_s` · `pillar_L`)만 가로 · 세로 × `PillarGrow` 1.01 `임시` — 사장실 벽(두께 0.6) 늘림 조각 끝면이 기둥 면과 같은 평면이라 z-fighting.
 
@@ -2205,6 +2225,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### FloorChecker (2026-12-15)
 
+- **2026-12-16**: `Floor_store` 타일마다 네 변 안쪽에 반 굵기 띠를 모아 `FloorLines` 메시 하나(모듈 아래, 그림자 · 외곽선 없음, 색 = 체크 칸 × 0.72 `임시`) — 칸 구분 선.
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
 - **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game.unity`의 `Site`에 붙어 있다 (12-15 `Game_duple` 실험 씬을 Game에 합치고 Game_duple 삭제).
@@ -2235,6 +2256,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### SiteExpansion
 
+- **바뀜 (M55-1, 2026-12-16)**: 구역 · 지게차 사기 삭제(`Buy` · `BuyForklift` · `CanBuyForklift` · `ForkliftZoneId` · `ForkliftCost` · `ForkliftMax` · `forkliftMax`). 남은 것 = 장 확장, 구역 보관함(`owned` · `Owns` · `Inventory` — [배치]에서 뺀 구역), `startOwned`(빈 배열), `Forklifts` = 놓인 지게차 오브젝트 수. `EconomyConfig.forkliftCost`는 밸런스 CSV 연결이라 남김(값은 오브젝트 카탈로그 `Forklift` 가격을 씀).
+
+- **M53-4 (2026-12-15)**: `Forklifts` = `ForkliftYard.Count`(놓인 지게차 주차 오브젝트), `CanBuyForklift` 늘 false · `BuyForklift` 무시([구역] 탭 지게차 줄은 M54에서 탭과 함께 삭제), `Restore`는 대수를 안 덮음. 씬 `startOwned` = In1 · Out1(Store1 삭제 — 선반은 카탈로그 `ShelfBrown` 시작 1개).
 - **2026-12-11**: 위로 넓어지므로 `ShiftEdgeLots`는 오른쪽만(아래 · 남 270 분기 삭제), `OpenCells` 범위 = `StageBounds(마지막 장)` ± 1.
 - **M46-3 (2026-12-11)**: `startOwned`(기본 In1 · Store1 · Out1) = 새 게임에 산 것으로 보관함에(세이브를 불러오면 `Restore`가 덮음). 씬 시작 구역은 사장실 하나(아래 가운데).
 
@@ -2575,8 +2599,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **M54-1 (2026-12-15)**: 열림 안내 E14(분류) = 분류 작업대 오브젝트 사서 놓기(`ObjectTabStep`), E15 · E16 = `SortBuilt()`. 모듈 사기 · 놓기 도우미(`BuyModuleStep` · `PlaceModuleStep` 등) 삭제.
 - **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. ~~`DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`~~ → M52-5(2026-12-15): `사무실 · 사장실 · 인사 담당실 컴퓨터` (E02 · E05 컴퓨터 안내만은 그대로).
 - **M51-4 (2026-12-14)**: 첫 튜토리얼 끔 — 정적 `ReplayFirst`가 true일 때만(`HoldForTutorial` · `Run`), 새 게임도 세이브 이어 하기처럼 바로 `RunUnlocks`(열림 안내는 그대로). `Run` 시작 때 false로 돌림. 시작 세트(하차 · 보관 · 상차 · 갈색 선반 1)는 보관함, 첫 트럭 ₩0이라 막히지 않음.
+- **바뀜 (M53-10)**: 모듈 단계 → 오브젝트 단계. `ObjectStep(문구, id, count)`(놓인 수 ≥ count · 배치 끝) · `ObjectTabStep`(+ [오브젝트] 탭 잠금) · `LoadStep(지역)`. 첫 튜토리얼 = 하차(`Unload`) → 상차(`LoadBrown`) → 선반, 옛 `PlaceStep` 삭제. 열림: E06 소파(`Sofa` 값), E15 · E19 `LoadOf(지역)`(그 색 `mount = Right`) + `ShelfOf`(그 색 `limitGroup Shelf` — 전엔 색만 보아 상차 카드가 걸릴 수 있었음), `RegionReady` = 그 색 상차 놓임 + 선반, E20 `MoreInbound()` 하차 2개째 한 번(옛 In2 · In3 두 번), E21 지게차 오브젝트 한 단계. `ObjectLevel` · `ObjectPrice`. E14 분류만 `BuyModuleStep` · `PlaceModuleStep`(M54까지). `Gains`의 보관 · 휴게실 모듈 셈 삭제.
+- **바뀜 (M53-9)**: 돈 더미가 없어져 `CashZone.Hold` · `Cash()` 삭제 — '돈이 나옴' = `OutboundBay.ShippedCount > 0`(`Shipped()`), '돈이 나왔어요' · '걸어가면 주워요' 두 단계 → `돈이 지갑에 들어왔어요! (화면을 누르세요)` 한 단계(문구 `임시`, 기획 오면 M53-10).
 - **2026-12-14 (사용자)**: ① 상자 8개 단계 = `ShelvedCount() + Loaded()`(또는 돈이 나옴) — 선반만 세어 먼저 상차하면 멈추던 버그. 다음 '꺼내요' 단계도 이미 상차했으면 넘어감. `CashZone.Hold`는 이 단계 `Begin`부터 ② `Step.PlaceId` = 놓을 오브젝트 → `RunSteps`가 `ObjectPlacer.HintId`에 넣음(`Finish` · `EndUnlock`에서 비움) ③ 돈을 주운 뒤 `Pad()`(돼지 저금통) 강조 단계.
 - **2026-12-13 (사용자)**: 강조 값(`flyDuration` · `holdTime` · `zoom` · `spotlightDelay` · `spotlightSkipDistance`)을 씬 컴포넌트에서 `ControlsConfig` `튜토리얼 강조`(`Spotlight*`)로 옮김 — `Spot` 프로퍼티로 읽음. 값은 그대로.
 - **2026-12-12 (사용자: 줌인이 너무 잦음)**: `RunSteps`가 강조 전 `NearPlayer` — 대상이 플레이어(`StaffWorker` 없는 `Interactor`)에게서 바닥 기준 `spotlightSkipDistance`(15m `임시`) 안이면 `Spotlight`(멈춤 · 줌인) 건너뜀, 화살표 · 배너만.
@@ -2613,6 +2640,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### CashFlyEffect
+
+- **M53-9**: Game 씬 `target`이 비어 있던 것을 `HUD Canvas/CashHud/Icon`(지갑)으로 연결 — 상차 출고 돈이 여기로 날아감.
 
 [UI/CashFlyEffect.cs](../Scripts/UI/CashFlyEffect.cs)
 
@@ -2693,16 +2722,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### ZoneShopPanel
-
-- **M51-2 (2026-12-14)**: 사무실 · 인사 담당실 묶음(`ZoneGroupKind.Office` · `Hr`) · `officeIcon` 삭제 — 모듈이 없어짐.
-[UI/ZoneShopPanel.cs](../Scripts/UI/ZoneShopPanel.cs)
-- **M46-3 (2026-12-11)**: 사무실 · 인사 담당실 카드(`ZoneGroupKind.Office` · `Hr`, 아이콘 `officeIcon` — 비우면 없음).
-- **M46-2 (2026-12-11)**: 사장실 `구역` 탭. 레벨마다 최대 개수 = 배치 항목의 해금 레벨(예: 보관 Lv.1 1 · Lv.2 3 · Lv.3 5 · Lv.4 6 · Lv.5 9 — `Store7~9` 추가, `In4` 삭제), 값은 종류마다 하나(하차 · 상차 ₩450 · 보관 ₩200 · 휴게실 ₩400 · 분류 ₩600 · 지게차 구역 ₩2,200).
-- **역할**: B책상 `구역` 탭 (M28-2, 옛 `모듈` 탭 자리). 아직 안 지은 구역을 레벨 순서로 `maxRows` 5줄(스크롤 없음 `임시`) — 이름 = 배치 `content`(예: `보관 (초록 선반)`), 값 = `Lv.N에 열림` / `구매하면 보관함으로` / `보관함에 있음`, 버튼 = `잠김` / `₩가격` / `구매함`. 사면 `SiteExpansion.Buy`.
-- **연결**: 씬 `ZoneShopPage`(가로 · 세로, `FacilityPage` 복제 — 같은 줄 템플릿), `ContractPopupView.zoneShopPage`. 레벨 · 산 상태가 바뀌면 줄을 다시 만든다.
-- **바뀜** (2026-12-02, 통합 카드 UI): 같은 종류 구역을 카드 1장(`CardTemplate` = `Dots` · `IconBox` · `Name` · `Buy`)으로 묶는다. 이름 = `{종류} +1`(예: `하차 구역 +1`, 지게차 구매 단계는 `지게차 +1`), 다 사면 종류 이름. 역할 칩(`RoleChip`)은 삭제하고 그 자리에 구매 단계 `Dots`(30 × 30 둥근 사각 = `RoundedPanel` Sliced, PPU 배율 4). `IconBox`는 위 안쪽 여백 = 좌우 여백.
-
 #### ObjectShopPanel
 
 [UI/ObjectShopPanel.cs](../Scripts/UI/ObjectShopPanel.cs)
@@ -2721,6 +2740,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ObjectPlacer
 
+- **2026-12-16**: `Snap(definition, …)` — `BeltAligned`(하차 팔레트 · 작업대 있는 보관함이 있는 오브젝트)는 짝수 칸 축 중심을 1m 격자에, 둘레 찾기 걸음도 1m(`Step`). 출구와 보관함 가운데 축이 같은 격자에 맞게.
+- **2026-12-16 (입구)**: `CanPlaceAt` — 벽에 붙는 오브젝트끼리 입구 모델(`Exit` 렌더러, `DoorRect`) 바닥 사각형이 `DoorGap`(벽 한 칸 1m) 안으로 가까우면 못 놓음 — 입구 사이엔 항상 벽 하나. `WallDoor.width` = 입구 모델 폭 6m(벽이 입구와 안 겹침).
+- **M54 동선 (2026-12-15)**: `ReachableZones`가 분류 작업대(`SortColorCells`)도 선반처럼 충돌체만 막음 — 몸체 전체로 막아 '동선을 막을 수 없어요'가 나던 것.
+- **M54 (2026-12-15)**: `DebugPlaceAt(id, 자리, 방향)` = [최종 형태]가 정한 자리에 하나 놓기(`CanPlaceAt` + 작업 존 겹침 `ZonesOverlap`, 동선 검사는 뒤 `DebugFill`).
+- **바뀜 (2026-12-15 사용자) [확인] 아이콘 · 하나씩**: `applyButton` · 씬 `UI/Apply` 삭제. `SelectPanel` = `Confirm`(HUD_IconCheck, 초록) · `Rotate`(HUD_IconUndo, 파랑) · `Remove`(HUD_IconClose, 빨강) 100 × 100 아이콘. `ConfirmSelected` = `Apply()`(이제 bool) → 고른 것이 보관함에서 꺼낸 새것이면 `NextSpot`(오른쪽 +x로 열린 바닥 끝까지 → `FindSpot`, 벽 오브젝트는 벽을 따라)에 같은 id · 단계를 하나 더 꺼내 고름. `PickCard`는 1개만(옛 연속 배치 줄 삭제), 바뀐 게 있으면 먼저 `Apply`. `Press`: 빈 곳은 바뀐 게 있으면 고른 채 유지, 다른 오브젝트를 잡으면 먼저 `Apply`(실패면 안 잡음). `RemoveSelected` 뒤 바로 `Apply`. `HintTarget` = 바뀐 게 있으면 [확인]. [시점 회전] · [되돌리기] 오른쪽 아래(가로 x −340 · −124, 세로 `OrientationRect` 오른쪽 기준).
+- **M53-7 벽에 붙는 오브젝트**: `ObjectDefinition.mount`(Left · Right)면 `SnapToWall` = 그쪽으로 열린 칸을 따라가 바깥 벽에 몸체 바깥 변을 붙임(끌기 · `FindWallSpot` 벽을 따라 60m), `OnWall` = 바깥 변이 열린 칸 끝이고 너머가 안 열린 칸(`CanPlaceAt` "왼쪽 바깥 벽에 붙여 놓으세요"), 회전 없음(`MountYaw` 0 · 180, [돌리기] 막음), 연속 배치 · 벽 겹침 · 벽 밀어내기 · [최종 형태] 채우기 제외, [적용] 동선 검사에서 장애물 아님(옛 모듈처럼 팔레트 위를 걷는다).
+- **M53-8 벽 따라가기**: `PushOutOfWalls`가 먼저 `FollowWalls` — 벽에 붙은 오브젝트가 지금 자리에서 `CanPlaceAt` 실패(확장으로 벽이 밀림)면 같은 줄로 `SnapToWall` 해 새 칸 `Content`로 옮기고, 못 붙으면 보관함 + 토스트. 그 뒤 `WallDoor.MarkDirty` · 길찾기 · 알바 재계획.
+
 - **안내 화살표 (2026-12-14, 사용자)**: 정적 `HintId`(튜토리얼이 넣음)가 있으면 카드 → [적용](바뀐 것 있음) → [닫기]를 가리킴(`HintTarget`). 그림 · 움직임은 `ModulePanel.CreateHintArrow` · `TapPoint`를 같이 씀.
 - **M45-6 (2026-12-10)**: `CenterOnly`(프리팹에 `Shelf`) = 선반은 구역 정가운데에만(`CanPlaceAt` "선반은 구역 정가운데에만 놓아요"), 끌면 그 구역 정가운데로 붙음(`DragTo`), 보관함에서 꺼내면 화면 가운데에서 가까운 빈 구역 정가운데(`FindSpot`). 8 × 8 몸체라 구역 하나에 1개. 회전만. [적용] 동선 검사(`ReachableZones`)에서 선반은 몸체 대신 모델 조각 충돌체만 막음 — 안쪽 작업 자리에 갈 수 있게.
 [UI/ObjectPlacer.cs](../Scripts/UI/ObjectPlacer.cs)
@@ -2734,7 +2761,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **안 지키는 존** (2026-12-08, 사용자): `Unguarded(zone)` = `PurchasePad` · `ContractPC`(방 컴퓨터, 알바 안 감) — `CanPlaceAt`의 작업 자리 덮음/덮임 · `ZoneRects`(그리기 포함)가 쓴다. 동선 검사(`Counts`)는 컴퓨터를 **센다**(플레이어가 닿아야 함) — `ReachableZones`에서 컴퓨터 작업 자리만 1m 넓혀 본다(작업 자리가 제 책상 몸체 + 반경 안에 다 들어가 늘 못 간다고 나오던 것). [적용] 막힘 문구 "…작업 자리에 갈 수 없어요"(옛 "알바가").
   - 주의: `Module_Office` 안 6개(자판기 · 책장 2 · 쓰레기통 · 소파 · 소파 탁자)는 모델 위치가 단독 프리팹과 달라(모듈 안 = 원점에서 0.3~0.9m 안쪽) 세이브를 불러오면 벽 쪽으로 밀려 박혔다 — 이 처리가 불러온 뒤 안쪽으로 옮긴다
 - **편집** ([UI/ObjectPlacer.Edit.cs](../Scripts/UI/ObjectPlacer.Edit.cs), M31-5 2단계): 실제 오브젝트를 바로 움직이고(게임 멈춤), 처음 건드릴 때 원래 부모 · 자리 · 회전을 `edits`에 남긴다(새것 `isNew` · 뺀 것 `removed`, 3단계용). 카드 누르기(`PickCard`) = `ObjectInventory.Take` → 화면 가운데 칸에 프리팹 생성(그 모듈 `Content` 아래, 강화 선반은 다음 프레임 `Stage` · 용량 되살림). 누르기(`Press`) = 차지 칸 안이면 고르고 끌기(`DragTo` = 1m 칸 맞춤 `Snap`, 화면 가장자리 `edgePan`이면 카메라 밀기), 떼면(`EndDrag`) 그 모듈 `Content`로 옮겨 붙임, 빈 곳이면 고르기 풀고 카메라. `SelectPanel`(오브젝트 위 `selectPanelOffset`) [돌리기] = 90° + 다시 칸 맞춤 → 제자리에 못 놓으면 `FindRotateSpot`이 가까운 칸부터 `rotateSearch`(3칸 `임시`) 고리를 훑어 놓을 수 있는 곳으로 옮겨 돌리고(그 모듈 `Content`로 다시 붙임), 없을 때만 안 돌림(M39-1, 2026-12-04) · [빼기] = 보관함 +1(단계 유지), 새것은 지우고 원래 것은 끔(상자는 [적용] 때 삭제) — 필수는 [빼기] 숨김. **못 놓는 배치는 미리 막음** (M31-5 3단계): 끄는 동안만 빨강, 못 놓는 곳에서 떼면 `lastValid`(마지막으로 놓을 수 있던 자리)로, 카드에서 꺼낼 땐 `FindSpot`(화면 가운데부터 고리 모양으로 `spotSearch` 8칸)이 자리를 못 찾으면 안 꺼냄. **바뀜** (2026-12-01, 버그): 겹침 · 경계 · 고르기 = 몸체(`Body` — 원점 가운데 `size` 사각형, M32-3)만, 작업 자리는 칸 수에 안 듦. 대신 몸체가 다른(놓인 오브젝트 포함) 작업 존을 덮거나 내 존(`ZoneRects` — 놓인 것은 자기, 새것은 프리팹의 InteractionZone)을 다른 몸체가 덮으면 못 놓음, 존끼리 겹침은 됨. 격자 = 몸체 칸 + 실제 존 사각형(연하게). **그림자** (2026-12-01 바뀜, 놓을 때 다시 그려져 렉처럼 보임): 고른 오브젝트는 `BakedShadows.Excluded`로 그림자에서 빠짐 — 고르면 바닥 그림자가 바로 지워지고, 고르기를 풀거나 되돌림 · 적용 · 닫기 때 `Reshadow` → `BakeNextFrame`(한 번만 굽기)으로 다시 그림.
-- **적용 · 되돌리기** ([UI/ObjectPlacer.Apply.cs](../Scripts/UI/ObjectPlacer.Apply.cs), M31-5 3단계): `Apply` = 필수(`required`)가 모두 놓였는지(M46-3: 보관함에 빠져 있는 것만 — 방을 안 지었으면 컴퓨터도 없음) → 동선(`RouteBlocked`) → 뺀 것 `Shelf.ClearCargo` · `SharedStorage.ClearCargo` 후 지움 · `StaffNav.NotifyObstacleChanged`(전 · 후 자리 둘레 A* 다시 굽기) · 알바 `Replan` · `SiteExpansion.MovePadToPiggy` · 기록 비움. `Revert` = 새것 → 보관함 · 지움, 뺀 것 → 다시 켜고 보관함에서 뺌, 옮긴 것 → 원래 부모 · 자리 · 회전. 동선 = 0.5m 격자에서 열린 모듈 − 오브젝트 몸체(`BodyOf`) − 벨트(`ConveyorBelt.BlockRects`)를 사람 반지름(`beltWalkerRadius`)만큼 키워 막고, 가장 큰 덩어리에 닿는 작업 존 — 시작(`BeginEditing`) 때 닿던 존 · 오브젝트의 존이 하나라도 안 닿으면 막힘(발판 `PurchasePad` 제외). 막히면 그 존 쪽으로 카메라 + 막힌 존 전부 `blockedRects`에 담아 격자에 빨갛게 깜빡(`Blink` · `AddFrame`, 2026-12-02) — 오브젝트를 다시 잡을 때(`Press`가 오브젝트에 맞음) · 적용 · 되돌리기 · 닫기 때 지움(빈 곳 끌기 = 화면 이동은 안 지움). `CanPlaceAt`이 겹침 · 작업 자리 막힘으로 실패하면 걸린 상대 사각형(`conflictRect`)에 빨간 테두리. shortcut: 모듈 고정 소품 · 벽은 막는 것으로 안 셈(벨트 설치 `facilityRects`와 다름). 판정 `CanPlace` = 열린 모듈 안 · 경계 안 · `ObjectZone` 허용(모듈 id 앞글자 → 구역, shortcut) · 다른 `PlacedObject`와 안 겹침 · 벨트 경로 칸(0.25m씩 따라가며) · 오브젝트가 아닌 `InteractionZone`(발판 `PurchasePad` 제외) — 안 되면 이유 문자열. 격자 = 고른 오브젝트 밑 모듈 1m 선 + 몸체 칸(초록 `okColor` / 빨강 `badColor`) + 상호작용 존 사각형(`workAlpha` 연하게), 재질 = 벨트 오버레이 재질 복제. 동선 격자는 칸마다 열린 모듈만 보고, 장애물은 덮는 칸만 지운다(2026-12-03, 10ms → 3ms). **디버그 `DebugFill(ids, share = 1)`** (id마다 최대 개수 × share 올림까지) (static, 2026-12-03 DebugMenu [최종 형태]): 막 지은 구역의 팝을 끝내고(`DOKill(true)` — 크기 0 부모 아래 생성 방지) 열린 구역마다 1m 칸 × 4방향을 훑으며 구역이 맞는 id를 돌아가며 `CanPlaceAt` → 생성 → `ReachableZones`로 전에 닿던 존 · 새 존을 못 가게 되면 도로 지움. id마다 `maxCount`까지, 보관함에 있으면 `Take`.
+- **적용 · 되돌리기** ([UI/ObjectPlacer.Apply.cs](../Scripts/UI/ObjectPlacer.Apply.cs), M31-5 3단계): `Apply` = 필수(`required`)가 모두 놓였는지(M46-3: 보관함에 빠져 있는 것만 — 방을 안 지었으면 컴퓨터도 없음) → 동선(`RouteBlocked`) → 뺀 것 `Shelf.ClearCargo` · `SharedStorage.ClearCargo` 후 지움 · `StaffNav.NotifyObstacleChanged`(전 · 후 자리 둘레 A* 다시 굽기) · 알바 `Replan` · `SiteExpansion.MovePadToPiggy` · 기록 비움. `Revert` = 새것 → 보관함 · 지움, 뺀 것 → 다시 켜고 보관함에서 뺌, 옮긴 것 → 원래 부모 · 자리 · 회전. 동선 = 0.5m 격자에서 열린 모듈 − 오브젝트 몸체(`BodyOf`) − 벨트(`ConveyorBelt.BlockRects`)를 사람 반지름(`beltWalkerRadius`)만큼 키워 막고, 가장 큰 덩어리에 닿는 작업 존 — 시작(`BeginEditing`) 때 닿던 존 · 오브젝트의 존이 하나라도 안 닿으면 막힘(발판 `PurchasePad` 제외). 막히면 그 존 쪽으로 카메라 + 막힌 존 전부 `blockedRects`에 담아 격자에 빨갛게 깜빡(`Blink` · `AddFrame`, 2026-12-02) — 오브젝트를 다시 잡을 때(`Press`가 오브젝트에 맞음) · 적용 · 되돌리기 · 닫기 때 지움(빈 곳 끌기 = 화면 이동은 안 지움). `CanPlaceAt`이 겹침 · 작업 자리 막힘으로 실패하면 걸린 상대 사각형(`conflictRect`)에 빨간 테두리. shortcut: 모듈 고정 소품 · 벽은 막는 것으로 안 셈(벨트 설치 `facilityRects`와 다름). 판정 `CanPlace` = 열린 모듈 안 · 경계 안 · `ObjectZone` 허용(모듈 id 앞글자 → 구역, shortcut) · 다른 `PlacedObject`와 안 겹침 · 벨트 경로 칸(0.25m씩 따라가며) · 오브젝트가 아닌 `InteractionZone`(발판 `PurchasePad` 제외) — 안 되면 이유 문자열. 격자 = 고른 오브젝트 밑 모듈 1m 선 + 몸체 칸(초록 `okColor` / 빨강 `badColor`) + 상호작용 존 사각형(`workAlpha` 연하게), 재질 = 벨트 오버레이 재질 복제. 동선 격자는 칸마다 열린 모듈만 보고, 장애물은 덮는 칸만 지운다(2026-12-03, 10ms → 3ms). **디버그 `DebugFill(ids, counts)`** (id마다 counts개까지, **바뀜 M53-10**: 빈 바닥 칸도 채우고 빈 바닥은 구역 거르기 안 함, 벽 오브젝트는 `TryFill`이 `FindWallSpot`으로 그 줄 벽에) (static, 2026-12-03 DebugMenu [최종 형태]): 막 지은 구역의 팝을 끝내고(`DOKill(true)` — 크기 0 부모 아래 생성 방지) 열린 구역마다 1m 칸 × 4방향을 훑으며 구역이 맞는 id를 돌아가며 `CanPlaceAt` → 생성 → `ReachableZones`로 전에 닿던 존 · 새 존을 못 가게 되면 도로 지움. id마다 `maxCount`까지, 보관함에 있으면 `Take`.
 - **연결**: 씬 `HUD Canvas/ObjectPlacer`(MCP로 만듦): `UI` = 버튼 4개(벨트 화면 `Save` 복제, 위 오른쪽) · `Hint` · `Bar`(아래 300, 가로 ScrollRect · `Content` HorizontalLayoutGroup · `CardTemplate` = 상점 카드 복제 200×260 + Button) · `Empty`. 팝업 `PlacementTabs`(가로 = 판 위 오른쪽, 세로 = 집게와 X 사이 128 × 2).
 - **바뀜** (2026-12-02, UI): 버튼 4개를 보관함(`Bar`) 바로 위 오른쪽으로(아래 기준 y = 바 높이 + 20). 안내(`Hint`) = **토스트** `UI/Toast`(위 가운데, 캡슐 = `Border` · `Fill`(HUD_Capsule) + `Glow`(HUD_Glow) + `WarnIcon`(HUD_IconWarn) + 글자, 가로 레이아웃 · 크기 맞춤) — `Hint(text, warn)`가 팝 → `toastSeconds`(2.2초) 뒤 사라짐, `warn` = 삼각 아이콘 · 연붉은 판 · 붉은 테두리 · 붉은 글로우(그라데이션). 캡슐 PPU 배율은 띄울 때 높이로 맞춤. 시작 안내 · `[적용]을 누르면 반영돼요` · `되돌렸어요` 삭제. **조작 안내** `UI/ControlsHelp`(검정 45% 판, 안쪽 여백 28 · 32 · 20 · 20): 이동(HUD_IconMove) · 배치(HUD_IconDrag) 두 줄. 가로 · 세로 배치는 `OrientationRect`(씬 값 = 가로): 토스트 = 가운데 기준 가로 +180(위 1/3) · 세로 +300, 조작 안내 = 가로 보관함 위 왼쪽 · 세로 버튼 줄 위 오른쪽 벽. 버튼(가로 · 세로 공통): [되돌리기] 회색 + HUD_IconUndo, [적용] 초록 + HUD_IconCheck, [닫기] 빨강 + HUD_IconClose, 글자 자동 크기(24~38, 줄바꿈 없음). 토스트 문장 사이 ` — `는 줄바꿈으로 바꿔 보여 줌. 보관함 `Bar` 위 변 = `HazardEdge`(HUD_HazardStripe 노랑 · 검정 사선, Tiled, 높이 12).
 - **바뀜** (2026-12-03, UI 시안 B): [닫기] = 오른쪽 위, [구역 배치] = [닫기] 왼쪽. 조작 안내 = 왼쪽 위(가로 · 세로 공통). [되돌리기] [적용] = 보관함 위 오른쪽(폭 200 · 300) — 세로는 화면 폭을 1 : 2로 나눔(`OrientationRect`). 배치 화면 동안 `hideWhileActive`로 `CameraButton` · `LevelHud` · `CashHud` · `PartDialHud`를 숨김.
@@ -2744,6 +2771,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/FacilityPanel.cs](../Scripts/UI/FacilityPanel.cs)
 
+- **M53-4**: 선반 카드를 모듈로 묶지 않음 — 이름 `{색} 선반 n번`(부지 전체 번호), 휴게 물건은 `휴게 · ` 앞말.
 - **2026-12-11**: 색 필터 글자를 `Start`에서 선반 이름 앞말로 바꿔 씀(씬 글자 `갈색` → `빨강`, 씬은 안 고침).
 - **M50-9**: [전체] 필터에 `휴게실 · 쓰레기통 n번` 카드(`TrashBinZone`) — 비용 = 휴게 물건과 같음(`restStageCosts` ₩300 · 750), 글 `쓰레기 최대 12 → 20`, `MaxStageOf`로 3단계에서 `최대`. 아이콘은 `GetComponentInParent<PlacedObject>`.
 - **M46-8**: [전체] 필터에 휴게 물건(`RestSeat`) 카드도 — 비용 `EconomyConfig.restStageCosts`, 글 `회복 +0% → +20%`. 선반 비용 ₩150 · 450 · 1,200
@@ -2775,6 +2803,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### ModulePanel
 
+- **3 × 1 사무실 칸 이름 (2026-12-15 사용자)**: `OfficeRoomName` — 가로 3칸 모듈은 왼쪽 칸부터 `사장실` · `사무실` · `인사 담당실`(옛: 세 칸 모두 `사무실 3 × 1`). SiteLayout `BossRoom` 설명도 `사장실 · 사무실 · 인사 담당실 (3 × 1, 고정)`.
 - **2026-12-11**: 칸 지도 = `SiteRect`(`StageBounds(마지막 장)`, 행 −1 ~ 3) — 옛 `SiteSize` · `Rows` 대신 `MinRow` · `MaxRow`.
 - **오브젝트 버튼 손짓 (2026-12-14)**: 끌기 손짓이 없고 `ObjectPlacer.HintId`가 아직 안 놓였으면 [오브젝트 배치]를 가리킴(`PlaceButton`).
 - **끌기 손짓 (2026-12-11)**: [UI/ModulePanel.Hint.cs](../Scripts/UI/ModulePanel.Hint.cs) — 정적 `SetDragHint(id, 칸)` · `ClearDragHint`. **강조 끄기 (2026-12-13 사용자)**: `Step.NoSpotlight` = 줌인 강조 없이 화살표 · 배너만 — 상차 'N개를 채우면 트럭이 떠나요'(1개 싣자마자 선반 줌인으로 흐름이 끊김). **바뀜 (2026-12-13)**: 목표 여러 개 — `AddDragHint`로 이어 붙이면 보관함에 남은 첫 목표부터 가리키고, 다 놓으면 [적용]. 튜토리얼 `PlaceStep(문구, params id)`가 하차 · 보관 · 상차(`In1` · `Store1` · `Out1`)를 한 단계로(모두 지어져야 끝) → 다음 단계 선반. 켜진 패널의 `LateUpdate`가 주황 삼각형(`GuideArrow.CreateTriangle`)을 보관함 그 모듈 → 도면 칸으로 1.4초마다 미끄러뜨림, 보관함에 없고 바뀐 게 있으면 [배치 적용] 위에서 콕콕. `OnEnable`이 `SyncShopInventory` — [구역] 탭에서 사고 [배치] 탭으로 오면 보관함이 비어 보이던 것 고침.
@@ -2825,6 +2854,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### ContractPopup
+
+- **바뀜 (M55-1, 2026-12-16 사용자)**: 사장실 `구역`(구역 구매) 탭 삭제 — `Tab.Zone` · `ContractPopupView.ZoneTab` · `zoneShopPage` · 제목 `구역 구매` 삭제, `ZoneShopPanel.cs`와 씬 `ZoneShopPage`(Game · RenderingTest · TycoonTest, 가로 · 세로) 삭제. 사장실 탭 = `스탯 | 배치 | 벨트 | 오브젝트 | 트럭(선물 전)`.
 
 - **M50-13 인사 담당실 3탭**: `공고 | 배치 | 목록`(옛 `고용 | 명부`) — `Wire`에서 명부 탭 버튼을 복제해 `ListTab`(`목록`)을 만들고(ZoneTab처럼) 글자를 `공고` · `배치`로. `Tab.List` = 페이지는 RosterPage를 같이 씀(`pages[i] == pages[index]`로 켬, `RosterPanel.SetListMode`). 제목 `알바 공고` · `알바 배치` · `알바 목록`. 지도(모듈 자리 아이콘)는 안 만듦(사용자 2026-12-14).
 
@@ -3006,21 +3037,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 씬 `HUD Canvas/ForkliftKeyPanel`(전체 펼침 · `CanvasGroup` · 이 컴포넌트) 아래 **가로 `Landscape` · 세로 `Portrait` 패널**(각각 `Image` · `Button` · 자식 `KeyIcon` · `Label`)을 따로 둠 (2026-12-10 사용자 — 각각 손으로 고치게). `ScreenLayout.Portrait`에 맞는 쪽만 켜고, 글자 · 바탕색 · 날아가는 열쇠 출발점 · 머리 박스 스프라이트는 켜진 쪽(`Current`)을 씀. 숨길 때는 부모 `CanvasGroup`(알파 0 · 입력 막음) — 지게차 0대 · 배치 화면 · GameState가 Playing이 아닐 때, 열쇠 모드도 끝남. 머리 박스 · 날아가는 열쇠는 실행 중 만드는 `ForkliftKeyHeads` 캔버스(순서 1 = HUD 위, 1080 × 1920 · match 0.5), 박스는 풀로 재사용. 날아가는 중인 알바는 `flying`에 넣어 두 번 누르기 · 남은 열쇠 넘기기를 막음.
 - **주의**: 가로 · 세로 패널은 `OrientationRect`를 쓰지 않음(오브젝트를 나눔). 박스 크기 · 높이(`boxSize` 72 · `headHeight` 3.2m — 스트레스 막대 위) `임시`. 열쇠 그림은 샘플(정식 아이콘이 오면 `KeyIcon`을 Image로 바꾸고 날아가는 열쇠도 같은 스프라이트로).
 
-#### RestTrashToast
-
-[UI/RestTrashToast.cs](../Scripts/UI/RestTrashToast.cs) (2026-12-11, M49-5)
-
-- **역할**: 휴게실 쓰레기 캡슐 토스트 — 쓰레기가 가장 많은 휴게실이 노랑 · 빨강이고 화면 밖(`Camera.main` 뷰포트 밖)이면 화면 왼쪽 가운데에 띄운다.
-- **바뀜 — 씬 프리팹** (2026-12-11 사용자): 코드 생성(`Ensure`) 삭제. 프리팹 `Assets/Prefabs/UI/RestTrashToast.prefab`(메뉴 **APC/UI/Build Rest Trash Toast** = `RestTrashToastBuilder`)을 씬 `HUD Canvas/RestTrashToast`(늘 켜짐 · 판단)에 둠. 자식 **`Landscape`(높이 96) · `Portrait`(높이 120)** 를 따로 두고 `ScreenLayout.Portrait`에 맞는 쪽만 SetActive — 위치 · 크기는 씬에서 손으로(코드는 폭 늘이기 · 나타날 때 씬 자리 왼쪽에서 미끄러짐만). 접힌 크기 = 그 View 높이 정사각, 펼친 폭 = 테두리 · 글자 시작 · 글자 폭 · X 자리에서 잼. 직렬화 `View`(root · group · body · shadow · fill · gradient · glow · ring · glint · icon · textBox · textGroup · title · sub · close), `autoCollapseSeconds` 4.
-- **동작**: 각 View 아래 하이어라키 — 모양 = 기획 `토스트메세지 샘플UI.html` Ver 1 '원형 → 캡슐 확장형'(별 반짝임 뺌, 2026-12-11 사용자): `Glow`(`HUD_Glow` Sliced, 숨 쉬기 2.2초) · `Ring`(`UIShape` 고리, 접힘만 퍼짐) · `Shadow`(아래 단단한 그림자) · `Border`(흰 캡슐 = 누르는 곳) · `Fill`(`UIVerticalGradient` 노랑 #FBBF24 → #EA580C / 빨강 #FF5252 → #BE123C, `Mask`) 안에 `Glint`(3초마다 지나가는 광택) · `Icon` · `Text`(제목 `휴게실 쓰레기 n/50` + 부제) · `Close`(오른쪽 반원과 같은 중심 원 + `HUD_IconClose`). 누르면 폭이 0.5초 `OutQuint`로 늘며 글자가 페이드 · 슬라이드, 펼친 캡슐을 누르거나 4초 `임시` 지나면 접힘. 나타날 때 왼쪽에서 미끄러지며 페이드, 숨길 때 페이드. X = 숨김, 상태(노랑 ↔ 빨강 · 초록)가 바뀌면 다시 뜨고 접힌 상태. 애니메이션은 `unscaledTime`(팝업으로 멈춰도 돎). 글꼴은 처음 보일 때 `Logistics.ScanFont`.
-- **숨김 조건 추가** (2026-12-11 사용자): 플레이어(`CashCollector.All[0]`)가 휴게실 어느 곳이든 모듈 바닥 안(`RestArea.Contains`)이면 안 띄움. X는 접기 시작하자마자 숨김. 빨강(가득)이면 제목 `휴게실 쓰레기 가득 참`(그 밖엔 `n/50`).
-- **주의**: 빌더를 다시 돌리면 씬의 `RestTrashToast`를 지우고 새로 만들어 손으로 바꾼 위치 · 크기가 사라짐(프리팹도 덮어씀). 빌더는 씬을 저장하지 않음.
-
 #### UIVerticalGradient
 
 [UI/UIVerticalGradient.cs](../Scripts/UI/UIVerticalGradient.cs) (2026-12-11)
 
-- **역할**: `BaseMeshEffect` — Graphic 정점 색을 위 · 아래 두 색으로 바꿈(`SetColors`). Graphic `color`는 무시하고 알파만 곱함. 쓰는 곳: `RestTrashToast` 캡슐 바탕.
+- **역할**: `BaseMeshEffect` — Graphic 정점 색을 위 · 아래 두 색으로 바꿈(`SetColors`). Graphic `color`는 무시하고 알파만 곱함. 쓰는 곳: ~~`RestTrashToast` 캡슐 바탕~~ (M53-6 토스트 삭제 — 지금 쓰는 곳 없음).
 
 #### CameraModeButton
 
@@ -3041,14 +3062,6 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: 만드는 곳 = `RoomSignBuilder`. (옛 `StatusAnchor` 휴게실 상태 아이콘 자리는 삭제 — 문 옆 입간판 `RestStatusStand`로, 2026-12-11 사용자)
 
 
-#### RestStatusStand
-
-[UI/RestStatusStand.cs](../Scripts/UI/RestStatusStand.cs) (2026-12-11 사용자)
-
-- **역할**: 휴게실 문 옆 바깥 A자 입간판 — 양면(`Front` · `Back`, 위 경첩 축으로 14° 기움)에 휴게실 상태 아이콘(`RestArea.LevelIcon`: 초록 · 노랑 · 빨강). 머리띠에 "휴게실"(TMP 3D).
-- **동작**: `Update`에서 같은 모듈 `RestArea`를 찾고, `Level`이 바뀔 때만 `icons` 둘의 그림 · 크기(`iconSize` 0.55m `임시`)를 바꾼다.
-- **정원 글자 (2026-12-12, 사용자: 휴게실 용량 UI가 없음)**: 입간판 위 2.2m에 `휴식 n/정원`(`RestArea.MemberCount` · `Capacity`, 정원이 차면 빨강) — 처음 `RestArea`를 찾을 때 `BuildLabel`(RestSeat 재고 글자와 같은 모양 · Billboard), 수가 바뀔 때만 글자를 씀.
-- **연결**: 만드는 곳 = `RoomSignBuilder.BuildRestStand`. 모듈 바로 아래 `RestStatusStand`(Walls 밖), 콜라이더 없음(지나갈 수 있음).
 #### Billboard
 
 [UI/Billboard.cs](../Scripts/UI/Billboard.cs)
@@ -3388,8 +3401,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### DebugMenu
 
+- **2026-12-16**: [최종 형태] 휴게(소파 · 자판기 · 휴지통)는 `DebugFill(..., fromEnd: true)`로 반대 끝부터 — 지게차와 떨어뜨림.
 [Debugging/DebugMenu.cs](../Scripts/Debugging/DebugMenu.cs)
 
+- **M54 (2026-12-15)**: [최종 형태] 오브젝트 순서 = 하차(`DebugFill`) → `PlaceSortStations`(하차 팔레트를 위에서부터: 벽 방향 5m 안에 작업대가 있으면 그 벨트에 합류, 없으면 바깥 9m에 새 작업대 — 열린 바닥 밖 · 존 겹침이면 벽 따라 ±1 ~ 5m. `ObjectPlacer.DebugPlaceAt` + `BeltPlacer.DebugConnect`) → 나머지 `DebugFill`. 분류 작업대 2개 = 팔레트 2개씩(여러 면으로 넣으면 작업대 안이 벨트에 둘러싸임).
 - **M51-4 (2026-12-14)**: [튜토리얼 다시 (세이브 지움)] = `TutorialGuide.ReplayFirst` 켜고 `GameSave.DeleteAndRestart`.
 - **역할**: 치트 메뉴 (IMGUI). 에디터 · Development 빌드에서 동작하고, `releaseBuild`(기본 켬, 2026-11-20)면 일반 빌드에서도 동작한다 — 출시 전에 끈다. **왼쪽 아래** `DEBUG` 버튼 또는 F1.
 
@@ -3399,9 +3414,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **Footprints** (2026-12-15, `[DEBUG]` Pause 아래): 발자국 켜고 끄기(`Footprints.enabled`). `Footprints`가 있는 Game 씬에서만 보임, 저장 안 함(시작하면 켜짐).
 - **Rest trash** (2026-12-11, `[DEBUG]` Staff 아래, `DrawRestTrash`): 휴게실이 있을 때만. `Fill 30` · `Fill 50` = 모든 휴게실 바닥 쓰레기를 그 수까지 채움(확률 무시, `RestArea.DebugFillTrash`, 이미 많으면 그대로). 머리에 첫 휴게실 `n/50`.
 
-- **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / **현금 존**: `Zone +200`(첫 현금 존에 쌓기) · `Collect n`(모든 현금 존 돈을 반경 무시하고 플레이어가 줍기 — 다발 · 달러 아이콘 연출 그대로, `CashZone.CollectBy`) / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
+- **항목**: 상태 · 레벨 · 현금 표시 / 현금 +100 · +1,000 · +10,000 / 레벨업 · XP +10 · **Lv.5**(목표 레벨) / 배속 ×1 · ×2 · ×4 / 일시정지 / **다음 모듈 해금**(해금 레벨이 가장 낮은 잠긴 대표 배치 — 묶인 칸은 같이 열림). **Staff (n)** 절: Auto(빈 역할) / Unload / Sort / Pick / Returns 생성, **스트레스 테스트**(2026-11-25): 직무 버튼 여러 개를 켜고 끄고 `Hire 100 mixed (n roles)` = 고른 직무를 돌아가며 100명 생성(`StaffService.Spawn`, 고용금 · 최대 인원 무시, 기본 하차 · 분류 · 피킹), **Costume 100%** 토글(켜면 생성 · 고용 탭 새 후보가 모두 코스튬, `StaffRules.ForceCostume`, Play마다 꺼짐), **성능 A/B** `Think x4`(판단 간격 4배, `StaffWorker.ThinkScale`, 켜지면 성능 패널 `A/B:` 줄 — 2026-11-26, 함께 넣었던 `Anim off` · `Shadow off` · `Res 1/2`는 실기기에서 효과가 없어 지움), 알바별 `이름 spd cap 상태 들고있는수/최대`(앞 12명만, 나머지는 `... +n` — 100줄이면 OnGUI GC가 측정을 흐림). 튜토리얼 중이면 `Tutorial n → next`(단계 건너뛰기) · `Tutorial off`.
 
-- **최종 형태** (2026-12-03, 배치 · 튜토리얼 2026-12-12): CHEAT 탭 맨 아래 `Final form (all max)` → 코루틴 `FinalForm`: `TutorialGuide.Stop`(사장실도 생김) → 최대 레벨 → `PlayerUpgrades.Restore`(적재 · 속도 · 트럭 최대) → `Expand`를 마지막 장까지 → `SiteExpansion.Catalog` 구역 모두 `Unlock` → `ArrangeFinal`: 벨트 전액 환불, `FinalLayout`(5 × 5 표, `""` = 통로, **바뀜** M52-4: 맨 위 줄 = 3 × 1 사무실(여러 칸 모듈은 안 옮김) · 휴게실 2, 방 회전 0 = 문 아래) 자리로 `SiteGrid.ApplyArrangement`, 플레이어는 사무실 문 앞 → `TutorialGuide.SkipGuides` → 보관마다 `FinalShelves`(그 줄 상차 색) 선반 하나 · 나머지 기능 오브젝트는 최대 개수의 절반까지 `ObjectPlacer.DebugFill`(`only` = 그 구역에만) → 지게차를 최대까지(값은 넣고 뺌) → 알바 `HireFinalCrew`: 기존 알바 모두 `Fire` 후 파트(교대 3)마다 20명(S20 부하로 40→20, 2026-12-03) `Spawn` + `SetShift` — 지게차 알바는 지게차 대수만큼 세 파트 모두 근무(지게차 알바 수 ≤ 대수 규칙이 파트를 안 가림), 나머지는 그 파트만: 하차 4 · 분류 3 · 상차 4(M45-2 검수 2 삭제) · 운반 = 나머지(`CrewPerRole` `임시`) → `SiteGrid.NotifyMoved` → 다음 프레임 모든 선반 `Warehouse.RaiseShelfStage`로 최대 단계. 돈은 그대로. 한 번에 약 12초 멈춤(해금 · 확장마다 벽 · 배경 · 길찾기를 다시 만듦).
+- **최종 형태** (2026-12-03, 배치 · 튜토리얼 2026-12-12): CHEAT 탭 맨 아래 `Final form (all max)` → 코루틴 `FinalForm`: `TutorialGuide.Stop`(사장실도 생김) → 최대 레벨 → `PlayerUpgrades.Restore`(적재 · 속도 · 트럭 최대) → `Expand`를 마지막 장까지 → `SiteExpansion.Catalog` 구역 모두 `Unlock` → `ArrangeFinal`: 벨트 전액 환불, `FinalLayout`(5 × 5 표, `""` = 통로, **바뀜** M52-4: 맨 위 줄 = 3 × 1 사무실(여러 칸 모듈은 안 옮김) · 휴게실 2, 방 회전 0 = 문 아래) 자리로 `SiteGrid.ApplyArrangement`, 플레이어는 사무실 문 앞 → `TutorialGuide.SkipGuides` → **바뀜 (M53-10)**: `FinalObjects` 표 수만큼 `ObjectPlacer.DebugFill(ids, counts)`(하차 4 · 상차 색마다 1 · 선반 색마다 2 · 지게차 4 · 소파 4 · 자판기 · 쓰레기통 `임시`, 모듈 자리표는 사무실 · 분류만) → 알바 `HireFinalCrew`: 기존 알바 모두 `Fire` 후 파트(교대 3)마다 20명(S20 부하로 40→20, 2026-12-03) `Spawn` + `SetShift` — 지게차 알바는 지게차 대수만큼 세 파트 모두 근무(지게차 알바 수 ≤ 대수 규칙이 파트를 안 가림), 나머지는 그 파트만: 하차 4 · 분류 3 · 상차 4(M45-2 검수 2 삭제) · 운반 = 나머지(`CrewPerRole` `임시`) → `SiteGrid.NotifyMoved` → 다음 프레임 모든 선반 `Warehouse.RaiseShelfStage`로 최대 단계. 돈은 그대로. 한 번에 약 12초 멈춤(해금 · 확장마다 벽 · 배경 · 길찾기를 다시 만듦).
 
 - **주의**: IMGUI는 EventSystem에 안 잡히므로 `ContainsScreenPoint`로 `UiHitTest`에 영역을 알려 준다. 새 항목은 진행을 바꾸면 `DrawCheats`, 아니면 `DrawDebug`에 추가한다. 패널은 스크롤 뷰 — 마우스 · 터치 드래그(버튼 위에서도) · 휠로 내린다. 조이스틱 차단 영역은 패널 영역 전체.
 
@@ -3540,14 +3555,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 방 이름 3D 안내판(4.9 RoomSign)을 모듈 바로 아래 `RoomSign`으로 만든다(옛 `RoomSign` · `Walls/RoomLabel`은 지움) — 천장 고정쇠 + 와이어 2줄 + 금색 리벳(구), 판 = 진한 몸통(두께 0.18m) + 왼쪽 방 색 띠 · 크림 앞판(0.04m 튀어나옴) · 아이콘 칸(`Art/Icons/Objects` HrDesk · OfficeComputer · BossComputer · Sofa) · 이름(TMP 3D 4.4) · 영문(2.2) — 판 내용은 `Board/Front`에 묶고 180° 돌린 복사본 `Board/Back`(복사 뒤 자식 위치를 앞면에서 다시 넣음 — TMP 위치가 (0,0)으로 풀리는 일 있음). 루트 yaw = `Controls.Yaw` − 45°(런타임 `RoomSign.Start`가 모듈 회전을 빼고 다시 맞춤). 재질 = 색마다 `Art/Materials/RoomSign/M_RoomSign_{색}.mat`(APC/Flat + `_LAMBERT` — 면마다 밝기가 달라 입체, 시간대 색 받음), 그림자 안 드리움. 방 색: 인사 담당실 #C86D44 · 사무실 #D49B35 · 사장실 #4A3728 · 휴게실 #6F825A. 판 아래끝 = 방 가운데, 벽 윗면(벽 메시 가장 높은 곳) + `Lift` 0.6m, 치수 모두 `임시`.
 - **연결**: `OfficeWalls.BuildRoom`이 방을 세울 때 부름. 메뉴 `APC/UI/Build Room Signs` = 네 방 프리팹의 안내판만 다시 만듦(벽 메시 안 건드림, 옛 TMP 글자면 그 자리에서 바꿈).
 - **바뀜 (2026-12-11 사용자, 모바일 가독성)**: 안내판 루트 배율 `SignScale` 1.5 `임시` — 판 아래끝(피벗, 벽 윗면 + `Lift`)은 그대로 위로 커짐. 판 폭(월드) 사무실 · 휴게실 4.6m · 사장실 4.6m · 인사 담당실 6.0m.
-- **바뀜 (2026-12-11 사용자, 휴게실 입간판)**: `BuildRestStand(walls)` = 합친 문 메시(`Walls/OfficeWall_side_S_door`) 오른쪽(+x 끝 + 0.75m) · 문 바깥(−z, 발이 벽에서 0.25m 띔)에 `RestStatusStand`(몸통 Ink · 머리띠 휴게실 색 · 크림 판 · 상태 아이콘 SpriteRenderer, 판 0.8 × 1.3m 14° `임시`). `OfficeWalls.BuildPrefab`(휴게실, Merge 뒤) · 메뉴 `Build Room Signs`(휴게실)이 부름. 안내판 `StatusAnchor` 만들기는 삭제.
-
-#### RestTrashToastBuilder (2026-12-11)
-
-[Editor/RestTrashToastBuilder.cs](../Scripts/Editor/RestTrashToastBuilder.cs)
-
-- **역할**: 메뉴 `APC/UI/Build Rest Trash Toast` — 열린 씬 `HUD Canvas`에 휴게실 쓰레기 토스트(4.9 RestTrashToast)를 가로 `Landscape`(높이 96) · 세로 `Portrait`(높이 120) 두 벌로 만들고 프리팹 `Assets/Prefabs/UI/RestTrashToast.prefab`으로 저장 · 연결. 치수 = 샘플 54px × (높이 / 54), 왼쪽 가운데 x 24, 폰트 = HUD 첫 TMP 글꼴.
-- **주의**: 이미 있으면 지우고 다시 만든다 — **손으로 고친 값이 사라짐**. 씬 저장은 하지 않음(직접 저장).
+- **삭제 (M53-6)**: 아래 휴게실 입간판 `BuildRestStand` · `RestStatusStand` 삭제(OfficeWalls 호출도). 옛: **바뀜 (2026-12-11 사용자, 휴게실 입간판)**: `BuildRestStand(walls)` = 합친 문 메시(`Walls/OfficeWall_side_S_door`) 오른쪽(+x 끝 + 0.75m) · 문 바깥(−z, 발이 벽에서 0.25m 띔)에 `RestStatusStand`(몸통 Ink · 머리띠 휴게실 색 · 크림 판 · 상태 아이콘 SpriteRenderer, 판 0.8 × 1.3m 14° `임시`). `OfficeWalls.BuildPrefab`(휴게실, Merge 뒤) · 메뉴 `Build Room Signs`(휴게실)이 부름. 안내판 `StatusAnchor` 만들기는 삭제.
 
 #### FlatMaterialImport (2026-12-05)
 
