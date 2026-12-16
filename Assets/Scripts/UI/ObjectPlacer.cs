@@ -86,10 +86,25 @@ namespace APC.UI
         {
             Instance = null;
             HintId = null;
+            HintRect = null;
         }
 
         /// <summary>튜토리얼 · 열림 안내: 지금 놓아야 하는 오브젝트 — 화살표가 카드 → [확인] → [닫기]를 차례로 가리킨다. null = 끔 (2026-12-14 사용자).</summary>
         public static string HintId;
+
+        /// <summary>첫 튜토리얼 (M56-12, `튜토리얼_v2` `배치` 탭): HintId 오브젝트는 이 몸체 자리(월드 x · z)에만 놓인다 · 전화기 카드가 보관함의 무료 물건을 바로 놓기로. null = 끔.</summary>
+        public static Rect? HintRect;
+
+        System.Action afterEnd; // BeginWith: 닫은 뒤 (전화기로 돌아가기)
+
+        /// <summary>배치 화면을 열고 보관함의 id 하나를 바로 꺼낸다 (튜토리얼 전화기 카드, M56-12). 닫으면 onEnd.</summary>
+        public void BeginWith(string id, System.Action onEnd)
+        {
+            Begin();
+            if (!IsActive) return;
+            afterEnd = onEnd;
+            PickCard(id, 1);
+        }
 
         Image hintArrow;
 
@@ -177,6 +192,7 @@ namespace APC.UI
 
             var config = GameManager.Instance.Database.PlacementCamera;
             rig.ScreenToGround(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), out var center);
+            if (HintRect is { } spot) center = new Vector3(spot.center.x, 0f, spot.center.y); // 튜토리얼 자리를 화면에 (M56-12)
             rig.BeginTopDown(ZoneBounds(center), config.MoveDuration, config.Pitch, config.Yaw, true);
 
             ui.SetActive(true);
@@ -209,6 +225,9 @@ namespace APC.UI
             rig.EndTopDown();
             GameManager.Instance.ClosePopup();
             ScheduleWallPush(); // 벽에 박히게 놓은 것은 배치 화면을 나간 뒤 안쪽 격자로 (ObjectPlacer.Walls)
+            var then = afterEnd;
+            afterEnd = null;
+            then?.Invoke();
         }
 
         /// <summary>[구역 배치] — 칸 지도(구역 배치) 팝업으로.</summary>

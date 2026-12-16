@@ -161,7 +161,7 @@
 
 ### 3.6 StaffRules — 알바
 
-> 스탯 범위 · 이동 속도 · 스트레스 최대치 · 정확도 · 지게차 배수는 `Balance/Economy.csv`의 `staff…` · `forkliftCarryMultiplier` 줄, 사장 기본값은 `playerCarry` · `playerMoveSpeed` 줄에서도 고친다. 알바 힘은 따로 없고 사장 힘(`playerCarry`, `Upgrade.csv`의 `carry1~4`)을 같이 쓴다.
+> 스탯 범위 · 이동 속도 · 스트레스 최대치 · 정확도 · 지게차 배수는 `Balance/Economy.csv`의 `staff…` · `forkliftCarryMultiplier` 줄, 사장 기본값은 `playerCarry` · `playerMoveSpeed` 줄에서도 고친다. 알바 힘 1 ~ 5의 적재 수는 `Carry By Strength`(이 에셋에서만, M56-10 — 사장 힘과 따로).
 
 | 묶음 | 주요 항목 |
 |---|---|

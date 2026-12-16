@@ -21,6 +21,7 @@ MonoBehaviour:
   maxMoveSpeed: 3.5
   pickInterval: 0.25
   forkliftCarryMultiplier: 4
+  carryByStrength: 0400000006000000080000000a0000000c000000
   interactionDelay: 0.5
   workIdleTimeout: 0.5
   thinkInterval: 0.15

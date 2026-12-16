@@ -10,12 +10,8 @@ namespace APC.Core
         /// <summary>적재량 1~5단계 (손으로 드는 상자 수, M33-2). 옛: 적재 도구(구루마 · 롤테이너, M32-1에서 카트 삭제).</summary>
         Carry,
 
-        /// <summary>이동 속도 1~5단계 (M33-2).</summary>
+        /// <summary>이동 속도 1~5단계 (M33-2). 옛 작업 속도(M46-7)는 M56-10 보충에서 삭제 (엑셀 v2에 없음, 사용자 2026-12-16).</summary>
         MoveSpeed,
-
-
-        /// <summary>사장 작업 속도 1~5단계 (M46-7): 손작업(옮기기 · 분류 · 수리) 배수.</summary>
-        WorkSpeed,
     }
 
     /// <summary>
@@ -25,16 +21,17 @@ namespace APC.Core
     public sealed class PlayerUpgrades : IDisposable
     {
         readonly PlayerConfig config;
+        readonly LogisticsConfig logistics;
         readonly Wallet wallet;
         readonly LevelProgress level;
         readonly ReactiveProperty<int> carryStep = new(0);
         readonly ReactiveProperty<int> speedStep = new(0);
         readonly ReactiveProperty<int> truckStep = new(0);
-        readonly ReactiveProperty<int> workStep = new(0);
 
-        public PlayerUpgrades(PlayerConfig config, Wallet wallet, LevelProgress level)
+        public PlayerUpgrades(PlayerConfig config, LogisticsConfig logistics, Wallet wallet, LevelProgress level)
         {
             this.config = config;
+            this.logistics = logistics;
             this.wallet = wallet;
             this.level = level;
         }
@@ -42,108 +39,127 @@ namespace APC.Core
         public ReadOnlyReactiveProperty<int> CarryStep => carryStep;
         public ReadOnlyReactiveProperty<int> SpeedStep => speedStep;
 
-        public ReadOnlyReactiveProperty<int> WorkStep => workStep;
 
-        /// <summary>지금 손작업 배수 (1 = 기본, M46-7).</summary>
-        public float WorkSpeed => workStep.Value == 0 ? 1f : config.WorkSteps[workStep.Value - 1].value;
-
-        /// <summary>가진 상차 트럭 수 합계 (0 = 아직 안 삼). 2026-12-12: 옛 '공용 트럭 단계'에서 바뀜 — 대수 · 단계는 색마다 (`TruckCount` · `TruckStage`).</summary>
+        /// <summary>가진 상차 트럭 수 (0 = 아직 안 삼). M56-5: 색 없이 산다 — 들어간 상차장 색을 따름.</summary>
         public ReadOnlyReactiveProperty<int> TruckStep => truckStep;
 
-        // ── 상차 트럭: 색(Database.Companies 순서)마다 대수 · 단계 (2026-12-12 사용자: 구매와 업그레이드 분리) ──
-        int[] truckCounts = Array.Empty<int>();
-        int[] truckStages = Array.Empty<int>();
+        // ── 상차 트럭 (M56-5, 레벨디자인 v2 `트럭`): 색 없이 대수 하나 · 단계 하나 (모든 트럭 같이). 옛 2026-12-12: 색마다 대수 · 단계 ──
+        int loadStage = 1;
         readonly ReactiveProperty<int> trucksVersion = new(0);
 
-        /// <summary>어느 색이든 대수 · 단계가 바뀔 때마다 오른다 (트럭 탭 다시 그림).</summary>
+        /// <summary>대수 · 단계가 바뀔 때마다 오른다 (트럭 탭 다시 그림).</summary>
         public ReadOnlyReactiveProperty<int> TrucksChanged => trucksVersion;
 
-        /// <summary>그 색 트럭 대수.</summary>
-        public int TruckCount(int color) => color >= 0 && color < truckCounts.Length ? truckCounts[color] : 0;
+        /// <summary>가진 상차 트럭 수.</summary>
+        public int LoadTrucks => truckStep.Value;
 
-        /// <summary>그 색 트럭 단계 1 ~ 4 (안 샀어도 1).</summary>
-        public int TruckStage(int color) => color >= 0 && color < truckStages.Length ? Math.Max(1, truckStages[color]) : 1;
+        /// <summary>상차 트럭 단계 1 ~ 4 (모든 트럭 같이).</summary>
+        public int LoadStage => Math.Max(1, loadStage);
 
-        /// <summary>회사 → 색 번호 (Database.Companies 순서). null = 첫 색 (색 없는 테스트 상차 칸).</summary>
-        public static int ColorOf(CompanyDefinition company)
-            => company == null ? 0 : GameManager.Instance.Database.Companies.IndexOf(company);
+        int LevelIndex(int[] perLevel) => Math.Clamp(level.Level.CurrentValue - 1, 0, perLevel.Length - 1);
 
-        public int TruckCount(CompanyDefinition company) => TruckCount(ColorOf(company));
-        public int TruckStage(CompanyDefinition company) => TruckStage(ColorOf(company));
+        /// <summary>상차장 1곳에 들어오는 최대 대수 (지금 레벨).</summary>
+        public int LoadTrucksPerDock => config.OutboundTrucksPerDock[LevelIndex(config.OutboundTrucksPerDock)];
 
-        /// <summary>세이브용 복사본.</summary>
-        public int[] TruckCounts => (int[])truckCounts.Clone();
-        public int[] TruckStages => (int[])truckStages.Clone();
+        /// <summary>지금 레벨 최대 대수.</summary>
+        public int LoadTruckLevelMax => config.OutboundTruckMax[LevelIndex(config.OutboundTruckMax)];
 
-        /// <summary>그 색 다음 트럭 값. 최대 대수면 false.</summary>
-        public bool TryGetTruckCost(int color, out int cost)
+        /// <summary>살 수 있는 최대 = min(레벨 최대, 놓인 상차장 × 1곳 최대). 첫 1대(선물)는 상차장 전에도 받음</summary>
+        public int LoadTruckCap => Math.Max(1, Math.Min(LoadTruckLevelMax, Logistics.OutboundBay.All.Count * LoadTrucksPerDock));
+
+        /// <summary>다음 1대 값: 첫 1대 무료(시작 세트), n번째 유료 = 기본 × 비율^(n−1).</summary>
+        public int LoadTruckCost => LoadTrucks == 0 ? 0 : (int)Math.Round(config.OutboundTruckPrice * Math.Pow(config.OutboundTruckRate, LoadTrucks - 1));
+
+        public bool CanBuyLoadTruck => LoadTrucks < LoadTruckCap && wallet.Cash.CurrentValue >= LoadTruckCost;
+
+        public bool TryBuyLoadTruck()
         {
-            var costs = config.TruckBuyCosts;
-            var n = TruckCount(color);
-            cost = n < costs.Length ? costs[n] : 0;
-            return color >= 0 && n < costs.Length;
-        }
-
-        public bool CanBuyTruck(int color) => TryGetTruckCost(color, out var cost) && wallet.Cash.CurrentValue >= cost;
-
-        public bool TryBuyTruck(int color)
-        {
-            if (!CanBuyTruck(color)) return false;
-            TryGetTruckCost(color, out var cost);
-            if (!wallet.TrySpend(cost)) return false;
-            Grow(color);
-            truckCounts[color]++;
-            TrucksUpdated();
+            if (!CanBuyLoadTruck || !wallet.TrySpend(LoadTruckCost)) return false;
+            truckStep.Value++;
+            trucksVersion.Value++;
             return true;
         }
 
-        /// <summary>그 색 다음 단계. 최대면 false.</summary>
-        public bool TryGetNextTruckStage(int color, out PlayerUpgradeStep next)
+        /// <summary>다음 단계. 최대면 false.</summary>
+        public bool TryGetNextLoadStage(out PlayerUpgradeStep next)
         {
             var steps = config.TruckSteps;
-            var stage = TruckStage(color);
-            next = stage < steps.Length ? steps[stage] : default;
-            return stage < steps.Length;
+            next = LoadStage < steps.Length ? steps[LoadStage] : default;
+            return LoadStage < steps.Length;
         }
 
-        /// <summary>그 색 트럭이 1대 이상 · 다음 단계가 있고 · 레벨 · 보유 재화가 될 때.</summary>
-        public bool CanUpgradeTruck(int color)
-            => TruckCount(color) > 0 && TryGetNextTruckStage(color, out var next) && level.Level.CurrentValue >= next.unlockLevel && wallet.Cash.CurrentValue >= next.cost;
+        /// <summary>트럭이 1대 이상 · 다음 단계가 있고 · 레벨 · 보유 재화가 될 때.</summary>
+        public bool CanUpgradeLoadTrucks
+            => LoadTrucks > 0 && TryGetNextLoadStage(out var next) && level.Level.CurrentValue >= next.unlockLevel && wallet.Cash.CurrentValue >= next.cost;
 
-        public bool TryUpgradeTruck(int color)
+        public bool TryUpgradeLoadTrucks()
         {
-            if (!CanUpgradeTruck(color)) return false;
-            TryGetNextTruckStage(color, out var next);
+            if (!CanUpgradeLoadTrucks) return false;
+            TryGetNextLoadStage(out var next);
             if (!wallet.TrySpend(next.cost)) return false;
-            Grow(color);
-            truckStages[color] = TruckStage(color) + 1;
-            TrucksUpdated();
+            loadStage = LoadStage + 1;
+            trucksVersion.Value++;
             return true;
         }
 
-        /// <summary>세이브 불러오기 · 디버그: 색마다 대수 · 단계를 바로 넣는다.</summary>
+        // ── 하차 트럭 (M56-6): 색 없이 대수 · 단계. 새 게임 0대 · 첫 1대 무료(시작 세트, 튜토리얼에서 받음 — M56-12 사용자 2026-12-16) ──
+        int unloadTrucks;
+        int unloadStage = 1;
+
+        /// <summary>가진 하차 트럭 수 (새 게임 = 0, 전화기 [트럭]에서 첫 1대 ₩0).</summary>
+        public int UnloadTrucks => unloadTrucks;
+
+        /// <summary>하차 트럭 단계 1 ~ 4 (모든 트럭 같이, M56-7 강화).</summary>
+        public int UnloadStage => Math.Max(1, unloadStage);
+
+        /// <summary>살 수 있는 최대 = max(1, 놓인 하차장 × 1곳 최대).</summary>
+        public int UnloadTruckCap => Math.Max(1, Logistics.InboundBay.All.Count * logistics.InboundTrucksPerDock);
+
+        /// <summary>다음 1대 값: 첫 1대 무료, n번째 유료 = 기본 × 비율^(n−1).</summary>
+        public int UnloadTruckCost => unloadTrucks == 0 ? 0 : (int)Math.Round(logistics.InboundTruckPrice * Math.Pow(logistics.InboundTruckRate, unloadTrucks - 1));
+
+        public bool CanBuyUnloadTruck => unloadTrucks < UnloadTruckCap && wallet.Cash.CurrentValue >= UnloadTruckCost;
+
+        public bool TryBuyUnloadTruck()
+        {
+            if (!CanBuyUnloadTruck || !wallet.TrySpend(UnloadTruckCost)) return false;
+            unloadTrucks++;
+            trucksVersion.Value++;
+            return true;
+        }
+
+        /// <summary>하차 다음 단계 — 레벨 · 비용은 상차와 같은 표(`truckSteps`, 엑셀 같은 값 · 따로 삼, M56-7). 최대면 false.</summary>
+        public bool TryGetNextUnloadStage(out PlayerUpgradeStep next)
+        {
+            var steps = config.TruckSteps;
+            next = UnloadStage < steps.Length ? steps[UnloadStage] : default;
+            return UnloadStage < steps.Length;
+        }
+
+        public bool CanUpgradeUnloadTrucks
+            => unloadTrucks > 0 && TryGetNextUnloadStage(out var next) && level.Level.CurrentValue >= next.unlockLevel && wallet.Cash.CurrentValue >= next.cost;
+
+        public bool TryUpgradeUnloadTrucks()
+        {
+            if (!CanUpgradeUnloadTrucks) return false;
+            TryGetNextUnloadStage(out var next);
+            if (!wallet.TrySpend(next.cost)) return false;
+            unloadStage = UnloadStage + 1;
+            trucksVersion.Value++;
+            return true;
+        }
+
+        /// <summary>세이브용 [상차, 하차] (`truckCounts` · `truckStages` 칸, 세이브 11).</summary>
+        public int[] TruckCounts => new[] { LoadTrucks, unloadTrucks };
+        public int[] TruckStages => new[] { LoadStage, UnloadStage };
+
+        /// <summary>세이브 불러오기 · 디버그: [0] 상차 · [1] 하차 대수 · 단계. 하차가 없으면 1대 · 1단계.</summary>
         public void RestoreTrucks(int[] counts, int[] stages)
         {
-            truckCounts = counts != null ? (int[])counts.Clone() : Array.Empty<int>();
-            truckStages = new int[truckCounts.Length];
-            for (var i = 0; i < truckStages.Length; i++) truckStages[i] = stages != null && i < stages.Length ? Math.Max(1, stages[i]) : 1;
-            TrucksUpdated();
-        }
-
-        void Grow(int color)
-        {
-            if (color < truckCounts.Length) return;
-            var old = truckStages.Length;
-            Array.Resize(ref truckCounts, color + 1);
-            Array.Resize(ref truckStages, color + 1);
-            for (var i = old; i < truckStages.Length; i++) truckStages[i] = 1;
-        }
-
-        void TrucksUpdated()
-        {
-            var total = 0;
-            foreach (var n in truckCounts) total += n;
-            truckStep.Value = total;
+            truckStep.Value = counts != null && counts.Length > 0 ? Math.Max(0, counts[0]) : 0;
+            unloadTrucks = counts != null && counts.Length > 1 ? Math.Max(0, counts[1]) : 1;
+            loadStage = Math.Clamp(stages != null && stages.Length > 0 ? stages[0] : 1, 1, config.TruckSteps.Length);
+            unloadStage = Math.Clamp(stages != null && stages.Length > 1 ? stages[1] : 1, 1, config.TruckSteps.Length);
             trucksVersion.Value++;
         }
 
@@ -158,7 +174,7 @@ namespace APC.Core
         {
             var step = Step(kind).Value;
             if (step > 0) return Steps(kind)[step - 1].name;
-            return kind switch { PlayerUpgradeKind.Carry => "기본", PlayerUpgradeKind.WorkSpeed => "기본", _ => "기본 속도" };
+            return kind == PlayerUpgradeKind.Carry ? "기본" : "기본 속도";
         }
 
         /// <summary>다음 단계. 없으면(최대) false.</summary>
@@ -186,23 +202,20 @@ namespace APC.Core
         PlayerUpgradeStep[] Steps(PlayerUpgradeKind kind) => kind switch
         {
             PlayerUpgradeKind.Carry => config.CarrySteps,
-            PlayerUpgradeKind.WorkSpeed => config.WorkSteps,
             _ => config.SpeedSteps,
         };
 
         ReactiveProperty<int> Step(PlayerUpgradeKind kind) => kind switch
         {
             PlayerUpgradeKind.Carry => carryStep,
-            PlayerUpgradeKind.WorkSpeed => workStep,
             _ => speedStep,
         };
 
-        /// <summary>세이브 불러오기 (M31-9): 적재 · 이동 속도 · 작업 속도를 바로 넣는다 (돈 · 연출 없음). 트럭은 `RestoreTrucks`.</summary>
-        public void Restore(int carry, int speed, int work)
+        /// <summary>세이브 불러오기 (M31-9): 적재 · 이동 속도를 바로 넣는다 (돈 · 연출 없음). 트럭은 `RestoreTrucks`.</summary>
+        public void Restore(int carry, int speed)
         {
-            workStep.Value = System.Math.Max(0, work);
-            carryStep.Value = System.Math.Max(0, carry);
-            speedStep.Value = System.Math.Max(0, speed);
+            carryStep.Value = System.Math.Clamp(carry, 0, config.CarrySteps.Length); // M56-10 5 → 4단계 — 옛 값이 넘지 않게
+            speedStep.Value = System.Math.Clamp(speed, 0, config.SpeedSteps.Length);
         }
 
         public void Dispose()
@@ -211,7 +224,6 @@ namespace APC.Core
             speedStep.Dispose();
             truckStep.Dispose();
             trucksVersion.Dispose();
-            workStep.Dispose();
         }
     }
 }

@@ -40,7 +40,9 @@ namespace APC.Data
         [Tooltip("놓을 수 있는 구역. 꾸미기는 All")] public ObjectZone zones = ObjectZone.All;
         [Tooltip("외곽 벽에 붙여 놓음 (M53-7): 몸체 바깥 변 = 그쪽 바깥 벽, 회전 없음, 벽 문(WallDoor)이 벽을 비움")] public WallMount mount;
         [Tooltip("배치에서 뺄 수 없음 (옮기기 · 돌리기는 됨). 빠져 있으면 [적용] 불가")] public bool required;
-        [Min(0)] public int price;
+        [Tooltip("첫 개 값. n번째 = price × priceRate^(n−1) (M56-4)"), Min(0)] public int price;
+        [Tooltip("살수록 오르는 비율 (1.35 = 하나마다 ×1.35). 1 이하 = 고정 (M56-4 레벨디자인 v2)")] public float priceRate = 1f;
+        [Tooltip("값 오를 때 같이 세는 이름 (상차장 4색 = Load). 비우면 혼자")] public string priceGroup;
         [Min(1)] public int unlockLevel = 1;
         [Tooltip("종류별 최대 개수 (보관함 + 놓인 것). maxPerLevel이 있으면 그쪽"), Min(1)] public int maxCount = 1;
         [Tooltip("레벨(1 ~ 5)마다 최대 개수 (M46-10 엑셀 `오브젝트`). 비우면 maxCount")] public int[] maxPerLevel;

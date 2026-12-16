@@ -37,7 +37,7 @@ namespace APC.Logistics
             Refresh();
             var gm = GameManager.Instance;
             var company = order.Lines[0].Company;
-            stage = gm.Upgrades.TruckStage(company); // 그 색 트럭 단계 (2026-12-12 — 옛 공용 단계)
+            stage = gm.Upgrades.LoadStage; // 모든 상차 트럭 같은 단계 (M56-5)
             if (rig != null) rig.SetModel(company.GetTruckModel(Mathf.Clamp(stage - 1, 0, 3))); // 주문 색 트럭 (M46-5), 단계마다 모델 (M47-5)
         }
 

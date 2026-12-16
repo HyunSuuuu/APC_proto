@@ -16,16 +16,18 @@ MonoBehaviour:
   - id: ShelfBrown
     displayName: "\uBE68\uAC15 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
-    price: 150
+    price: 40
+    priceRate: 1.015
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
-    startCount: 1
+    startCount: 4
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
@@ -33,12 +35,14 @@ MonoBehaviour:
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
-    price: 150
-    unlockLevel: 1
+    price: 50
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
@@ -50,12 +54,14 @@ MonoBehaviour:
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
-    price: 150
-    unlockLevel: 1
+    price: 60
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 6
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
@@ -67,12 +73,14 @@ MonoBehaviour:
   - id: ShelfPurple
     displayName: "\uBCF4\uB77C \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
-    size: {x: 16, y: 16}
+    size: {x: 6, y: 4}
     zones: 8
     mount: 0
     required: 0
-    price: 150
-    unlockLevel: 4
+    price: 70
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 10
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
@@ -82,13 +90,15 @@ MonoBehaviour:
     prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
     icon: {fileID: -2712967502130293957, guid: fa4080f412e24d14295b4944ee4f2a2d, type: 3}
   - id: BossComputer
-    displayName: "\uC0AC\uC7A5\uC2E4 \uCEF4\uD4E8\uD130"
+    displayName: "\uCEF4\uD4E8\uD130"
     kind: 0
     size: {x: 4, y: 6}
     zones: 16
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -99,13 +109,15 @@ MonoBehaviour:
     prefab: {fileID: 755178412694677869, guid: b5382bd228557e246aaa726149e3ea16, type: 3}
     icon: {fileID: 4272283492758024949, guid: 72ec05876a5473d4f9258f15e0e8cad8, type: 3}
   - id: OfficeComputer
-    displayName: "\uC0AC\uBB34\uC2E4 \uCEF4\uD4E8\uD130"
+    displayName: "\uC13C\uD130 \uBAA8\uD615 \uD0C1\uC790"
     kind: 0
     size: {x: 4, y: 6}
     zones: 16
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -116,13 +128,15 @@ MonoBehaviour:
     prefab: {fileID: 5043565020119075037, guid: e15acbf57ecb72f428447dfbc78d6980, type: 3}
     icon: {fileID: 2949633250291660371, guid: 51c8ad27e2a0ab44bb7f0c73799317c9, type: 3}
   - id: HrDesk
-    displayName: "\uC778\uC0AC \uB2F4\uB2F9 \uCC45\uC0C1"
+    displayName: "\uC778\uC0AC \uCC45\uC0C1"
     kind: 0
     size: {x: 6, y: 6}
     zones: 16
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -133,13 +147,15 @@ MonoBehaviour:
     prefab: {fileID: 7000502206620883388, guid: c07618e4c138b9f40bbd421b5ca9e182, type: 3}
     icon: {fileID: -533356194972968637, guid: ee8e2902cd0b36b459c491148891b095, type: 3}
   - id: PiggyBank
-    displayName: "\uD655\uC7A5 \uC800\uAE08\uD1B5"
+    displayName: "\uB3FC\uC9C0 \uC800\uAE08\uD1B5"
     kind: 0
     size: {x: 4, y: 4}
     zones: 16
     mount: 0
     required: 1
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 1
     maxPerLevel: 
@@ -157,15 +173,36 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 90
+    priceRate: 1.1
+    priceGroup: 
     unlockLevel: 1
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 1
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
+    icon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
+  - id: Table
+    displayName: "\uD14C\uC774\uBE14"
+    kind: 0
+    size: {x: 4, y: 4}
+    zones: 32
+    mount: 0
+    required: 0
+    price: 90
+    priceRate: 1.1
+    priceGroup: 
+    unlockLevel: 4
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
     startCount: 0
     capacity: 0
     company: {fileID: 0}
-    prefab: {fileID: 4360537923523047217, guid: bfa8103a7c710924cbf8b7ab637dcd7f, type: 3}
-    icon: {fileID: -6288179971597629913, guid: 5d782e8a40f2d894289f951b50a3bcfd, type: 3}
+    prefab: {fileID: 4360537923523047217, guid: e6be0a6700e5fa64985dd39397ac0546, type: 3}
+    icon: {fileID: 7770822411469301643, guid: 81f7790ce56f38a4ba28836461ed4909, type: 3}
   - id: VendingMachine
     displayName: "\uC790\uD310\uAE30"
     kind: 0
@@ -174,11 +211,13 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
+    priceRate: 1.1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
-    startCount: 0
+    startCount: 1
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3655284690399256910, guid: ce570fd3e14cbdc4aa251b437dd7fbd3, type: 3}
@@ -191,6 +230,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 0
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -208,11 +249,13 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1.1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
-    startCount: 0
+    startCount: 1
     capacity: 0
     company: {fileID: 0}
     prefab: {fileID: 3861276435424912873, guid: d5b95c229dbf48e48b86aed819e3a7b3, type: 3}
@@ -225,6 +268,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -242,6 +287,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -259,6 +306,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -276,6 +325,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 20
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -293,6 +344,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 50
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -310,6 +363,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -327,6 +382,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -344,6 +401,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 20
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -361,6 +420,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -378,6 +439,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -395,6 +458,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 90
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -412,6 +477,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 150
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -429,6 +496,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 50
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -446,6 +515,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 60
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -463,6 +534,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 40
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -480,6 +553,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -497,6 +572,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 30
+    priceRate: 1
+    priceGroup: 
     unlockLevel: 1
     maxCount: 8
     maxPerLevel: 
@@ -514,6 +591,8 @@ MonoBehaviour:
     mount: 0
     required: 0
     price: 750
+    priceRate: 1.5
+    priceGroup: 
     unlockLevel: 4
     maxCount: 100
     maxPerLevel: 
@@ -526,12 +605,14 @@ MonoBehaviour:
   - id: Unload
     displayName: "\uD558\uCC28"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 1
     required: 0
-    price: 450
-    unlockLevel: 3
+    price: 300
+    priceRate: 1.35
+    priceGroup: 
+    unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -543,11 +624,13 @@ MonoBehaviour:
   - id: LoadBrown
     displayName: "\uC0C1\uCC28 \uBE68\uAC15"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
-    price: 450
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
     unlockLevel: 1
     maxCount: 100
     maxPerLevel: 
@@ -560,12 +643,14 @@ MonoBehaviour:
   - id: LoadGreen
     displayName: "\uC0C1\uCC28 \uCD08\uB85D"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
-    price: 450
-    unlockLevel: 2
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
+    unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -577,12 +662,14 @@ MonoBehaviour:
   - id: LoadBlue
     displayName: "\uC0C1\uCC28 \uD30C\uB791"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
-    price: 450
-    unlockLevel: 3
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
+    unlockLevel: 6
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -594,12 +681,14 @@ MonoBehaviour:
   - id: LoadPurple
     displayName: "\uC0C1\uCC28 \uBCF4\uB77C"
     kind: 0
-    size: {x: 8, y: 8}
+    size: {x: 8, y: 12}
     zones: 128
     mount: 2
     required: 0
-    price: 450
-    unlockLevel: 4
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
+    unlockLevel: 10
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
@@ -615,8 +704,10 @@ MonoBehaviour:
     zones: 128
     mount: 0
     required: 0
-    price: 600
-    unlockLevel: 2
+    price: 300
+    priceRate: 1.25
+    priceGroup: 
+    unlockLevel: 3
     maxCount: 100
     maxPerLevel: 
     limitGroup: 

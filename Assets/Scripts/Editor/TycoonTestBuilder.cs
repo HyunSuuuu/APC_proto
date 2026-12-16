@@ -48,8 +48,7 @@ namespace APC.EditorTools
 
             Set(logistics, so =>
             {
-                so.FindProperty("inboundArrivalInterval").floatValue = 2f; // 하차장이 놀지 않게 (원본 20초)
-                so.FindProperty("inboundQueueSize").intValue = Size * 5; // 하차 칸마다 5대 — TycoonTest가 줄을 바로 채우고 빠지면 바로 보충 (InboundQueue.FillAtOnce)
+                so.FindProperty("inboundQueueSize").intValue = 5; // 하차 칸마다 줄 5대 — 트럭은 돌아오는 시간 없이 바로 다시 옴 (InboundQueue.FillAtOnce, M56-6)
                 so.FindProperty("overflowBurstDelay").floatValue = 1e9f; // 넘침 터짐 끔 — 트럭이 끝없이 와 늘 터지고, 알바가 60초 수리에 묶여 출하가 0이었다
                 so.FindProperty("shelfBurstRollInterval").floatValue = 1e9f;
             });

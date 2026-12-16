@@ -17,8 +17,8 @@ MonoBehaviour:
   padFillDuration: 1.5
   playerCarryUpgradeCosts: 64000000c80000005e010000
   playerSpeedUpgradeCosts: 64000000c80000005e010000
-  shelfStageCosts: 96000000c2010000b0040000
-  restStageCosts: 2c010000ee020000
+  shelfStageCosts: c8000000bc020000d0070000
+  restStageCosts: 2c010000ee020000dc050000
   restStageBonus: 0.2
   storageCapacityUpgradeCosts: 960000002c010000
   forkliftCost: 750

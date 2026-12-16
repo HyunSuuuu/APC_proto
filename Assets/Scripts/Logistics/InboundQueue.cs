@@ -11,9 +11,11 @@ using UnityEngine;
 namespace APC.Logistics
 {
     /// <summary>
-    /// 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). **하차 칸마다 따로** `inboundArrivalInterval`(M46-4 30초)마다 트럭 1대가 그 칸으로 온다 (2026-12-10, 첫 트럭은 바로).
+    /// 하차 트럭 도착 · 차량 대기열 (GDD 7.1, M13-9). **M56-6 (2026-12-16, 레벨디자인 v2)**: 산 하차 트럭(`PlayerUpgrades.UnloadTrucks`)만 온다 —
+    /// 하차장마다 고르게 나눠(1곳 최대 `inboundTrucksPerDock`) 트럭마다 다 내리고 떠난 뒤 `GetInboundReturn(단계)`초 뒤 다시 온다(처음은 바로).
+    /// 옛 M46-4: 칸마다 `inboundArrivalInterval`마다 끝없이 옴.
     /// 대기 줄은 **하차 칸마다 그 칸 앞**(도로 너머)에 하나씩 (2026-11-25 — 멀리 있는 한 줄은 안 보였다).
-    /// 비어 기다리는 칸이면 바로 넘기고, 아니면 그 칸 줄 뒤에 선다. 줄 합계가 `inboundQueueSize`이거나 칸마다 몫(합계 ÷ 칸 수)이 차면 도착을 멈춘다.
+    /// 비어 기다리는 칸이면 바로 넘기고, 아니면 그 칸 줄 뒤에 선다(칸마다 최대 `inboundQueueSize`).
     /// 하차장에 넘기는 것은 하차 파트(1)와 사무실 전에만 (PartService.InboundOpen, 2026-11-19). 상차 파트 동안 도착한 트럭은 줄에서 기다린다.
     /// 트럭 색은 도착할 때 정한다. SiteGrid 오브젝트에 붙는다 (줄 자리는 월드 좌표, InboundBay.LineSlot).
     /// </summary>
@@ -30,14 +32,15 @@ namespace APC.Logistics
         readonly Dictionary<InboundBay, List<InboundTruck>> lines = new(); // 하차 칸 → 그 칸 앞 대기 줄 (0 = 맨 앞)
         readonly Dictionary<InboundBay, int> markers = new(); // 하차 칸 → 만든 대기 자리 표시 수
         readonly List<InboundBay> waiting = new();
-        readonly Dictionary<InboundBay, float> nextArrival = new(); // 하차 칸 → 다음 트럭 도착 시각 (칸마다 따로)
+        readonly Dictionary<InboundBay, List<float>> fleets = new(); // 하차 칸 → 배정된 트럭마다 다시 올 수 있는 시각 (나가 있음 = MaxValue, M56-6)
+        readonly Dictionary<InboundTruck, (InboundBay bay, int slot)> slotOf = new(); // 나가 있는 트럭 → 그 칸 · 자리
         int arrived; // 만든 하차 트럭 수 (첫 대 = 튜토리얼 트럭)
         int docked;  // 하차장에 넘긴 트럭 수
 
         /// <summary>디버그 메뉴: 다음 도착 트럭을 황금 트럭으로.</summary>
         public static bool ForceGoldenNext;
 
-        /// <summary>타이쿤 시험: 도착 간격 없이 줄을 바로 채우고, 한 대 빠지면 바로 보충한다 (TycoonTest가 켬, 이 오브젝트가 사라지면 꺼짐).</summary>
+        /// <summary>타이쿤 시험: 돌아오는 시간 없이 바로 다시 온다 (TycoonTest가 켬, 이 오브젝트가 사라지면 꺼짐).</summary>
         public static bool FillAtOnce;
 
         void Awake() => Instance = this;
@@ -90,28 +93,40 @@ namespace APC.Logistics
             {
                 yield return null;
                 // 트럭 = 일반(선반이 하나라도 있을 때) · 황금 (GDD 6.3, 2026-11-24 — 색 뽑기 · 3대 연속 삭제).
-                // D(가구)는 일반 트럭에 미분류로 섞여 오고 스캔에서 정해진다 (M31-8, Warehouse.LargeOpen) — 옛 D 전용 트럭(largeTruckChance) 삭제
                 if (truckPrefab == null || !Site.StartSequence.TrucksOpen || !AnyShelf()) continue; // 상차 1을 지어야 시작 (GDD 9.6)
                 var bays = InboundBay.All;
-                var perBay = Mathf.Max(1, Mathf.CeilToInt(config.InboundQueueSize / (float)Mathf.Max(1, bays.Count)));
-                var interval = config.InboundArrivalInterval;
-                for (var i = 0; i < bays.Count && Waiting < config.InboundQueueSize; i++)
+                if (bays.Count == 0) continue;
+                var perDock = config.InboundTrucksPerDock;
+                var total = Mathf.Min(GameManager.Instance.Upgrades.UnloadTrucks, bays.Count * perDock);
+                for (var i = 0; i < bays.Count; i++)
                 {
-                    // 하차 칸마다 따로 (2026-12-10 사용자 — 한 시계로 가장 한가한 칸에 주면 늘 같은 칸으로 갔다): 처음은 무작위로 어긋나게(첫 트럭은 바로),
-                    // 도착할 때마다 다음은 정확히 간격 뒤 (M46-4, 옛 × 0.7 ~ 1.3). 줄이 차 있으면 시계를 미뤄 자리가 나자마자 오지 않게
+                    // 산 대수를 칸마다 고르게 (앞 칸부터 1대씩 더, M56-6)
                     var bay = bays[i];
-                    if (!nextArrival.TryGetValue(bay, out var at)) nextArrival[bay] = at = arrived == 0 ? 0f : Time.time + Random.value * interval;
-                    if (!FillAtOnce && Time.time < at) continue;
-                    if (LineOf(bay).Count >= perBay)
-                    {
-                        nextArrival[bay] = Time.time + interval;
-                        continue;
-                    }
-                    Arrive(bay, config);
-                    nextArrival[bay] = Time.time + interval;
+                    var fleet = FleetOf(bay);
+                    var share = Mathf.Min(perDock, total / bays.Count + (i < total % bays.Count ? 1 : 0));
+                    while (fleet.Count < share) fleet.Add(0f); // 새로 산 트럭은 바로 옴
+                    while (fleet.Count > share) fleet.RemoveAt(fleet.Count - 1);
+                    if (LineOf(bay).Count >= config.InboundQueueSize) continue;
+                    var slot = fleet.FindIndex(at => at <= Time.time);
+                    if (slot < 0) continue;
+                    fleet[slot] = float.MaxValue;
+                    slotOf[Arrive(bay, config)] = (bay, slot);
                     if (FillAtOnce) break; // 한 프레임에 한 대 (풀에서 꺼내므로 끊김 없음)
                 }
             }
+        }
+
+        List<float> FleetOf(InboundBay bay)
+        {
+            if (!fleets.TryGetValue(bay, out var fleet)) fleets[bay] = fleet = new List<float>();
+            return fleet;
+        }
+
+        /// <summary>트럭이 다 내리고 떠난다 (InboundBay): 그 자리는 돌아오는 시간 뒤 다시 온다 (M56-6).</summary>
+        public void Returned(InboundTruck truck)
+        {
+            if (!slotOf.Remove(truck, out var at) || !fleets.TryGetValue(at.bay, out var fleet) || at.slot >= fleet.Count) return;
+            fleet[at.slot] = FillAtOnce ? 0f : Time.time + GameManager.Instance.Database.Logistics.GetInboundReturn(GameManager.Instance.Upgrades.UnloadStage);
         }
 
         static bool AnyShelf()
@@ -123,12 +138,12 @@ namespace APC.Logistics
             return false;
         }
 
-        void Arrive(InboundBay target, LogisticsConfig config)
+        InboundTruck Arrive(InboundBay target, LogisticsConfig config)
         {
                 var truck = TruckPool.Get(truckPrefab, transform);
-                var tutorialTruck = arrived++ == 0 && !Site.StartSequence.OfficeBuilt; // 튜토리얼 트럭: 상자 TutorialBoxes개, 황금 없음
-                const int step = 0; // M46-4: 하차 단계 없음 (TruckStep은 상차 트럭)
-                truck.LoadNormal(tutorialTruck ? Mathf.Min(Economy.PartService.TutorialBoxes, config.GetNormalTruckCapacity(step)) : config.GetNormalTruckCapacity(step));
+                var tutorialTruck = arrived++ == 0 && !Site.StartSequence.OfficeBuilt; // 튜토리얼 트럭: 황금 없음 (상자는 평소 30, `튜토리얼_v2` 설정 — M56-12)
+                var step = GameManager.Instance.Upgrades.UnloadStage - 1; // 하차 트럭 단계 (M56-6, 강화는 M56-7)
+                truck.LoadNormal(config.GetNormalTruckCapacity(step));
                 if (!tutorialTruck && (ForceGoldenNext || Random.value < GameManager.Instance.Database.GoldenTruck.Chance)) truck.MakeGolden(); // 황금 트럭 (GDD 6.4)
                 ForceGoldenNext = false;
 
@@ -148,6 +163,7 @@ namespace APC.Logistics
                     line.Add(truck);
                     EnsureMarkers(target, line.Count);
                 }
+                return truck;
         }
 
         /// <summary>빈 하차 칸이 트럭을 달라고 한다. 그 칸 줄에 있으면 맨 앞을 넘기고(줄은 한 칸씩 당김), 없으면 다음 도착 때 넘긴다.</summary>
@@ -194,8 +210,12 @@ namespace APC.Logistics
         public void Cancel(InboundBay bay)
         {
             waiting.Remove(bay);
-            nextArrival.Remove(bay);
-            if (lines.Remove(bay, out var line)) SendAway(line);
+            fleets.Remove(bay);
+            if (lines.Remove(bay, out var line))
+            {
+                foreach (var truck in line) slotOf.Remove(truck);
+                SendAway(line);
+            }
         }
 
         /// <summary>그 칸 대기 자리 표시를 count개까지 만든다 (얇은 판). shortcut: 기본 큐브 — 대기 자리 표시 에셋이 오면 프리팹으로</summary>

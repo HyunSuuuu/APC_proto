@@ -21,7 +21,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 9; // 9 = 분류 모듈 → 분류 작업대 오브젝트 (M54-1, 2026-12-15), 8 = 모듈 삭제 · 오브젝트화 시작 (M53-2, 2026-12-15), 7 = 최종 스키마 (User · Region · Staff · Module, 2026-12-15), 6 = 사무실 3 × 1 모듈 · 맨 위 행 (M52-3, 2026-12-15), 5 = 인사 담당실 · 사무실 모듈 삭제 (M51-2, 2026-12-14), 4 = 레벨 = 장 · 누적 번 돈 (M46-1) — 옛 세이브는 안 읽고 새로 시작 (사용자)
+        const int Version = 11; // 11 = 트럭 칸 [상차, 하차] 대수 · 단계 (M56-6, 2026-12-16), 10 = 15레벨 · 10 × 10 (M56-1, 2026-12-16), 9 = 분류 모듈 → 분류 작업대 오브젝트 (M54-1, 2026-12-15), 8 = 모듈 삭제 · 오브젝트화 시작 (M53-2, 2026-12-15), 7 = 최종 스키마 (User · Region · Staff · Module, 2026-12-15), 6 = 사무실 3 × 1 모듈 · 맨 위 행 (M52-3, 2026-12-15), 5 = 인사 담당실 · 사무실 모듈 삭제 (M51-2, 2026-12-14), 4 = 레벨 = 장 · 누적 번 돈 (M46-1) — 옛 세이브는 안 읽고 새로 시작 (사용자)
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
 
@@ -154,7 +154,7 @@ namespace APC.Core
                 accuracy = Unused,
                 moveSpeed = gm.Upgrades.SpeedStep.CurrentValue,
                 stress = Unused,
-                workSpeed = gm.Upgrades.WorkStep.CurrentValue,
+                workSpeed = Unused, // 작업 속도 강화 삭제 (M56-10 보충)
                 candidates = Array.Empty<CandidateDto>(),
                 postDay = -1,
             };
@@ -279,7 +279,7 @@ namespace APC.Core
         {
             var user = data.user;
             var upgrades = GameManager.Instance.Upgrades;
-            upgrades.Restore(user.strength, user.moveSpeed, user.workSpeed);
+            upgrades.Restore(user.strength, user.moveSpeed);
             upgrades.RestoreTrucks(user.truckCounts, user.truckStages);
             UI.TutorialGuide.RestoreGuides(new List<string>(user.guides));
             var service = Staff.StaffService.Instance;

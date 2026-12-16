@@ -145,9 +145,9 @@ namespace APC.UI
                     Steps = () => new List<Step>
                     {
                         TapStep("땅이 넓어졌어요! (화면을 누르세요)", null),
-                        NewCellStep("새 칸에 모듈을 놓아요 (화면을 누르세요)"),
+                        NewCellStep("새 바닥에 물건을 놓을 수 있어요 (화면을 누르세요)"),
                     },
-                    Short = () => new List<Step> { NewCellStep("땅이 넓어졌어요! 새 칸에 모듈을 놓아요 (화면을 누르세요)") },
+                    Short = () => new List<Step> { NewCellStep("땅이 넓어졌어요! 새 바닥에 물건을 놓아요 (화면을 누르세요)") },
                 },
                 new()
                 {
@@ -176,7 +176,7 @@ namespace APC.UI
                     Opened = () => true, // M52: 사무실은 3 × 1 사무실 모듈에 처음부터 있음 — 컴퓨터 안내만
                     Steps = () => new List<Step>
                     {
-                        DeskStep("여기서 물건을 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office),
+                        DeskStep("여기서 물건을 키워요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office),
                     },
                 },
                 new()
@@ -186,7 +186,7 @@ namespace APC.UI
                     Owned = () => UpgradedShelf() != null,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("선반을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
+                        DeskStep("선반을 키울 수 있어요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
                         new() { Message = "선반마다 따로 올려요 — 선반 하나를 [올리기]", Done = () => UpgradedShelf() != null },
                         TapStep("상자가 더 많이 들어가요 (화면을 누르세요)", UpgradedShelf),
                     },
@@ -194,12 +194,12 @@ namespace APC.UI
                 new()
                 {
                     Id = "E04", // 사장 강화 (자세히) — 사장실 [스탯]
-                    Opened = () => CashAtLeast(Mathf.Min(db.Player.CarrySteps[0].cost, Mathf.Min(db.Player.SpeedSteps[0].cost, db.Player.WorkSteps[0].cost))),
+                    Opened = () => CashAtLeast(Mathf.Min(db.Player.CarrySteps[0].cost, db.Player.SpeedSteps[0].cost)),
                     Owned = BossUpgraded,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("사장님도 강해질 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
-                        new() { Message = "한 번에 더 많이 들어요 — [힘]을 올려요", Done = BossUpgraded },
+                        DeskStep("사장님도 강해질 수 있어요 — 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Upgrade),
+                        new() { Message = "한 번에 더 많이 들어요 — [적재량]을 올려요", Done = BossUpgraded },
                         TapStep("걷기 · 일 속도도 올릴 수 있어요 (화면을 누르세요)", null),
                     },
                 },
@@ -214,7 +214,7 @@ namespace APC.UI
                         var assigned = 0;
                         return new List<Step>
                         {
-                            DeskStep("후보 3명이 와요 — 인사 담당실 컴퓨터 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
+                            DeskStep("후보 3명이 와요 — 인사 책상 앞에 서세요", ContractPopup.Desk.Hr, ContractPopup.Tab.Hire),
                             new()
                             {
                                 Message = "능력치를 보고 골라요 — 1명을 고용해요",
@@ -238,11 +238,11 @@ namespace APC.UI
                 new()
                 {
                     Id = "E06", // 휴게 · 스트레스 (자세히) — M53-3: 휴게실 모듈 없음, 소파 = 부지 어디든
-                    Opened = () => staff != null && staff.Workers.Count > 0 && CashAtLeast(ObjectPrice("Sofa")),
+                    Opened = () => staff != null && staff.Workers.Count > 0 && CanGet("Sofa"), // 시작 세트에 소파 1 무료 (M56-11)
                     Owned = () => PlacedObject.CountPlaced("Sofa") > 0,
                     Steps = () => new List<Step>
                     {
-                        ObjectTabStep("알바가 쉬는 곳이에요 — [오브젝트]에서 소파를 사서 빈 바닥에", "Sofa"),
+                        ObjectTabStep("알바가 쉬는 곳이에요 — 소파를 빈 바닥에 놓아요", "Sofa"),
                         TapStep("일하면 스트레스가 쌓여요 (화면을 누르세요)", NewestWorker),
                         TapStep("쉬면 다시 줄어요 (화면을 누르세요)", () => Find<Staff.RestSeat>(_ => true)),
                     },
@@ -254,7 +254,7 @@ namespace APC.UI
                     Owned = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("휴게실 물건도 키워요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
+                        DeskStep("쉼 물건도 키워요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Facility),
                         new() { Message = "[설비]에서 휴게 물건 하나를 올려요", Done = () => Find<Staff.RestSeat>(s => s.Stage >= 2) != null },
                     },
                 },
@@ -267,7 +267,7 @@ namespace APC.UI
                     Owned = () => startStage >= 2, // 이번 실행 전에 Lv.2가 됨 (옛 세이브)
                     Steps = () => new List<Step>
                     {
-                        DeskStep("놓인 것을 옮길 수 있어요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Module),
+                        DeskStep("놓인 것을 옮길 수 있어요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Module),
                         new()
                         {
                             Message = "옮기는 건 무료예요 — 끌어서 옮기고 [적용] (안 옮기려면 닫기)",
@@ -285,17 +285,17 @@ namespace APC.UI
                     {
                         TapStep($"새 지역 '{Region(1).DisplayName}'{Josa(Region(1).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
                         TapStep("이제 색이 섞여 와요 (화면을 누르세요)", () => StorageOf(Logistics.StorageKind.Pallet, _ => true)),
-                        TapStep("색을 나누려면 분류가 필요해요 (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Boss)),
+                        TapStep("색을 나누려면 분류가 필요해요 (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Phone)),
                     },
                 },
                 new()
                 {
                     Id = "E14", // 분류 (옛 스캔, 자세히) — M54-1: 분류 모듈 → 분류 작업대 오브젝트
-                    Opened = () => doneGuides.Contains("E13") && Level() >= ObjectLevel(SortStationId) && CashAtLeast(ObjectPrice(SortStationId)),
+                    Opened = () => doneGuides.Contains("E13") && Level() >= ObjectLevel(SortStationId) && CanGet(SortStationId),
                     Owned = SortBuilt,
                     Steps = () => new List<Step>
                     {
-                        ObjectTabStep("색을 나눠 주는 곳이에요 — [오브젝트]에서 분류 작업대를 사서 빈 바닥에", SortStationId),
+                        ObjectTabStep("색을 나눠 주는 곳이에요 — 분류 작업대를 사서 빈 바닥에", SortStationId),
                         new()
                         {
                             Message = "하차 상자를 임시 보관함에 놓아요",
@@ -315,12 +315,12 @@ namespace APC.UI
                 new()
                 {
                     Id = "E15", // 초록 상차 · 초록 선반 (자세히) — 끝나야 초록 상자가 섞여 온다 (SharedStorage.PickInboundItem)
-                    Opened = () => SortBuilt() && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadOf(1).price + ShelfPrice(1)),
+                    Opened = () => SortBuilt() && Level() >= LoadOf(1).unlockLevel && CashAtLeast(LoadPrice(1) + ShelfPrice(1)),
                     Owned = () => RegionReady(1),
                     Steps = () => new List<Step>
                     {
-                        LoadStep($"{Region(1).DisplayName} 트럭이 오는 곳 — [오브젝트]에서 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 사서 오른쪽 벽에", 1),
-                        ShelfStep($"{Region(1).DisplayName} 선반을 놓아요 — [오브젝트]에서 사서 빈 바닥에", 1),
+                        LoadStep($"{Region(1).DisplayName} 트럭이 오는 곳 — 상차 {Region(1).DisplayName}{Josa(Region(1).DisplayName, "을", "를")} 사서 오른쪽 벽에", 1),
+                        ShelfStep($"{Region(1).DisplayName} 선반을 놓아요 — 사서 빈 바닥에", 1),
                         new()
                         {
                             Message = "같은 색만 같이 들어요 — 색 칸의 상자를 그 색 선반에",
@@ -337,11 +337,11 @@ namespace APC.UI
                     Owned = () => Logistics.ConveyorBelt.All.Count > 0,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("상자를 나르는 벨트예요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Belt),
+                        DeskStep("상자를 나르는 벨트예요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Belt),
                         new()
                         {
                             Message = "하차에서 분류 작업대 임시 보관함까지 이어요",
-                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
+                            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Office),
                             Done = () => Logistics.ConveyorBelt.All.Count > 0 && !Placing(),
                         },
                         new()
@@ -355,13 +355,13 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Id = "E17", // 상차 트럭 강화 2단계 (자세히) — 3 · 4단계는 E22 알림. 2026-12-12: 색마다 따로 → 첫 색(빨강) 기준
-                    Opened = () => GameManager.Instance.Upgrades.TruckCount(0) > 0 && GameManager.Instance.Upgrades.TruckStage(0) == 1 && Level() >= db.Player.TruckSteps[1].unlockLevel && CashAtLeast(db.Player.TruckSteps[1].cost),
-                    Owned = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2,
+                    Id = "E17", // 상차 트럭 강화 2단계 (자세히) — 3 · 4단계는 E22 알림. M56-5: 모든 트럭 같이
+                    Opened = () => GameManager.Instance.Upgrades.LoadTrucks > 0 && GameManager.Instance.Upgrades.LoadStage == 1 && Level() >= db.Player.TruckSteps[1].unlockLevel && CashAtLeast(db.Player.TruckSteps[1].cost),
+                    Owned = () => GameManager.Instance.Upgrades.LoadStage >= 2,
                     Steps = () => new List<Step>
                     {
-                        DeskStep("트럭을 키울 수 있어요 — 사무실 컴퓨터 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
-                        new() { Message = "트럭은 색마다 따로 올려요 — 빨강 [강화]", Done = () => GameManager.Instance.Upgrades.TruckStage(0) >= 2 },
+                        DeskStep("트럭을 키울 수 있어요 — 센터 모형 탁자 앞에 서세요", ContractPopup.Desk.Office, ContractPopup.Tab.Truck),
+                        new() { Message = "상차 트럭 전체가 같이 올라요 — [강화]", Done = () => GameManager.Instance.Upgrades.LoadStage >= 2 },
                         TapStep("더 많이 싣고 더 빨리 와요 (화면을 누르세요)", () => Find<Logistics.OutboundBay>(_ => true)),
                     },
                 },
@@ -372,7 +372,7 @@ namespace APC.UI
                     Owned = () => DecorPlaced(),
                     Steps = () => new List<Step>
                     {
-                        DeskStep("센터를 꾸며 봐요 — 사장실 컴퓨터 앞에 서세요", ContractPopup.Desk.Boss, ContractPopup.Tab.Object),
+                        DeskStep("센터를 꾸며 봐요 — 주문 전화기 앞에 서세요", ContractPopup.Desk.Phone, ContractPopup.Tab.Decor),
                         new()
                         {
                             Message = "보기만 하는 물건이에요 — 놓거나 닫아요",
@@ -387,11 +387,12 @@ namespace APC.UI
                 new()
                 {
                     Id = "E21", // 지게차 (자세히) — M53-4: 지게차 = 주차 자리 오브젝트 1개 = 1대
-                    Opened = () => Level() >= ObjectLevel(ForkliftId) && CashAtLeast(ObjectPrice(ForkliftId)),
+                    Opened = () => Level() >= ObjectLevel(ForkliftId) && CanGet(ForkliftId),
                     Owned = () => SiteExpansion.Instance.Forklifts > 0,
                     Steps = () => new List<Step>
                     {
-                        ObjectTabStep("지게차예요 — [오브젝트]에서 지게차를 사서 빈 바닥에", ForkliftId),
+                        // M56-8: 지게차는 주문 전화기 [트럭]에서 산다 → 보관함 → 모형 탁자 [배치]에서 놓기
+                        BuyPlaceStep("지게차예요 — 전화기 [트럭]에서 사서 빈 바닥에", ForkliftId, ContractPopup.Tab.Truck, () => Site.PlacedObject.CountPlaced(ForkliftId) > 0),
                         new()
                         {
                             // M50-1: 지게차 직무 없음 → 열쇠 HUD에서 보관 · 상차 알바에게 열쇠
@@ -407,7 +408,7 @@ namespace APC.UI
                     Key = () => "E22@" + Level(),
                     Opened = () => Level() >= 2 && Gains(Level()) != null,
                     Owned = () => Level() <= startLevel,
-                    Steps = () => new List<Step> { TapStep($"더 놓을 수 있는 게 생겼어요 — {Gains(Level())} (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Boss)) },
+                    Steps = () => new List<Step> { TapStep($"새로 생겼어요 — {Gains(Level())} (화면을 누르세요)", () => DeskPc(ContractPopup.Desk.Phone)) },
                 },
             };
         }
@@ -417,18 +418,18 @@ namespace APC.UI
         {
             Id = "E19",
             Key = () => "E19@" + i,
-            Opened = () => Level() >= Math.Max(Region(i).UnlockLevel, LoadOf(i).unlockLevel) && CashAtLeast(LoadOf(i).price + ShelfPrice(i)),
+            Opened = () => Level() >= Math.Max(Region(i).UnlockLevel, LoadOf(i).unlockLevel) && CashAtLeast(LoadPrice(i) + ShelfPrice(i)),
             Owned = () => RegionReady(i),
             Steps = () => new List<Step>
             {
                 TapStep($"새 지역 '{Region(i).DisplayName}'{Josa(Region(i).DisplayName, "이", "가")} 열렸어요 (화면을 누르세요)", null),
-                LoadStep($"[오브젝트]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사서 오른쪽 벽에", i),
-                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 빈 바닥에", i),
+                LoadStep($"상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사서 오른쪽 벽에", i),
+                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — 사서 빈 바닥에", i),
             },
             Short = () => new List<Step>
             {
-                LoadStep($"새 지역 '{Region(i).DisplayName}' — [오브젝트]에서 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사서 오른쪽 벽에", i),
-                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — [오브젝트]에서 사서 빈 바닥에", i),
+                LoadStep($"새 지역 '{Region(i).DisplayName}' — 상차 {Region(i).DisplayName}{Josa(Region(i).DisplayName, "을", "를")} 사서 오른쪽 벽에", i),
+                ShelfStep($"{Region(i).DisplayName} 선반도 놓아요 — 사서 빈 바닥에", i),
             },
         };
 
@@ -436,11 +437,11 @@ namespace APC.UI
         Unlock MoreInbound() => new()
         {
             Id = "E20",
-            Opened = () => Level() >= ObjectLevel(UnloadId) && CashAtLeast(ObjectPrice(UnloadId)),
+            Opened = () => Level() >= ObjectLevel(UnloadId) && CanGet(UnloadId),
             Owned = () => PlacedObject.CountPlaced(UnloadId) >= 2,
             Steps = () => new List<Step>
             {
-                ObjectTabStep("하차를 하나 더 — [오브젝트]에서 사서 왼쪽 벽에", UnloadId, 2),
+                ObjectTabStep("하차장을 하나 더 — 사서 왼쪽 벽에", UnloadId, 2),
                 TapStep("트럭 줄이 하나 더 생겨요 (화면을 누르세요)", () => Logistics.InboundBay.All.Count > 1 ? Logistics.InboundBay.All[^1].transform : null),
             },
         };
@@ -459,7 +460,7 @@ namespace APC.UI
 
         static int ObjectLevel(string id) => GameManager.Instance.Database.Objects.Get(id)?.unlockLevel ?? int.MaxValue;
 
-        static int ObjectPrice(string id) => GameManager.Instance.Database.Objects.Get(id)?.price ?? int.MaxValue;
+        static int ObjectPrice(string id) => GameManager.Instance.Objects.PriceOf(id); // 다음 1개 값 (M56-4)
 
         static bool ForkliftAssigned()
         {
@@ -489,7 +490,7 @@ namespace APC.UI
             var steps = db.Player.TruckSteps;
             for (var k = 2; k < steps.Length; k++)
             {
-                if (steps[k].unlockLevel == level) parts.Add($"상차 트럭 {k + 1}단계");
+                if (steps[k].unlockLevel == level) parts.Add($"트럭 {k + 1}단계"); // 상 · 하차 같은 표 (M56-7)
             }
             return parts.Count > 0 ? string.Join(" · ", parts) : null;
         }
@@ -497,13 +498,15 @@ namespace APC.UI
         int startStage = int.MaxValue; // 열림 안내를 시작할 때의 장 (그 전 넓히기는 해 본 것)
         int startLevel = int.MaxValue; // 열림 안내를 시작할 때의 레벨 (그 전 E22 알림은 해 본 것)
 
-        const int BeltPrice = 200; // 레벨디자인 `가격` 컨베이어 벨트 ₩200 — 실제는 1m 단가(`beltCostPerMeter`)라 대략 `임시`
+        const int BeltPrice = 200; // 벨트 몇 m 값쯤 (₩15/m, M56-4) — 실제는 길이마다라 대략 `임시`
 
         static int Level() => GameManager.Instance.Level.Level.CurrentValue;
 
         static Data.CompanyDefinition Region(int index) => GameManager.Instance.Database.Companies[index];
 
-        static int ShelfPrice(int index) => ShelfOf(index)?.price ?? 0;
+        static int ShelfPrice(int index) => ShelfOf(index) is { } d ? GameManager.Instance.Objects.PriceOf(d) : 0;
+
+        static int LoadPrice(int index) => LoadOf(index) is { unlockLevel: < int.MaxValue } d ? GameManager.Instance.Objects.PriceOf(d) : int.MaxValue / 2;
 
         /// <summary>그 지역 색 선반 (선반 묶음 `Shelf`).</summary>
         static Data.ObjectDefinition ShelfOf(int index) => ObjectOf(index, o => o.limitGroup == "Shelf");
@@ -565,25 +568,44 @@ namespace APC.UI
         static Transform SortedAny() => StorageOf(Logistics.StorageKind.Sorted, s => s.Stored > 0);
 
         /// <summary>오브젝트 탭을 잠그고 그 오브젝트를 놓는다 (M53-10 — 옛 [구역] 사기 + [배치] 놓기 두 단계).</summary>
+        static bool RestObject(string id) => GameManager.Instance.Database.Objects.Get(id) is { } d && d.zones != Data.ObjectZone.All && (d.zones & Data.ObjectZone.Rest) != 0;
+
         static Step ObjectTabStep(string message, string id, int count = 1)
+            => BuyPlaceStep(message, id, RestObject(id) ? ContractPopup.Tab.Rest : ContractPopup.Tab.Object, () => PlacedObject.CountPlaced(id) >= count); // 쉼 오브젝트는 [쉼] 탭 (M56-3 보충)
+
+        /// <summary>
+        /// 주문 전화기 buyTab에서 사서 → 센터 모형 탁자 [배치]에서 놓기 (M56-13). 보관함에 그 물건이 있으면(시작 세트 · 이미 삼) 화살표 · 탭 잠금이 모형 탁자 [배치]로, 없으면 전화기로.
+        /// </summary>
+        static Step BuyPlaceStep(string message, string id, ContractPopup.Tab buyTab, Func<bool> placed)
         {
-            var step = ObjectStep(message, id, count);
-            step.Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object);
-            return step;
+            ContractPopup.Tab? locked = null;
+            return new()
+            {
+                Message = message,
+                PlaceId = id,
+                Begin = () => locked = null,
+                Target = () =>
+                {
+                    var stored = InStorage(id);
+                    var tab = stored ? ContractPopup.Tab.Module : buyTab;
+                    if (locked != tab) ContractPopup.Instance.SetTutorialTab(locked = tab);
+                    return Placing() ? null : DeskPc(stored ? ContractPopup.Desk.Office : ContractPopup.Desk.Phone);
+                },
+                Done = () => !Placing() && placed(),
+            };
         }
+
+        static bool InStorage(string id) => id != null && GameManager.Instance.Objects.Count(id, 1) > 0;
+
+        /// <summary>보관함에 있거나(시작 세트 무료) 살 돈이 있다 (M56-13).</summary>
+        static bool CanGet(string id) => InStorage(id) || CashAtLeast(ObjectPrice(id));
 
         /// <summary>그 지역 색 상차를 사서 오른쪽 벽에 (M53-8).</summary>
         static Step LoadStep(string message, int region) => ObjectTabStep(message, LoadOf(region).id);
 
-        /// <summary>그 지역 선반을 사서 놓는다 (사장실 [오브젝트]).</summary>
-        Step ShelfStep(string message, int region) => new()
-        {
-            Message = message,
-            PlaceId = ShelfOf(region)?.id,
-            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object),
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-            Done = () => !Placing() && Find<Logistics.Shelf>(s => s.Item == Region(region).Items[0]) != null,
-        };
+        /// <summary>그 지역 선반을 사서 놓는다 (주문 전화기 [물류], M56-3).</summary>
+        Step ShelfStep(string message, int region)
+            => BuyPlaceStep(message, ShelfOf(region)?.id, ContractPopup.Tab.Object, () => Find<Logistics.Shelf>(s => s.Item == Region(region).Items[0]) != null);
 
         /// <summary>새로 열린 빈 칸을 반짝이고 누르면 끝.</summary>
         Step NewCellStep(string message) => new()
@@ -613,7 +635,7 @@ namespace APC.UI
         static bool BossUpgraded()
         {
             var up = GameManager.Instance.Upgrades;
-            return up.CarryStep.CurrentValue > 0 || up.SpeedStep.CurrentValue > 0 || up.WorkStep.CurrentValue > 0;
+            return up.CarryStep.CurrentValue > 0 || up.SpeedStep.CurrentValue > 0;
         }
 
         static Transform NewestWorker()

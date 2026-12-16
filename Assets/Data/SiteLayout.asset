@@ -268,6 +268,831 @@ MonoBehaviour:
     unlockWith: 
     content: "\uBE48 \uACF5\uAC04"
     stage: 5
+  - id: Empty_R1C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 6
+  - id: Empty_R2C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 6
+  - id: Empty_R3C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 6
+  - id: Empty_R4C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 4
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 6
+  - id: Empty_R5C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 5
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 6
+  - id: Empty_R6C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 1
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 7
+  - id: Empty_R6C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 7
+  - id: Empty_R6C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 3
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 7
+  - id: Empty_R6C4
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 4
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 7
+  - id: Empty_R6C5
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 5
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 7
+  - id: Empty_R6C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 7
+  - id: Empty_R1C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 8
+  - id: Empty_R2C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 8
+  - id: Empty_R3C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 8
+  - id: Empty_R4C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 4
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 8
+  - id: Empty_R5C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 5
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 8
+  - id: Empty_R6C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 8
+  - id: Empty_R7C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 1
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R7C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R7C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 3
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R7C4
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 4
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R7C5
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 5
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R7C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R7C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 9
+  - id: Empty_R1C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R2C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R3C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R4C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 4
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R5C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 5
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R6C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R7C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 10
+  - id: Empty_R8C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 1
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 3
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C4
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 4
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C5
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 5
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R8C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 11
+  - id: Empty_R1C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R2C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R3C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R4C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 4
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R5C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 5
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R6C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R7C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R8C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 12
+  - id: Empty_R9C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 1
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 3
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C4
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 4
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C5
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 5
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R9C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 13
+  - id: Empty_R1C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 1
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R2C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 2
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R3C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 3
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R4C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 4
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R5C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 5
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R6C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 6
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R7C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 7
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R8C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 8
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R9C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 9
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 14
+  - id: Empty_R10C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 1
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 2
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 3
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C4
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 4
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C5
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 5
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C6
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 6
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C7
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 7
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C8
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 8
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C9
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 9
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
+  - id: Empty_R10C10
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 10
+    column: 10
+    rotation: 0
+    isStartArea: 0
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: "\uBE48 \uACF5\uAC04"
+    stage: 15
   background:
   - prefab: {fileID: 3098004022579536603, guid: acb1080ffa5433544950063f96fe91aa, type: 3}
     row: 4
@@ -522,14 +1347,44 @@ MonoBehaviour:
     earnedRequired: 0
     cost: 0
   - size: {x: 4, y: 3}
-    earnedRequired: 3000
-    cost: 1200
+    earnedRequired: 4000
+    cost: 1600
   - size: {x: 4, y: 4}
-    earnedRequired: 10500
-    cost: 3000
+    earnedRequired: 8000
+    cost: 1600
   - size: {x: 5, y: 4}
-    earnedRequired: 31000
-    cost: 8200
+    earnedRequired: 17000
+    cost: 3600
   - size: {x: 5, y: 5}
-    earnedRequired: 75000
-    cost: 17600
+    earnedRequired: 27000
+    cost: 4000
+  - size: {x: 6, y: 5}
+    earnedRequired: 40500
+    cost: 5400
+  - size: {x: 6, y: 6}
+    earnedRequired: 57500
+    cost: 6800
+  - size: {x: 7, y: 6}
+    earnedRequired: 81500
+    cost: 9600
+  - size: {x: 7, y: 7}
+    earnedRequired: 108500
+    cost: 10800
+  - size: {x: 8, y: 7}
+    earnedRequired: 145000
+    cost: 14600
+  - size: {x: 8, y: 8}
+    earnedRequired: 187500
+    cost: 17000
+  - size: {x: 9, y: 8}
+    earnedRequired: 242500
+    cost: 22000
+  - size: {x: 9, y: 9}
+    earnedRequired: 306500
+    cost: 25600
+  - size: {x: 10, y: 9}
+    earnedRequired: 387000
+    cost: 32200
+  - size: {x: 10, y: 10}
+    earnedRequired: 474500
+    cost: 35000

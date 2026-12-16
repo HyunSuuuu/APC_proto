@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.CompanyDefinition
   id: C
   displayName: "\uD30C\uB791"
-  unlockLevel: 3
+  unlockLevel: 6
   weight: 20
   isLarge: 0
   items:
@@ -28,10 +28,10 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 7354097e9f8c06b47ab973ab3331c8d3, type: 3}
   - {fileID: 919132149155446097, guid: 7354097e9f8c06b47ab973ab3331c8d3, type: 3}
   contractUnitPrice: 25
-  outboundCapacity: 1e00000028000000320000003c000000
+  outboundCapacity: 1e00000032000000460000005a000000
   outboundReturnSeconds:
   - 60
-  - 50
-  - 40
-  - 35
+  - 45
+  - 32
+  - 22
   shelfAreaId: StoreC

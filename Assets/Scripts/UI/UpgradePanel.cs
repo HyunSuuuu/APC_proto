@@ -26,12 +26,10 @@ namespace APC.UI
         [SerializeField, Tooltip("이동 속도 줄")] Row speedRow;
         [SerializeField, Tooltip("켜면 `트럭` 탭: 상차 칸이 있는 색마다 한 줄 — 대수 · 단계, [+1대] · [강화] (2026-12-12 사용자: 구매와 업그레이드 분리, 옛 M46-5 공용 단계 한 줄). speedRow는 숨김")] bool truckPage;
 
-        Row workRow; // 작업 속도 줄 (M46-7) — 씬에 없어 Row1을 복제해 한 줄 아래에
 
         /// <summary>트럭 탭 한 줄 = 한 색.</summary>
         struct TruckRow
         {
-            public int color;
             public TMP_Text name;
             public Row buy;
             public Row upgrade;
@@ -43,8 +41,6 @@ namespace APC.UI
         void Awake()
         {
             if (truckPage) return; // 트럭 줄은 Refresh에서 색마다 만든다
-            workRow = CloneRow();
-            workRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.WorkSpeed));
             carryRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.Carry));
             speedRow.buyButton.onClick.AddListener(() => Buy(PlayerUpgradeKind.MoveSpeed));
         }
@@ -55,6 +51,7 @@ namespace APC.UI
             gm.Wallet.Cash.Subscribe(_ => Refresh()).AddTo(this);
             gm.Level.Level.Subscribe(_ => Refresh()).AddTo(this);
             if (truckPage) gm.Upgrades.TrucksChanged.Subscribe(_ => Refresh()).AddTo(this);
+            if (truckPage) gm.Objects.Changed.Subscribe(_ => Refresh()).AddTo(this); // 지게차 줄 (M56-8)
         }
 
         void OnEnable() => Refresh();
@@ -62,7 +59,7 @@ namespace APC.UI
         void Buy(PlayerUpgradeKind kind)
         {
             if (!GameManager.Instance.Upgrades.TryBuy(kind)) return;
-            var row = kind == PlayerUpgradeKind.MoveSpeed ? speedRow : kind == PlayerUpgradeKind.WorkSpeed ? workRow : carryRow;
+            var row = kind == PlayerUpgradeKind.MoveSpeed ? speedRow : carryRow;
             row.valueLabel.rectTransform.DOKill(true);
             row.valueLabel.rectTransform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();
@@ -80,7 +77,6 @@ namespace APC.UI
             // 적재량 · 이동 속도 따로 (M33-2, 2026-12-01 — M32-1의 한 줄 합침을 되돌림)
             Fill(carryRow, PlayerUpgradeKind.Carry, gm, gm.Upgrades.Capacity.ToString(), "개");
             Fill(speedRow, PlayerUpgradeKind.MoveSpeed, gm, gm.Upgrades.MoveSpeed.ToString("0.0"), " m/s");
-            Fill(workRow, PlayerUpgradeKind.WorkSpeed, gm, $"+{Mathf.RoundToInt((gm.Upgrades.WorkSpeed - 1f) * 100f)}", "%");
         }
 
         static void Fill(Row row, PlayerUpgradeKind kind, GameManager gm, string current, string unit)
@@ -95,7 +91,7 @@ namespace APC.UI
                 return;
             }
 
-            var nextValue = kind == PlayerUpgradeKind.MoveSpeed ? next.value.ToString("0.0") : kind == PlayerUpgradeKind.WorkSpeed ? $"+{Mathf.RoundToInt((next.value - 1f) * 100f)}" : next.value.ToString("0");
+            var nextValue = kind == PlayerUpgradeKind.MoveSpeed ? next.value.ToString("0.0") : next.value.ToString("0");
             row.valueLabel.text = $"{name}  {current}{unit}  →  {next.name}  {nextValue}{unit}";
             var locked = gm.Level.Level.CurrentValue < next.unlockLevel;
             row.buyLabel.text = locked ? $"Lv.{next.unlockLevel} 해금" : $"₩{next.cost:N0}";
@@ -104,51 +100,63 @@ namespace APC.UI
 
         // ── 트럭 탭 (2026-12-12 사용자) ──
 
-        // 상차 칸이 있는 색마다 한 줄: `n대 · s단계 (싣기 m · 돌아옴 t초)`, [+1대 ₩] · [강화 ₩]. 상차 칸이 늘면 줄도 는다
+        // 상차 · 하차 트럭 두 줄 (M56-5 · 6). M56-7: 주문 전화기 = [+1대]만, 센터 모형 탁자 = [강화]만 (같은 종류 트럭 전체가 한 번에). 옛 2026-12-12: 색마다 한 줄
         void RefreshTrucks(GameManager gm)
         {
-            var companies = gm.Database.Companies;
-            var shown = 0;
-            for (var color = 0; color < companies.Count; color++)
-            {
-                if (!HasOwnBay(companies[color])) continue;
-                if (shown == truckRows.Count) truckRows.Add(MakeTruckRow(shown));
-                var row = truckRows[shown++];
-                row.color = color;
-                truckRows[shown - 1] = row;
-                FillTruck(row, gm, companies[color]);
-            }
-            for (var i = 0; i < truckRows.Count; i++) SetTruckRowActive(truckRows[i], i < shown);
+            while (truckRows.Count < 3) truckRows.Add(MakeTruckRow(truckRows.Count));
+            var phone = ContractPopup.Instance != null && ContractPopup.Instance.OpenedDesk == ContractPopup.Desk.Phone;
+            var u = gm.Upgrades;
+            var config = gm.Database.Logistics;
+            var brown = gm.Database.Companies[0];
+            FillTruck(truckRows[0], gm, phone, "상차 트럭", u.LoadTrucks, u.LoadStage, Logistics.OutboundBay.All.Count, "상차장", u.LoadTrucksPerDock,
+                u.LoadTrucks >= u.LoadTruckCap, u.LoadTrucks >= u.LoadTruckLevelMax, u.LoadTruckCost, u.CanBuyLoadTruck,
+                s => $"갈색 {brown.GetOutboundCapacity(s)}상자 · {brown.GetOutboundReturn(s):0}초 · 1개 {config.GetOutboundLoadSeconds(s):0.##}초",
+                u.TryGetNextLoadStage(out var nextLoad), nextLoad, u.CanUpgradeLoadTrucks);
+            FillTruck(truckRows[1], gm, phone, "하차 트럭", u.UnloadTrucks, u.UnloadStage, Logistics.InboundBay.All.Count, "하차장", config.InboundTrucksPerDock,
+                u.UnloadTrucks >= u.UnloadTruckCap, false, u.UnloadTruckCost, u.CanBuyUnloadTruck,
+                s => $"{config.GetNormalTruckCapacity(s - 1)}상자 · {config.GetInboundReturn(s):0}초",
+                u.TryGetNextUnloadStage(out var nextUnload), nextUnload, u.CanUpgradeUnloadTrucks);
+            SetTruckRowActive(truckRows[2], phone); // 지게차는 사기만 (강화 없음)
+            if (phone) FillForklift(truckRows[2], gm);
         }
 
-        static bool HasOwnBay(Data.CompanyDefinition company)
+        // 지게차 (M56-8, 레벨디자인 v2 `트럭` 탭): 사면 주차 자리 오브젝트가 보관함으로 — 놓은 뒤 인사 책상 · 열쇠 HUD에서 알바에게 장착
+        static void FillForklift(TruckRow row, GameManager gm)
         {
-            foreach (var bay in Logistics.OutboundBay.All)
-                if (bay.Company == company) return true;
-            return false;
+            var inventory = gm.Objects;
+            var definition = gm.Database.Objects.Get(ForkliftId);
+            if (definition == null) return;
+            var block = inventory.CanBuy(ForkliftId);
+            row.name.text = definition.displayName;
+            row.upgrade.buyButton.gameObject.SetActive(false);
+            row.buy.valueLabel.text = $"{inventory.Owned(ForkliftId)}대  (보관함 {inventory.CountAll(ForkliftId)})";
+            row.buy.buyLabel.text = block switch
+            {
+                Site.ObjectInventory.BuyBlock.Locked => $"Lv.{definition.unlockLevel} 해금",
+                Site.ObjectInventory.BuyBlock.Max => "최대 대수",
+                _ => $"+1대 ₩{inventory.PriceOf(definition):N0}",
+            };
+            row.buy.buyButton.interactable = block == Site.ObjectInventory.BuyBlock.None;
         }
 
-        static void FillTruck(TruckRow row, GameManager gm, Data.CompanyDefinition company)
+        /// <summary>지게차 주차 자리 오브젝트 id (카탈로그).</summary>
+        public const string ForkliftId = "Forklift";
+
+        static void FillTruck(TruckRow row, GameManager gm, bool phone, string title, int count, int stage, int docks, string dock, int perDock,
+            bool full, bool levelMax, int cost, bool canBuy, System.Func<int, string> effect, bool hasNext, Data.PlayerUpgradeStep next, bool canUpgrade)
         {
-            var upgrades = gm.Upgrades;
-            var color = row.color;
-            var count = upgrades.TruckCount(color);
-            var stage = upgrades.TruckStage(color);
-            row.name.text = $"<color=#{ColorUtility.ToHtmlStringRGB(company.Items[0].TapeColor)}>{company.DisplayName}</color> 트럭";
-            row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대 · {stage}단계  싣기 {company.GetOutboundCapacity(stage)} · 돌아옴 {company.GetOutboundReturn(stage):0}초";
-
-            if (upgrades.TryGetTruckCost(color, out var cost))
+            row.name.text = title;
+            row.buy.buyButton.gameObject.SetActive(phone);
+            row.upgrade.buyButton.gameObject.SetActive(!phone);
+            if (phone)
             {
-                row.buy.buyLabel.text = cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
-                row.buy.buyButton.interactable = upgrades.CanBuyTruck(color);
+                row.buy.valueLabel.text = count == 0 ? "없음" : $"{count}대  {dock} {docks}곳 × 최대 {perDock}대";
+                row.buy.buyLabel.text = full ? (levelMax ? "최대 대수" : $"{dock} 더 필요") : cost == 0 ? "+1대 무료" : $"+1대 ₩{cost:N0}";
+                row.buy.buyButton.interactable = !full && canBuy;
+                return;
             }
-            else
-            {
-                row.buy.buyLabel.text = "최대 대수";
-                row.buy.buyButton.interactable = false;
-            }
-
-            if (!upgrades.TryGetNextTruckStage(color, out var next))
+            row.buy.valueLabel.text = hasNext ? $"{stage}단계 {effect(stage)}  →  {effect(stage + 1)}" : $"{stage}단계 {effect(stage)}";
+            if (!hasNext)
             {
                 row.upgrade.buyLabel.text = "최대 단계";
                 row.upgrade.buyButton.interactable = false;
@@ -156,14 +164,20 @@ namespace APC.UI
             }
             var locked = gm.Level.Level.CurrentValue < next.unlockLevel;
             row.upgrade.buyLabel.text = locked ? $"Lv.{next.unlockLevel} 해금" : count == 0 ? "트럭 먼저" : $"강화 ₩{next.cost:N0}";
-            row.upgrade.buyButton.interactable = upgrades.CanUpgradeTruck(color);
+            row.upgrade.buyButton.interactable = canUpgrade;
         }
 
         void BuyTruck(int index, bool upgrade)
         {
             var row = truckRows[index];
             var upgrades = GameManager.Instance.Upgrades;
-            if (!(upgrade ? upgrades.TryUpgradeTruck(row.color) : upgrades.TryBuyTruck(row.color))) return;
+            var done = index switch
+            {
+                2 => GameManager.Instance.Objects.Buy(ForkliftId),
+                1 => upgrade ? upgrades.TryUpgradeUnloadTrucks() : upgrades.TryBuyUnloadTruck(),
+                _ => upgrade ? upgrades.TryUpgradeLoadTrucks() : upgrades.TryBuyLoadTruck(),
+            };
+            if (!done) return;
             row.buy.valueLabel.rectTransform.DOKill(true);
             row.buy.valueLabel.rectTransform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
             Refresh();
@@ -210,32 +224,6 @@ namespace APC.UI
         static void SetTruckRowActive(TruckRow row, bool active)
         {
             foreach (var part in row.parts) part.SetActive(active);
-        }
-
-        /// <summary>Row1* 자식(Box · Name · Value · Buy)을 Row2*로 복제해 Row0 → Row1 간격만큼 아래에 둔다 (가로 · 세로 판 모두).</summary>
-        Row CloneRow()
-        {
-            var row = new Row();
-            var children = new System.Collections.Generic.List<Transform>();
-            foreach (Transform child in transform) if (child.name.StartsWith("Row1")) children.Add(child);
-            foreach (var src in children)
-            {
-                var suffix = src.name.Substring(4);
-                var row0 = transform.Find("Row0" + suffix) as RectTransform;
-                var copy = (RectTransform)Instantiate(src, transform);
-                copy.name = "Row2" + suffix;
-                var srcRect = (RectTransform)src;
-                copy.anchoredPosition = srcRect.anchoredPosition + (row0 != null ? srcRect.anchoredPosition - row0.anchoredPosition : new Vector2(0f, -150f));
-                if (suffix == "Name" && copy.TryGetComponent<TMP_Text>(out var name)) name.text = "작업 속도";
-                if (suffix == "Value") row.valueLabel = copy.GetComponent<TMP_Text>();
-                if (suffix == "Buy")
-                {
-                    row.buyButton = copy.GetComponent<Button>();
-                    row.buyButton.onClick.RemoveAllListeners();
-                    row.buyLabel = copy.GetComponentInChildren<TMP_Text>(true);
-                }
-            }
-            return row;
         }
     }
 }

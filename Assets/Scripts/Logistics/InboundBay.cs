@@ -108,6 +108,7 @@ namespace APC.Logistics
                 yield return new WaitUntil(() => !truck.HasCargo);
                 if (truck.Golden) yield return new WaitForSeconds(GameManager.Instance.Database.GoldenTruck.LeaveDelay);
                 DockedTruck = null;
+                InboundQueue.Instance?.Returned(truck); // 돌아오는 시간 시작 (M56-6)
                 if (rig != null) // 다 쏟으면 문을 닫고 나서 출발
                 {
                     rig.SetDoorsOpen(false);

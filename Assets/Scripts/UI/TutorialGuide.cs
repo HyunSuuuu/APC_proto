@@ -18,12 +18,13 @@ using UnityEngine.UI;
 namespace APC.UI
 {
     /// <summary>
-    /// 튜토리얼 (GDD 13, M46-11 `튜토리얼_1` 2026-12-11). 20단계: 화면 누르기 → 걷기 → 사장실 놓기(칸 누르기) → 사장실 컴퓨터 [배치]에서 하차 · 보관 · 갈색 선반 · 상차 놓기
-    /// → [트럭]에서 상차 트럭 받기(₩0) → 컴퓨터 닫기(하차 트럭 열림) → 하차 → 선반 8개 → 꺼내기 → 상차 트럭 8개 → 돈 줍기(₩80) → 끝(화면 누르기).
-    /// 엑셀 14 `검수`는 M45(검수 삭제)라 뺌. 그동안 `StartSequence.HoldForTutorial`로 파트 시계 · 하차 트럭(1대만)을 멈추고, 끝나면 `ReleaseTutorial` → 1일 오전.
-    /// 잠금: 사장실 컴퓨터는 그 단계 탭만(`ContractPopup.SetTutorialTab`, 닫기도 막음), HUD 카메라 버튼. 걷기는 자유.
-    /// 단계가 시작할 때 게임을 멈추고 카메라가 대상으로 날아가 확대 → `ControlsConfig.SpotlightHoldTime`초(또는 탭) 뒤 돌아와 재개, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
-    /// 안내 글은 화면 위 한 줄 배너 (단계가 끝날 때까지). 저장이 없으므로 새 게임마다 처음부터. 씬 `Site/Logistics`에 하나. UI는 실행 중 만든다.
+    /// 튜토리얼 (GDD 13, M56-12 `튜토리얼_v2` 2026-12-16). 사장실(오브젝트 6개)은 처음부터 있고 사장은 저금통 옆에서 시작 →
+    /// 화면 누르기 → 전화기 앞까지 걷기 → 주문 전화기 → [물류]에서 하차장 · 갈색 선반 · 상차장을 반짝이는 자리(엑셀 `배치` 탭)에 바로 놓기 → [트럭]에서 하차 · 상차 트럭 받기(₩0)
+    /// → 전화 끊기(하차 트럭 열림, 30상자) → 들기 → 선반 → 8개 → 꺼내기 → 상차 트럭 8개 → 돈(₩80) → 끝. 엑셀 `검수 보기`는 M45(검수 삭제)라 뺌.
+    /// 그동안 `StartSequence.HoldForTutorial`로 파트 시계 · 하차 트럭(1대만)을 멈추고, 끝나면 `ReleaseTutorial` → 1일 오전.
+    /// 잠금: 전화기는 그 단계 탭만(`ContractPopup.SetTutorialTab`) · 그 물건 카드만(`ObjectPlacer.HintRect`), HUD 카메라 버튼. 걷기는 자유.
+    /// 단계가 시작할 때 카메라가 대상으로 날아가 확대 → `ControlsConfig.SpotlightHoldTime`초(또는 탭) 뒤 돌아오고, 그 뒤로는 가이드 화살표가 대상을 가리킨다.
+    /// 안내 글은 화면 위 한 줄 배너 (단계가 끝날 때까지). 새 게임(세이브 없음)마다 처음부터 (M56-12 사용자: 새 게임마다 켬). 씬 `Site/Logistics`에 하나. UI는 실행 중 만든다.
     /// 끝나면(또는 세이브를 이어 하면) 열림 안내(M48, `TutorialGuide.Unlock.cs`)를 돌린다 — 같은 배너 · 화살표 · 탭 잠금.
     /// </summary>
     public sealed partial class TutorialGuide : MonoBehaviour
@@ -43,7 +44,7 @@ namespace APC.UI
         /// <summary>디버그 메뉴: 시작할 때 튜토리얼을 건너뛴다.</summary>
         public static bool Disabled;
 
-        /// <summary>첫 튜토리얼은 기획안이 올 때까지 끔 (M51-4, 2026-12-14 사용자) — 디버그 [튜토리얼 다시]가 켜고 새 게임으로 다시 시작. 열림 안내는 그대로.</summary>
+        /// <summary>디버그 [튜토리얼 다시]: 세이브를 지우고 새 게임 — 지금은 새 게임마다 튜토리얼이라 표시만 (M56-12. 옛 M51-4: 이게 켜야만 돌았음).</summary>
         public static bool ReplayFirst;
 
         [SerializeField, Tooltip("끄면 튜토리얼 없이 시작")] bool runOnStart = true;
@@ -71,8 +72,14 @@ namespace APC.UI
         readonly List<Button> lockedButtons = new();
 
         const string BossId = "BossRoom";
-        static readonly Vector2Int WalkCell = new(2, 2); // 3×3 가운데 (보관 자리, 튜토리얼_1 `범위`)
-        static readonly Vector2Int BossCell = new(2, 1); // 맨 위 가운데 = 3 × 1 사무실 가운데 칸 (SiteLayout BossRoom, M52-3)
+
+        // `튜토리얼_v2` `배치` 탭 (부지 왼쪽 위 = (0, 0) m, x 동 · y 남, 몸체) → 월드 x = 6 + x, z = 6 − y (Lv.1 3 × 3 = 36m, 칸 12m)
+        static Rect ExcelRect(float x, float y, float w, float d) => Rect.MinMaxRect(6f + x, 6f - y - d, 6f + x + w, 6f - y);
+        static readonly Rect UnloadSpot = ExcelRect(0f, 15f, 4f, 6f);  // 하차장 서쪽 벽
+        static readonly Rect ShelfSpot = ExcelRect(19f, 14f, 3f, 2f);  // 갈색 선반
+        static readonly Rect LoadSpot = ExcelRect(32f, 15f, 4f, 6f);   // 상차장 동쪽 벽
+        static readonly Rect WalkSpot = ExcelRect(25.5f, 6.5f, 3f, 2f); // 전화기(26, 3) 앞 — 전화기 작업 자리 조금 아래
+        static readonly Vector3 PlayerStart = new(18f, 0f, -1f);       // 사장 처음 자리 = 저금통 옆 `임시` (`튜토리얼_v2` 설정)
 
         public bool Running => stepIndex >= 0;
 
@@ -91,7 +98,7 @@ namespace APC.UI
         void Awake()
         {
             Instance = this;
-            if (runOnStart && ReplayFirst && !Disabled) StartSequence.HoldForTutorial(); // 컴퓨터를 닫을 때까지 시계 · 트럭 멈춤 (세이브를 이어 하면 Start에서 풂)
+            if (runOnStart && !Disabled) StartSequence.HoldForTutorial(); // 전화를 끊을 때까지 시계 · 트럭 멈춤 (세이브를 이어 하면 Start에서 풂)
         }
 
         void OnDestroy()
@@ -132,14 +139,14 @@ namespace APC.UI
                 if (who.GetComponent<StaffWorker>() == null) player = who;
             }
             var loaded = Core.GameSave.Instance != null && Core.GameSave.Instance.Loaded;
-            if (loaded || Disabled || !ReplayFirst) // M51-4: 새 게임도 튜토리얼 없이
+            if (loaded || Disabled)
             {
                 if (loaded) StartSequence.ReleaseTutorial(); // 세이브를 이어 하면 튜토리얼 없음 (M31-9)
                 yield return RunUnlocks(); // Disabled(디버그) 동안은 열림 안내도 쉰다 — 풀면 시작
                 yield break;
             }
-            ReplayFirst = false; // 한 번만
-            SiteGrid.Instance?.Park(BossId); // 사장실은 3단계에서 플레이어가 놓는다 (칸은 열린 채)
+            ReplayFirst = false;
+            MovePlayer(PlayerStart);
             LockCameraButtons();
             yield return Run();
             yield return RunUnlocks();
@@ -237,6 +244,7 @@ namespace APC.UI
             ShowGlow(null);
             ModulePanel.ClearDragHint();
             ObjectPlacer.HintId = null;
+            ObjectPlacer.HintRect = null;
             if (ContractPopup.Instance != null) ContractPopup.Instance.SetTutorialTab(null);
             UnlockCameraButtons();
             StartSequence.ReleaseTutorial(); // 이제 보통 게임 (파트 시계 · 하차 트럭)
@@ -282,64 +290,45 @@ namespace APC.UI
         List<Step> CreateSteps()
         {
             var popup = ContractPopup.Instance;
-            var grid = SiteGrid.Instance;
+            var boxes = PartService.TutorialBoxes;
+            var money = new Step { Message = "트럭이 떠나면 돈이 들어와요! (화면을 누르세요)", Done = () => tapped };
+            money.Begin = () => money.Message = $"트럭이 떠나면 돈이 들어와요! +₩{GameManager.Instance.Wallet.Cash.CurrentValue:N0} (화면을 누르세요)";
             return new List<Step>
             {
-                // 시작
+                // 1. 시작 — 사장실은 처음부터 있다
                 new() { Message = "오늘부터 물류센터 사장님! (화면을 누르세요)", Done = () => tapped },
                 new()
                 {
-                    Message = "끌어서 걸어 보세요 — 반짝이는 칸까지",
-                    Begin = () => ShowGlow(WalkCell),
+                    Message = "끌어서 걸어 보세요",
+                    Begin = () => GlowRect(WalkSpot),
                     Target = () => glow.transform,
-                    Done = () => PlayerCell() == WalkCell,
+                    Done = () => popup.IsOpen || player != null && Grow(WalkSpot, 0.5f).Contains(new Vector2(player.transform.position.x, player.transform.position.z)), // 먼저 전화기를 열어도 넘어감
                 },
                 new()
                 {
-                    Message = "여기에 사장실을 놓아요 — 반짝이는 칸을 누르세요",
-                    Begin = () => ShowGlow(BossCell),
-                    Target = () => glow.transform,
-                    Done = () =>
-                    {
-                        var onCell = tapped && tapGround is { } p && grid.WorldToCell(p) == BossCell;
-                        tapped = false;
-                        if (!onCell && PlayerCell() != BossCell) return false;
-                        ShowGlow(null);
-                        grid.Unlock(BossId); // 무료
-                        return true;
-                    },
-                },
-                // 설치 (하차 · 상차 · 선반) — 처음 세트는 보관함에 무료로 있음 (M46-3, M53-10 오브젝트)
-                new()
-                {
-                    Message = "컴퓨터로 시설을 놓아요 — 사장실 컴퓨터 앞에 서세요",
-                    Begin = () => popup.SetTutorialTab(ContractPopup.Tab.Module),
-                    Target = () => DeskPc(ContractPopup.Desk.Boss),
+                    Message = "전화로 물건을 주문해요",
+                    Begin = () => { ShowGlow(null); popup.SetTutorialTab(ContractPopup.Tab.Object); },
+                    Target = () => DeskPc(ContractPopup.Desk.Phone),
                     Done = () => popup.IsOpen,
                 },
-                // M53-10: 하차 · 상차 = 벽 오브젝트, 보관 구역 없음 → 하차 → 상차 → 선반 (옛: 하차 · 보관 · 상차 모듈을 한 번에 놓고 선반)
-                ObjectStep("하차를 놓아요 — [오브젝트 배치]에서 왼쪽 벽에 붙이고 [확인]", UnloadId),
-                ObjectStep("상차를 놓아요 — 오른쪽 벽에 붙이고 [확인]", "LoadBrown"),
-                ObjectStep($"{GameManager.Instance.Database.Companies[0].DisplayName} 선반을 놓아요 — 빈 바닥 어디든 놓고 [확인]", ShelfId),
+                // 2. 설치 — 시작 세트(보관함, 무료)를 전화기 카드로 바로 놓기 (사용자 2026-12-16 '튜토리얼만 바로 놓기')
+                PlaceStep("트럭이 상자를 내려 주는 곳", UnloadId, UnloadSpot),
+                PlaceStep("상자를 넣어 두는 선반이에요", ShelfId, ShelfSpot),
+                PlaceStep("트럭에 상자를 싣는 곳이에요", "LoadBrown", LoadSpot),
+                TruckStep("상자를 싣고 오는 트럭이에요", () => GameManager.Instance.Upgrades.UnloadTrucks > 0),
+                TruckStep("이 트럭도 선물이에요", () => GameManager.Instance.Upgrades.LoadTrucks > 0),
                 new()
                 {
-                    Message = "트럭 1대는 선물이에요 — [트럭]에서 상차 트럭을 받으세요",
-                    Begin = () => popup.SetTutorialTab(ContractPopup.Tab.Truck),
-                    Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-                    Done = () => GameManager.Instance.Upgrades.TruckStep.CurrentValue > 0,
-                },
-                new()
-                {
-                    Message = "준비 끝! 컴퓨터를 닫고 일을 시작해요",
+                    Message = "준비 끝! 전화를 끊고 일을 시작해요",
                     Begin = () => popup.SetTutorialTab(null),
                     Done = () =>
                     {
                         if (popup.IsOpen || Placing()) return false;
-                        StartSequence.OpenTrucks(); // 첫 하차 트럭 (튜토리얼 동안 1대만, TutorialBoxes개)
+                        StartSequence.OpenTrucks(); // 첫 하차 트럭 (튜토리얼 동안 1대만)
                         return true;
                     },
                 },
-                // 하차 → 보관
+                // 3. 하차장 → 선반
                 new()
                 {
                     Message = "트럭이 상자를 싣고 왔어요",
@@ -348,65 +337,97 @@ namespace APC.UI
                 },
                 new()
                 {
-                    Message = "발판을 밟으면 상자를 들어요",
+                    Message = $"발판을 밟으면 상자를 {GameManager.Instance.Upgrades.Capacity}개 들어요",
                     Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
                     Done = Carrying,
                 },
                 new()
                 {
-                    Message = "든 채로 선반 발판을 밟아 넣어요",
+                    Message = "선반 발판을 밟아 넣어요",
                     Target = () => Find<Shelf>(s => s.Item != null),
                     Done = () => ShelvedCount() > 0,
                 },
                 new()
                 {
                     // 트럭에 바로 실은 것도 센다 — 선반만 세면 몇 개를 먼저 상차했을 때 영영 8개가 안 됐다 (2026-12-14 사용자)
-                    Message = $"상자 {PartService.TutorialBoxes}개를 옮겨요 — 선반에 모으거나 바로 상차해도 돼요",
+                    Message = $"선반에 {boxes}개를 모아요",
                     Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
-                    Done = () => ShelvedCount() + Loaded() >= PartService.TutorialBoxes || Shipped(),
+                    Done = () => ShelvedCount() + Loaded() >= boxes || Shipped(),
                 },
-                // 보관 → 상차
+                // 4. 선반 → 상차
                 new()
                 {
-                    Message = "빈손으로 선반 발판을 밟으면 꺼내요",
+                    Message = "빈손으로 밟으면 꺼내요",
                     Target = () => Find<Shelf>(s => s.Item != null),
                     Done = () => Carrying() || Loaded() > 0 || Shipped(), // 이미 상차해 봤으면 넘어감
                 },
                 new()
                 {
-                    Message = "든 채로 상차 트럭 앞에 가면 실려요",
+                    Message = "트럭에 바로 실어요",
                     Target = () => Find<TruckLoadZone>(_ => true),
                     Done = () => Loaded() > 0 || Shipped(),
                 },
                 new()
                 {
-                    Message = $"{PartService.TutorialBoxes}개를 채우면 트럭이 떠나요",
+                    Message = $"상자 {boxes}개를 채우면 떠나요",
                     Target = () => Find<Shelf>(s => s.Item != null),
                     NoSpotlight = true, // 1개 싣자마자 선반으로 줌인하면 나르던 흐름이 끊김 (2026-12-13 사용자)
                     Done = () => Shipped(),
                 },
-                // 첫 돈 — 트럭이 떠나면 지갑에 바로 (M53-9, 옛: 돈 더미를 걸어가 주움)
-                new() { Message = "돈이 지갑에 들어왔어요! (화면을 누르세요)", Done = () => tapped },
-                // 다음 목표 = 돼지 저금통 (2026-12-14 사용자 — 첫 돈을 주운 뒤 뭘 할지 모름). 강조를 본 뒤의 탭만
-                new() { Message = "다음 목표는 돼지 저금통! 돈을 벌어 채우면 땅이 넓어져요 (화면을 누르세요)", Target = Pad, Done = () => tapped && (spotlit || Pad() == null) },
+                // 5. 첫 돈 — 트럭이 떠나면 지갑에 바로 (M53-9)
+                money,
                 new() { Message = "잘했어요! 이제 혼자 해 봐요 (화면을 누르세요)", Done = () => tapped },
             };
         }
 
-        const string ShelfId = "ShelfBrown"; // Lv.1은 첫 지역(빨강, 옛 갈색 — id는 그대로)만 (M45-5 — 초록 Lv.2 · 파랑 Lv.3)
+        const string ShelfId = "ShelfBrown"; // Lv.1은 첫 지역(갈색)만
 
-        const string UnloadId = "Unload"; // 하차 오브젝트 (M53-7)
+        const string UnloadId = "Unload"; // 하차장 오브젝트 (M53-7)
 
         /// <summary>
-        /// 사장실 컴퓨터 [오브젝트]에서 그 오브젝트를 보관함에서 꺼내 놓고 [확인] (M53-10, 옛 모듈 PlaceStep). 놓인 수가 count가 되면 끝.
+        /// 주문 전화기 [물류]에서 그 물건 카드(보관함의 무료 시작 세트)를 눌러 바로 배치 화면 → 반짝이는 자리(spot)에만 놓고 [확인] · [닫기] → 전화기로 돌아옴 (M56-12).
         /// </summary>
-        static Step ObjectStep(string message, string id, int count = 1) => new()
+        Step PlaceStep(string message, string id, Rect spot) => new()
         {
             Message = message,
             PlaceId = id,
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Boss),
-            Done = () => !Placing() && PlacedObject.CountPlaced(id) >= count,
+            Begin = () =>
+            {
+                ObjectPlacer.HintRect = spot;
+                ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Object);
+                GlowRect(spot);
+            },
+            Target = () => Placing() || ContractPopup.Instance.IsOpen ? null : DeskPc(ContractPopup.Desk.Phone),
+            NoSpotlight = true, // 전화기 화면에서 이어서 — 줌인이 끊지 않게
+            Done = () =>
+            {
+                if (Placing() || PlacedObject.CountPlaced(id) == 0) return false;
+                ObjectPlacer.HintRect = null;
+                ShowGlow(null);
+                return true;
+            },
         };
+
+        /// <summary>주문 전화기 [트럭]에서 첫 트럭(₩0)을 받는다.</summary>
+        static Step TruckStep(string message, Func<bool> done) => new()
+        {
+            Message = message,
+            Begin = () => ContractPopup.Instance.SetTutorialTab(ContractPopup.Tab.Truck),
+            Target = () => Placing() || ContractPopup.Instance.IsOpen ? null : DeskPc(ContractPopup.Desk.Phone),
+            NoSpotlight = true,
+            Done = done,
+        };
+
+        static Rect Grow(Rect r, float by) => Rect.MinMaxRect(r.xMin - by, r.yMin - by, r.xMax + by, r.yMax + by);
+
+        void MovePlayer(Vector3 position)
+        {
+            if (player == null) return;
+            var controller = player.GetComponent<CharacterController>();
+            if (controller != null) controller.enabled = false; // CharacterController는 꺼야 위치를 직접 바꿀 수 있다
+            player.transform.position = new Vector3(position.x, player.transform.position.y, position.z);
+            if (controller != null) controller.enabled = true;
+        }
 
         static bool Placing() => ObjectPlacer.Instance != null && ObjectPlacer.Instance.IsActive;
 
@@ -443,15 +464,24 @@ namespace APC.UI
         {
             if (cell == null)
             {
-                if (glow != null) Destroy(glow);
-                glow = null;
+                GlowRect(null);
                 return;
             }
-            if (glow == null)
+            var size = GameManager.Instance.Database.Site.CellSize - 0.2f;
+            var center = SiteGrid.Instance.CellCenter(cell.Value);
+            GlowRect(new Rect(center.x - size * 0.5f, center.z - size * 0.5f, size, size));
+        }
+
+        /// <summary>월드 x · z 사각형에 반짝이는 판 (놓을 자리 = 몸체 크기, M56-12). null = 끔.</summary>
+        void GlowRect(Rect? area)
+        {
+            if (glow != null) Destroy(glow);
+            glow = null;
+            if (area is not { } rect) return;
             {
-                var half = GameManager.Instance.Database.Site.CellSize * 0.5f - 0.1f;
+                var half = new Vector2(rect.width * 0.5f, rect.height * 0.5f);
                 var mesh = new Mesh();
-                mesh.SetVertices(new List<Vector3> { new(-half, 0f, -half), new(-half, 0f, half), new(half, 0f, half), new(half, 0f, -half) });
+                mesh.SetVertices(new List<Vector3> { new(-half.x, 0f, -half.y), new(-half.x, 0f, half.y), new(half.x, 0f, half.y), new(half.x, 0f, -half.y) });
                 mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
                 glow = new GameObject("TutorialGlow");
                 glow.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -462,7 +492,7 @@ namespace APC.UI
                     .Append(glowMaterial.DOFade(glowColor.a, 0.45f).SetEase(Ease.OutQuad))
                     .SetLoops(-1).SetUpdate(true).SetLink(glow);
             }
-            glow.transform.position = SiteGrid.Instance.CellCenter(cell.Value) + Vector3.up * 0.07f;
+            glow.transform.position = new Vector3(rect.center.x, 0.07f, rect.center.y);
         }
 
         static Transform DeskPc(ContractPopup.Desk desk) => Find<ContractPC>(pc => pc.Room == desk);

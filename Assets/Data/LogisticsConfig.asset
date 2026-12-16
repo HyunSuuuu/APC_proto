@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: LogisticsConfig
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.LogisticsConfig
   sharedStorageCapacity: 60
-  truckDumpInterval: 0.15
+  truckDumpInterval: 1
   shelfCapacity: 30
   shelfStageStepPerModel: 2
-  shelfStageCapacities: 1e0000002d0000003c0000005a000000
+  shelfStageCapacities: 1e0000002d000000410000005a000000
   overflowWarnRatio: 0.9
   overflowBurstDelay: 20
   shelfOverfillRatio: 1.5
@@ -26,8 +26,15 @@ MonoBehaviour:
   repairSeconds: 60
   truckReverseDuration: 2
   truckLeaveDuration: 3
-  inboundArrivalInterval: 60
   inboundQueueSize: 3
+  inboundTrucksPerDock: 2
+  inboundTruckPrice: 100
+  inboundTruckRate: 1.04
+  inboundReturnSeconds:
+  - 520
+  - 480
+  - 480
+  - 460
   outboundReverseDuration: 3
   outboundLeaveDuration: 1.5
   outboundRespawnDelay: 1
@@ -57,9 +64,9 @@ MonoBehaviour:
     model: {fileID: 919132149155446097, guid: 0d4809e1208eb5d408653a60ea61b4fc, type: 3}
     yaw: 0
   beltArrowMaterial: {fileID: 2100000, guid: f589485aa9c631043b876dde1cc761bb, type: 2}
-  beltCostPerMeter: 20
+  beltCostPerMeter: 15
   beltSnap: 1
-  beltUnlockLevel: 2
+  beltUnlockLevel: 3
   beltBlockHeight: 1
   beltWalkerRadius: 0.4
   beltGateCost: 30
@@ -68,13 +75,14 @@ MonoBehaviour:
   beltPickupDelay: 0.3
   beltOverlayMaterial: {fileID: 2100000, guid: dd04889c7e3026e4d93ffa9210d9c68c, type: 2}
   scanPalletCapacity: 50
+  scanTableVisibleMax: 30
   sortPalletCapacity: 25
-  normalTruckCapacity: 1e000000
+  normalTruckCapacity: 1e000000200000002400000028000000
   outboundLoadSeconds:
-  - 0.8
-  - 0.6
-  - 0.4
-  - 0.2
+  - 1
+  - 0.7
+  - 0.5
+  - 0.35
   normalTruckModels:
   - {fileID: 919132149155446097, guid: 438fc2f22b07aa54da52abcb24d077be, type: 3}
   largeTruckChance: 0.1

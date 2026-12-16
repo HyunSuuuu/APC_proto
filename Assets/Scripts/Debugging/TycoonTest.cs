@@ -30,13 +30,9 @@ namespace APC.Debugging
             var level = GameManager.Instance.Level;
             while (level.Level.CurrentValue < targetLevel && !level.IsMax) level.LevelUpNow();
             GameManager.Instance.Wallet.Add(startCash);
-            // 상차 트럭은 사야 온다 (2026-12-12) — 색마다 최대 대수 · 최대 단계 (DebugMenu [최종 형태]와 같음)
-            var db = GameManager.Instance.Database;
-            var counts = new int[db.Companies.Count];
-            var stages = new int[counts.Length];
-            System.Array.Fill(counts, db.Player.TruckBuyCosts.Length);
-            System.Array.Fill(stages, db.Player.TruckSteps.Length);
-            GameManager.Instance.Upgrades.RestoreTrucks(counts, stages);
+            // 상차 트럭은 사야 온다 — 최대 대수 · 최대 단계 (DebugMenu [최종 형태]와 같음, M56-5)
+            var player = GameManager.Instance.Database.Player;
+            GameManager.Instance.Upgrades.RestoreTrucks(new[] { player.OutboundTruckMax[player.OutboundTruckMax.Length - 1], 18 }, new[] { player.TruckSteps.Length, 4 }); // 하차 18 = 엑셀 Lv.15 하차 트럭 최대
 
             // 알바 명단 · 부지가 생길 때까지 — 첫 생성이 A* 격자를 굽는다 (StaffNav.Ensure, 2026-11-26 NavMesh 삭제)
             yield return new WaitUntil(() => StaffService.Instance != null && Site.SiteGrid.Instance != null);

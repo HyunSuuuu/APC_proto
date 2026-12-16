@@ -90,7 +90,7 @@ namespace APC.EditorTools
             ("goldenValueMultiplier", Golden, "valueMultiplier", "금 1덩이 = 지폐 다발 × 이 값"),
             ("offlineMaxHours", Economy, "offlineMaxHours", "오프라인 수익 최대 시간"),
             ("offlineMinSeconds", Economy, "offlineMinSeconds", "이보다 짧게 꺼 두면 오프라인 수익 없음 (초)"),
-            ("playerCarry", Player, "maxCarry", "사장 힘 기본값 = 강화 전 드는 상자 수 (알바 힘 최소도 이 값)"),
+            ("playerCarry", Player, "maxCarry", "사장 힘 기본값 = 강화 전 드는 상자 수"),
             ("playerMoveSpeed", Player, "moveSpeed", "사장 이동속도 기본값 = 강화 전 (m/s)"),
             ("staffStatMin", Staff, "statMin", "알바 능력치 최소 (1 ~ 5)"),
             ("staffStatMax", Staff, "statMax", "알바 능력치 최대 (1 ~ 5)"),
@@ -108,6 +108,11 @@ namespace APC.EditorTools
             ("unpaidRunawayDays", Staff, "unpaidRunawayDays", "일급이 이만큼 밀리면 반드시 도망 (일)"),
             ("restStageBonus", Economy, "restStageBonus", "휴게 물건 단계마다 회복 +비율"),
             ("forkliftCost", Economy, "forkliftCost", "지게차 1대 값 (₩)"),
+            ("loadTruckPrice", Player, "outboundTruckPrice", "상차 트럭 기본 값 (₩, 첫 1대 무료 뒤 n번째 = 값 × 비율^(n−1))"),
+            ("loadTruckRate", Player, "outboundTruckRate", "상차 트럭 살수록 오르는 비율"),
+            ("unloadTruckPrice", Logistics, "inboundTruckPrice", "하차 트럭 기본 값 (₩, 첫 1대 무료 뒤 n번째 = 값 × 비율^(n−1))"),
+            ("unloadTruckRate", Logistics, "inboundTruckRate", "하차 트럭 살수록 오르는 비율"),
+            ("unloadTrucksPerDock", Logistics, "inboundTrucksPerDock", "하차장 1곳에 하차 트럭 최대 (대)"),
             ("beltCostPerMeter", Logistics, "beltCostPerMeter", "벨트 1m당 설치비 (₩)"),
             ("beltGateCost", Logistics, "beltGateCost", "게이트 설치비 (₩)"),
             ("beltJunctionCost", Logistics, "beltJunctionCost", "합류 · 분리 지점 설치비 (₩)"),
@@ -134,8 +139,8 @@ namespace APC.EditorTools
             },
             new()
             {
-                Name = "Price", Values = new[] { "price", "unlockLevel" }, Types = new[] { "int", "int" },
-                Korean = new[] { "ID", "가격 (₩, 상자 = 1개당 수입)", "해금 레벨" }, Notes = new[] { "#종류", "#이름" }, Build = BuildPrice,
+                Name = "Price", Values = new[] { "price", "unlockLevel", "priceRate" }, Types = new[] { "int", "int", "float" },
+                Korean = new[] { "ID", "가격 (₩, 상자 = 1개당 수입, 오브젝트 = 첫 개)", "해금 레벨", "살수록 오르는 비율 (n번째 = 가격 × 비율^(n−1))" }, Notes = new[] { "#종류", "#이름" }, Build = BuildPrice,
             },
         };
 
@@ -163,11 +168,11 @@ namespace APC.EditorTools
             var lines = new List<Line>();
             Steps("carry", Player, "carrySteps", 1, "힘 = 손으로 드는 상자 수");
             Steps("speed", Player, "speedSteps", 1, "이동속도 (m/s)");
-            Steps("work", Player, "workSteps", 1, "작업속도 배율");
-            Steps("truckStage", Player, "truckSteps", 1, "상차 트럭 단계 강화 (모든 색 공통) — 싣는 수는 truckLoad 줄", fixedLength: true);
+            Steps("truckStage", Player, "truckSteps", 1, "트럭 단계 강화 — 상차 · 하차 따로 사지만 레벨 · 비용은 이 표 (M56-7). 싣는 수는 truckLoad 줄", fixedLength: true);
             foreach (var path in CompanyPaths()) // 색마다 다름 — truckLoad + 회사 ID + 단계
                 Steps("truckLoad" + a.Find(path, "id").stringValue, path, "outboundCapacity", 1, $"상차 트럭 싣는 수 ({a.Find(path, "displayName").stringValue})", fixedLength: true);
-            Steps("truckBuy", Player, "truckBuyCosts", 1, "상차 트럭 n번째 구매 (색마다)");
+            Steps("truckMax", Player, "outboundTruckMax", 1, "레벨마다 상차 트럭 최대 (대, 비용 칸) — 번호 = 레벨");
+            Steps("truckPerDock", Player, "outboundTrucksPerDock", 1, "레벨마다 상차장 1곳에 들어오는 최대 (대, 비용 칸) — 번호 = 레벨");
             Steps("shelfStage", Economy, "shelfStageCosts", 2, "선반 단계 강화");
             Steps("restStage", Economy, "restStageCosts", 2, "휴게 물건 · 쓰레기통 단계 강화");
             return lines;
@@ -203,15 +208,15 @@ namespace APC.EditorTools
         {
             var lines = new List<Line>();
             foreach (var path in CompanyPaths())
-                lines.Add(new Line { Id = "Box" + a.Find(path, "id").stringValue, Values = new[] { a.Find(path, "contractUnitPrice"), a.Find(path, "unlockLevel") }, Notes = new[] { "상자", a.Find(path, "displayName").stringValue + " 상자" } });
+                lines.Add(new Line { Id = "Box" + a.Find(path, "id").stringValue, Values = new[] { a.Find(path, "contractUnitPrice"), a.Find(path, "unlockLevel"), null }, Notes = new[] { "상자", a.Find(path, "displayName").stringValue + " 상자" } });
             foreach (var m in Elements(a.Find(Site, "modules")))
             {
                 var id = m.FindPropertyRelative("id").stringValue;
                 if (id.StartsWith("Empty_", StringComparison.Ordinal)) continue; // 빈 땅 — 사는 것이 아님
-                lines.Add(new Line { Id = id, Values = new[] { m.FindPropertyRelative("cost"), m.FindPropertyRelative("unlockLevel") }, Notes = new[] { "모듈", m.FindPropertyRelative("content").stringValue } });
+                lines.Add(new Line { Id = id, Values = new[] { m.FindPropertyRelative("cost"), m.FindPropertyRelative("unlockLevel"), null }, Notes = new[] { "모듈", m.FindPropertyRelative("content").stringValue } });
             }
             foreach (var o in Elements(a.Find(Objects, "objects")))
-                lines.Add(new Line { Id = o.FindPropertyRelative("id").stringValue, Values = new[] { o.FindPropertyRelative("price"), o.FindPropertyRelative("unlockLevel") }, Notes = new[] { "오브젝트", o.FindPropertyRelative("displayName").stringValue } });
+                lines.Add(new Line { Id = o.FindPropertyRelative("id").stringValue, Values = new[] { o.FindPropertyRelative("price"), o.FindPropertyRelative("unlockLevel"), o.FindPropertyRelative("priceRate") }, Notes = new[] { "오브젝트", o.FindPropertyRelative("displayName").stringValue } });
             return lines;
         }
 

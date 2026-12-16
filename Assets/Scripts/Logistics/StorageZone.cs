@@ -151,8 +151,7 @@ namespace APC.Logistics
             // 사람 수만큼 빨리 찬다 (2명 = 2배, 2026-12-02)
             if (scanner != null && storage.CanScan)
             {
-                var rate = scanner.WorkSpeed; // 사람마다 작업 속도 합 (M46-7, 옛 사람 수)
-                for (var i = 0; i < helpers.Count; i++) rate += helpers[i].WorkSpeed;
+                var rate = 1f + helpers.Count; // 사람 수만큼 (M56-10 보충 — 옛 M46-7 사람마다 작업 속도 합)
                 scanElapsed += Time.deltaTime * rate;
                 scanProgress = Mathf.Min(1f, scanElapsed / config.ScanSecondsPerBox);
                 if (scanProgress >= 1f)
