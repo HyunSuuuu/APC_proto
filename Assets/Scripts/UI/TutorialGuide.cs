@@ -418,15 +418,6 @@ namespace APC.UI
             Done = done,
         };
 
-        /// <summary>센터 모형 탁자 [배치]에서 그 오브젝트를 보관함에서 꺼내 놓고 [확인] (열림 안내). 놓인 수가 count가 되면 끝.</summary>
-        static Step ObjectStep(string message, string id, int count = 1) => new()
-        {
-            Message = message,
-            PlaceId = id,
-            Target = () => Placing() ? null : DeskPc(ContractPopup.Desk.Office),
-            Done = () => !Placing() && PlacedObject.CountPlaced(id) >= count,
-        };
-
         static Rect Grow(Rect r, float by) => Rect.MinMaxRect(r.xMin - by, r.yMin - by, r.xMax + by, r.yMax + by);
 
         void MovePlayer(Vector3 position)

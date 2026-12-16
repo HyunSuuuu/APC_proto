@@ -2630,6 +2630,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **M56-13 (2026-12-16)**: 열림 안내 사서 놓기 = `BuyPlaceStep(문구, id, 사는 탭, 놓임)` — 보관함에 있으면(`InStorage`) 화살표 · `SetTutorialTab` = 모형 탁자 [배치], 없으면 전화기 사는 탭(`Target`에서 바뀔 때만 잠금 갱신). `ObjectTabStep` · `ShelfStep` · E21이 씀, `ObjectStep` 삭제. `CanGet(id)` = 보관함에 있거나 살 돈.
 - **M56-12 (2026-12-16)**: 첫 튜토리얼 = `튜토리얼_v2` 18단계, **새 게임마다**(`ReplayFirst` 조건 삭제 — 디버그 버튼은 세이브만 지움). 시작 때 사장을 `PlayerStart`(18, −1)로(`MovePlayer`, CharacterController 끄고). 사장실 놓기 단계 · `BossCell` · `WalkCell` 삭제. `ExcelRect(x, y, w, d)` = 엑셀 `배치` 좌표 → 월드 사각형(6 + x, 6 − y), `UnloadSpot` · `ShelfSpot` · `LoadSpot` · `WalkSpot`. `PlaceStep(문구, id, 자리)` = `ObjectPlacer.HintRect` + [물류] 탭 잠금 + 반짝이는 판(`GlowRect`, 몸체 크기), 놓이면 끝. `TruckStep` = [트럭] 탭, 하차 · 상차 트럭 1대 이상. `ObjectStep`은 열림 안내용(모형 탁자 [배치]).
 - **M54-1 (2026-12-15)**: 열림 안내 E14(분류) = 분류 작업대 오브젝트 사서 놓기(`ObjectTabStep`), E15 · E16 = `SortBuilt()`. 모듈 사기 · 놓기 도우미(`BuyModuleStep` · `PlaceModuleStep` 등) 삭제.
 - **M51-2 · 5 (2026-12-14)**: 열림 안내 E02(사무실) = 바로 열림, E05(고용) = 고용금만 · 이미 알바가 있으면 해 본 것, 모듈 사기 · 놓기 단계 삭제. ~~`DeskStep` 글 = `사장실 왼쪽(인사) · 가운데(사장) · 오른쪽(사무실) 테이블`~~ → M52-5(2026-12-15): `사무실 · 사장실 · 인사 담당실 컴퓨터` (E02 · E05 컴퓨터 안내만은 그대로).
