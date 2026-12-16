@@ -1329,6 +1329,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### Shelf
 
+- **M56-14 (2026-12-16)**: `Setup`(ShelfSlot.Start)이 단계를 먼저 올린 뒤에 돌아도 `CapacityAt(Stage)` — [최종 형태]에서 4단계인데 30이던 것.
 - **M56-2 (2026-12-16) 3 × 2m 색 판**: 네 프리팹(`Shelf_Brown · Green · Blue · Purple`)에서 `ArmL` · `ArmR` · `ArmBack` · `Model`(단계 모델 4개) 삭제 → `Plate` 하나(`ShelfModel` 3 × 2 칸 · 간격 0.95 · 5단, `BoxCollider` · `NavMeshObstacle` 3 × 2 × 2m, `NavMeshModifier` 빌드 제외, 자식 `Mesh` = 큐브 3 × 0.2 × 2 · `M_ShelfPlate`(MatCapToon, 텍스처 없음) — `Setup`이 품목 색으로 칠함). `stageModels` 비움 · `stageLevels` 5 · 글자 4.4m, `Zone` 5 × 4(몸체 + 1m 둘레) · `WorkSlot` (0, ±1.5) · (±2, 0), `ShelfSlot.footprintHalf` (1.5, 1), 카탈로그 크기 6 × 4. **주의**: 존이 4.2 × 3.2면 밀려 선 알바가 존 밖이라 못 넣었다. 아래 ㄷ자 줄은 옛 기록.
 [Logistics/Shelf.cs](../Scripts/Logistics/Shelf.cs)
 
@@ -3444,6 +3445,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### DebugMenu
 
+- **M56-14 (2026-12-16)**: [최종 형태] = 엑셀 `배치 좌표` Lv.15 자리(`FinalFormLayout.Lv15`, 새 파일 [Debugging/FinalFormLayout.cs](../Scripts/Debugging/FinalFormLayout.cs) — "id,x,y,너비,깊이" 315줄, 월드 = (6 + x + 너비/2, 6 − y − 깊이/2)) — 벽(하차 · 상차) → `PlaceSortStations`(9) → 선반 · 쉼을 `DebugPlaceAt`, 못 놓은 것은 `DebugFill`로 수만. `FinalObjects` = 지게차 4 · 분류 작업대 9만. 옛 '하차 4 · 선반 색마다 2' 수는 삭제.
 - **2026-12-16**: [최종 형태] 휴게(소파 · 자판기 · 휴지통)는 `DebugFill(..., fromEnd: true)`로 반대 끝부터 — 지게차와 떨어뜨림.
 [Debugging/DebugMenu.cs](../Scripts/Debugging/DebugMenu.cs)
 

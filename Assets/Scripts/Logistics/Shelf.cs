@@ -194,8 +194,8 @@ namespace APC.Logistics
         public void Setup(ItemDefinition item, int shelfCapacity)
         {
             Item = item;
-            capacity = shelfCapacity;
             BaseCapacity = shelfCapacity;
+            capacity = Stage > 1 ? CapacityAt(Stage) : shelfCapacity; // 단계를 먼저 올렸으면 그 용량 (M56-14: [최종 형태]에서 Setup이 늦게 돌아 30으로 돌아감)
 
             var block = new MaterialPropertyBlock();
             foreach (var model in models)

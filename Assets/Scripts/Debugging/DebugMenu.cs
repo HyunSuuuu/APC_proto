@@ -479,21 +479,36 @@ namespace APC.Debugging
             ArrangeFinal(gm, grid);
             if (tutorial != null) tutorial.SkipGuides();
 
-            // M53-10: 모듈 대신 오브젝트 — 정해진 수만 빈 바닥 · 벽에 (최대 100개씩은 S20에서 너무 무겁다)
-            var ids = new List<string>();
-            var counts = new List<int>();
-            foreach (var (id, count) in FinalObjects)
+            // M56-14: 엑셀 `배치 좌표` Lv.15 자리 그대로(FinalFormLayout) — 벽(하차 · 상차) 먼저 → 하차 옆 분류 작업대 · 벨트(M54) → 선반 · 쉼.
+            // 그 자리에 못 놓은 것(우리 모델 · 작업 자리가 엑셀과 다름)은 빈 바닥 자동 채우기로 수만 맞춘다
+            var rows = new List<(string id, Vector3 center, float yaw)>();
+            var want = new Dictionary<string, int>();
+            foreach (var row in FinalFormLayout.Lv15.Split(';'))
             {
-                ids.Add(id);
-                counts.Add(count);
+                var f = row.Split(',');
+                float x = float.Parse(f[1]), y = float.Parse(f[2]), w = float.Parse(f[3]), d = float.Parse(f[4]);
+                var def = gm.Database.Objects.Get(f[0]);
+                if (def == null) continue;
+                var yaw = def.mount == APC.Data.WallMount.Right ? 180f : def.mount == APC.Data.WallMount.Left ? 0f
+                    : Mathf.Abs(def.size.x * APC.Data.ObjectDefinition.Cell - w) < 0.01f ? 0f : 90f;
+                rows.Add((f[0], new Vector3(6f + x + w * 0.5f, 0f, 6f - y - d * 0.5f), yaw)); // 부지 왼쪽 위 = 월드 (6, 6)
+                want[f[0]] = (want.TryGetValue(f[0], out var n) ? n : 0) + 1;
             }
-            var placed = APC.UI.ObjectPlacer.DebugFill(new[] { "Unload" }, new[] { counts[ids.IndexOf("Unload")] }); // 하차 먼저 → 그 옆에 분류 작업대 · 벨트 (M54)
+            foreach (var (id, count) in FinalObjects) want[id] = count;
+            var placed = 0;
+            foreach (var r in rows)
+            {
+                if (gm.Database.Objects.Get(r.id).mount != APC.Data.WallMount.None && APC.UI.ObjectPlacer.DebugPlaceAt(r.id, r.center, r.yaw) != null) placed++;
+            }
             var linked = PlaceSortStations();
-            // 휴게(소파 · 자판기 · 휴지통)는 반대 끝부터 — 휴게실이 없어져 지게차와 한데 섞였다 (2026-12-16 사용자)
-            var rest = new List<string> { "Sofa", "VendingMachine", "TrashBin" };
-            var work = ids.FindAll(id => !rest.Contains(id));
-            placed += linked.stations + APC.UI.ObjectPlacer.DebugFill(work, work.ConvertAll(id => counts[ids.IndexOf(id)]));
-            placed += APC.UI.ObjectPlacer.DebugFill(rest, rest.ConvertAll(id => counts[ids.IndexOf(id)]), fromEnd: true);
+            placed += linked.stations;
+            foreach (var r in rows)
+            {
+                if (gm.Database.Objects.Get(r.id).mount == APC.Data.WallMount.None && APC.UI.ObjectPlacer.DebugPlaceAt(r.id, r.center, r.yaw) != null) placed++;
+            }
+            var exact = placed;
+            var ids = new List<string>(want.Keys);
+            placed += APC.UI.ObjectPlacer.DebugFill(ids, ids.ConvertAll(id => want[id]));
             var staff = APC.Staff.StaffService.Instance;
             if (staff != null) HireFinalCrew(staff, expansion.Forklifts);
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시 (세이브 불러오기와 같음)
@@ -505,16 +520,13 @@ namespace APC.Debugging
             {
                 while (shelf.Stage < maxStage) APC.Logistics.Warehouse.Instance.RaiseShelfStage(shelf);
             }
-            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음 · 분류 작업대 {linked.stations}개(벨트 {linked.belts}줄) · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
+            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음(엑셀 자리 {exact}) · 분류 작업대 {linked.stations}개(벨트 {linked.belts}줄) · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
         }
 
-        // [최종 형태] 오브젝트 수 `임시` — 하차 4 · 상차 색마다 1 (CrewPerRole과 맞춤), 선반 색마다 2, 지게차 4, 휴게.
-        // 분류 작업대 2 = 하차 팔레트 2개마다 1개(보관함 세 면에 벨트, PlaceSortStations) — 자리가 없어 못 놓은 것은 DebugFill이 빈 바닥에
+        // [최종 형태] 엑셀 자리 표(FinalFormLayout)에 없는 것 — 지게차 4 `임시`, 분류 작업대 9 = 엑셀 Lv.15 수(하차 팔레트 옆, PlaceSortStations)
         static readonly (string id, int count)[] FinalObjects =
         {
-            ("Unload", 4), ("LoadBrown", 1), ("LoadGreen", 1), ("LoadBlue", 1), ("LoadPurple", 1),
-            ("ShelfBrown", 2), ("ShelfGreen", 2), ("ShelfBlue", 2), ("ShelfPurple", 2),
-            ("Forklift", 4), (APC.Staff.StaffService.SortStationId, 2), ("Sofa", 4), ("VendingMachine", 1), ("TrashBin", 1),
+            ("Forklift", 4), (APC.Staff.StaffService.SortStationId, 9),
         };
 
         // 하차 팔레트 중심 → 분류 작업대(10 × 10m) 중심 거리 = 팔레트 존 반 2.5 + 벨트 곧은 끝 1.5 + 작업대 반 5
