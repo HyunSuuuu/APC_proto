@@ -223,10 +223,10 @@ namespace APC.Cameras
             mode.Value = CameraMode.Free;
         }
 
-        /// <summary>알바 지켜보기 (null = 그만, 플레이어로): 추적 모드로 그 알바에게 부드럽게 옮겨 간다.</summary>
+        /// <summary>알바 지켜보기 (null = 그만, 플레이어로): 그 알바에게 부드럽게 옮겨 간다. 자유(카메라) 모드면 시점 · 줌 · 모드를 그대로 둔다 (2026-12-16 사용자).</summary>
         public void Watch(Transform who)
         {
-            if (spotlight || topDown) return;
+            if (spotlight || topDown || mode.Value == CameraMode.Free) return;
             watched = who;
             ReturnToFollow();
         }

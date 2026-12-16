@@ -834,7 +834,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### CameraRig
 
 - **2026-12-16 (해제)**: 알바 지켜보기는 `StaffInfoSheet.Hide`가 풂 — 시트가 열린 채 바닥을 탭하면 닫히며 플레이어로, UI(시점 회전 등) 탭은 그대로.
-- **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로.
+- **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로. **자유(카메라) 모드에서 탭하면 안 따라감** — 시트만 뜨고 시점 · 줌 · 모드 그대로, 닫아도 그대로 (2026-12-16 사용자).
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
 - **M50-15 (2026-12-14)**: `LookAt(point)` — Toast 탭: 자유 모드로 바꾸고 초점만 `ReturnDuration`(0.4초)에 옮김 → HUD 버튼이 '내 캐릭터로'. 강조 · 위에서 보기 중엔 무시. `ReturnToFollow`는 남은 이동 트윈을 끊고 돌아옴.
@@ -2963,9 +2963,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/StaffInfoSheet.cs](../Scripts/UI/StaffInfoSheet.cs)
 
-- **역할**: 알바 정보 시트, 보기만 (M50-14, GDD 11). 이름 · 직무(색) · 열쇠 · 이동 속도 · 정확도 · 힘 · 일급 · 밀린 일급(₩ · 일) · 스트레스(쉬어야 하면 빨강).
-- **동작**: 처음 `Show` 때 오버레이 캔버스(정렬 450)를 코드로 만든다. 화면 아래 가운데 960 × 280 `임시`, 기준 해상도는 화면 방향마다(세로 1080 × 1920 · 가로 1920 × 1080). 게임은 안 멈추고 매 프레임 글 갱신.
-- **주의**: 다음 탭(`PointerInput` Began) · 팝업(`IsGameplayInputBlocked`) · 해고 · 퇴근이면 닫힘. 레이캐스트 안 받음 — 탭은 게임으로 간다.
+- **역할**: 알바 정보 시트, 보기만 (M50-14, GDD 11). **명찰 모양** (2026-12-16 사용자 샘플): 직무 색 머리띠(번호 · 직무 · 열쇠 · 일급 · ✕) · 왼쪽 증명사진 · 능력치 게이지 4개 · 스트레스(쉬어야 하면 빨강) · 밀린 일급.
+- **동작**: 처음 `Show` 때 오버레이 캔버스(정렬 450)를 코드로 만든다. 화면 아래 가운데, 폭 세로 1000 · 가로 1240 `임시`, 기준 해상도는 화면 방향마다(세로 1080 × 1920 · 가로 1920 × 1080, `Layout`). 게임은 안 멈추고 글은 값이 바뀔 때만 갱신. 게이지 = `HUD_Capsule` Sliced의 폭만 바꿈(양 끝 반원 유지), 트윈 = `DOVirtual.Float` + `OutQuintBound`(가득이면 `OutQuint`) — DOTween 무료 기능만.
+- **연결**: 사진 = [UI/StaffPortrait.cs](../Scripts/UI/StaffPortrait.cs) `Capture` — `StaffWorker.Model`을 y −500에 복제해 정면 상반신을 `RenderTexture`에 한 장 찍고 지움(열 때마다).
+- **주의**: 바닥 탭(`PointerInput` Began) · ✕ · 팝업(`IsGameplayInputBlocked`) · 해고 · 퇴근이면 닫힘. 명찰은 레이캐스트를 받아 그 위 탭은 닫지 않고 게임으로도 안 간다 (2026-12-16 바뀜).
 
 #### RosterPanel
 
