@@ -217,6 +217,7 @@ namespace APC.Debugging
             sb.AppendLine();
             // ── 게임 쪽 부하
             sb.AppendLine($"Cutout scan {Visuals.WallCutout.LastScanMs:F1}ms (max {Visuals.WallCutout.MaxScanMs:F1}) x{Visuals.WallCutout.ScanCount}");
+            sb.AppendLine($"VFX live {Vfx.VfxPool.Active}  made {Vfx.VfxPool.Created}  capped {Vfx.VfxPool.Capped}");
             sb.Append(Visuals.BlobShadow.Hidden ? "Shadow bake off" : $"Shadow bake {Visuals.BakedShadows.LastBakeMs:F1}ms");
 
             if (performanceText != null) performanceText.text = sb.ToString();

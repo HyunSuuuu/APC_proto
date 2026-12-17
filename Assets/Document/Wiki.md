@@ -117,6 +117,7 @@
 | `Site` | 부지 격자와 모듈 해금 |
 
 | `Navigation` | 방 단위 2층 A* 길찾기 코어 (2026-11-24, 측정용 · 알파 후보). 어셈블리 `APC.Navigation` — 게임 코드를 참조하지 않는다 |
+| `Vfx` | 한 번 터지는 파티클 이펙트 풀 `VfxPool` (2026-12-17). 어셈블리 `APC.Vfx` — 게임 코드를 참조하지 않는다 |
 
 | `UI` | 팝업, 월드 글자 정렬, HUD 초기화 (`UiBootstrap`) |
 
@@ -843,6 +844,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### CameraRig
 
+- **2026-12-17**: `VfxPool.CanShow`를 넣는다(`ShowsVfx`) — 화면 밖(가장자리 여유 `VfxScreenMargin` 0.1 `임시`)이면 이펙트를 안 터뜨리고, 줌아웃(`ZoomedOut`)이면 `showZoomedOut` 큰 것만. `OnDestroy`에서 뺌.
 - **2026-12-16 (해제)**: 알바 지켜보기는 `StaffInfoSheet.Hide`가 풂 — 시트가 열린 채 바닥을 탭하면 닫히며 플레이어로, UI(시점 회전 등) 탭은 그대로.
 - **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로.
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
@@ -1369,7 +1371,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 터진 보관함(팔레트 · 선반)의 고장 · 수리 (GDD 7.2). `StorageOverflow.Attach`가 함께 붙이고 `SharedStorage.Repair` · `Shelf.Repair`로 노출, 존은 `CargoZone.Repair`(StorageZone · ShelfZone이 재정의)로 찾는다.
 - **바뀜 (2026-12-12 사용자)**: 알바가 고치는 중에도 플레이어 말풍선이 뜸(`Tick` — 알바만 `repairer == null`일 때 시작). 버튼 3개 [₩ 바로 수리] · [광고 보고 바로 수리](`OnAd` → `AdService.ShowRewarded("storage_repair")` → `Fix(paid)`) · [직접 수리](알바가 고치는 중이면 회색 + "알바가 고치는 중이에요"). `Fix`가 알바 수리를 멈추면 알바는 `IsBroken` false를 보고 다음 일로.
-- **동작**: `Break` = `SetBroken(true)`(용량 0) + 선반 모델 5~9° 기울기 · MPB `_BaseColor` 회색 · 글자 "수리 필요" 빨강, `AllBroken` 목록에 넣음. `CargoZone.Tick`이 고장이면 운반 대신 `Tick(who)` — 고치는 사람이 있으면 무시, 알바면 바로 `StartRepair`, 플레이어면 월드 캔버스 말풍선(`[₩비용 바로 수리]` → `Wallet.TrySpend` → `Fix(paid)` 반짝, `[직접 수리 N초]` → `StartRepair`). 수리 중 = `PlayerMover.Frozen` + 든 상자 숨김(`ShowCarried` — `Cargo.Visual` 끔, `StopRepair`에서 켬, 2026-12-11), 0.45초마다 두드림(모델 펀치 · 고치는 사람 끄덕임 · 연기 · "뚝딱"), 존을 벗어나면 멈춤, `RepairSeconds`면 `Fix`(되돌리고 `SetBroken(false)` · 연기 · "수리 완료!"). 공용 `Smoke(pos, scale, burst, emitTime)`.
+- **동작**: `Break` = `SetBroken(true)`(용량 0) + 선반 모델 5~9° 기울기 · MPB `_BaseColor` 회색 · 글자 "수리 필요" 빨강, `AllBroken` 목록에 넣음. `CargoZone.Tick`이 고장이면 운반 대신 `Tick(who)` — 고치는 사람이 있으면 무시, 알바면 바로 `StartRepair`, 플레이어면 월드 캔버스 말풍선(`[₩비용 바로 수리]` → `Wallet.TrySpend` → `Fix(paid)` 반짝, `[직접 수리 N초]` → `StartRepair`). 수리 중 = `PlayerMover.Frozen` + 든 상자 숨김(`ShowCarried` — `Cargo.Visual` 끔, `StopRepair`에서 켬, 2026-12-11), 0.45초마다 두드림(모델 펀치 · 고치는 사람 끄덕임 · 연기 · "뚝딱"), 존을 벗어나면 멈춤, `RepairSeconds`면 `Fix`(되돌리고 `SetBroken(false)` · 연기 · "수리 완료!"). 공용 `Smoke(pos, scale, burst, emitTime)` = `VfxPool.Play` 한 줄 (**바뀜** 2026-12-17: 전엔 부를 때마다 `Instantiate` · 4초 뒤 `Destroy`, 이제 풀에서 꺼내 다시 씀 — 화면 밖이면 안 터짐, 줌아웃이면 `showZoomedOut`(선반 터짐 `StorageOverflow`만 true)일 때만).
 - **연결**: 수치 `LogisticsConfig.repairCost`(300) · `repairSeconds`(코드 5 · 에셋 60) `임시`. 알바는 `StaffWorker.TryRepair`(판단 때 스캔보다 먼저, 고장 · 고치는 사람 없음 · 다른 알바가 가는 중 아님 · 가장 가까운 것).
 - **바뀜 (2026-12-10 범위)**: `Attach(…, body, cleanupOnly)`. 팔레트는 `StorageOverflow.Attach`가 자식 `Box_Interaction`(판)을 찾아 모델로, 보관함의 `StorageZone`을 `body`(말풍선 · 두드림 · 연기 · 펀치 중심)로 넘김 — 하차 · 상차는 `SharedStorage`가 모듈 `Content`에 있어 예전엔 모듈 전체가 들썩였음. 판은 `Crumple` = 메시 사본의 정점을 펄린 노이즈로 꺼뜨리고 한쪽 모서리를 내려앉힘(판 크기 비례) + 2~4° 기울기, `Fix` · `OnDestroy`에서 원본 메시로(사본 Destroy). 판이 없는 분류대 = `cleanupOnly`: 글자 "수습 중..." 주황, `RepairSeconds` 뒤 저절로 `Fix`(말풍선 · 알바 · `AllBroken` 없음).
 - **바뀜 (2026-12-12, 사용자)**: 고치는 사람 모션 = `CharacterAnimator.UsePacking`(packing 반복) — `StartRepair`가 켜고 `StopRepair`(완료 `Fix` 포함)가 끈다. 옛 두드릴 때마다 꾸벅(`DOPunchRotation`) 삭제. 실제 수리 시간 = 에셋 `repairSeconds` 60.
@@ -3439,6 +3441,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+### 4.9d Vfx — 이펙트 풀 (2026-12-17)
+
+어셈블리 `APC.Vfx` (`Assets/Scripts/Vfx/`, 참조 없음). 게임 코드를 모른다 — 보일지 판단은 게임이 넣어 준다.
+
+#### VfxPool
+
+[Vfx/VfxPool.cs](../Scripts/Vfx/VfxPool.cs)
+
+- **역할**: 한 번 터지는 파티클 이펙트를 풀에서 꺼내 터뜨리고, 다 사라지면 스스로 돌려받는다. 부르는 쪽은 `VfxPool.Play(프리팹, 위치[, scale, burst, emitTime, showZoomedOut])` 한 줄. `showZoomedOut` = 줌아웃에도 보일 큰 이펙트(선반 터짐 연기, 2026-12-17 사용자). 대상을 따라다니는 이펙트는 다루지 않는다(사용자: 캐릭터를 따라다니는 이펙트는 더 없음) — 걷기처럼 많은 사람에게 붙는 것은 `Footprints`처럼 공용 파티클 하나에 `Emit`.
+- **동작**: 프리팹(`ParticleSystem`)마다 `ObjectPool` 하나. 씬에 두지 않고 처음 쓸 때 `VfxPool` 오브젝트가 스스로 생겨 씬과 같이 사라짐(`TruckPool`과 같은 모양). 새 사본은 꺼진 `Stash` 아래에서 만들어 Play On Awake가 원점에서 먼저 터지지 않게 함. `Play` = `CanShow` 확인 → 최대 수 확인 → 위치 · 회전(프리팹 것) · 크기(프리팹 × scale) → 켜고 `Play(true)` → `Emit(burst)`(본체만). `Update`(`Tick`)에서 `emitTime`이 지난 것은 `Stop(StopEmitting)`(자식 포함), `IsAlive(true)`가 false(자식까지 다 사라짐)면 `StopEmittingAndClear` · 꺼서 풀로.
+- **규칙**: Looping 파티클(자식 하나라도)은 `emitTime`을 꼭 준다 — 없으면 에러 로그 · 안 터짐(영원히 안 끝나 풀이 막히므로). 프리팹당 동시에 `MaxPerPrefab`(16 `임시`)개, 넘으면 새 것을 건너뛰고 `Capped`++. 일시정지(`timeScale` 0)엔 파티클 · `emitTime` 모두 멈춤(따로 처리 없음).
+- **연결**: `CameraRig`가 `CanShow(위치, showZoomedOut)`(화면 밖이면 false, 줌아웃이면 큰 것만)를 넣음, `StorageRepair.Smoke`(작업 연기 `VFX_WorkDust`, 부르는 곳 3) — `LogisticsConfig.OverflowSmoke`는 필드가 GameObject 그대로고 getter가 `ParticleSystem`을 돌려줌. 성능 패널 `VFX live · made · capped`.
+- **점검**: 메뉴 `APC/VFX/VFX 풀 자가 점검`([Editor/VfxPoolSelfTest.cs](../Scripts/Editor/VfxPoolSelfTest.cs)) — 숨긴 임시 파티클로 보이기 조건(줌아웃에 큰 것만) · 재사용 · 최대 수. 에디터에선 파티클이 안 돌아 시간을 `Tick`에 직접 넣음(`InternalsVisibleTo("Assembly-CSharp-Editor")`). 씬에 아무것도 안 남김. Play 확인(2026-12-17, 저장 막고): 연기 2개 · 화면 밖 1개 건너뜀 → 5초 뒤 떠 있음 0 → 20개 부르면 16개(앞 2개 재사용, 새로 14) · 4개 건너뜀, 에러 0.
+- **주의**: 이펙트 프리팹 루트에 `ParticleSystem`이 있어야 한다. 줌아웃에도 보여야 하는 새 이펙트는 `showZoomedOut: true`.
+
 ### 4.10 Debugging
 
 
@@ -3472,6 +3489,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### PerformanceHUD
 
 [Debugging/PerformanceHUD.cs](../Scripts/Debugging/PerformanceHUD.cs)
+
+- **2026-12-17**: 끝 줄 위에 `VFX live n  made n  capped n` (`VfxPool.Active` · `Created` · `Capped`) — Play를 계속 하는데 made만 오르면 풀이 안 도는 것, capped가 자주 오르면 `MaxPerPrefab`이 작은 것.
 
 - **역할**: 성능 측정 패널 (2026-11-20, 사용자 제공 코드). 지금은 `TycoonTest.unity`에만 있음 (`TycoonTestBuilder`가 `PerformanceHUD` 캔버스 · 정렬 1000으로 만듦).
 
