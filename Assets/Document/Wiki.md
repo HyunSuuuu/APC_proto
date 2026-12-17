@@ -3259,7 +3259,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 플레이어 · 걷는 알바의 발자국 (2026-12-14, 사용자). **Game 씬에만** 있는 `Footprints` 오브젝트(ParticleSystem 하나를 모두가 같이 씀 = 드로 1).
 - **동작**: `LateUpdate`에서 `StaffWorker.All`과 플레이어가 `stride`(0.7m) 움직일 때마다 왼 · 오른쪽(`side` 0.2m) 번갈아 `Emit` 1개, 방향 = 움직인 방향. 지게차를 탔거나(`Riding`) 끌려가는 중(`Dragged`) · 2.8m 넘게 순간이동이면 안 찍음. **LOD**: 걸음마다 화면 안인지 재서 밖이면 안 찍고, `CameraRig.ZoomedOut`(40m 넘음 — 외곽선 · 용량 글자와 같은 기준)이면 아무도 안 찍음.
 - **연결**: 수명 1초 · 크기 0.7 · 색 · 옅어짐(0.3초 뒤부터)은 같은 오브젝트의 ParticleSystem 인스펙터에서.
-- **주의**: TycoonTest는 Game 씬을 복사해 만들므로 `TycoonTestBuilder.BuildScene`이 지운다. 걷는 먼지(`VFX_WalkDust`, 캐릭터마다 붙음)는 따로, 그대로.
+- **걷기 먼지 (2026-12-17)**: 같은 걸음에 발 위치(바닥 높이)로 먼지도 `Emit`(`dustPerStep` 1 `임시`, `applyShapeToPosition` — 프리팹의 눕힌 원 반지름 0.15m에서 바깥으로). `Awake`에서 `walkDust`(Game 씬에 `VFX_WalkDust` 연결) 사본 하나를 자식으로 만들고(월드 회전 유지) Emission 끔 · 최대 파티클 30 → 300(`DustMaxParticles` `임시`). 사람마다 붙이지 않음 = 드로 1. 화면 밖 · 줌아웃 · 지게차 · 끌려감 조건은 발자국과 같고, 디버그 Footprints 끄기도 같이 꺼짐. 먼지 모양(수명 0.35~0.6초 · 크기 · 속도)은 프리팹에서. Play 확인(2026-12-17, 저장 막고): 0.9m 걸음에 발자국 1 · 먼지 1이 같은 발 자리, 먼지 속도 바닥과 평행, 에러 0.
+- **주의**: TycoonTest는 Game 씬을 복사해 만들므로 `TycoonTestBuilder.BuildScene`이 지운다. 걷기 먼지를 캐릭터마다 붙이지 않는다(드로가 사람 수만큼, TechStack 5.7b).
 
 #### BakedShadows (2026-11-27)
 
