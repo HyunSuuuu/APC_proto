@@ -153,6 +153,10 @@ Editor ─→ 전부   (런타임 코드는 Editor를 참조하지 않는다)
 
 **씬 구성** (`Assets/Scenes/Game.unity`)
 
+- **`NewGame.unity`** (2026-12-17, CL M57): 캡슐토이 프로토타입 씬 = `Game.unity` 복사 + 루트에 `05_Capybara` · `14_Great_White_Shark` · `PlayableClawMachine` · `Capsule`(사용자가 놓음). 데이터 · 프리팹은 Game과 같이 쓴다. `PlayableClawMachine`의 `ClawKick` · `ClawInput`(옛 `UnityEngine.Input`)이 Play 에러 → 에디터 Error Pause면 1프레임에서 멈춤(M57-7에서 끔)
+  - **M57 구성 (2026-12-17)**: `GameManager.database` = `GameDatabase_Capsule`(복사본 — `site`만 `SiteLayout_Capsule`, 회사 · 카탈로그 · 설정은 같은 에셋). 사장실 = `Module_BossRoom` 1칸 r2c1(12, −12), 맨 위 행 r1c1 ~ 3 = 빈 칸(2층), 넓히기 = 오른쪽 열 → 아래 줄 → 왼쪽 열 … (열 −2 ~ 7). `Site/Upper` = 2층 바닥판(연출만) · 남쪽 난간(충돌체 = 길 막음) · 사무실 옆 계단 틈. `Site/Landmark` = `BallPool`(Scan 더미, 작업대 없음) · `PlayableClawMachine`(`ClawInput` · `ClawKick` 끔) · 미끄럼틀(기본 큐브) · `OpenZone`(= `SortStation` 인스턴스, `PlacedObject` 뺌) + `LandmarkFeeder`. 재질 `Art/Materials/Landmark/*` = `APC/MatCapToon`. `GameSave` 불러오기 · 저장 끔(새 게임으로 시작, Game 세이브 안 덮음)
+
+
 
 
 | 오브젝트 | 붙은 스크립트 | 만든 곳 |
@@ -635,6 +639,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Core/GameSave.cs](../Scripts/Core/GameSave.cs)
 
+- **`writeSave` (M57, 2026-12-17)**: 끄면 `Save`가 아무것도 안 함 — 시험 씬(`NewGame`)이 Game 세이브를 덮지 않게. `loadOnStart`와 같이 끄면 늘 새 게임
+
 - **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
 
 - **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **M40-7**: 합류 · 분리 지점은 `junctions`(위치 · 값)에 따로, 벨트 끝이 지점이면 `startNode` · `endNode` = 지점 번호 + 1(0 = 보관소 찾기, 옛 세이브도 0). 불러올 때 지점부터 `BeltJunction.Create` → 벨트 → `ConveyorBelt.CollectRemoval(빈 목록)` + `Remove(1f)`로 끊긴 구간 · 줄 모자란 지점 정리(전액, 경고 로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
@@ -685,11 +691,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 |---|---|---|
 
-| [GameDatabase](../Scripts/Data/GameDatabase.cs) | `GameDatabase` | 아래 테이블 전부의 참조. `Validate`(빠진 참조 검사), `GetCompanyOf(item)` |
+| [GameDatabase](../Scripts/Data/GameDatabase.cs) | `GameDatabase` | 아래 테이블 전부의 참조. `Validate`(빠진 참조 검사), `GetCompanyOf(item)`. **회사 순서 = 열리는 순서**(빨 A · 파 C · 노 D · 초 B, M57-1) — `Companies[0]` = 기본 품목 · 사장 강화 표시, 튜토리얼 열림 안내 `Region(i)` = i번째로 열리는 색 |
 
-| [ItemDefinition](../Scripts/Data/ItemDefinition.cs) | `Items/Item_A` ~ `Item_D` | 품목 id, 이름, **품목 색**(A 갈색 · B 초록 · C 파랑 · D 보라 — UI · 선반 색), 아이콘, 단가, **상자 모델** `boxModel` · `returnModel` · `openModel`(M15-2, `*_Box` · `*_Return_Box` · `*_Open_Box`, D = `Purple_Big_*`) · `modelScale`(갈초파 1.667, D 1) |
+| [ItemDefinition](../Scripts/Data/ItemDefinition.cs) | `Items/Item_A` ~ `Item_D` | 품목 id, 이름, **품목 색**(A 빨강 · B 초록 · C 파랑 · D 노랑 — UI · 선반 색 판), 아이콘, 단가, **상자 모델** `boxModel` · `returnModel` · `openModel`(M15-2, `*_Box` · `*_Return_Box` · `*_Open_Box`, D = `Purple_Big_*`) · `modelScale`(갈초파 1.667, D 1) · **`boxMaterial`**(비우면 폴더 팔레트, D 노랑 = 보라 모델 + `M_Prop2_Yellow`, 2026-12-17 M57-1 `임시` — 노랑 모델이 오면 비움) |
 
-| [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(D사, 지금은 표시만), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
+| [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(M57-1부터 모두 0 — 캡슐은 대형 없음 `임시`), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
 
 | [LevelTable](../Scripts/Data/LevelTable.cs) | `LevelTable` | 레벨(= 장)별 해금 메모 `rows`(`LevelTableRow` = level · unlockNote, 같은 파일). 보통 ScriptableObject — 값은 `Assets/Data/Balance/Level.csv`와 양방향([BalanceSync](#balancesync-2026-12-15)) |
 | [AlbaMessageTable](../Scripts/Data/AlbaMessageTable.cs) | `AlbaMessageTable` | 알바 메시지 표 (M50-16, 알바 기획서 v1.7 12.9) — `Assets/Data/Tables/AlbaMessage.csv`(key · text · showType, `#when` 메모 열) → `CsvTableAsset<AlbaMessageRow>`, 키 = `msg_*`. `Get(key, 인자…)` = `string.Format`, 없는 키는 키 그대로. 코드는 `GameDatabase.AlbaMessage(key, …)`(표 연결 안 된 Tycoon · Vertical DB도 키 그대로) |
@@ -1080,9 +1086,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/Cargo.cs](../Scripts/Logistics/Cargo.cs)
 
+- **캡슐 (M57-8)**: 분류 전(`Unsorted`) = `LogisticsConfig.UnsortedBoxModel`(`NewAssets/Capsule.fbx` × 0.4, 재질 그대로) + 이름에 "top" 든 렌더러만 품목 색. `Reveal` 뒤 품목 상자 모델
+
 - **역할**: 화물 1개. 품목(`Item`), 상태(`State`: Normal / Return(찌그러짐) / Trash(포장 쓰레기)), 출처(`Origin`: None / Truck / Storage / Shelf / ReturnPallet(반품 팔레트에서 꺼냄) / Trash), `HeightScale`(쌓기 높이 배율), `Repacked`(찌그러진 상자를 재포장한 일반 상자), `Home`(트럭에서 꺼낸 화물이 가야 할 하차 칸 공간, `TruckPickupZone`이 넣음 — 하차 칸마다 따로, M13-2).
 
 - **동작**: 루트는 위치 이동(DOTween), 자식 `Visual`은 흔들림 · 펀치만 받는다. **모델(M15-2)**: 상태에 맞는 모델(일반 = `Item.BoxModel`, 찌그러진 = `Item.ReturnModel`, 쓰레기 = `trashModel`)을 `Visual` 아래에 처음 한 번 만들고(바닥 중앙을 원점에, `modelMaterial` M_Prop, 그림자 끔, 충돌체 지움) 켜고 끈다 — 풀에서 다시 써도 그대로. 모델이 있으면 옛 `Box` · `Tape`를 끄고 `HeightScale` = 모델 높이 / `CarryConfig.BoxHeight`(0.3). 금은 `goldModel` 그대로. 모델이 없을 때만 아래 옛 모양. 옛 색은 `MaterialPropertyBlock` — 테이프 = 품목 색(찌그러진 상자도 원래 색 띠), 상자(`boxRenderer`) = 기본 재질(찌그러진 = 회색, 재포장 필요 = 밝은 회색 · `Visual` 높이 0.6배, 쓰레기 = 회갈색 · 높이 0.25배 · 띠 숨김 — 임시 모양, GDD 7.7 · 7.9). `Repack()` = 같은 품목(색) Normal 상자 + `Repacked` — 겉모습은 일반 상자 (M13-10).
+
+- **품목 재질** (2026-12-17, M57-1): `ShowModel`에서 `PropPalette.Apply` 뒤 `Item.BoxMaterial`이 있으면 모델 재질을 모두 그것으로(노랑 = 보라 모델). **주의**: 모델 캐시 키가 프리팹이라, 한 프리팹을 두 품목이 다른 재질로 쓰면 먼저 만든 재질로 보인다(`shortcut:` 주석)
 
 - **분류 전 상자** (M45-2, 2026-12-10): `MarkUnsorted(item)` = 하차 때 색을 정하고 `Unsorted` 표시만 — 겉모습은 그 색 상자 그대로(옛 미분류 모델 `UnsortedBoxModel` · 윗면 `?` 삭제). `Reveal(item, state, delay)` = 분류됨. 검수(`Inspected` · `TrueItem` · `Inspect()` · 체크 표시)는 삭제, `Restore(item)`만 남음.
 
@@ -1185,6 +1195,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SharedStorage.cs](../Scripts/Logistics/SharedStorage.cs)
 
+- **`TakeTop` (M57-11)**: 맨 위 상자 1개를 조건 없이 꺼낸다(분류 전이어도) — `LandmarkFeeder` 전용
+
 - **M54-1 · 2 (2026-12-15)**: 분류 작업대 오브젝트(`Assets/Prefabs/Objects/SortStation` — 뿌리 `PlacedObject` + `SortColorCells`, 20 × 20칸(옛 `Module_Scan` 배치) = 가운데 `Buffer`(Scan, 임시 보관함 2 × 2 쌓기 · 존 = 앞 작업대 자리) · 앞 `Bench`(작업대 모델) · (±3, ±3)m 귀퉁이 `Line_Brown · Purple · Blue · Green/Storage`(옛 `SortPallet_*` 풀어 넣음, Sorted, 존 = 라인 + 바깥 두 면 1m · `visibleMax`)). 새 필드 `bench`(작업대 판 자리) · `visibleMax`(0보다 크면 `CargoPile.VisibleMax`). `BeginSort()` = 스캐너가 서면(`StorageZone`) 상자 1개를 판 위로 점프 → `SortOne`이 그 상자(`BenchIndex`)부터 색 라인으로. 같은 작업대 묶음 = `PlacedObject`(없으면 옛 `SiteModule`).
 - **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
@@ -1227,7 +1239,17 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### LandmarkFeeder
+
+[Logistics/LandmarkFeeder.cs](../Scripts/Logistics/LandmarkFeeder.cs)
+
+- **역할**: 랜드마크 뽑기 기계 (M57-11, GDD 4.5). 볼풀(`pool`, Scan 더미) 캡슐을 1개씩 까는 구역(`buffer`, 분류 작업대 Buffer)으로 보낸다
+- **동작**: `interval`(1초 `임시`)마다 까는 구역 빈자리(`BeltRoom` − 이동 중)가 있으면 `pool.TakeTop()` → `path` 점(미끄럼틀 위 · 아래) → buffer 위로 `DOPath`(`travelSeconds` 1.5초) → `ReceiveFromBelt`
+- **연결**: `NewGame` `Site/Landmark` 루트. 까기 · 색 줄은 분류 작업대(`SortBench`) 그대로
+- **주의**: 색별 미끄럼틀 줄 없이 까는 구역 하나로 보냄(shortcut). 알바가 캡슐을 볼풀 대신 Buffer에 바로 놓을 수 있음(M57-13)
+
 #### ConveyorBelt · BeltPlacer
+
 
 - **2026-12-16 (꺾임 사이)**: `MinTurnGap` 2m — `TryRoute` 상태 = 칸 × 방향 × 꺾은 뒤 곧게 온 칸 수(1 ~ `runCap`), runCap 전엔 못 꺾음(문 도착 포함). `BentEndReason`에 `ShortestTurnGap` 검사를 더해 그리기 · 직각 잇기 · 합류도 막음.
 - **2026-12-16**: 하차 출구 = 면마다 3개(변 가운데 + 양옆 1m, 정확한 자리). `EndRect` 보관함 = 5칸(2.5m), `EndAxis` = 분류 작업대 보관함은 정확히 가운데 축(옛 분류 테이블은 1m 칸 가운데). 이어진 뒤에도 끝을 다시 누르면(`TryBeginStroke`) 그리던 상태로 돌아가 되돌려 끌 수 있다. `AddEntryArrows` = 분류 작업대 보관함 세 면에 들어가는 화살표 1개씩(벨트를 더 못 받으면 없음).
@@ -3350,6 +3372,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### PropPalette
 
 [Visuals/PropPalette.cs](../Scripts/Visuals/PropPalette.cs)
+
+- **바뀜 (M57-9, 2026-12-17)**: 렌더러 재질이 기본 셰이더(URP Lit · Simple Lit · Standard)가 아니면 그대로 둔다 — `NewAssets` 동물 트럭 · 뽑기 기계의 에셋 셰이더 유지. 옛: 팔레트 셰이더가 아니면 모두 `modern`
 
 - **역할**: 모델 색 팔레트 고르기 (M22, 2026-11-26). 새 모델(`Art/Model/Prop`)과 옛 모델(`Art/Model/Prop_old`)은 팔레트 텍스처가 달라, 갈아 끼운 모델에 `M_Prop`(새) 또는 `M_Prop_Old`(옛)를 입힌다. 정적 `Pick(fbx 재질, modern, legacy)` · `Apply(렌더러, modern, legacy)`.
 

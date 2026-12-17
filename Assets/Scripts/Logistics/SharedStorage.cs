@@ -226,6 +226,16 @@ namespace APC.Logistics
             return null;
         }
 
+        /// <summary>랜드마크 뽑기 기계 (M57-11): 맨 위 상자 1개를 꺼낸다 (분류 전이어도). 없으면 null.</summary>
+        public Cargo TakeTop()
+        {
+            if (pile.Count == 0) return null;
+            var cargo = Take(pile.Count - 1);
+            cargo.Origin = OriginOnTake(cargo);
+            count.Value = pile.Count;
+            return cargo;
+        }
+
         public void ReceiveFromBelt(Cargo cargo) => Store(cargo);
 
         /// <summary>벨트 철거 · 회차: 이 더미 출처로 되돌려 쌓는다 (넘침 허용). 하차 칸 공간은 트럭 화물로.</summary>
