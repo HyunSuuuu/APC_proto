@@ -223,12 +223,12 @@ namespace APC.Logistics
             if (boxRenderer != null) boxRenderer.SetPropertyBlock(null);
         }
 
-        /// <summary>캡슐 윗 뚜껑(이름에 "top")을 안의 상자 색으로 (M57-8).</summary>
+        /// <summary>캡슐 아래쪽(이름에 "bottom")을 안의 상자 색으로 — 윗 뚜껑은 투명이라 색을 안 넣는다 (2026-12-18, 옛: "top" M57-8).</summary>
         void TintCapsule()
         {
             foreach (var r in activeModel.GetComponentsInChildren<Renderer>())
             {
-                if (r.name.IndexOf("top", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (r.name.IndexOf("bottom", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
                 r.GetPropertyBlock(block);
                 block.SetColor(BaseColorId, Item.TapeColor);
                 r.SetPropertyBlock(block);

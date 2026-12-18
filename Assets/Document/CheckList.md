@@ -2123,7 +2123,8 @@ M51 통합을 롤백하고 사장실 · 사무실 · 인사 담당실을 3칸 �
   - `Site/Landmark`(씬 고정, PlacedObject 없음): 볼풀 `BallPool`(Scan 더미, 작업대 없음, 공 26개 + 원통) z −3.5 → 뽑기 기계(사용자 배치 1대 옮김, `ClawInput` · `ClawKick` 끔) z −8.5 → 미끄럼틀 4줄(기본 큐브 4색 + 난간) → 까는 구역 = `SortStation` 인스턴스 z −19
   - 재질 `Art/Materials/Landmark/*`(프로젝트 `APC/MatCapToon`, 기본 Lit은 어둡게 나옴). 뽑기 기계 × 3 중 1대만 — 나머지 2대 자리 `임시`
 - [x] **M57-8 캡슐 화물** — 하차 트럭 · 하차 팔레트 · 손 · 볼풀 · 라인 = `Capsule` 모델(색 = 안의 상자 색), 까기 뒤 = 지금 상자 모델
-  - 분류 전 화물 = `LogisticsConfig.unsortedBoxModel` → `NewAssets/Capsule.fbx`(× 0.4) — `Cargo.ApplyLook`, 이름에 "top" 든 렌더러를 안 상자 색으로 (뚜껑 이름 확인 필요). 까면(`Reveal`) 품목 상자
+  - 분류 전 화물 = `LogisticsConfig.unsortedBoxModel` → `Art/Model/Capsule/Capsule.fbx`(× 0.4) — `Cargo.ApplyLook`, 이름에 "top" 든 렌더러를 안 상자 색으로 (뚜껑 이름 확인 필요). 까면(`Reveal`) 품목 상자
+  - **바뀜** (2026-12-18, 사용자): 캡슐 = `Prefabs/CapsuleCargo`(위 투명 · 아래 매트), 품목 색은 아래쪽에. 품목 상자 4색 = `M_BoxMatte` · `_Yellow`(파스텔 매트, 외곽선 없음). 에디터 촬영으로 확인, Play는 아직
 - [x] **M57-9 하차 트럭 = 카피바라** — `05_Capybara` × 8, 여러 대 · 강화 단계 같은 모델 `임시`, 문 연출 건너뜀, 쏟는 자리 · 줄 간격 · 셰이더
   - `Prefabs/Trucks/Truck_Capybara`(05_Capybara × 8) → `LogisticsConfig.normalTruckModels` 모두. `PropPalette`가 에셋 셰이더(기본 Lit 아님)는 그대로 둠 — 동물 셰이더 유지
   - MCP: 크기 4.6 × 5.1 × 5.7m 확인. 이 조명에선 회청색으로 보임(에셋 셰이더), 문 · 바퀴 연출 없음

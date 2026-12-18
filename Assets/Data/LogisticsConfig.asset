@@ -90,7 +90,7 @@ MonoBehaviour:
   scanSecondsPerBox: 1
   maxScanners: 3
   scanRevealInterval: 0.05
-  unsortedBoxModel: {fileID: 919132149155446097, guid: 4e0ebbda062ab124bb472acc1bbf3d56, type: 3}
+  unsortedBoxModel: {fileID: 5456838561217934411, guid: 464f9b39e64d7a94eb44425983db6bf9, type: 3}
   unsortedBoxScale: 0.4
   scanFont: {fileID: 11400000, guid: 3424636d70da88e499df43646bf3ac75, type: 2}
   scanRingSprite: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}

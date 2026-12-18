@@ -16,7 +16,7 @@ namespace APC.Visuals
             => legacy != null && embedded == legacy ? legacy
                 : embedded != null && (embedded.shader == modern.shader || !IsDefault(embedded.shader)) ? embedded : modern;
 
-        // 에셋 자체 셰이더(동물 트럭 · 뽑기 기계 등 NewAssets, M57-9)는 그대로 — 기본 셰이더(가져올 때 붙은 Lit)만 팔레트로 바꾼다
+        // 에셋 자체 셰이더(동물 트럭 · 뽑기 기계 등, M57-9)는 그대로 — 기본 셰이더(가져올 때 붙은 Lit)만 팔레트로 바꾼다
         static bool IsDefault(Shader shader) => shader.name is "Universal Render Pipeline/Lit" or "Universal Render Pipeline/Simple Lit" or "Standard";
 
         /// <summary>렌더러의 슬롯마다 Pick으로 갈아 끼운다. modern이 없으면 그대로 둔다.</summary>

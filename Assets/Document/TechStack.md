@@ -234,6 +234,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 
 ### 5.7b 셰이더 · 렌더링
 
+- **`NewAssets` 정리 (2026-12-18)**: 쓰는 것만 남겨 `Art/Model/ClawMachine` · `Truck_Capybara` · `Truck_Shark` · `Capsule`로 옮기고 폴더를 없앴다. 뽑기 기계 fbx는 상위 폴더의 `Materials`를 이름으로 찾아 재질을 붙이므로 `Meshes`와 `Materials`를 떼어 놓지 않는다.
 - **모델 폴더 (M22, 2026-11-26)**: 새 모델 = `Art/Model/Prop`(팔레트 `color_pallet.png`, 재질 `M_Prop` · `M_PropFade` · `M_Wall` · `M_WallCutout`), 아직 새 모델이 없는 옛 모델 = `Art/Model/Prop_old`(팔레트 `Color_Pallet.png`, 재질 `M_Prop_Old`). 새 모델로 바뀐 옛 파일은 지운다. 새 fbx 크기는 **가져오기 Scale Factor**로 맞춘다(바닥 · 벽 · 기둥 · 창문 2, `Box_Interaction` 3) — 프리팹 배율은 손대지 않는다. 모델을 바꿀 땐 참조 GUID를 글자로 바꾸고(fbx 안 루트 ID는 같음), 메시 이름이 바뀐 것만 ID를 따로 맞춘다.
   - **색상표(팔레트) 교체 예정** (2026-12-07 사용자 알림, 시기 미정): 소품 색은 재질이 아니라 **팔레트 그림 1장 + 모델 UV**로 정해진다(재질은 폴더당 하나, M41-5). 교체할 때 —
     ① 칸 배치(32px 칸 32 × 32)가 같으면 `Prop/color_pallet.png`를 **같은 파일 이름으로 덮어쓰기**(GUID 유지) → `M_Prop` · `M_PropFade` · `M_Wall` · `M_WallCutout`이 저절로 따라옴, fbx 다시 가져오기 · 프리팹 수정 없음.
@@ -242,6 +243,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
     새 그림을 덮어쓸 때 텍스처 가져오기 설정(필터 · 압축 · 밉맵)이 옛 그림과 같은지 본다.
 - 추가 렌더 패스는 렌더러 에셋(Render Objects 피처) 대신 코드로 넣는다 — `Visuals/OutlinePasses`처럼 `beginCameraRendering`에서 `EnqueuePass`. 같은 LightMode를 피처로도 넣으면 두 번 그려진다. **렌더러 피처는 0개**(2026-12-05, 최적화 2차 4.1) — 옛 화면 전체 후처리 `DayTint`(Full Screen Pass, 깊이 복사)는 지웠다. 깊이 · 색 텍스처를 요구하는 것을 Mobile 렌더러에 넣지 않는다.
 - **빛 없는 월드 셰이더 (2026-12-05, 최적화 2차 4.1)**: 월드 재질은 `APC/Flat`(`Shaders/APC_Flat.shader`), 파티클은 `APC/ParticleFlat`, 캐릭터는 `APC/Toon`. 셋 다 게임 Light를 읽지 않고 끝에 시간대 · 파산 색(`Shaders/APC_DayTint.hlsl`의 `ApplyDayTint`, 값은 `DayLighting`)을 곱한다. 새 재질에 URP Lit · Unlit · Particles를 쓰지 않는다. P4 벽 재질 `M_P4Wall`(외벽 · 사무실 방 벽 · 문 · 하차 · 상차장 `Exit`)은 APC/MatCap에 **`_WALL_GRADIENT`를 끈다** (2026-12-11 사용자) — 그라데이션은 팔레트 u &lt; 0.2 면을 베이지로 덮는데 P4 벽 면 u가 0.17이라 P4 색이 사라졌다. URP/Lit은 Play 중 방향광이 꺼져(`CameraRig`) 어둡고 컷아웃도 안 돼 되돌림.
+  - 캡슐은 Shader Graph 두 개(`Shaders/Capsule/CapsuleClear` · `CapsuleMatte` + 서브 그래프 `WindowReflection`, 2026-12-18 사용자) — Unlit 타깃, 시간대 색은 Custom Function 노드로 `ApplyDayTint`를 부른다. 변형이 약 400개씩(손으로 쓴 `APC/Flat`은 12)이라 그래프를 더 늘릴 땐 빌드 크기를 확인한다. 굴절(Scene Color)은 Opaque Texture가 꺼져 있어 쓰지 않는다.
   - 벨트 삼각형은 `APC/BeltArrow`(`M_BeltArrow`, 2026-12-13) — 텍스처 · `_Time` 스크롤 대신 `ConveyorBelt`가 벨트마다 재질 사본의 `_Offset`을 올린다(벨트마다 따로 멈추고, 상자와 속도가 같게). 색 · 간격 · 크기는 재질 에셋에서 바꾼다. 큐 `Transparent-30`(그림자 판보다 먼저).
   - **선반 컷아웃** (2026-12-13): 선반 모델 · 올라간 상자는 이름 스캔이 아니라 `Shelf`가 플레이어를 가릴 때만 `WallCutout.CutShelf`로 재질 사본을 켜고 끈다(늘 켜면 큰 면이 픽셀 버리기로 그려짐). 렌더링 레이어 비트 8 = 선반 판정(면이 아니라 픽셀의 수평 위치를 축마다). 비트 4 ~ 8은 컷아웃이 쓰므로 다른 데 쓰지 않는다. 재질을 바꾼 **같은 프레임**에 `Camera.Render()`로 찍으면 GPU Resident Drawer에 아직 안 들어가 옛 모습이 찍힌다 — 테스트 스크린샷은 몇 프레임 뒤에.
   - **직교 카메라 near = −50** (`CameraRig.OrthographicNear`, 2026-12-13): 0.3이면 줌인 · 화면 아래쪽에서 높은 선반이 잘려 속이 보인다. 다른 것보다 앞에 보여야 하는 월드 물건은 카메라 쪽으로 당기면 된다(화면 자리 · 크기 그대로) — 용량 글자 14m(`Shelf.LabelPull`), 끄는 알바 30m. 당긴 자리가 near(카메라 뒤 50m)를 넘지 않게.
