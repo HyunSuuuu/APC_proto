@@ -19,6 +19,7 @@ namespace APC.Visuals
     {
         const string CutoutKeyword = "_WALL_CUTOUT";
         const string MatCapToonShader = "APC/MatCapToon"; // _WALL_CUTOUT이 multi_compile이라 빌드 변형은 재질 참조 없이도 들어간다
+        const string CapsuleMatteShader = "APC/CapsuleMatte"; // 품목 상자 M_BoxMatte (셰이더 그래프, 2026-12-18)
         const int MaxTargets = 8; // WallCutout.hlsl WALL_CUTOUT_MAX와 같아야 한다
         // 기둥 표시 (WallCutout.hlsl WALL_CUTOUT_WHOLE_BIT). 재질을 나누지 않아 SRP Batcher 그대로, 이름 있는 레이어(0~3)와 안 겹침 (2026-12-01)
         const uint WholeLayerBit = 1u << 7;
@@ -271,11 +272,12 @@ namespace APC.Visuals
         Material CutoutCopy(Material original)
         {
             if (original == null || original.IsKeywordEnabled(CutoutKeyword)) return original;
-            if (original.shader != cutoutMaterial.shader && original.shader.name != MatCapToonShader) return original;
+            var boxShader = original.shader.name is MatCapToonShader or CapsuleMatteShader;
+            if (original.shader != cutoutMaterial.shader && !boxShader) return original;
             if (copies.TryGetValue(original, out var copy)) return copy;
             copy = new Material(original) { name = original.name + " (Cutout)" };
             copy.EnableKeyword(CutoutKeyword);
-            if (original.shader.name == MatCapToonShader && copy.HasProperty(CullId)) copy.SetFloat(CullId, 0f); // 양면: 셰이더가 뒷면을 밑동 안에서만 그려 잘린 단면을 채운다 (2026-12-15)
+            if (boxShader && copy.HasProperty(CullId)) copy.SetFloat(CullId, 0f); // 양면: 셰이더가 뒷면을 밑동 안에서만 그려 잘린 단면을 채운다 (2026-12-15)
             copies[original] = copy;
             return copy;
         }

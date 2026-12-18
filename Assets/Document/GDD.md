@@ -326,7 +326,7 @@
   ```
   시작 세트(CL M56-11)는 그대로, 선반만 빨 2 · 파 2 `임시`
 - **색** `확정`: 갈색 → **빨강**, 보라 → **노랑**. **빨강 · 파랑으로 시작**, 노랑 · 초록이 뒤에 열린다. 열림 레벨 = 빨 · 파 1 · 노 3 · 초 6 `임시`(10.1 갈 1 · 초 3 · 파 6 · 보 10 자리). 단가 · 하차 비율 · 상차 트럭 싣는 수 · 돌아오는 시간 · 선반 값(40 · 50 · 60 · 70) = 열리는 순서대로 지금 1 ~ 4번째 값 `임시`, **대형(`isLarge`) 색 없음** — 노랑도 일반 상자 `임시`. 노랑 상자 모델이 없어 보라 모델 + 노랑 팔레트 `임시`. 회사 목록 순서 = 열리는 순서(빨 · 파 · 노 · 초) (2026-12-17, M57-1)
-- **에셋** `확정`: 선반 = 일자형 `Prefabs/Shelf.prefab`(색 판 3 × 2m 자리, 몸체 그대로), 바닥 타일 = 모두 `Floor_store`, 랜드마크 = `NewAssets` `PlayableClawMachine` × 3(`Physical toys` · `Cabinet kick pivot`만 켬 — 에셋의 옛 입력 스크립트 `ClawKick` · `ClawInput`은 Play 에러라 끔), 하차 트럭 = `05_Capybara` × 8, 상차 트럭 = `14_Great_White_Shark` × 8(강화 1 ~ 4단계 같은 모델 `임시`), 캡슐 = `NewAssets` `Capsule`, 미끄럼틀 = 기본 URP 오브젝트
+- **에셋** `확정`: 선반 = 일자형 `Prefabs/Shelf.prefab`(색 판 3 × 2m 자리, 몸체 그대로), 바닥 타일 = 모두 `Floor_store`, 랜드마크 = `Prefabs/ClawMachine/PlayableClawMachine` × 3(`Physical toys` · `Cabinet kick pivot`만 켬 — 에셋의 옛 입력 스크립트 `ClawKick` · `ClawInput`은 Play 에러라 끔), 하차 트럭 = `05_Capybara` × 8, 상차 트럭 = `14_Great_White_Shark` × 8(강화 1 ~ 4단계 같은 모델 `임시`), 캡슐 = `Art/Model/Capsule/Capsule.fbx`, 미끄럼틀 = 기본 URP 오브젝트
 - **튜토리얼**: 튜토리얼 v2(13장, CL M56-12)를 두고 하차 → 분류 단계만 볼풀 던지기 → 까기로 바꾼다 `임시`
 
 ---

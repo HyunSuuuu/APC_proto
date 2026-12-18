@@ -21,14 +21,13 @@ float4 _WallCutoutParams;                   // x: 3단계 사이 그라데이션
 
 // hull: 외곽선 헐 패스(벽 뒷면을 검정으로 그림). 앞면이 뚫린 자리로 뒷면이 보이므로 대상보다 카메라 쪽이면 앞뒤 디더 없이 다 지운다 —
 // 벽에 붙으면 뒷면이 디더 폭 안에 걸려 반만 지워져 구멍 안이 검게 보였다 (2026-12-12 사용자)
-void WallCutoutClipMode(float4 positionCS, bool hull)
+// positionWS · pixel을 이미 아는 쪽(셰이더 그래프 APC/CapsuleMatte, Capsule/CapsuleCutout.hlsl)은 이것을 바로 부른다 (2026-12-18)
+void WallCutoutClipAt(float3 positionWS, float2 pixel, bool hull)
 {
     int count = (int)_WallCutoutCount;
     if (count <= 0) return;
     if ((asuint(unity_RenderingLayer.x) & WALL_CUTOUT_KEEP_BIT) != 0) return;
 
-    float2 uv = GetNormalizedScreenSpaceUV(positionCS);
-    float3 positionWS = ComputeWorldSpacePosition(uv, positionCS.z, UNITY_MATRIX_I_VP);
     // 밑동은 남겨 무엇에 막혔는지 보이게 (2026-12-14 사용자). 외곽선 헐은 안 남긴다 — 잘린 윗구멍으로 뒷면이 검게 보인다
     if (!hull && positionWS.y < _WallCutoutShelf.w) return;
     float3 normal = cross(ddy(positionWS), ddx(positionWS));
@@ -96,9 +95,14 @@ void WallCutoutClipMode(float4 positionCS, bool hull)
     float halfBlend = _WallCutoutParams.x * 0.5;
     inside = (floor(steps) + smoothstep(0.5 - halfBlend - 1e-4, 0.5 + halfBlend + 1e-4, frac(steps))) / 3;
     // 4x4 바이어 고정: 규칙적이라 노이즈보다 빈칸이 고르게 촘촘하다 (2026-11-30, 2026-12-01 노이즈 삭제)
-    uint2 p = uint2(positionCS.xy) & 3;
+    uint2 p = uint2(pixel) & 3;
     const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
     clip((bayer[p.y * 4 + p.x] + 0.5) / 16.0 - inside);
+}
+
+void WallCutoutClipMode(float4 positionCS, bool hull)
+{
+    WallCutoutClipAt(ComputeWorldSpacePosition(GetNormalizedScreenSpaceUV(positionCS), positionCS.z, UNITY_MATRIX_I_VP), positionCS.xy, hull);
 }
 
 void WallCutoutClip(float4 positionCS) { WallCutoutClipMode(positionCS, false); }

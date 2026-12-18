@@ -118,6 +118,7 @@
 
 | `Navigation` | 방 단위 2층 A* 길찾기 코어 (2026-11-24, 측정용 · 알파 후보). 어셈블리 `APC.Navigation` — 게임 코드를 참조하지 않는다 |
 | `Vfx` | 한 번 터지는 파티클 이펙트 풀 `VfxPool` (2026-12-17). 어셈블리 `APC.Vfx` — 게임 코드를 참조하지 않는다 |
+| `ClawMachine` | 인형 뽑기 기계 동작 (외부 에셋, 네임스페이스 `ithappy`) |
 
 | `UI` | 팝업, 월드 글자 정렬, HUD 초기화 (`UiBootstrap`) |
 
@@ -1086,7 +1087,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/Cargo.cs](../Scripts/Logistics/Cargo.cs)
 
-- **캡슐 (M57-8)**: 분류 전(`Unsorted`) = `LogisticsConfig.UnsortedBoxModel`(`NewAssets/Capsule.fbx` × 0.4, 재질 그대로) + 이름에 "top" 든 렌더러만 품목 색. `Reveal` 뒤 품목 상자 모델
+- **캡슐 (M57-8)**: 분류 전(`Unsorted`) = `LogisticsConfig.UnsortedBoxModel`(`Prefabs/CapsuleCargo` × 0.4 = `Capsule.fbx` + 위 `M_CapsuleClear` · 아래 `M_CapsuleMatte`, 재질 그대로) + 이름에 "bottom" 든 렌더러만 품목 색(2026-12-18, 옛: "top"). `Reveal` 뒤 품목 상자 모델
 
 - **역할**: 화물 1개. 품목(`Item`), 상태(`State`: Normal / Return(찌그러짐) / Trash(포장 쓰레기)), 출처(`Origin`: None / Truck / Storage / Shelf / ReturnPallet(반품 팔레트에서 꺼냄) / Trash), `HeightScale`(쌓기 높이 배율), `Repacked`(찌그러진 상자를 재포장한 일반 상자), `Home`(트럭에서 꺼낸 화물이 가야 할 하차 칸 공간, `TruckPickupZone`이 넣음 — 하차 칸마다 따로, M13-2).
 
@@ -3159,6 +3160,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### 셰이더 그래프 APC/CapsuleClear · APC/CapsuleMatte (2026-12-18)
+
+`Shaders/Capsule/*.shadergraph`, 재질 `Art/Materials/Capsule/`
+
+- **역할**: 캡슐의 투명 플라스틱 · 매트 플라스틱. 둘 다 게임 Light를 읽지 않는다.
+- **동작**: Clear = Premultiply 투명 · 양면, 비스듬한 면일수록 진한 막(Fresnel) + 뒷면은 `_InnerWall`만큼 옅게 + 서브 그래프 `WindowReflection`(테두리를 따라 휜 창문 반사, `_Window1` ~ `3` = 화면 X · Y · 반폭 · 반두께)과 유리 두께선(`_EdgeLine`, 지금 0 = 끔)을 막 위에 더함. 번짐 = `_WindowSoftness`. 불투명도 = `_Opacity` 하나(테두리는 `_RimBoost`만큼 더 진함). 시험 씬 = `Lab/Capsule/CapsuleShader_Test.unity`(빌드에 없음). 이음매 줄(`_SeamY` · `_SeamWidth` · `_SeamLines` · `_SeamStrength`)은 모델 좌표 높이로 그려서 `Capsule.fbx`(이음매 y 0.8)에 맞춰져 있고, 메시를 합치면 어긋난다. Matte = 불투명 · 양면, 화면 기준 그늘(`_ShadeDir` · `_ShadeColor`, `_ShadeTint` = 그늘에 물체 제 색 섞기)에 다섯 가지를 얹음: 초광폭 하이라이트(`_TopGlow` 세기 · `_HighlightWidth` 폭), 산란 흉내(밝음과 그늘 경계에 `_ScatterColor`), 벨벳(`_RimStrength` · `_RimPower`), 아래쪽 AO(`_AOStrength` · `_AOHeight`), 위아래 색 전이(`_GradientColor`). 뒷면은 `_InnerShade`만큼 어둡게, 색 진하기 = `_Saturation`, 파스텔 = `_PastelColor`를 `_PastelStrength`만큼 섞음(기본 0). `M_CapsuleMatte` = 다섯 가지를 모두 합친 기본 재질, 품목 상자 = `M_BoxMatte` · 노랑 `M_BoxMatte_Yellow`(`ItemDefinition.boxMaterial`, 팔레트 텍스처, 높이 0 ~ 0.79, 앞면만, 외곽선 없음), 비교 씬 = `Lab/Capsule/CapsuleMatte_Test.unity`. AO · 색 전이는 모델 좌표 높이(`_HeightRange`, 캡슐 0 ~ 1.6)라 다른 모델엔 범위를 맞추고, 메시를 합치면 어긋난다.
+- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다. Matte는 그 뒤 `Capsule/CapsuleCutout.hlsl` → `WallCutout.hlsl`의 `WallCutoutClipAt`으로 선반 구멍을 뚫는다(`_WALL_CUTOUT`을 켠 사본만, 사본은 `WallCutout.CutoutCopy`가 셰이더 이름 `APC/CapsuleMatte`로 가려 만듦).
+- **주의**: 그래프 이름 · 경로를 바꾸면 `WallCutout.CapsuleMatteShader`도 같이 바꾼다 — 안 그러면 선반 상자에 구멍이 안 뚫린다.
+
 #### 셰이더 APC/Flat · APC/ParticleFlat · APC_DayTint.hlsl (2026-12-05)
 
 `Shaders/APC_Flat.shader` · `Shaders/APC_ParticleFlat.shader` · `Shaders/APC_DayTint.hlsl` (최적화 2차 4.1)
@@ -3373,7 +3383,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/PropPalette.cs](../Scripts/Visuals/PropPalette.cs)
 
-- **바뀜 (M57-9, 2026-12-17)**: 렌더러 재질이 기본 셰이더(URP Lit · Simple Lit · Standard)가 아니면 그대로 둔다 — `NewAssets` 동물 트럭 · 뽑기 기계의 에셋 셰이더 유지. 옛: 팔레트 셰이더가 아니면 모두 `modern`
+- **바뀜 (M57-9, 2026-12-17)**: 렌더러 재질이 기본 셰이더(URP Lit · Simple Lit · Standard)가 아니면 그대로 둔다 — 동물 트럭 · 뽑기 기계(옛 `NewAssets`)의 에셋 셰이더 유지. 옛: 팔레트 셰이더가 아니면 모두 `modern`
 
 - **역할**: 모델 색 팔레트 고르기 (M22, 2026-11-26). 새 모델(`Art/Model/Prop`)과 옛 모델(`Art/Model/Prop_old`)은 팔레트 텍스처가 달라, 갈아 끼운 모델에 `M_Prop`(새) 또는 `M_Prop_Old`(옛)를 입힌다. 정적 `Pick(fbx 재질, modern, legacy)` · `Apply(렌더러, modern, legacy)`.
 
@@ -3480,6 +3490,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `CameraRig`가 `CanShow(위치, showZoomedOut)`(화면 밖이면 false, 줌아웃이면 큰 것만)를 넣음, `StorageRepair.Smoke`(작업 연기 `VFX_WorkDust`, 부르는 곳 3) — `LogisticsConfig.OverflowSmoke`는 필드가 GameObject 그대로고 getter가 `ParticleSystem`을 돌려줌. 성능 패널 `VFX live · made · capped`.
 - **점검**: 메뉴 `APC/VFX/VFX 풀 자가 점검`([Editor/VfxPoolSelfTest.cs](../Scripts/Editor/VfxPoolSelfTest.cs)) — 숨긴 임시 파티클로 보이기 조건(줌아웃에 큰 것만) · 재사용 · 최대 수. 에디터에선 파티클이 안 돌아 시간을 `Tick`에 직접 넣음(`InternalsVisibleTo("Assembly-CSharp-Editor")`). 씬에 아무것도 안 남김. Play 확인(2026-12-17, 저장 막고): 연기 2개 · 화면 밖 1개 건너뜀 → 5초 뒤 떠 있음 0 → 20개 부르면 16개(앞 2개 재사용, 새로 14) · 4개 건너뜀, 에러 0.
 - **주의**: 이펙트 프리팹 루트에 `ParticleSystem`이 있어야 한다. 줌아웃에도 보여야 하는 새 이펙트는 `showZoomedOut: true`.
+
+### 4.9e ClawMachine — 인형 뽑기 기계 (2026-12-18 폴더 이동)
+
+- **역할**: 랜드마크 `PlayableClawMachine`을 움직이는 외부 에셋 스크립트 15개(네임스페이스 `ithappy`, `Scripts/ClawMachine/`). 손대지 않고 쓴다.
+- **연결**: 프리팹 `Prefabs/ClawMachine/`, 모델 · 재질 · 텍스처 `Art/Model/ClawMachine/`, 소리 `Art/Audio/ClawMachine/`, 셰이더 `Shaders/ClawImageStyle.shader`.
 
 ### 4.10 Debugging
 
