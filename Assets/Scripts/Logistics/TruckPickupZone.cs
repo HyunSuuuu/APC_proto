@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using APC.Core;
 using APC.Data;
 using APC.Interaction;
@@ -109,39 +108,12 @@ namespace APC.Logistics
             var storage = bay.Storage;
             if (truck == null || storage == null || !Dumps(truck) || !truck.HasCargo || truck.Available <= 0 || !storage.HasSpace) return;
             if (Time.time < nextBoxDump) return;
-            if (storage.PoursAtOnce)
-            {
-                PourBoxes(truck, storage);
-                return;
-            }
             nextBoxDump = Time.time + GameManager.Instance.Database.Logistics.TruckDumpInterval;
             var cargo = truck.TakeCargo();
             if (cargo == null) return;
             cargo.Origin = CargoOrigin.Truck;
             cargo.Home = storage;
             storage.Store(cargo);
-        }
-
-        const int PourMin = 5; // 빈자리가 이만큼(또는 트럭에 남은 만큼) 나야 쏟는다 — 1개씩 쏟기로 돌아가지 않게 `임시`
-        static readonly List<Cargo> PourBatch = new(); // 메인 스레드 · 재진입 없음
-
-        /// <summary>하차장 구덩이 (2026-12-18 사용자): 빈자리만큼 한꺼번에 꺼내 통째로 쏟는다 (`SharedStorage.Pour`).</summary>
-        void PourBoxes(InboundTruck truck, SharedStorage storage)
-        {
-            var n = Mathf.Min(truck.Available, storage.Limit - storage.Stored);
-            if (n < Mathf.Min(PourMin, truck.Available)) return;
-            PourBatch.Clear();
-            for (var i = 0; i < n; i++)
-            {
-                var cargo = truck.TakeCargo();
-                if (cargo == null) break;
-                cargo.Origin = CargoOrigin.Truck;
-                cargo.Home = storage;
-                PourBatch.Add(cargo);
-            }
-            storage.Pour(PourBatch);
-            PourBatch.Clear();
-            nextBoxDump = Time.time + GameManager.Instance.Database.Logistics.TruckDumpInterval;
         }
 
         bool IsNear(Interactor who)

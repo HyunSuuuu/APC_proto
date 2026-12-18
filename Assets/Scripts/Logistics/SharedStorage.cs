@@ -136,47 +136,6 @@ namespace APC.Logistics
 
         float pitLayerHeight; // 자리를 넘을 때 한 개씩 올리는 높이 = 캡슐 지름(키)
 
-        /// <summary>하차장 구덩이 = 트럭이 한 번에 쏟는다 (`Pour`).</summary>
-        public bool PoursAtOnce => pit;
-
-        const float PourGap = 0.025f; // 한 알씩 흘러나오는 간격 (초) `임시`
-        const float PourFly = 0.55f; // 날아가는 시간 (초) `임시`
-        const float PourJump = 0.8f; // 포물선 높이 (m) `임시`
-        static readonly List<(float order, Cargo cargo)> PourScratch = new(); // 메인 스레드 · 재진입 없음
-
-        /// <summary>
-        /// 상자에 가득 찬 공을 통째로 쏟듯이 (2026-12-18 사용자, 물리 없음): 받은 화물을 첫 화물 자리(트럭 출구)에 빽빽한 덩어리로 모은 뒤,
-        /// 구덩이 쪽 앞 · 위 것부터 `PourGap`씩 늦게 흘러나와 날아간다 — 먼저 나온 것이 아래 자리. 화물은 Origin · Home을 정해서 넘긴다.
-        /// </summary>
-        public void Pour(List<Cargo> batch)
-        {
-            if (batch.Count == 0) return;
-            if (pitSlots == null) BuildPit();
-            var mouth = batch[0].transform.position;
-            var toPit = pileRoot.position - mouth;
-            toPit.y = 0f;
-            var forward = toPit.sqrMagnitude > 0.0001f ? toPit.normalized : Vector3.forward;
-            var side = Vector3.Cross(Vector3.up, forward);
-            var d = pitLayerHeight;
-            var edge = Mathf.CeilToInt(Mathf.Pow(batch.Count, 1f / 3f)); // 정육면체에 가깝게 채운 상자
-            PourScratch.Clear();
-            for (var i = 0; i < batch.Count; i++)
-            {
-                int x = i % edge, z = i / edge % edge, y = i / (edge * edge);
-                float fx = x - (edge - 1) * 0.5f, fz = z - (edge - 1) * 0.5f;
-                batch[i].transform.DOKill();
-                batch[i].transform.position = mouth + (side * fx + forward * fz + Vector3.up * y) * d;
-                PourScratch.Add((-fz - y * 0.6f + Mathf.Sin(i * 12.9898f) * 0.3f, batch[i])); // 구덩이 쪽 앞줄 · 윗줄부터, 조금 섞어서
-            }
-            PourScratch.Sort((a, b) => a.order.CompareTo(b.order));
-            for (var i = 0; i < PourScratch.Count; i++)
-            {
-                pile.Add(PourScratch[i].cargo, PourJump, PourFly, i * PourGap);
-            }
-            count.Value = pile.Count;
-            PourScratch.Clear();
-        }
-
         /// <summary>캡슐 모델(`UnsortedBoxModel` × `UnsortedBoxScale`)의 가로 지름 · 높이 — `Cargo.ShowModel`과 같은 축으로 잰다. 모델이 없으면 layout 간격.</summary>
         Vector2 CapsuleSize()
         {

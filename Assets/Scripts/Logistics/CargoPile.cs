@@ -54,8 +54,8 @@ namespace APC.Logistics
 
         public void Add(Cargo cargo) => Add(cargo, Config.JumpPower, Config.FlyDuration);
 
-        /// <summary>튀는 높이 · 비행 시간을 직접 정해 쌓는다 (황금 트럭 금 쏟기). `delay` 동안은 지금 자리에 그대로 있다가 날아간다 (하차장 구덩이 한꺼번에 쏟기).</summary>
-        public void Add(Cargo cargo, float jumpPower, float flyDuration, float delay = 0f)
+        /// <summary>튀는 높이 · 비행 시간을 직접 정해 쌓는다 (황금 트럭 금 쏟기).</summary>
+        public void Add(Cargo cargo, float jumpPower, float flyDuration)
         {
             items.Add(cargo);
             var config = Config;
@@ -72,22 +72,22 @@ namespace APC.Logistics
                 var touch = slot + inward.normalized * roll + Vector3.up * (roll * RollSlope);
                 var fly = flyDuration * UnityEngine.Random.Range(0.8f, 1.25f);
                 var rollTime = roll / RollSpeed + 0.1f;
-                cargo.LandedAt = Time.time + delay + fly + rollTime;
-                DOTween.Sequence().SetTarget(t).SetDelay(delay)
+                cargo.LandedAt = Time.time + fly + rollTime;
+                DOTween.Sequence().SetTarget(t)
                     .Append(t.DOLocalJump(touch, jumpPower * UnityEngine.Random.Range(0.6f, 1.4f), 1, fly).SetEase(Ease.Linear))
                     .Append(t.DOLocalMove(slot, rollTime).SetEase(Ease.OutQuad)) // 비탈을 따라 곧장 제자리로 (튀지 않음)
                     .Insert(0f, t.DOLocalRotateQuaternion(RotationAt(index), fly + rollTime).SetEase(Ease.OutQuad)) // 돌지 않고 앉을 각도로만 — Join이면 회전이 끝날 때까지 굴러가기가 밀려 멈칫했다
                     .OnComplete(() => { if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); });
                 return;
             }
-            cargo.LandedAt = Time.time + delay + flyDuration;
-            t.DOLocalJump(slot, jumpPower, 1, flyDuration).SetDelay(delay)
+            cargo.LandedAt = Time.time + flyDuration;
+            t.DOLocalJump(slot, jumpPower, 1, flyDuration)
                 .OnComplete(() =>
                 {
                     if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); // 날아가는 모습은 보이고 앉으면 숨김
                     else cargo.Punch(config.LandPunch, config.LandPunchDuration);
                 });
-            t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration).SetDelay(delay);
+            t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration);
         }
 
         /// <summary>빼낸 화물은 받는 쪽이 옮긴다.</summary>
