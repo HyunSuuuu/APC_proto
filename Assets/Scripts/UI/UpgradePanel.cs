@@ -110,7 +110,7 @@ namespace APC.UI
             var brown = gm.Database.Companies[0];
             FillTruck(truckRows[0], gm, phone, "상차 트럭", u.LoadTrucks, u.LoadStage, Logistics.OutboundBay.All.Count, "상차장", u.LoadTrucksPerDock,
                 u.LoadTrucks >= u.LoadTruckCap, u.LoadTrucks >= u.LoadTruckLevelMax, u.LoadTruckCost, u.CanBuyLoadTruck,
-                s => $"갈색 {brown.GetOutboundCapacity(s)}상자 · {brown.GetOutboundReturn(s):0}초 · 1개 {config.GetOutboundLoadSeconds(s):0.##}초",
+                s => $"{brown.DisplayName} {brown.GetOutboundCapacity(s)}상자 · {brown.GetOutboundReturn(s):0}초 · 1개 {config.GetOutboundLoadSeconds(s):0.##}초",
                 u.TryGetNextLoadStage(out var nextLoad), nextLoad, u.CanUpgradeLoadTrucks);
             FillTruck(truckRows[1], gm, phone, "하차 트럭", u.UnloadTrucks, u.UnloadStage, Logistics.InboundBay.All.Count, "하차장", config.InboundTrucksPerDock,
                 u.UnloadTrucks >= u.UnloadTruckCap, false, u.UnloadTruckCost, u.CanBuyUnloadTruck,

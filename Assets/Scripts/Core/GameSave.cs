@@ -24,6 +24,7 @@ namespace APC.Core
         const int Version = 11; // 11 = 트럭 칸 [상차, 하차] 대수 · 단계 (M56-6, 2026-12-16), 10 = 15레벨 · 10 × 10 (M56-1, 2026-12-16), 9 = 분류 모듈 → 분류 작업대 오브젝트 (M54-1, 2026-12-15), 8 = 모듈 삭제 · 오브젝트화 시작 (M53-2, 2026-12-15), 7 = 최종 스키마 (User · Region · Staff · Module, 2026-12-15), 6 = 사무실 3 × 1 모듈 · 맨 위 행 (M52-3, 2026-12-15), 5 = 인사 담당실 · 사무실 모듈 삭제 (M51-2, 2026-12-14), 4 = 레벨 = 장 · 누적 번 돈 (M46-1) — 옛 세이브는 안 읽고 새로 시작 (사용자)
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
+        [SerializeField, Tooltip("끄면 저장하지 않는다 — 시험 씬(NewGame 캡슐토이, M57)이 Game 세이브를 덮지 않게")] bool writeSave = true;
 
         public static GameSave Instance { get; private set; }
 
@@ -115,7 +116,7 @@ namespace APC.Core
         public System.Threading.Tasks.Task Save(bool reconnect = false, bool sync = false)
         {
             var gm = GameManager.Instance;
-            if (!ready || blocked || DebugBlockSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return System.Threading.Tasks.Task.CompletedTask; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
+            if (!ready || blocked || DebugBlockSave || !writeSave || gm == null || PartService.Instance == null || PartService.Instance.Part.CurrentValue <= 0) return System.Threading.Tasks.Task.CompletedTask; // 파트 시작 전(튜토리얼 · 시작 연출)은 저장 안 함
             if (ServerService.IsOnline) uid = ServerService.Server.UserId ?? uid;
             var data = new SaveDto { user = CaptureUser(gm), staff = CaptureStaff(), modules = CaptureModules() };
             data.region = CaptureRegion(gm, data);

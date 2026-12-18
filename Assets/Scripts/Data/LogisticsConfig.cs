@@ -143,7 +143,7 @@ namespace APC.Data
         public float OverflowBurstDelay => overflowBurstDelay;
         public float ShelfOverfillRatio => shelfOverfillRatio;
         public float ShelfBurstRollInterval => shelfBurstRollInterval;
-        public GameObject OverflowSmoke => overflowSmoke;
+        public ParticleSystem OverflowSmoke => overflowSmoke != null ? overflowSmoke.GetComponent<ParticleSystem>() : null; // 필드는 GameObject 그대로 — 타입을 바꾸면 연결이 끊긴다
         public int RepairCost => repairCost;
         public float RepairSeconds => repairSeconds;
         public float TruckReverseDuration => truckReverseDuration;

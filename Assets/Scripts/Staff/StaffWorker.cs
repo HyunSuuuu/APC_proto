@@ -465,7 +465,9 @@ namespace APC.Staff
         /// <summary>탄 모습 · 적재량 · 상자 자리 · 그림자를 riding에 맞춘다.</summary>
         void ApplyRide()
         {
-            stack.SetCapacity(rules.GetCarry(riding ? StaffRole.Forklift : StaffRole.Idle, Stats.carry)); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`) — 열쇠만 있고 안 탔으면 맨손
+            var carry = rules.GetCarry(riding ? StaffRole.Forklift : StaffRole.Idle, Stats.carry); // 지게차 = 힘 적재량 × 4 (2026-12-09 `임시`) — 열쇠만 있고 안 탔으면 맨손
+            if (!riding && Role == StaffRole.Unload && Site.CapsuleMap.Instance is { } capsule) carry = Mathf.Min(carry, capsule.StaffCapsuleCarry); // 캡슐 맵: 구 모양 캡슐은 2개씩
+            stack.SetCapacity(carry);
             interactor.Forklift = riding;
             if (forklift != null) forklift.SetActive(riding);
             if (riding && forkliftAnchor != null) stack.UseAnchor(forkliftAnchor, forkliftGrid, forkliftSpacing);

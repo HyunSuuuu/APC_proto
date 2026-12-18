@@ -114,7 +114,7 @@ Material:
     - _EnvironmentReflections: 1
     - _Fur: 0
     - _FurDroop: 0
-    - _FurLength: 0.164
+    - _FurLength: 0.131
     - _FurOutlineHeight: 0.78
     - _FurTile: 2.24
     - _FurVariation: 0.056

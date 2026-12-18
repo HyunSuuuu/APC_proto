@@ -117,6 +117,7 @@
 | `Site` | 부지 격자와 모듈 해금 |
 
 | `Navigation` | 방 단위 2층 A* 길찾기 코어 (2026-11-24, 측정용 · 알파 후보). 어셈블리 `APC.Navigation` — 게임 코드를 참조하지 않는다 |
+| `Vfx` | 한 번 터지는 파티클 이펙트 풀 `VfxPool` (2026-12-17). 어셈블리 `APC.Vfx` — 게임 코드를 참조하지 않는다 |
 
 | `UI` | 팝업, 월드 글자 정렬, HUD 초기화 (`UiBootstrap`) |
 
@@ -151,6 +152,10 @@ Editor ─→ 전부   (런타임 코드는 Editor를 참조하지 않는다)
 
 
 **씬 구성** (`Assets/Scenes/Game.unity`)
+
+- **`NewGame.unity`** (2026-12-17, CL M57): 캡슐토이 프로토타입 씬 = `Game.unity` 복사 + 루트에 `05_Capybara` · `14_Great_White_Shark` · `PlayableClawMachine` · `Capsule`(사용자가 놓음). 데이터 · 프리팹은 Game과 같이 쓴다. `PlayableClawMachine`의 `ClawKick` · `ClawInput`(옛 `UnityEngine.Input`)이 Play 에러 → 에디터 Error Pause면 1프레임에서 멈춤(M57-7에서 끔)
+  - **M57 구성 (2026-12-17)**: `GameManager.database` = `GameDatabase_Capsule`(복사본 — `site`만 `SiteLayout_Capsule`, 회사 · 카탈로그 · 설정은 같은 에셋). 사장실 = `Module_BossRoom` 1칸 r2c1(12, −12), 맨 위 행 r1c1 ~ 3 = 빈 칸(2층), 넓히기 = 오른쪽 열 → 아래 줄 → 왼쪽 열 … (열 −2 ~ 7). `Site/Upper` = 2층 바닥판(연출만) · 남쪽 난간(충돌체 = 길 막음) · 사무실 옆 계단 틈. `Site/Landmark` = `BallPool`(Scan 더미, 작업대 없음) · `PlayableClawMachine`(`ClawInput` · `ClawKick` 끔) · 미끄럼틀(기본 큐브) · `OpenZone`(= `SortStation` 인스턴스, `PlacedObject` 뺌) + `LandmarkFeeder`. 재질 `Art/Materials/Landmark/*` = `APC/MatCapToon`. `GameSave` 불러오기 · 저장 끔(새 게임으로 시작, Game 세이브 안 덮음)
+
 
 
 
@@ -634,6 +639,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Core/GameSave.cs](../Scripts/Core/GameSave.cs)
 
+- **`writeSave` (M57, 2026-12-17)**: 끄면 `Save`가 아무것도 안 함 — 시험 씬(`NewGame`)이 Game 세이브를 덮지 않게. `loadOnStart`와 같이 끄면 늘 새 게임
+
 - **역할**: 게임 세이브 (M31-9, 2026-11-30, GDD 19b). **구조 · 경제만** JSON 하나(`persistentDataPath/save.json`, 에디터 = `AppData/LocalLow/DefaultCompany/prototype`). 상자 · 트럭 · 벨트 위 물건은 저장 안 함. Game 씬 GameManager 오브젝트에 붙는다(시험 씬엔 없음).
 
 - **동작**: `Start` = 파일이 있으면(`loadOnStart`) 불러오기 → `Wallet.SettleDay(돈)` · `LevelProgress.Restore` · `ObjectInventory.Import` · `PartService.Restore`(저장한 파트 · 남은 시간), `Loaded` = true(튜토리얼이 보고 시작 안 함). 저장(`Save`) = `PartService.Part`가 바뀔 때마다 · `OnApplicationPause(true)` · `OnApplicationQuit`, 파트 0(시작 전)이면 안 함. `DeleteAndRestart()` = 파일 지우고 나가며 저장 막고 씬 다시 열기(디버그 패널 `세이브 지우고 다시 시작` · `Save now`), 에디터 메뉴 `APC > Save > Delete Save`. 1단계 = 돈 · 레벨 · 날짜 · 파트 · 공과금 · 파산 · 하루 집계 · 오브젝트 보관함(`Start`에서 바로). **2단계(2a)** = 장 · 산 구역 · 지게차 대수 · 발판에 넣은 돈(`SiteExpansion.Restore` → 그 장까지 `Expand`), 구역 자리(`SiteGrid.RestoreModule` — 저장한 칸 · 방향 · 켜짐, 없으면 프리팹으로), 놓인 오브젝트(지금 것을 끄고 지운 뒤 저장대로 모듈 `Content` 기준 자리 · 방향 · 선반 단계 — 세이브에 없는 필수 오브젝트는 남김) → `MovePadToPiggy` → `SiteGrid.NotifyMoved`(길찾기 · 벽 다시). 구조는 한 프레임 뒤(`Finish`, 장 확장 발판이 Start에서 생김)이고 저장은 그 뒤부터. **2b** = 벨트(경로 점 · 시작 하차 팔레트 · 끝 스캔 작업대 자리 · `Cost`(게이트 · 테이블 값 포함) · 게이트 거리 · 테이블 거리/방향) — 불러오면 오브젝트 다음에 저장 자리 3m 안의 같은 종류 보관소(`NearestStorage`)를 찾아 `ConveyorBelt.Create` · `BeltGate.Create` · `BeltScanZone.Create`, 못 찾으면 빼고 `Cost`를 돌려줌(로그). **M40-7**: 합류 · 분리 지점은 `junctions`(위치 · 값)에 따로, 벨트 끝이 지점이면 `startNode` · `endNode` = 지점 번호 + 1(0 = 보관소 찾기, 옛 세이브도 0). 불러올 때 지점부터 `BeltJunction.Create` → 벨트 → `ConveyorBelt.CollectRemoval(빈 목록)` + `Remove(1f)`로 끊긴 구간 · 줄 모자란 지점 정리(전액, 경고 로그). **3단계** = 강화(`PlayerUpgrades.Restore` 적재 · 속도 · 트럭) · 지원자 목록(`StaffService.RestoreCandidates`, 고용함 표시 포함) · 알바(직무 · 스탯 · 코스튬 → `StaffService.Spawn`(인사 담당실) → `StaffWorker.RestoreState` 근무 파트 · 오늘 일한 몫 · 스트레스, 지금 파트가 근무가 아니면 퇴근) — 구조 다음에.
@@ -684,11 +691,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 |---|---|---|
 
-| [GameDatabase](../Scripts/Data/GameDatabase.cs) | `GameDatabase` | 아래 테이블 전부의 참조. `Validate`(빠진 참조 검사), `GetCompanyOf(item)` |
+| [GameDatabase](../Scripts/Data/GameDatabase.cs) | `GameDatabase` | 아래 테이블 전부의 참조. `Validate`(빠진 참조 검사), `GetCompanyOf(item)`. **회사 순서 = 열리는 순서**(빨 A · 파 C · 노 D · 초 B, M57-1) — `Companies[0]` = 기본 품목 · 사장 강화 표시, 튜토리얼 열림 안내 `Region(i)` = i번째로 열리는 색 |
 
-| [ItemDefinition](../Scripts/Data/ItemDefinition.cs) | `Items/Item_A` ~ `Item_D` | 품목 id, 이름, **품목 색**(A 갈색 · B 초록 · C 파랑 · D 보라 — UI · 선반 색), 아이콘, 단가, **상자 모델** `boxModel` · `returnModel` · `openModel`(M15-2, `*_Box` · `*_Return_Box` · `*_Open_Box`, D = `Purple_Big_*`) · `modelScale`(갈초파 1.667, D 1) |
+| [ItemDefinition](../Scripts/Data/ItemDefinition.cs) | `Items/Item_A` ~ `Item_D` | 품목 id, 이름, **품목 색**(A 빨강 · B 초록 · C 파랑 · D 노랑 — UI · 선반 색 판), 아이콘, 단가, **상자 모델** `boxModel` · `returnModel` · `openModel`(M15-2, `*_Box` · `*_Return_Box` · `*_Open_Box`, D = `Purple_Big_*`) · `modelScale`(갈초파 1.667, D 1) · **`boxMaterial`**(비우면 폴더 팔레트, D 노랑 = 보라 모델 + `M_Prop2_Yellow`, 2026-12-17 M57-1 `임시` — 노랑 모델이 오면 비움) |
 
-| [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(D사, 지금은 표시만), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
+| [CompanyDefinition](../Scripts/Data/CompanyDefinition.cs) | `Companies/Company_A` ~ `Company_D` | **입고 시작 레벨**(`unlockLevel`), **가중치**(`weight`, 입고 회사 비율), `isLarge`(M57-1부터 모두 0 — 캡슐은 대형 없음 `임시`), 품목 1종, 입고 트럭 적재량, **선반 구역**(`shelfAreaId`, 임시), **단가**(`contractUnitPrice`, 출고 상자 1개당 현금) |
 
 | [LevelTable](../Scripts/Data/LevelTable.cs) | `LevelTable` | 레벨(= 장)별 해금 메모 `rows`(`LevelTableRow` = level · unlockNote, 같은 파일). 보통 ScriptableObject — 값은 `Assets/Data/Balance/Level.csv`와 양방향([BalanceSync](#balancesync-2026-12-15)) |
 | [AlbaMessageTable](../Scripts/Data/AlbaMessageTable.cs) | `AlbaMessageTable` | 알바 메시지 표 (M50-16, 알바 기획서 v1.7 12.9) — `Assets/Data/Tables/AlbaMessage.csv`(key · text · showType, `#when` 메모 열) → `CsvTableAsset<AlbaMessageRow>`, 키 = `msg_*`. `Get(key, 인자…)` = `string.Format`, 없는 키는 키 그대로. 코드는 `GameDatabase.AlbaMessage(key, …)`(표 연결 안 된 Tycoon · Vertical DB도 키 그대로) |
@@ -843,6 +850,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### CameraRig
 
+- **2026-12-17**: `VfxPool.CanShow`를 넣는다(`ShowsVfx`) — 화면 밖(가장자리 여유 `VfxScreenMargin` 0.1 `임시`)이면 이펙트를 안 터뜨리고, 줌아웃(`ZoomedOut`)이면 `showZoomedOut` 큰 것만. `OnDestroy`에서 뺌.
 - **2026-12-16 (해제)**: 알바 지켜보기는 `StaffInfoSheet.Hide`가 풂 — 시트가 열린 채 바닥을 탭하면 닫히며 플레이어로, UI(시점 회전 등) 탭은 그대로.
 - **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로. **자유(카메라) 모드에서 탭하면** 모드 · 줌은 그대로 두고 초점만 그 알바를 따라감(`LateUpdate`), 시트가 닫히면 그 자리에 남음. HUD 버튼(`ToggleMode`)은 지켜보기를 풀고 플레이어로 (2026-12-16 사용자).
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
@@ -1078,9 +1086,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/Cargo.cs](../Scripts/Logistics/Cargo.cs)
 
+- **캡슐 (M57-8)**: 분류 전(`Unsorted`) = `LogisticsConfig.UnsortedBoxModel`(`NewAssets/Capsule.fbx` × 0.4, 재질 그대로) + 이름에 "top" 든 렌더러만 품목 색. `Reveal` 뒤 품목 상자 모델
+
 - **역할**: 화물 1개. 품목(`Item`), 상태(`State`: Normal / Return(찌그러짐) / Trash(포장 쓰레기)), 출처(`Origin`: None / Truck / Storage / Shelf / ReturnPallet(반품 팔레트에서 꺼냄) / Trash), `HeightScale`(쌓기 높이 배율), `Repacked`(찌그러진 상자를 재포장한 일반 상자), `Home`(트럭에서 꺼낸 화물이 가야 할 하차 칸 공간, `TruckPickupZone`이 넣음 — 하차 칸마다 따로, M13-2).
 
 - **동작**: 루트는 위치 이동(DOTween), 자식 `Visual`은 흔들림 · 펀치만 받는다. **모델(M15-2)**: 상태에 맞는 모델(일반 = `Item.BoxModel`, 찌그러진 = `Item.ReturnModel`, 쓰레기 = `trashModel`)을 `Visual` 아래에 처음 한 번 만들고(바닥 중앙을 원점에, `modelMaterial` M_Prop, 그림자 끔, 충돌체 지움) 켜고 끈다 — 풀에서 다시 써도 그대로. 모델이 있으면 옛 `Box` · `Tape`를 끄고 `HeightScale` = 모델 높이 / `CarryConfig.BoxHeight`(0.3). 금은 `goldModel` 그대로. 모델이 없을 때만 아래 옛 모양. 옛 색은 `MaterialPropertyBlock` — 테이프 = 품목 색(찌그러진 상자도 원래 색 띠), 상자(`boxRenderer`) = 기본 재질(찌그러진 = 회색, 재포장 필요 = 밝은 회색 · `Visual` 높이 0.6배, 쓰레기 = 회갈색 · 높이 0.25배 · 띠 숨김 — 임시 모양, GDD 7.7 · 7.9). `Repack()` = 같은 품목(색) Normal 상자 + `Repacked` — 겉모습은 일반 상자 (M13-10).
+
+- **품목 재질** (2026-12-17, M57-1): `ShowModel`에서 `PropPalette.Apply` 뒤 `Item.BoxMaterial`이 있으면 모델 재질을 모두 그것으로(노랑 = 보라 모델). **주의**: 모델 캐시 키가 프리팹이라, 한 프리팹을 두 품목이 다른 재질로 쓰면 먼저 만든 재질로 보인다(`shortcut:` 주석)
 
 - **분류 전 상자** (M45-2, 2026-12-10): `MarkUnsorted(item)` = 하차 때 색을 정하고 `Unsorted` 표시만 — 겉모습은 그 색 상자 그대로(옛 미분류 모델 `UnsortedBoxModel` · 윗면 `?` 삭제). `Reveal(item, state, delay)` = 분류됨. 검수(`Inspected` · `TrueItem` · `Inspect()` · 체크 표시)는 삭제, `Restore(item)`만 남음.
 
@@ -1183,6 +1195,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SharedStorage.cs](../Scripts/Logistics/SharedStorage.cs)
 
+- **`TakeTop` (M57-11)**: 맨 위 상자 1개를 조건 없이 꺼낸다(분류 전이어도) — `LandmarkFeeder` 전용
+
 - **M54-1 · 2 (2026-12-15)**: 분류 작업대 오브젝트(`Assets/Prefabs/Objects/SortStation` — 뿌리 `PlacedObject` + `SortColorCells`, 20 × 20칸(옛 `Module_Scan` 배치) = 가운데 `Buffer`(Scan, 임시 보관함 2 × 2 쌓기 · 존 = 앞 작업대 자리) · 앞 `Bench`(작업대 모델) · (±3, ±3)m 귀퉁이 `Line_Brown · Purple · Blue · Green/Storage`(옛 `SortPallet_*` 풀어 넣음, Sorted, 존 = 라인 + 바깥 두 면 1m · `visibleMax`)). 새 필드 `bench`(작업대 판 자리) · `visibleMax`(0보다 크면 `CargoPile.VisibleMax`). `BeginSort()` = 스캐너가 서면(`StorageZone`) 상자 1개를 판 위로 점프 → `SortOne`이 그 상자(`BenchIndex`)부터 색 라인으로. 같은 작업대 묶음 = `PlacedObject`(없으면 옛 `SiteModule`).
 - **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
@@ -1225,7 +1239,17 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### LandmarkFeeder
+
+[Logistics/LandmarkFeeder.cs](../Scripts/Logistics/LandmarkFeeder.cs)
+
+- **역할**: 랜드마크 뽑기 기계 (M57-11, GDD 4.5). 볼풀(`pool`, Scan 더미) 캡슐을 1개씩 까는 구역(`buffer`, 분류 작업대 Buffer)으로 보낸다
+- **동작**: `interval`(1초 `임시`)마다 까는 구역 빈자리(`BeltRoom` − 이동 중)가 있으면 `pool.TakeTop()` → `path` 점(미끄럼틀 위 · 아래) → buffer 위로 `DOPath`(`travelSeconds` 1.5초) → `ReceiveFromBelt`
+- **연결**: `NewGame` `Site/Landmark` 루트. 까기 · 색 줄은 분류 작업대(`SortBench`) 그대로
+- **주의**: 색별 미끄럼틀 줄 없이 까는 구역 하나로 보냄(shortcut). 알바가 캡슐을 볼풀 대신 Buffer에 바로 놓을 수 있음(M57-13)
+
 #### ConveyorBelt · BeltPlacer
+
 
 - **2026-12-16 (꺾임 사이)**: `MinTurnGap` 2m — `TryRoute` 상태 = 칸 × 방향 × 꺾은 뒤 곧게 온 칸 수(1 ~ `runCap`), runCap 전엔 못 꺾음(문 도착 포함). `BentEndReason`에 `ShortestTurnGap` 검사를 더해 그리기 · 직각 잇기 · 합류도 막음.
 - **2026-12-16**: 하차 출구 = 면마다 3개(변 가운데 + 양옆 1m, 정확한 자리). `EndRect` 보관함 = 5칸(2.5m), `EndAxis` = 분류 작업대 보관함은 정확히 가운데 축(옛 분류 테이블은 1m 칸 가운데). 이어진 뒤에도 끝을 다시 누르면(`TryBeginStroke`) 그리던 상태로 돌아가 되돌려 끌 수 있다. `AddEntryArrows` = 분류 작업대 보관함 세 면에 들어가는 화살표 1개씩(벨트를 더 못 받으면 없음).
@@ -1369,7 +1393,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 터진 보관함(팔레트 · 선반)의 고장 · 수리 (GDD 7.2). `StorageOverflow.Attach`가 함께 붙이고 `SharedStorage.Repair` · `Shelf.Repair`로 노출, 존은 `CargoZone.Repair`(StorageZone · ShelfZone이 재정의)로 찾는다.
 - **바뀜 (2026-12-12 사용자)**: 알바가 고치는 중에도 플레이어 말풍선이 뜸(`Tick` — 알바만 `repairer == null`일 때 시작). 버튼 3개 [₩ 바로 수리] · [광고 보고 바로 수리](`OnAd` → `AdService.ShowRewarded("storage_repair")` → `Fix(paid)`) · [직접 수리](알바가 고치는 중이면 회색 + "알바가 고치는 중이에요"). `Fix`가 알바 수리를 멈추면 알바는 `IsBroken` false를 보고 다음 일로.
-- **동작**: `Break` = `SetBroken(true)`(용량 0) + 선반 모델 5~9° 기울기 · MPB `_BaseColor` 회색 · 글자 "수리 필요" 빨강, `AllBroken` 목록에 넣음. `CargoZone.Tick`이 고장이면 운반 대신 `Tick(who)` — 고치는 사람이 있으면 무시, 알바면 바로 `StartRepair`, 플레이어면 월드 캔버스 말풍선(`[₩비용 바로 수리]` → `Wallet.TrySpend` → `Fix(paid)` 반짝, `[직접 수리 N초]` → `StartRepair`). 수리 중 = `PlayerMover.Frozen` + 든 상자 숨김(`ShowCarried` — `Cargo.Visual` 끔, `StopRepair`에서 켬, 2026-12-11), 0.45초마다 두드림(모델 펀치 · 고치는 사람 끄덕임 · 연기 · "뚝딱"), 존을 벗어나면 멈춤, `RepairSeconds`면 `Fix`(되돌리고 `SetBroken(false)` · 연기 · "수리 완료!"). 공용 `Smoke(pos, scale, burst, emitTime)`.
+- **동작**: `Break` = `SetBroken(true)`(용량 0) + 선반 모델 5~9° 기울기 · MPB `_BaseColor` 회색 · 글자 "수리 필요" 빨강, `AllBroken` 목록에 넣음. `CargoZone.Tick`이 고장이면 운반 대신 `Tick(who)` — 고치는 사람이 있으면 무시, 알바면 바로 `StartRepair`, 플레이어면 월드 캔버스 말풍선(`[₩비용 바로 수리]` → `Wallet.TrySpend` → `Fix(paid)` 반짝, `[직접 수리 N초]` → `StartRepair`). 수리 중 = `PlayerMover.Frozen` + 든 상자 숨김(`ShowCarried` — `Cargo.Visual` 끔, `StopRepair`에서 켬, 2026-12-11), 0.45초마다 두드림(모델 펀치 · 고치는 사람 끄덕임 · 연기 · "뚝딱"), 존을 벗어나면 멈춤, `RepairSeconds`면 `Fix`(되돌리고 `SetBroken(false)` · 연기 · "수리 완료!"). 공용 `Smoke(pos, scale, burst, emitTime)` = `VfxPool.Play` 한 줄 (**바뀜** 2026-12-17: 전엔 부를 때마다 `Instantiate` · 4초 뒤 `Destroy`, 이제 풀에서 꺼내 다시 씀 — 화면 밖이면 안 터짐, 줌아웃이면 `showZoomedOut`(선반 터짐 `StorageOverflow`만 true)일 때만).
 - **연결**: 수치 `LogisticsConfig.repairCost`(300) · `repairSeconds`(코드 5 · 에셋 60) `임시`. 알바는 `StaffWorker.TryRepair`(판단 때 스캔보다 먼저, 고장 · 고치는 사람 없음 · 다른 알바가 가는 중 아님 · 가장 가까운 것).
 - **바뀜 (2026-12-10 범위)**: `Attach(…, body, cleanupOnly)`. 팔레트는 `StorageOverflow.Attach`가 자식 `Box_Interaction`(판)을 찾아 모델로, 보관함의 `StorageZone`을 `body`(말풍선 · 두드림 · 연기 · 펀치 중심)로 넘김 — 하차 · 상차는 `SharedStorage`가 모듈 `Content`에 있어 예전엔 모듈 전체가 들썩였음. 판은 `Crumple` = 메시 사본의 정점을 펄린 노이즈로 꺼뜨리고 한쪽 모서리를 내려앉힘(판 크기 비례) + 2~4° 기울기, `Fix` · `OnDestroy`에서 원본 메시로(사본 Destroy). 판이 없는 분류대 = `cleanupOnly`: 글자 "수습 중..." 주황, `RepairSeconds` 뒤 저절로 `Fix`(말풍선 · 알바 · `AllBroken` 없음).
 - **바뀜 (2026-12-12, 사용자)**: 고치는 사람 모션 = `CharacterAnimator.UsePacking`(packing 반복) — `StartRepair`가 켜고 `StopRepair`(완료 `Fix` 포함)가 끈다. 옛 두드릴 때마다 꾸벅(`DOPunchRotation`) 삭제. 실제 수리 시간 = 에셋 `repairSeconds` 60.
@@ -3258,7 +3282,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 플레이어 · 걷는 알바의 발자국 (2026-12-14, 사용자). **Game 씬에만** 있는 `Footprints` 오브젝트(ParticleSystem 하나를 모두가 같이 씀 = 드로 1).
 - **동작**: `LateUpdate`에서 `StaffWorker.All`과 플레이어가 `stride`(0.7m) 움직일 때마다 왼 · 오른쪽(`side` 0.2m) 번갈아 `Emit` 1개, 방향 = 움직인 방향. 지게차를 탔거나(`Riding`) 끌려가는 중(`Dragged`) · 2.8m 넘게 순간이동이면 안 찍음. **LOD**: 걸음마다 화면 안인지 재서 밖이면 안 찍고, `CameraRig.ZoomedOut`(40m 넘음 — 외곽선 · 용량 글자와 같은 기준)이면 아무도 안 찍음.
 - **연결**: 수명 1초 · 크기 0.7 · 색 · 옅어짐(0.3초 뒤부터)은 같은 오브젝트의 ParticleSystem 인스펙터에서.
-- **주의**: TycoonTest는 Game 씬을 복사해 만들므로 `TycoonTestBuilder.BuildScene`이 지운다. 걷는 먼지(`VFX_WalkDust`, 캐릭터마다 붙음)는 따로, 그대로.
+- **걷기 먼지 (2026-12-17)**: 같은 걸음에 발 위치(바닥 높이)로 먼지도 `Emit`(`dustPerStep` 1 `임시`, `applyShapeToPosition` — 프리팹의 눕힌 원 반지름 0.15m에서 바깥으로). `Awake`에서 `walkDust`(Game 씬에 `VFX_WalkDust` 연결) 사본 하나를 자식으로 만들고(월드 회전 유지) Emission 끔 · 최대 파티클 30 → 300(`DustMaxParticles` `임시`). 사람마다 붙이지 않음 = 드로 1. 화면 밖 · 줌아웃 · 지게차 · 끌려감 조건은 발자국과 같고, 디버그 Footprints 끄기도 같이 꺼짐. 먼지 모양(수명 0.35~0.6초 · 크기 · 속도)은 프리팹에서. Play 확인(2026-12-17, 저장 막고): 0.9m 걸음에 발자국 1 · 먼지 1이 같은 발 자리, 먼지 속도 바닥과 평행, 에러 0.
+- **주의**: TycoonTest는 Game 씬을 복사해 만들므로 `TycoonTestBuilder.BuildScene`이 지운다. 걷기 먼지를 캐릭터마다 붙이지 않는다(드로가 사람 수만큼, TechStack 5.7b).
 
 #### BakedShadows (2026-11-27)
 
@@ -3348,6 +3373,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### PropPalette
 
 [Visuals/PropPalette.cs](../Scripts/Visuals/PropPalette.cs)
+
+- **바뀜 (M57-9, 2026-12-17)**: 렌더러 재질이 기본 셰이더(URP Lit · Simple Lit · Standard)가 아니면 그대로 둔다 — `NewAssets` 동물 트럭 · 뽑기 기계의 에셋 셰이더 유지. 옛: 팔레트 셰이더가 아니면 모두 `modern`
 
 - **역할**: 모델 색 팔레트 고르기 (M22, 2026-11-26). 새 모델(`Art/Model/Prop`)과 옛 모델(`Art/Model/Prop_old`)은 팔레트 텍스처가 달라, 갈아 끼운 모델에 `M_Prop`(새) 또는 `M_Prop_Old`(옛)를 입힌다. 정적 `Pick(fbx 재질, modern, legacy)` · `Apply(렌더러, modern, legacy)`.
 
@@ -3440,6 +3467,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+### 4.9d Vfx — 이펙트 풀 (2026-12-17)
+
+어셈블리 `APC.Vfx` (`Assets/Scripts/Vfx/`, 참조 없음). 게임 코드를 모른다 — 보일지 판단은 게임이 넣어 준다.
+
+#### VfxPool
+
+[Vfx/VfxPool.cs](../Scripts/Vfx/VfxPool.cs)
+
+- **역할**: 한 번 터지는 파티클 이펙트를 풀에서 꺼내 터뜨리고, 다 사라지면 스스로 돌려받는다. 부르는 쪽은 `VfxPool.Play(프리팹, 위치[, scale, burst, emitTime, showZoomedOut])` 한 줄. `showZoomedOut` = 줌아웃에도 보일 큰 이펙트(선반 터짐 연기, 2026-12-17 사용자). 대상을 따라다니는 이펙트는 다루지 않는다(사용자: 캐릭터를 따라다니는 이펙트는 더 없음) — 걷기처럼 많은 사람에게 붙는 것은 `Footprints`처럼 공용 파티클 하나에 `Emit`.
+- **동작**: 프리팹(`ParticleSystem`)마다 `ObjectPool` 하나. 씬에 두지 않고 처음 쓸 때 `VfxPool` 오브젝트가 스스로 생겨 씬과 같이 사라짐(`TruckPool`과 같은 모양). 새 사본은 꺼진 `Stash` 아래에서 만들어 Play On Awake가 원점에서 먼저 터지지 않게 함. `Play` = `CanShow` 확인 → 최대 수 확인 → 위치 · 회전(프리팹 것) · 크기(프리팹 × scale) → 켜고 `Play(true)` → `Emit(burst)`(본체만). `Update`(`Tick`)에서 `emitTime`이 지난 것은 `Stop(StopEmitting)`(자식 포함), `IsAlive(true)`가 false(자식까지 다 사라짐)면 `StopEmittingAndClear` · 꺼서 풀로.
+- **규칙**: Looping 파티클(자식 하나라도)은 `emitTime`을 꼭 준다 — 없으면 에러 로그 · 안 터짐(영원히 안 끝나 풀이 막히므로). 프리팹당 동시에 `MaxPerPrefab`(16 `임시`)개, 넘으면 새 것을 건너뛰고 `Capped`++. 일시정지(`timeScale` 0)엔 파티클 · `emitTime` 모두 멈춤(따로 처리 없음).
+- **연결**: `CameraRig`가 `CanShow(위치, showZoomedOut)`(화면 밖이면 false, 줌아웃이면 큰 것만)를 넣음, `StorageRepair.Smoke`(작업 연기 `VFX_WorkDust`, 부르는 곳 3) — `LogisticsConfig.OverflowSmoke`는 필드가 GameObject 그대로고 getter가 `ParticleSystem`을 돌려줌. 성능 패널 `VFX live · made · capped`.
+- **점검**: 메뉴 `APC/VFX/VFX 풀 자가 점검`([Editor/VfxPoolSelfTest.cs](../Scripts/Editor/VfxPoolSelfTest.cs)) — 숨긴 임시 파티클로 보이기 조건(줌아웃에 큰 것만) · 재사용 · 최대 수. 에디터에선 파티클이 안 돌아 시간을 `Tick`에 직접 넣음(`InternalsVisibleTo("Assembly-CSharp-Editor")`). 씬에 아무것도 안 남김. Play 확인(2026-12-17, 저장 막고): 연기 2개 · 화면 밖 1개 건너뜀 → 5초 뒤 떠 있음 0 → 20개 부르면 16개(앞 2개 재사용, 새로 14) · 4개 건너뜀, 에러 0.
+- **주의**: 이펙트 프리팹 루트에 `ParticleSystem`이 있어야 한다. 줌아웃에도 보여야 하는 새 이펙트는 `showZoomedOut: true`.
+
 ### 4.10 Debugging
 
 
@@ -3473,6 +3515,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### PerformanceHUD
 
 [Debugging/PerformanceHUD.cs](../Scripts/Debugging/PerformanceHUD.cs)
+
+- **2026-12-17**: 끝 줄 위에 `VFX live n  made n  capped n` (`VfxPool.Active` · `Created` · `Capped`) — Play를 계속 하는데 made만 오르면 풀이 안 도는 것, capped가 자주 오르면 `MaxPerPrefab`이 작은 것.
 
 - **역할**: 성능 측정 패널 (2026-11-20, 사용자 제공 코드). 지금은 `TycoonTest.unity`에만 있음 (`TycoonTestBuilder`가 `PerformanceHUD` 캔버스 · 정렬 1000으로 만듦).
 
