@@ -15,8 +15,6 @@ namespace APC.Logistics
     /// </summary>
     public sealed class Shelf : MonoBehaviour, IOverflowStorage
     {
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-
         // 4단계 선반(12.55m)이 앞에 있어도 1단계 선반의 글자(4.6m)가 그 위로 나오는 거리: (12.55 − 4.6) × √2 = 11.3m (카메라 45°) + 여유 (2026-12-13 사용자)
         internal const float LabelPull = 14f;
 
@@ -197,14 +195,13 @@ namespace APC.Logistics
             BaseCapacity = shelfCapacity;
             capacity = Stage > 1 ? CapacityAt(Stage) : shelfCapacity; // 단계를 먼저 올렸으면 그 용량 (M56-14: [최종 형태]에서 Setup이 늦게 돌아 30으로 돌아감)
 
-            var block = new MaterialPropertyBlock();
-            foreach (var model in models)
+            if (cutout) // 구멍 뚫린 재질 사본을 칠하면 끌 때 색이 사라진다 → 원래 재질로 되돌려 칠하고 LateUpdate가 다시 뚫는다
             {
-                if (model.IconRenderer == null) continue;
-                model.IconRenderer.GetPropertyBlock(block);
-                block.SetColor(BaseColorId, item.TapeColor);
-                model.IconRenderer.SetPropertyBlock(block);
+                foreach (var r in modelRenderers) Visuals.WallCutout.CutShelf(r, false);
+                cutout = false;
             }
+            foreach (var model in models)
+                if (model.IconRenderer != null) Visuals.TintedMaterials.Apply(model.IconRenderer, item.TapeColor);
 
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)

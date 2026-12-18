@@ -180,13 +180,17 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 
 - **4차 측정 (2026-12-15, 브랜치 `1215work`, 측정만)**: 에디터 Play · 품질 Mobile · 알바 25 · `OptimizationProbe` 200프레임. 따라가기 Batches 195 · SetPass 58 · 정점 28.3만(화면 안 렌더러 117, 외곽선 49개 · 6.8만 정점 × 3패스) / 최대 줌아웃 274 · 87 · **170만**(V1 뒤 36.4만에서 늘어남). 원인 = 배경 나무 교체(`aa177a52`): `BgMerged_M_Tree_P4` 14묶음 98.8만 정점(Prop_4 나무 3종 4,327 · 5,614 · 4,799 정점 × 약 200그루), `M_Tree_P4`는 외곽선 Mask · Hull 켜짐. 스크립트 CPU 약 0.6ms(PC), 게임 스크립트 GC 약 1KB/프레임. 빌드 기본 목표 30fps(`GameManager`).
 
+- **5차 — 캡슐 색 · 컷아웃 (2026-12-18, 브랜치 `TA`)**: 에디터 Play · `Mobile_RPAsset` · NewGame 사장실에 캡슐 120개(4색) · 시간 멈춤. 색 블록 → 공유 재질: SetPass 92 → 83 · Batches 322 → 323. 캡슐을 부분만 꺼 보면 아래쪽 120개 ≈ 19, **투명 뚜껑 120개 ≈ 139 Batches** — 다음 후보는 뚜껑(투명이라 자동으로 안 묶임). 컷아웃(`WallCutout.hlsl`): 구멍 원기둥 밖 픽셀은 판정 전에 끝내고 앞 패스는 이미 있는 월드 좌표를 씀 — 선반이 뚫린 게임 화면에서 옛 · 새 픽셀 차이 0. GPU 시간은 기기에서 아직.
+
+- **6차 — 캡슐 뚜껑 · 외곽선 (2026-12-18, 브랜치 `TA`)**: 에디터 Play · `Mobile_RPAsset` · NewGame 사장실, 시간 멈춤, 뚜껑 240개(시험용 복제라 캡슐 하나에 둘). 뚜껑 따로 → `InstancedLid`: Batches 359 → 121 · SetPass 69 → 58. 외곽선 켬 → 끔: Batches 196 → 121 · 삼각형 16.5만 → 12.9만. 대신 내부 구분선 때문에 소품 정점이 약 1.5배. GPU 시간은 기기에서 아직.
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
 1. ~~알바 링 · 블롭 그림자 · 먼지 합치기~~ 링 · 블롭은 2차 D3(`DecalBatch`)로 끝 (2026-12-05). 먼지 파티클은 아직 — 측정 뒤 결정.
 2. 움직이지 않는 모듈 소품 · 배경을 `CombineTiles` 방식으로 합치기 (94~394 드로)
    - **배경 정적 배칭은 효과 없음 (2026-11-30 측정, Game 씬 최대 줌아웃)**: 배경(`SiteBackground` 아래) 켜진 렌더러 363 · 재질 4 · 정점 약 65만(바닥 62 · 잔디 125 · 장식 176, 장식은 메시 Read/Write 꺼짐). 화면 126드로 중 배경 19. Play 중 `StaticBatchingUtility.Combine` → Read/Write 켜진 187개만 합쳐짐, **드로 126 그대로**(SRP Batcher 켜짐), 메모리 +27MB, 합치기 17ms. 배경 전체를 재질별 한 메시로 합치면 19 → 약 4드로지만 화면 밖 컬링이 사라져 정점 65만을 매 프레임 그림 → 하지 않음. 배경은 이미 화면에 보이는 것만 그려져 몫이 작다
 3. 선반 칸 메시 2개 + 아이콘 + TMP 글자 → 메시 합치기, 글자를 텍스처로 (선반 141~174, 상자 79~109 + 상자 글자 46~74)
-4. `MaterialPropertyBlock` → 색별 공유 재질 (1.6 주의 참고, SRP Batcher 복구)
+4. `MaterialPropertyBlock` → 색별 공유 재질 (1.6 주의 참고, SRP Batcher 복구) — `Cargo` · `Shelf` 아이콘은 끝(2026-12-18, `TintedMaterials`), 나머지는 아직
 5. ~~fbx 내장 재질을 `M_Prop`으로 통일~~ 2차 4.1에서 가져올 때 `APC/Flat`으로 바꿈(`FlatMaterialImport`, 2026-12-05)
 6. 줌아웃 때: 외곽선 패스 끄기, 상자 · 선반 글자 숨기기(선반 · 보관함 용량 글자는 2026-11-30 완료 — `CameraRig.HideWhenZoomedOut`, 글자 1개 = 1드로), 도로 나무 · 가로등 · 주차 트럭 거리 컬링
 7. 정점 많은 모델 LOD / 저폴리 (트럭 5417 · 튤립 1110 · 선반 988)
@@ -247,7 +251,7 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 | M12 | Animator 부모까지 찾아 `Rebind` | `SkinnedCombine.Combine` 끝 | 1.2 R6의 애니 멈춤 수정 — main 쪽이 부모 Animator까지 본다 | charse `455e119` (main 전용) |
 | M13 | 그림자 끈 뒤 URP 자동 값 | 렌더 에셋 `m_PrefilteringModeMainLightShadows` 3 → 0 | 그림자 꺼진 설정에 맞춰 셰이더 변형 정리 | charse `455e119` (main 전용) |
 
-**주의 — 반대로 남은 것**: `MaterialPropertyBlock`을 `Cargo` · `Shelf` 아이콘(`e7f011b`) · `StaffWorker` · `SiteWalls` · `InboundTruck` 황금 트럭(`b54637c`, 매 프레임) · 벨트(`8683575`)에서 쓴다. SRP Batcher 호환을 깨서 드로가 하나씩 나간다 → 알파에서는 재질 변형(색별 공유 재질)이나 인스턴싱 프로퍼티로 바꾸는 것을 검토 (4장 3번과 같이).
+**주의 — 반대로 남은 것**: `MaterialPropertyBlock`을 ~~`Cargo` · `Shelf` 아이콘(`e7f011b`)~~(2026-12-18 공유 재질로) · `StaffWorker` · `SiteWalls` · `InboundTruck` 황금 트럭(`b54637c`, 매 프레임) · 벨트(`8683575`)에서 쓴다. SRP Batcher 호환을 깨서 드로가 하나씩 나간다 → 알파에서는 재질 변형(색별 공유 재질)이나 인스턴싱 프로퍼티로 바꾸는 것을 검토 (4장 3번과 같이).
 
 ---
 

@@ -256,9 +256,14 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
   - **규칙**: 정점 셰이더에서 0이 될 수 있는 벡터는 `SafeNormalize` 대신 길이 검사 후 정규화 (`OutlineDir`처럼)
 - **동적 배칭 켬** (2026-12-15, `Mobile_RPAsset`): SRP Batcher가 못 묶는 작은 메시(TMP 글자 — 개수 글자 · 방 표지판)를 같은 재질끼리 한 드로로. 따라가기 Batches 198 → 184. 재질 사본(`(Instance)`)이 생긴 글자는 안 묶인다.
 - **메시 LOD** (2026-12-15): 트럭(`Truck_*`) · 선반(`Shelves_*`) fbx Import `Generate Mesh LODs` 켬, 최대 LOD 3(4단계, 예: 선반 1,266 → 640 → 320 → 191 삼각형). 정점 버퍼는 공유라 정점 수 통계는 그대로, 삼각형만 준다. 새 큰 모델도 같은 설정.
-- **저사양 등급** (2026-12-15): `Visuals/GraphicsTier` — RAM 4GB 이하 기기는 실행 때 렌더 배율 0.65 · 외곽선 Mask 끔. 렌더 에셋 값을 실행 중 바꾸는 코드는 에디터에서 돌리지 않는다(자산이 저장됨).
+- **저사양 등급** (2026-12-15): `Visuals/GraphicsTier` — RAM 4GB 이하 기기는 실행 때 렌더 배율 0.65 · 외곽선 Mask 끔. RAM이 넉넉해도 실제 프레임이 24fps 아래로 20초 이어지면 그때 내린다(2026-12-18, `임시`). 렌더 에셋 값을 실행 중 바꾸는 코드는 에디터에서 돌리지 않는다(자산이 저장됨).
 - **스크립트를 고친 뒤엔 컴파일을 끝내고 Play** (2026-12-05): Play 중에 컴파일되면 도메인 리로드로 정적 값이 비어(`GameManager.Instance` null) NRE가 쏟아진다. MCP는 `refresh_unity` 컴파일 → Play.
 - 캐릭터 · 구조물 셰이더 교체는 Play 중 재질 사본으로 한다 (`CharacterToon` · `WallCutout`). 실행 코드에서 `Shader.Find`를 쓰지 않고 재질 참조로 셰이더를 빌드에 넣는다.
+- **정해진 몇 색으로 칠하기** (2026-12-18): 품목 색처럼 색 수가 정해진 것은 `MaterialPropertyBlock` 대신 `Visuals/TintedMaterials.Apply`(색마다 공유 재질 하나). 매 프레임 바뀌는 색에는 쓰지 않는다(재질이 계속 늘어남).
+- **아트 납품 검사** (2026-12-18): 새 모델 · 텍스처를 받으면 폴더를 고르고 `APC/Art/Check Delivery`. 기준 `임시`: 삼각형 2,000(트럭 · 캐릭터 3,500) · 텍스처 원본 1024px 이하, 2의 거듭제곱 · 이름은 영문으로 시작해 영문 · 숫자 · `_` · 재질은 `APC/` 셰이더(캐릭터 fbx는 실행 중 바뀌므로 안 봄).
+- **외곽선 켜고 끄기** (2026-12-18): `OutlinePasses.Enabled` 한 곳(기본 끔 `임시`, 실행 중에는 디버그 메뉴 Site). 새 외곽선 재질은 관찰 전용 `OutlineOuter` 패스를 꺼 둔다(`SetShaderPassEnabled`) — 켜 두면 외곽선을 꺼도 검은 테두리가 남는다.
+- **내부 구분선** (2026-12-18): 재질의 `_CreaseColor`(제 색에 곱함) · `_CreaseWidth`(0 = 끔)로 조절. 선 자리는 `Prop_1 · Prop_2 · Prop_old` fbx를 가져올 때 uv2에 굽는다 — 정점 수가 약 1.5배. 다른 용도로 uv2를 쓰지 않는다. 바닥 · 벽(`M_PropFloor` · P4), 기본 큐브, 캐릭터에는 없다.
+- **투명한 것을 많이 놓을 때** (2026-12-18): 투명 렌더러는 GPU Resident Drawer가 묶지 않아 하나 = 1드로. 캡슐 뚜껑처럼 `Graphics.RenderMeshInstanced`로 모아 그린다(재질 GPU Instancing 켬).
 - 외곽선 스텐실 그룹: 일반 1~126(16의 배수 피함), 관찰 255. 새 외곽선 재질(`APC/OutlineStencil` · `APC/Toon`)을 만들면 `APC/Art/Validate Outline Materials`를 실행한다 (관찰 그룹만 `OutlineOuter` 켬).
 - 캐릭터 툰은 손으로 쓴 HLSL `APC/Toon`(2026-11-24, Shader Graph에서 옮김 — 변형 17,492 → 9). 외곽선 3패스가 같은 셰이더에 있어 외곽선 슬롯을 따로 붙이지 않는다. 툰 그래프를 다시 만들지 않는다. 월드 높이 자르기 `_ClipY`(2026-12-10, 기본 100000 = 끔)는 MPB로만 넣는다 — 정점을 그 높이로 누르는 방식이라 본체 · 외곽선 · 그림자 패스가 모두 `APC_OUTLINE_WS` 매크로를 거친다(`APC_Outline.hlsl`의 기본은 그대로, `APC/OutlineStencil`은 안 씀). 실행 중 찌그러뜨리는 모델 fbx(`Box_Interaction`)도 Read/Write를 켠다. 안쪽 선은 그룹을 나눠 켜지 않고 **카메라 거리로** 켠다(2026-12-10): 렌더러 원점이 `_InnerLineDistance`(M_Toon에서 사본으로 복사, 기본 25m)보다 가까우면 OutlineMask를 안 그려 안쪽 선이 생기고, 멀면 실루엣만 — 값은 M_Toon에서 조정한다. 관찰(255)은 거리와 상관없이 마스크를 그린다(바깥 테두리가 몸 위에 안 번지게).
 - **이펙트 (2026-12-17)**: 한 번 터지는 파티클은 `Instantiate` · `Destroy` 대신 `APC.Vfx.VfxPool.Play(프리팹, 위치)`로 부른다(풀, 화면 밖이면 안 터짐 · 줌아웃이면 `showZoomedOut` 큰 것만). Looping 프리팹은 `emitTime`을 꼭 준다. 많은 사람에게 붙는 이펙트는 사람마다 파티클을 붙이지 않고 `Footprints`처럼 공용 파티클 하나에 `Emit`(드로가 사람 수만큼 늘지 않게).

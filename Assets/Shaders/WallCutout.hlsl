@@ -48,6 +48,11 @@ void WallCutoutClipAt(float3 positionWS, float2 pixel, bool hull)
         // 직교 카메라는 카메라 앞 방향, 원근은 카메라 → 대상 방향을 원기둥 축으로 쓴다
         float3 axis = ortho ? -UNITY_MATRIX_V[2].xyz : normalize(center.xyz - _WorldSpaceCameraPos);
         float3 offset = positionWS - center.xyz;
+        float along = dot(offset, axis);
+        // 원기둥 밖이면 아래 판정과 상관없이 안 뚫린다 — 대부분의 픽셀이 여기서 끝난다 (2026-12-18)
+        float distance = length(offset - axis * along);
+        float radius = shelf && i == 0 ? _WallCutoutShelf.x : center.w;
+        if (distance >= radius) continue;
         // 대상 뒤쪽(카메라가 보는 쪽 — 기본 시점 북 · 서)에 있는 벽은 대상을 안 가리므로 안 뚫음 (2026-12-02 사용자). 기둥은 피벗으로.
         // 세운 면은 그 면이 마주 보는 축으로만 잰다 — 픽셀 위치로 재면 동쪽 벽의 대상보다 북쪽 부분 · 남쪽 벽의 서쪽 부분까지 안 뚫렸다 (2026-12-06 사용자)
         float2 behind = (whole ? pivot - center.xz : offset.xz) * sign(axis.xz); // > 0 = 그 축으로 대상 뒤 (시점 회전을 따름)
@@ -59,7 +64,6 @@ void WallCutoutClipAt(float3 positionWS, float2 pixel, bool hull)
         // 직선 조각(변 · cap · 문)은 변 전체가 앞이라고 CPU가 정했으므로 안 건너뜀 — 면 축으로 재면 남쪽 변 문틀 옆면(x 면)이 '뒤'로 남아 세로 조각이 떴다 (2026-12-12 사용자)
         bool corner = (asuint(unity_RenderingLayer.x) & WALL_CUTOUT_CORNER_BIT) != 0;
         if (skip && !shelf && (!force || corner)) continue;
-        float along = dot(offset, axis);
 
         // 이 픽셀이 있는 면(평면)이 대상 → 카메라 축과 만나는 지점으로 앞뒤를 정한다.
         // 픽셀마다 앞뒤를 재면 비스듬한 벽 위에서 판정이 갈려 구멍이 직선으로 잘린다.
@@ -85,10 +89,9 @@ void WallCutoutClipAt(float3 positionWS, float2 pixel, bool hull)
         }
         if (depth <= 0) continue;
 
-        float distance = length(offset - axis * along);
-        float radius = shelf && i == 0 ? _WallCutoutShelf.x : center.w;
         inside = max(inside, depth * saturate((radius - distance) / max(shelf ? _WallCutoutShelf.y : _WallCutoutParams.y, 1e-4)));
     }
+    if (inside <= 0) return;
     // 가장자리는 디더로 점점 비운다 (inside 1 = 전부 버림, 0 = 전부 남김)
     // 툰: 세기를 3단계(1/3 · 2/3 · 1)로 반올림하고, 단계 경계만 x(단계 한 칸 비율) 폭으로 부드럽게 잇는다 (2026-12-01)
     float steps = inside * 3;

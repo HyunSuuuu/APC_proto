@@ -44,15 +44,12 @@ namespace APC.Logistics
     /// </summary>
     public sealed class Cargo : MonoBehaviour
     {
-        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-
         [SerializeField, Tooltip("상자 + 테이프. 흔들림·펀치는 여기에만 적용")] Transform visual;
         [SerializeField] Renderer tapeRenderer;
         [SerializeField, Tooltip("상자 몸통 (모델이 없을 때)")] Renderer boxRenderer;
         [SerializeField, Tooltip("금덩이 모델 (Prop/Gold, 꺼진 채). 금이면 상자 · 테이프 대신 켠다 (GDD 6.4)")] GameObject goldModel;
         [SerializeField, Tooltip("갈아 끼운 모델에 입힐 재질 (M_Prop)")] Material modelMaterial;
 
-        MaterialPropertyBlock block;
         readonly Dictionary<GameObject, (GameObject instance, float height)> models = new(); // 모델 프리팹 → 이 화물에 만든 것 (풀에서 다시 씀)
         GameObject activeModel;
         Tween revealTween;
@@ -197,7 +194,6 @@ namespace APC.Logistics
         /// </summary>
         void ApplyLook()
         {
-            block ??= new MaterialPropertyBlock();
             var isGold = State == CargoState.Gold;
             if (goldModel != null) goldModel.SetActive(isGold);
 
@@ -216,23 +212,15 @@ namespace APC.Logistics
 
             if (boxRenderer != null) boxRenderer.enabled = true;
             tapeRenderer.enabled = true;
-            tapeRenderer.GetPropertyBlock(block);
-            block.SetColor(BaseColorId, Item != null ? Item.TapeColor : Color.white);
-            tapeRenderer.SetPropertyBlock(block);
+            Visuals.TintedMaterials.Apply(tapeRenderer, Item != null ? Item.TapeColor : Color.white);
             visual.localScale = new Vector3(1f, HeightScale, 1f);
-            if (boxRenderer != null) boxRenderer.SetPropertyBlock(null);
         }
 
         /// <summary>캡슐 아래쪽(이름에 "bottom")을 안의 상자 색으로 — 윗 뚜껑은 투명이라 색을 안 넣는다 (2026-12-18, 옛: "top" M57-8).</summary>
         void TintCapsule()
         {
             foreach (var r in activeModel.GetComponentsInChildren<Renderer>())
-            {
-                if (r.name.IndexOf("bottom", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                r.GetPropertyBlock(block);
-                block.SetColor(BaseColorId, Item.TapeColor);
-                r.SetPropertyBlock(block);
-            }
+                if (r.name.IndexOf("bottom", System.StringComparison.OrdinalIgnoreCase) >= 0) Visuals.TintedMaterials.Apply(r, Item.TapeColor);
         }
 
         /// <summary>그 모델만 켠다 (처음이면 Visual 아래에 만들고 크기 × scale, 바닥 중앙을 원점에 맞춤). null이면 모두 끔.</summary>

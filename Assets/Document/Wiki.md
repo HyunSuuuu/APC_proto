@@ -3363,6 +3363,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/OutlinePasses.cs](../Scripts/Visuals/OutlinePasses.cs)
 
+- **바뀜 (2026-12-18)**: `Enabled`(기본 거짓 `임시`)가 꺼져 있으면 Mask · Hull을 넣지 않는다. 관찰 테두리(Outer)는 남고, 이때 `ObserveOutline`이 Outer 색을 흰색으로 준다. 디버그 메뉴 Site의 Outlines 버튼으로 바꾸며 저장하지 않는다.
+
 - **역할**: 외곽선 셰이더(`APC/OutlineStencil` · `APC/Toon`)의 LightMode 패스 3개(Mask · Hull · Outer)를 카메라마다 넣는다 — 렌더러 에셋 수정 없음. Play 중에만(편집 화면엔 외곽선 없음).
 - **바뀜 (2026-12-11, 최적화 3차)**: 게임 카메라가 줌아웃(`CameraRig.ZoomedOut`, 40m 넘음)이면 Mask · Hull을 넣지 않는다 — 일반 외곽선이 모두(캐릭터 포함) 꺼지고 관찰 테두리(Outer)만 남음. 줌아웃 Batches 342 → 186 (Optimization.md 1.2i).
 
@@ -3374,8 +3376,35 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/GraphicsTier.cs](../Scripts/Visuals/GraphicsTier.cs)
 
 - **역할**: 저사양 등급 (2026-12-15 사용자). 기기 RAM 4GB 이하(`LowMemoryMb` `임시`)면 `Low` — 렌더 배율 0.65(`LowRenderScale`), `OutlinePasses`가 Mask를 뺀다.
-- **연결**: `GameManager.Awake`가 `Apply()` 한 번. 결과는 로그 `[GraphicsTier] RAM …MB → 저사양/보통`.
-- **주의**: 에디터는 건너뛴다(렌더 에셋 자산 `renderScale`을 고치게 됨). fuffi(2.8GB) = 저사양, 8GB 테스트 기기 = 보통.
+- **동작** (2026-12-18): 보통 등급이면 `Watch()`가 10초씩 프레임을 재다가 `SlowFps`(24) 아래가 두 번 이어지면 저사양으로 내린다. 0.5초 넘는 프레임은 빼고 재며, 다시 올리지 않고 저장도 안 한다(켤 때마다 새로 잼).
+- **연결**: `GameManager.Awake`가 `Apply()` 한 번 · `Watch()` 코루틴. 결과는 로그 `[GraphicsTier] RAM …MB → 저사양/보통`.
+- **주의**: 에디터는 건너뛴다(렌더 에셋 자산 `renderScale`을 고치게 됨). fuffi(2.8GB) = 저사양, 8GB 테스트 기기 = 보통으로 시작(느리면 실행 중 내려감).
+
+#### InstancedLid (2026-12-18)
+
+[Visuals/InstancedLid.cs](../Scripts/Visuals/InstancedLid.cs)
+
+- **역할**: 캡슐 투명 뚜껑을 모아 드로 하나로 그린다.
+- **동작**: 켜지면 제 `MeshRenderer`를 끄고 목록에 든다. 목록의 첫 뚜껑이 `LateUpdate`(순서 1000)에서 화면 안의 것만 먼 순서로 늘어놓아 `RenderMeshInstanced`.
+- **연결**: 프리팹 `CapsuleCargo`의 `Capsule_top`, 재질 `M_CapsuleClear`(GPU Instancing 켬).
+- **주의**: 첫 뚜껑의 메시 · 재질로 전부 그린다 — 뚜껑 모양이 둘 이상이 되면 나눠야 한다.
+
+#### CreaseEdges · CreaseLine.hlsl (2026-12-18)
+
+[Visuals/CreaseEdges.cs](../Scripts/Visuals/CreaseEdges.cs) · `Shaders/CreaseLine.hlsl`
+
+- **역할**: 내부 구분선 — 면이 꺾이는 모서리에 제 색보다 어두운 가는 선. 추가 패스 없음.
+- **동작**: 두 삼각형이 나눠 쓰는 변에서 정점 노멀이 약 37도(`CreaseCos` `임시`) 넘게 꺾이면, 그 변까지 거리를 uv2에 굽는다(1 − 거리, 없으면 0 = 선 없음). 셰이더가 화면 픽셀 폭으로 선을 긋고 멀면 옅어진다.
+- **연결**: `FlatMaterialImport`가 소품 fbx마다 부른다(바닥 · 벽 재질 `M_PropFloor` 제외). `APC/MatCapToon` · 셰이더 그래프 `APC/CapsuleMatte`의 `_CreaseColor` · `_CreaseWidth`.
+- **주의**: 가져오기 중 `Mesh.Clear`를 부르면 읽기가 막혀 메시가 빈다 — 정점은 뒤에 덧붙인다. `SmoothNormals`보다 먼저 부른다.
+
+#### TintedMaterials (2026-12-18)
+
+[Visuals/TintedMaterials.cs](../Scripts/Visuals/TintedMaterials.cs)
+
+- **역할**: 원본 재질 × 색마다 사본 하나를 만들어 같이 쓴다 — 렌더러마다 `MaterialPropertyBlock`을 넣지 않게.
+- **연결**: `Cargo`(캡슐 아래쪽 · 옛 테이프), `Shelf.Setup`(아이콘).
+- **주의**: 컷아웃 사본이 끼워진 렌더러에는 부르지 않는다(`Shelf.Setup`은 먼저 되돌림). 색이 계속 바뀌는 것에는 쓰지 않는다.
 
 
 
@@ -3672,6 +3701,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜 (2026-12-11, 버전 9, 최적화 3차)**: 외곽선 없는 `M_PropFloor` 대상(파일 이름 앞부분 `NoOutlinePrefixes`)에 `tulip` 추가 — 메시는 `floor_tulip`인데 파일이 `tulip.fbx`라 빠져 있던 배경 꽃.
 - **바뀜 (2026-12-12, 버전 10)**: 규칙은 그대로, 번호만 올림 — v9가 Prop_2 줄이 있는 것 · 없는 것 두 가지(브랜치 병합)라 Unity가 다시 안 가져와 Prop_2 30개가 기본 Lit · uv3 없이 남은 PC가 있었음. **두 브랜치 규칙을 합치면 번호도 올린다.**
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
+
+#### ArtDeliveryCheck (2026-12-18)
+
+[Editor/ArtDeliveryCheck.cs](../Scripts/Editor/ArtDeliveryCheck.cs)
+
+- **역할**: 아트 납품 검사 — 삼각형 수 · 텍스처 원본 크기 · 이름 규칙 · 재질 셰이더. 메뉴 `APC/Art/Check Delivery`.
+- **동작**: Project 창에서 고른 폴더 · 파일(없으면 `Art/Model` 전체)을 검사해 파일마다 경고 한 줄(누르면 그 에셋 선택) + 끝에 합계. 시작할 때 규칙 자가 점검.
+- **주의**: 보고만 하고 고치지 않는다. 기준 값은 파일 위쪽 상수(`임시`, TechStack 5절).
 
 #### ModelRotationFix (2026-12-07)
 
