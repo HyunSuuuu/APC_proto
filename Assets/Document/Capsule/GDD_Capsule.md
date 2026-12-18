@@ -13,7 +13,7 @@
 | 2층 | 위 2행 = 6칸, 바닥 높이 8m (`CapsuleMap.upperHeight`) `임시` |
 | 1층 | 아래 3행 = 9칸 (사장실 포함) `확정` |
 | 층 경계 | z > -6 = 2층 (`CapsuleMap.boundaryZ`) |
-| 바닥 | 사장실 = floor_inside (Module_BossRoom RoomFloor), 바깥 = floor_store `확정` |
+| 바닥 | 사장실 = floor_inside (Module_BossRoom RoomFloor), 바깥 = floor_store `확정`. 1층은 적용됨, **2층 윗면은 아직 단색 `M_UpperFloor`** |
 | 랜드마크 | 인형뽑기 기계 보이는 높이 8m (캐릭터 약 4배) `임시` |
 
 ## 3. 엘리베이터 (층 이동)
@@ -33,9 +33,12 @@
 ## 6. 셰이더
 - 상 · 하차 트럭(카피바라 · 상어): 원본 셰이더가 없는 텍스처를 가리켜 회색으로 나옴 → `M_Truck_Capybara` · `M_Truck_Shark` (URP Baked Lit + ColorMap_Texture) `확정`
 - 랜드마크(인형뽑기 · 공 · 레일 · 볼풀): MatCapToon/Lit → URP Baked Lit `임시`
+- 투명 캡슐 = `APC/CapsuleClear`: 맑은 유리가 아니라 **뿌연 싸구려 가차 캡슐**(푸른 흰색 반투명 플라스틱, 번진 반사 2개, 가운데 이음매 줄) `확정`(사용자 사진). 불투명도 0.68 · 반사 번짐(Window Softness) 0.063 `확정`. 속 안개는 안 씀 `확정`
+- 매트 플라스틱 = `APC/CapsuleMatte`: 게임 빛을 읽지 않고 반사점 없음, 화면 기준 부드러운 명암, 뽀얀 기는 거의 없이 채도 1.6배(색 뚜렷 · 더 무광, 사용자) `임시`. 참고 이미지(캡슐 · 해골)는 질감만 따름, 색은 따르지 않음 `확정`
 
 ## 7. 확인 필요
 - 2층 높이 8m · 엘리베이터 1.6초가 손맛에 맞는지.
 - 2층에 갇힌 알바 구출(RescueTrapped)은 안 함 — 문제 생기면 추가.
 - 랜드마크 Baked Lit이 Game 카메라에서 살짝 흐리게 보임 — 색 보정 필요한지.
+- 캡슐 재질을 어디에 입힐지 (위 투명 · 아래 매트 조합인지, 매트 색 종류).
 - 트럭 재질 변경은 공용 데이터(LogisticsConfig · Company_A~D)라 기존 게임에도 적용됨.
