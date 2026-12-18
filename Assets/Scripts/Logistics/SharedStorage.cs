@@ -177,6 +177,7 @@ namespace APC.Logistics
             var size = CapsuleSize();
             float r = size.x * pitPacking * 0.5f, ry = size.y * pitPacking * 0.5f, pivotDrop = size.y * 0.5f; // 기준점 = 모델 바닥 → 가운데에서 반 키 아래
             pitLayerHeight = ry * 2f;
+            pile.RollRadius = pivotDrop; // 굴러갈 때 도는 양 = 굴러간 거리 ÷ 반지름
             float limitX = Mathf.Max(0f, hx - r), limitZ = Mathf.Max(0f, hz - r), spread = Mathf.Min(hx, hz) * pitSpread;
             // 같은 설정이면 같은 자리 — 처음 계산한 하차장 것을 모두 같이 쓴다 (읽기만, 하차장마다 다시 계산하지 않음)
             var key = (pitSize, pitPacking, pitSpread, pitTries, size);

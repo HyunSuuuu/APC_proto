@@ -36,15 +36,18 @@ namespace APC.Logistics
         public Func<int, Quaternion> SlotRotation { get; set; }
 
         /// <summary>
-        /// 착지 = 쏟아진 공처럼 (하차장 구덩이): 가운데 쪽 비탈에 먼저 떨어져 곧장 자기 칸까지 굴러 내려와 멈춘다 (제자리 회전 · 튐 없음).
+        /// 착지 = 쏟아진 공처럼 (하차장 구덩이): 가운데 쪽 비탈에 먼저 떨어져 자기 칸까지 데굴데굴 굴러 내려와 멈춘다 (튐 없음).
         /// 공마다 비행 시간 · 높이 · 떨어지는 곳 · 굴러가는 거리가 다르다. 멈춘 뒤엔 움직이지 않음. 끄면 자기 칸에 바로 착지.
         /// </summary>
         public bool RollIn { get; set; }
 
+        /// <summary>굴리는 공 반지름 = 모델 바닥(기준점) ~ 가운데 (하차장 구덩이가 캡슐 크기로 정함). 0이면 굴리지 않고 미끄러짐.</summary>
+        public float RollRadius { get; set; }
+
         const float RollMin = 0.25f; // 굴러 내려오는 거리 (m) — 이 사이에서 무작위, 가운데 칸은 더 짧게 `임시`
         const float RollMax = 1.3f;
         const float RollSlope = 0.55f; // 떨어지는 곳 높이 = 굴러갈 거리 × 이 값 (더미 비탈) `임시`
-        const float RollSpeed = 2.6f; // 굴러가는 속도 (m/초) `임시`
+        const float RollStartSpeed = 6f; // 굴러가기 시작 속도 (m/초) — OutQuint는 처음 속도 = 평균 × 5 `임시`
 
         Quaternion RotationAt(int index) => SlotRotation != null ? SlotRotation(index) : Quaternion.identity;
 
@@ -69,14 +72,28 @@ namespace APC.Logistics
                 // 가운데(더미 기준점) 쪽으로 조금 비틀어 — 모두 똑같이 곧게 굴러오지 않게
                 var inward = Quaternion.Euler(0f, UnityEngine.Random.Range(-40f, 40f), 0f) * new Vector3(-slot.x, 0f, -slot.z);
                 var roll = Mathf.Min(UnityEngine.Random.Range(RollMin, RollMax), Mathf.Max(RollMin, inward.magnitude));
-                var touch = slot + inward.normalized * roll + Vector3.up * (roll * RollSlope);
+                // 기준점 = 모델 바닥이라 공 가운데(center)로 굴리고, 매번 기준점 = 가운데 − 회전 × 반지름으로 되돌린다
+                var radius = Mathf.Max(0.01f, RollRadius);
+                var slotRotation = RotationAt(index);
+                var slotCenter = slot + slotRotation * (Vector3.up * RollRadius);
+                var touchCenter = slotCenter + inward.normalized * roll + Vector3.up * (roll * RollSlope);
+                var path = slotCenter - touchCenter;
+                var axis = Vector3.Cross(Vector3.up, path).normalized; // 굴러가는 방향의 오른쪽 축 = 미끄러짐 없는 구름
+                var angle = RollRadius > 0f ? path.magnitude / radius * Mathf.Rad2Deg : 0f;
+                var touchRotation = Quaternion.AngleAxis(-angle, axis) * slotRotation;
+                var touch = touchCenter - touchRotation * (Vector3.up * RollRadius);
                 var fly = flyDuration * UnityEngine.Random.Range(0.8f, 1.25f);
-                var rollTime = roll / RollSpeed + 0.1f;
+                var rollTime = 5f * path.magnitude / RollStartSpeed + 0.1f;
                 cargo.LandedAt = Time.time + fly + rollTime;
                 DOTween.Sequence().SetTarget(t)
                     .Append(t.DOLocalJump(touch, jumpPower * UnityEngine.Random.Range(0.6f, 1.4f), 1, fly).SetEase(Ease.Linear))
-                    .Append(t.DOLocalMove(slot, rollTime).SetEase(Ease.OutQuad)) // 비탈을 따라 곧장 제자리로 (튀지 않음)
-                    .Insert(0f, t.DOLocalRotateQuaternion(RotationAt(index), fly + rollTime).SetEase(Ease.OutQuad)) // 돌지 않고 앉을 각도로만 — Join이면 회전이 끝날 때까지 굴러가기가 밀려 멈칫했다
+                    .Join(t.DOLocalRotateQuaternion(touchRotation, fly).SetEase(Ease.OutQuad)) // 날아오는 동안 굴러가기 시작할 각도로만
+                    .Append(DOTween.To(() => 0f, k =>
+                    {
+                        var rotation = Quaternion.AngleAxis(-angle * (1f - k), axis) * slotRotation;
+                        t.localRotation = rotation;
+                        t.localPosition = Vector3.Lerp(touchCenter, slotCenter, k) - rotation * (Vector3.up * RollRadius);
+                    }, 1f, rollTime).SetEase(Ease.OutQuint)) // 굴러간 거리만큼 돎 — 속도가 줄면 도는 것도 같이 줄어듦
                     .OnComplete(() => { if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); });
                 return;
             }
