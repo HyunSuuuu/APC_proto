@@ -19,4 +19,4 @@ MonoBehaviour:
   unitPrice: 10
   modelScale: 1
   boxModel: {fileID: 919132149155446097, guid: 2003770f322df4a4daeeb1ff093df339, type: 3}
-  boxMaterial: {fileID: 2100000, guid: 206e630ab3374bbd8e2a90d0bfb1be02, type: 2}
+  boxMaterial: {fileID: 2100000, guid: e27476c57a0fb574d9dacf4074e101f3, type: 2}

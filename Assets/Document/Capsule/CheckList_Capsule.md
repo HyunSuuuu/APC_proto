@@ -42,9 +42,11 @@
 - [x] 랜드마크 색
   - 인형뽑기 · M_Ball* · M_BallPool · M_SlideRail → Baked Lit
 - [x] 투명 캡슐 셰이더 (Shader Graph)
-  - `APC/CapsuleClear` · `M_CapsuleClear`: 뿌연 우윳빛 막 + 안쪽 벽 + 번진 반사 2개 + 이음매 줄 (사용자 가차 캡슐 사진). **바뀜**: 맑은 유리 느낌 → 뿌연 플라스틱. 속 안개는 시험 뒤 뺌. 불투명도 = 재질 `Opacity` 하나, 0.68 · 반사 번짐 0.063 (GDD 6 확정), 시험 씬 `Lab/Capsule/CapsuleShader_Test`. 게임 캡슐에는 아직 안 입힘
+  - `APC/CapsuleClear` · `M_CapsuleClear`: 뿌연 우윳빛 막 + 안쪽 벽 + 번진 반사 2개 + 이음매 줄 (사용자 가차 캡슐 사진). **바뀜**: 맑은 유리 느낌 → 뿌연 플라스틱. 속 안개는 시험 뒤 뺌. 불투명도 = 재질 `Opacity` 하나, 0.68 · 반사 번짐 0.063 (GDD 6 확정), 시험 씬 `Lab/Capsule/CapsuleShader_Test`. 게임 캡슐 위쪽에 입힘(`Prefabs/CapsuleCargo`)
 - [x] 매트 플라스틱 셰이더 (Shader Graph)
   - `APC/CapsuleMatte` · `M_CapsuleMatte`: 빛 안 읽음, 반사점 없음, 부드러운 명암 + 채도 1.6배, 안쪽 벽도 그림
+  - 시안 3종 `M_CapsuleMatte_SoftTouch` · `_Silicone` · `_Clay`: 초광폭 하이라이트 · 산란 흉내 · 벨벳 · 아래쪽 AO · 색 전이, 비교 씬 `Lab/Capsule/CapsuleMatte_Test`. **바뀜**: 사용자 요청으로 셋을 `M_CapsuleMatte` 하나에 합침(시안 재질은 삭제, 그늘 번짐 1). 품목 상자 시험 재질 `M_BoxMatte`를 같은 씬에 원래 상자와 나란히 놓음, 캡슐 · 상자 모두 파스텔(붉은 기 도는 흰색 0.2 섞기 · 채도 1.2, 사용자)
+  - **게임 적용** (2026-12-18, 사용자): 캡슐 = 위 투명 · 아래 매트(품목 색), 품목 상자 4색 = `M_BoxMatte` · `_Yellow`. 선반 구멍(`_WALL_CUTOUT`)도 그래프에 넣어 원래 셰이더와 나란히 비교 확인
   - 테스트: 에디터 촬영으로 두 셰이더 확인(시간대 색은 첫 판에서), 셰이더 오류 0. Play · 실기기는 아직
 
 ## 마일스톤 테스트

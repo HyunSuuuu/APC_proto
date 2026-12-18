@@ -1087,7 +1087,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/Cargo.cs](../Scripts/Logistics/Cargo.cs)
 
-- **캡슐 (M57-8)**: 분류 전(`Unsorted`) = `LogisticsConfig.UnsortedBoxModel`(`Art/Model/Capsule/Capsule.fbx` × 0.4, 재질 그대로) + 이름에 "top" 든 렌더러만 품목 색. `Reveal` 뒤 품목 상자 모델
+- **캡슐 (M57-8)**: 분류 전(`Unsorted`) = `LogisticsConfig.UnsortedBoxModel`(`Prefabs/CapsuleCargo` × 0.4 = `Capsule.fbx` + 위 `M_CapsuleClear` · 아래 `M_CapsuleMatte`, 재질 그대로) + 이름에 "bottom" 든 렌더러만 품목 색(2026-12-18, 옛: "top"). `Reveal` 뒤 품목 상자 모델
 
 - **역할**: 화물 1개. 품목(`Item`), 상태(`State`: Normal / Return(찌그러짐) / Trash(포장 쓰레기)), 출처(`Origin`: None / Truck / Storage / Shelf / ReturnPallet(반품 팔레트에서 꺼냄) / Trash), `HeightScale`(쌓기 높이 배율), `Repacked`(찌그러진 상자를 재포장한 일반 상자), `Home`(트럭에서 꺼낸 화물이 가야 할 하차 칸 공간, `TruckPickupZone`이 넣음 — 하차 칸마다 따로, M13-2).
 
@@ -3165,8 +3165,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 `Shaders/Capsule/*.shadergraph`, 재질 `Art/Materials/Capsule/`
 
 - **역할**: 캡슐의 투명 플라스틱 · 매트 플라스틱. 둘 다 게임 Light를 읽지 않는다.
-- **동작**: Clear = Premultiply 투명 · 양면, 비스듬한 면일수록 진한 막(Fresnel) + 뒷면은 `_InnerWall`만큼 옅게 + 서브 그래프 `WindowReflection`(테두리를 따라 휜 창문 반사, `_Window1` ~ `3` = 화면 X · Y · 반폭 · 반두께)과 유리 두께선(`_EdgeLine`, 지금 0 = 끔)을 막 위에 더함. 번짐 = `_WindowSoftness`. 불투명도 = `_Opacity` 하나(테두리는 `_RimBoost`만큼 더 진함). 시험 씬 = `Lab/Capsule/CapsuleShader_Test.unity`(빌드에 없음). 이음매 줄(`_SeamY` · `_SeamWidth` · `_SeamLines` · `_SeamStrength`)은 모델 좌표 높이로 그려서 `Capsule.fbx`(이음매 y 0.8)에 맞춰져 있고, 메시를 합치면 어긋난다. Matte = 불투명 · 양면, 화면 기준 그늘(`_ShadeDir`) + 윗면(`_TopGlow`) · 가장자리(`_RimStrength`) 뽀얀 정도, 뒷면은 `_InnerShade`만큼 어둡게, 색 진하기 = `_Saturation`.
-- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다.
+- **동작**: Clear = Premultiply 투명 · 양면, 비스듬한 면일수록 진한 막(Fresnel) + 뒷면은 `_InnerWall`만큼 옅게 + 서브 그래프 `WindowReflection`(테두리를 따라 휜 창문 반사, `_Window1` ~ `3` = 화면 X · Y · 반폭 · 반두께)과 유리 두께선(`_EdgeLine`, 지금 0 = 끔)을 막 위에 더함. 번짐 = `_WindowSoftness`. 불투명도 = `_Opacity` 하나(테두리는 `_RimBoost`만큼 더 진함). 시험 씬 = `Lab/Capsule/CapsuleShader_Test.unity`(빌드에 없음). 이음매 줄(`_SeamY` · `_SeamWidth` · `_SeamLines` · `_SeamStrength`)은 모델 좌표 높이로 그려서 `Capsule.fbx`(이음매 y 0.8)에 맞춰져 있고, 메시를 합치면 어긋난다. Matte = 불투명 · 양면, 화면 기준 그늘(`_ShadeDir` · `_ShadeColor`, `_ShadeTint` = 그늘에 물체 제 색 섞기)에 다섯 가지를 얹음: 초광폭 하이라이트(`_TopGlow` 세기 · `_HighlightWidth` 폭), 산란 흉내(밝음과 그늘 경계에 `_ScatterColor`), 벨벳(`_RimStrength` · `_RimPower`), 아래쪽 AO(`_AOStrength` · `_AOHeight`), 위아래 색 전이(`_GradientColor`). 뒷면은 `_InnerShade`만큼 어둡게, 색 진하기 = `_Saturation`, 파스텔 = `_PastelColor`를 `_PastelStrength`만큼 섞음(기본 0). `M_CapsuleMatte` = 다섯 가지를 모두 합친 기본 재질, 품목 상자 = `M_BoxMatte` · 노랑 `M_BoxMatte_Yellow`(`ItemDefinition.boxMaterial`, 팔레트 텍스처, 높이 0 ~ 0.79, 앞면만, 외곽선 없음), 비교 씬 = `Lab/Capsule/CapsuleMatte_Test.unity`. AO · 색 전이는 모델 좌표 높이(`_HeightRange`, 캡슐 0 ~ 1.6)라 다른 모델엔 범위를 맞추고, 메시를 합치면 어긋난다.
+- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다. Matte는 그 뒤 `Capsule/CapsuleCutout.hlsl` → `WallCutout.hlsl`의 `WallCutoutClipAt`으로 선반 구멍을 뚫는다(`_WALL_CUTOUT`을 켠 사본만, 사본은 `WallCutout.CutoutCopy`가 셰이더 이름 `APC/CapsuleMatte`로 가려 만듦).
+- **주의**: 그래프 이름 · 경로를 바꾸면 `WallCutout.CapsuleMatteShader`도 같이 바꾼다 — 안 그러면 선반 상자에 구멍이 안 뚫린다.
 
 #### 셰이더 APC/Flat · APC/ParticleFlat · APC_DayTint.hlsl (2026-12-05)
 

@@ -42,17 +42,32 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AOHeight: 0.5
+    - _AOStrength: 0.35
+    - _GradientStrength: 0.6
+    - _HighlightWidth: 0.7
     - _InnerShade: 0.86
+    - _PastelStrength: 0.2
     - _QueueControl: 0
     - _QueueOffset: 0
-    - _RimStrength: 0.03
-    - _Saturation: 1.6
-    - _ShadeSoftness: 0.95
-    - _TopGlow: 0.02
+    - _RimPower: 2
+    - _RimStrength: 0.38
+    - _Saturation: 1.2
+    - _ScatterStrength: 0.28
+    - _ShadeSoftness: 1
+    - _ShadeTint: 0.75
+    - _TopGlow: 0.2
     - _XRMotionVectorsPass: 1
     m_Colors:
+    - _AOColor: {r: 0.66, g: 0.6, b: 0.7, a: 1}
     - _BaseColor: {r: 0.54999995, g: 0.75, b: 0.96999997, a: 1}
-    - _ShadeColor: {r: 0.88, g: 0.85, b: 0.9, a: 1}
+    - _GradientColor: {r: 0.92, g: 0.89, b: 1, a: 1}
+    - _HeightRange: {r: 0, g: 1.6, b: 0, a: 0}
+    - _HighlightColor: {r: 1, g: 1, b: 1, a: 1}
+    - _PastelColor: {r: 1, g: 0.92, b: 0.9, a: 1}
+    - _RimColor: {r: 1, g: 1, b: 1, a: 1}
+    - _ScatterColor: {r: 1, g: 0.86, b: 0.87, a: 1}
+    - _ShadeColor: {r: 0.94, g: 0.9, b: 0.96999997, a: 1}
     - _ShadeDir: {r: -0.3, g: 0.8, b: 0.5, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
