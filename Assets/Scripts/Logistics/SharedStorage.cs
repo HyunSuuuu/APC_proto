@@ -39,6 +39,7 @@ namespace APC.Logistics
         [SerializeField] TMP_Text countLabel;
         [SerializeField, Tooltip("분류 작업대 판 위 자리 (M54-2, 임시 보관함 = Scan만): 분류하는 동안 상자 1개가 여기 와 있다. 비우면 보관함에서 바로 색 라인으로")] Transform bench;
 
+        [SerializeField, Tooltip("볼풀 (캡슐 맵): 공처럼 엇갈려 쌓기 — layout의 열 × 행 · 간격을 쓰고 층마다 반 칸 비켜 놓는다")] bool ballPit;
         [SerializeField, Min(0), Tooltip("보이는 상자 수 (넘는 상자는 개수만, M54-1 색 라인 — 좁은 라인에 25개 탑이 되지 않게). 0 = 기본(임시 보관함은 LogisticsConfig, 그 밖은 모두)")] int visibleMax;
 
         /// <summary>분류 작업대 판 위 자리 (M54-2). 작업대가 없는 더미는 null — 벨트 설치는 이것으로 임시 보관함을 알아본다(M54-3).</summary>
@@ -80,8 +81,19 @@ namespace APC.Logistics
         // 보라(D)도 일반 상자와 같은 격자 (2026-12-09 큰 상자 삭제 — 옛 M38-2 절반 크기 · 한 줄 쌓기 없앰)
         void Awake()
         {
-            pile = new CargoPile(pileRoot, layout.GetLocalPosition);
+            pile = new CargoPile(pileRoot, ballPit ? BallPitSlot : layout.GetLocalPosition);
             Repair = StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false).Repair; // 90% 휘청 · 가득 5초 뒤 넘어짐 → 고장 (2026-12-09 · 10)
+        }
+
+        /// <summary>볼풀 자리: 층마다 반 칸 비켜 아래 공 사이에 얹히고, 조금씩 흔들어 줄이 안 보이게.</summary>
+        Vector3 BallPitSlot(int index)
+        {
+            var p = layout.GetLocalPosition(index);
+            var perLayer = Mathf.Max(1, layout.columns) * Mathf.Max(1, layout.rows);
+            var layer = index / perLayer;
+            var shift = (layer & 1) == 1 ? layout.spacing * 0.5f : 0f;
+            var jitter = new Vector3(Mathf.Sin(index * 12.9898f), 0f, Mathf.Sin(index * 78.233f)) * (layout.spacing * 0.15f);
+            return p + new Vector3(shift, 0f, shift) + jitter;
         }
 
         /// <summary>넘쳐서 고장 났을 때 수리 (2026-12-10).</summary>
@@ -224,6 +236,16 @@ namespace APC.Logistics
                 return cargo;
             }
             return null;
+        }
+
+        /// <summary>랜드마크 뽑기 기계 (M57-11): 맨 위 상자 1개를 꺼낸다 (분류 전이어도). 없으면 null.</summary>
+        public Cargo TakeTop()
+        {
+            if (pile.Count == 0) return null;
+            var cargo = Take(pile.Count - 1);
+            cargo.Origin = OriginOnTake(cargo);
+            count.Value = pile.Count;
+            return cargo;
         }
 
         public void ReceiveFromBelt(Cargo cargo) => Store(cargo);

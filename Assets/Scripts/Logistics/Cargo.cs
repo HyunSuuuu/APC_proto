@@ -201,8 +201,11 @@ namespace APC.Logistics
             var isGold = State == CargoState.Gold;
             if (goldModel != null) goldModel.SetActive(isGold);
 
-            var prefab = isGold || Item == null ? null : Item.BoxModel;
-            ShowModel(prefab, Item != null ? Item.ModelScale : 1f);
+            var config = Core.GameManager.Instance.Database.Logistics;
+            var capsule = Unsorted && !isGold ? config.UnsortedBoxModel : null; // 분류 전 = 캡슐 (M57-8, 까면 품목 상자)
+            var prefab = isGold || Item == null ? null : capsule != null ? capsule : Item.BoxModel;
+            ShowModel(prefab, capsule != null ? config.UnsortedBoxScale : Item != null ? Item.ModelScale : 1f);
+            if (capsule != null && activeModel != null) TintCapsule();
             if (activeModel != null || isGold)
             {
                 if (boxRenderer != null) boxRenderer.enabled = false;
@@ -218,6 +221,18 @@ namespace APC.Logistics
             tapeRenderer.SetPropertyBlock(block);
             visual.localScale = new Vector3(1f, HeightScale, 1f);
             if (boxRenderer != null) boxRenderer.SetPropertyBlock(null);
+        }
+
+        /// <summary>캡슐 윗 뚜껑(이름에 "top")을 안의 상자 색으로 (M57-8).</summary>
+        void TintCapsule()
+        {
+            foreach (var r in activeModel.GetComponentsInChildren<Renderer>())
+            {
+                if (r.name.IndexOf("top", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                r.GetPropertyBlock(block);
+                block.SetColor(BaseColorId, Item.TapeColor);
+                r.SetPropertyBlock(block);
+            }
         }
 
         /// <summary>그 모델만 켠다 (처음이면 Visual 아래에 만들고 크기 × scale, 바닥 중앙을 원점에 맞춤). null이면 모두 끔.</summary>
@@ -236,7 +251,10 @@ namespace APC.Logistics
                 foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
                 {
+                    if (prefab == Core.GameManager.Instance.Database.Logistics.UnsortedBoxModel) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; continue; } // 캡슐은 에셋 재질 그대로 (M57-8)
                     Visuals.PropPalette.Apply(r, modelMaterial, Core.GameManager.Instance.Database.Logistics.LegacyPropMaterial); // 옛 모델(반품 · 미분류 상자)은 옛 팔레트 (M22)
+                    // shortcut: 모델 캐시가 프리팹 키라, 한 프리팹을 두 품목이 다른 재질로 쓰면 먼저 만든 재질로 보임 — 그런 품목이 생기면 키에 재질도 넣기
+                    if (Item != null && Item.BoxMaterial != null) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, _ => Item.BoxMaterial); // 노랑 = 보라 모델 + 노랑 팔레트 (M50-1)
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 상자가 많다
                 }
                 // Visual 기준 경계 — 메시 꼭짓점 8개를 Visual 로컬로 (화물이 날아가는 중 · 회전된 곳이어도 같음)

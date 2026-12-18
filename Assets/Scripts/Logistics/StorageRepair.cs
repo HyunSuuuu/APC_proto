@@ -438,19 +438,8 @@ namespace APC.Logistics
         // ── 연출 ─────────────────────────
 
         /// <summary>작업 연기(VFX_WorkDust) 한 번 — 크기 배율 · 처음 뿜는 수 · 뿜는 시간.</summary>
-        public static void Smoke(Vector3 position, float scale, int burst, float emitTime)
-        {
-            var prefab = GameManager.Instance.Database.Logistics.OverflowSmoke;
-            if (prefab == null) return;
-            var smoke = Instantiate(prefab, position, Quaternion.identity);
-            smoke.transform.localScale = Vector3.one * scale;
-            if (smoke.TryGetComponent<ParticleSystem>(out var puff)) puff.Emit(burst);
-            DOVirtual.DelayedCall(emitTime, () =>
-            {
-                foreach (var ps in smoke.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            }).SetLink(smoke);
-            Destroy(smoke, emitTime + 4f);
-        }
+        public static void Smoke(Vector3 position, float scale, int burst, float emitTime, bool showZoomedOut = false) =>
+            Vfx.VfxPool.Play(GameManager.Instance.Database.Logistics.OverflowSmoke, position, scale, burst, emitTime, showZoomedOut);
 
         // 뾰로롱: 반짝이(황금 트럭 재질)가 한 번 터져 위로 흩어짐
         static void Sparkle(Vector3 position)

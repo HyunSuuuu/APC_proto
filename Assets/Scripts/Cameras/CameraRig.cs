@@ -36,6 +36,7 @@ namespace APC.Cameras
         public Transform Watching => watched;
 
         const float LabelShowMargin = 2f; // 숨김 거리 근처에서 깜빡이지 않게: 이만큼 더 가까워져야 다시 보임
+        const float VfxScreenMargin = 0.1f; // `임시` 화면 밖이라도 이만큼(뷰포트 비율) 안이면 이펙트를 터뜨린다 — 큰 연기는 가장자리에서 퍼져 들어옴
 
         readonly ReactiveProperty<CameraMode> mode = new(CameraMode.Follow);
         readonly ReactiveProperty<bool> zoomedOut = new(false);
@@ -93,7 +94,17 @@ namespace APC.Cameras
         void Awake()
         {
             cam = GetComponent<Camera>();
-            if (Application.isPlaying) Instance = this;
+            if (!Application.isPlaying) return;
+            Instance = this;
+            Vfx.VfxPool.CanShow = ShowsVfx;
+        }
+
+        /// <summary>이펙트를 터뜨릴 자리인가: 화면 밖(가장자리 여유 `VfxScreenMargin`)이면 아니고, 줌아웃(발자국 · 외곽선 · 용량 글자와 같은 기준)이면 큰 것만.</summary>
+        bool ShowsVfx(Vector3 position, bool showZoomedOut)
+        {
+            if (zoomedOut.Value && !showZoomedOut) return false;
+            var v = cam.WorldToViewportPoint(position);
+            return v.z > 0f && v.x > -VfxScreenMargin && v.x < 1f + VfxScreenMargin && v.y > -VfxScreenMargin && v.y < 1f + VfxScreenMargin;
         }
 
         /// <summary>줌아웃하면 끄고 다시 다가가면 켠다 (선반 · 보관함 용량 글자). 꺼진 동안은 글자가 바뀌어도 메시를 다시 만들지 않는다.</summary>
@@ -152,6 +163,7 @@ namespace APC.Cameras
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (Vfx.VfxPool.CanShow == (System.Func<Vector3, bool, bool>)ShowsVfx) Vfx.VfxPool.CanShow = null;
             mode.Dispose();
             zoomedOut.Dispose();
         }

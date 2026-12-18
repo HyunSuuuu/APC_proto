@@ -371,7 +371,7 @@ namespace APC.Logistics
         {
             transform.DOKill(true);
             transform.DOPunchScale(Vector3.one * 0.3f, 0.5f, 8, 0.6f).SetLink(gameObject);
-            StorageRepair.Smoke(transform.position + Vector3.up, 3f, 25, SmokeEmitTime); // 작업 구름은 초당 22개라 터지는 순간 한 번에 뭉게
+            StorageRepair.Smoke(transform.position + Vector3.up, 3f, 25, SmokeEmitTime, showZoomedOut: true); // 큰 사건이라 줌아웃에도 보임 (2026-12-17 사용자). 작업 구름은 초당 22개라 터지는 순간 한 번에 뭉게
         }
     }
 }
