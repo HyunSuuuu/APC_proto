@@ -36,6 +36,39 @@ MonoBehaviour:
     unlockWith: 
     content: 
     stage: 1
+  - id: Empty_R0C1
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 0
+    column: 1
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: 
+    stage: 1
+  - id: Empty_R0C2
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 0
+    column: 2
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: 
+    stage: 1
+  - id: Empty_R0C3
+    module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
+    row: 0
+    column: 3
+    rotation: 0
+    isStartArea: 1
+    unlockLevel: 1
+    cost: 0
+    unlockWith: 
+    content: 
+    stage: 1
   - id: Empty_R1C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 1
@@ -151,34 +184,34 @@ MonoBehaviour:
     row: 4
     column: 1
     rotation: 0
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
     cost: 0
     unlockWith: 
     content: 
-    stage: 3
+    stage: 1
   - id: Empty_R4C2
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 4
     column: 2
     rotation: 0
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
     cost: 0
     unlockWith: 
     content: 
-    stage: 3
+    stage: 1
   - id: Empty_R4C3
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 4
     column: 3
     rotation: 0
-    isStartArea: 0
+    isStartArea: 1
     unlockLevel: 1
     cost: 0
     unlockWith: 
     content: 
-    stage: 3
+    stage: 1
   - id: Empty_R4C4
     module: {fileID: 6141205791527666534, guid: 4f211b464a8c29645b465ea755c40002, type: 3}
     row: 4
@@ -1364,7 +1397,7 @@ MonoBehaviour:
     column: 0
     rotation: 180
   stages:
-  - size: {x: 3, y: 3}
+  - size: {x: 3, y: 5}
     earnedRequired: 0
     cost: 0
   - size: {x: 4, y: 3}

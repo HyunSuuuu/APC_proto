@@ -34,7 +34,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MatCap:
-        m_Texture: {fileID: 2800000, guid: 5ab7bfbdd79903642adea1a9ae8b2334, type: 3}
+        m_Texture: {fileID: 2800000, guid: e63ed57b48924d844ab20be880a3b694, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -42,16 +42,16 @@ Material:
     - _Cull: 2
     - _Fur: 1
     - _FurDroop: 0.1
-    - _FurLength: 0.05
-    - _FurOutlineHeight: 0.7
-    - _FurTile: 2.4
-    - _FurVariation: 0.12
+    - _FurLength: 0.136
+    - _FurOutlineHeight: 0.175
+    - _FurTile: 0.58
+    - _FurVariation: 0.179
     - _InnerLineDistance: 9.57
     - _MatCapStrength: 1
-    - _OuterWidth: 1
+    - _OuterWidth: 0
     - _OutlineCenterNormal: 0
-    - _OutlineWidth: 2.5
-    - _RimPower: 4
+    - _OutlineWidth: 1
+    - _RimPower: 1.81
     - _ShadowBrightness: 0.8
     - _ShadowSaturation: 1.1
     - _ShadowSoftness: 0.2
@@ -63,11 +63,11 @@ Material:
     - _WallGradient: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _FurRootColor: {r: 0.77, g: 0.66, b: 0.82, a: 1}
-    - _FurTipColor: {r: 1.07, g: 1.055, b: 1.07, a: 1}
+    - _FurRootColor: {r: 0.5850727, g: 0.26032394, b: 0.735849, a: 1}
+    - _FurTipColor: {r: 1, g: 1, b: 1, a: 1}
     - _OuterColor: {r: 0, g: 0, b: 0, a: 1}
     - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
-    - _RimColor: {r: 0.12, g: 0.1, b: 0.12, a: 1}
+    - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ShadowCoolColor: {r: 1, g: 0.85, b: 1, a: 1}
     - _ShadowWarmColor: {r: 1, g: 0.85, b: 1, a: 1}
   m_BuildTextureStacks: []

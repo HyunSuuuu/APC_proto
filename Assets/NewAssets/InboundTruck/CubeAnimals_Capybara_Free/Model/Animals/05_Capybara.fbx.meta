@@ -1,14 +1,27 @@
 fileFormatVersion: 2
 guid: a9005bd43fa9f6047b7b4d5269283dee
+AssetOrigin:
+  serializedVersion: 1
+  productId: 414172
+  packageName: "Cute Magic \u2013 Capybara Cube Animals Free"
+  packageVersion: 1.0.0
+  assetPath: Assets/CuteMagic_CubeAnimals_Capybara_Free/CubeAnimals_Capybara_Free/Model/Animals/05_Capybara.fbx
+  uploadId: 1011506
 ModelImporter:
-  serializedVersion: 22200
+  serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Material.001
+    second: {fileID: 2100000, guid: 8a49e0fcbb1610542bb94e4b7f081067, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
     materialSearch: 1
     materialLocation: 1
+    searchTexturesGlobally: 1
   animations:
     legacyGenerateAnimations: 4
     bakeSimulation: 0
@@ -16,8 +29,6 @@ ModelImporter:
     optimizeGameObjects: 0
     removeConstantScaleCurves: 0
     motionNodeName: 
-    rigImportErrors: 
-    rigImportWarnings: 
     animationImportErrors: 
     animationImportWarnings: 
     animationRetargetingWarnings: 
@@ -58,6 +69,9 @@ ModelImporter:
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
     optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
     meshOptimizationFlags: -1
     indexFormat: 0
     secondaryUVAngleDistortion: 8
@@ -107,10 +121,3 @@ ModelImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
-AssetOrigin:
-  serializedVersion: 1
-  productId: 414172
-  packageName: "Cute Magic \u2013 Capybara Cube Animals Free"
-  packageVersion: 1.0.0
-  assetPath: Assets/CuteMagic_CubeAnimals_Capybara_Free/CubeAnimals_Capybara_Free/Model/Animals/05_Capybara.fbx
-  uploadId: 1011506
