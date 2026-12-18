@@ -93,6 +93,9 @@ namespace APC.Staff
 
         public StaffRole Role { get; private set; }
         public bool Costume { get; private set; }
+
+        /// <summary>켜진 외형 모델 (유니폼 · 코스튬) — 명찰 사진용. 없으면 null.</summary>
+        public GameObject Model => models == null ? null : System.Array.Find(models, m => m != null && m.activeSelf);
         public StaffStats Stats { get; private set; }
         public Phase State { get; private set; }
         public CarryStack Stack => stack;

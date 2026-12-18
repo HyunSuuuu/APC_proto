@@ -41,6 +41,9 @@ namespace APC.Logistics
         Transform pileRoot; // 파레트: 휘청이는 상자 더미 뿌리
         bool isShelf;
         bool warning;
+
+        /// <summary>파레트 휘청을 끈다 — 하차장 구덩이는 쌓인 뒤 움직이지 않음 (2026-12-18 사용자). 넘침 · 터짐 판정은 그대로.</summary>
+        public bool NoSway { get; set; }
         Transform[] shakers; // 선반: 상자 뿌리 + 선반 모델 (뿌리는 배치가 옮기므로 안 건드림)
         Vector3[] shakerPositions;
         Vector3[] shakerScales;
@@ -217,7 +220,7 @@ namespace APC.Logistics
                 }
             }
             if (isShelf) Bulge(strength);
-            else Sway(strength);
+            else if (!NoSway) Sway(strength);
         }
 
         // 경고 세기 0 ~ 2 → 흔들림 크기 배율: 처음엔 아주 작게, 곧 터질 때 크게 (제곱으로 커짐, 2026-12-10 사용자). 속도는 늘 같음
