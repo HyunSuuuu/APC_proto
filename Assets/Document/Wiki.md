@@ -1170,7 +1170,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 시설에 쌓인 화물 목록 + 배치 연출 (MonoBehaviour 아님). `SharedStorage`와 `Shelf`가 쓴다.
 
-- **동작**: `Add`는 포물선으로 자기 칸에 착지, `RemoveAt`은 뒤 화물들을 앞 칸으로 당긴다. 칸 위치는 생성자에 넘긴 함수가 정한다.
+- **동작**: `Add`는 포물선으로 자기 칸에 착지, `RemoveAt`은 뒤 화물들을 앞 칸으로 당긴다(`FillGapFromTop`이면 맨 위 1개만). 칸 위치는 생성자에 넘긴 함수가 정한다.
+- **FillGapFromTop** (2026-12-18): 켜면 `RemoveAt`이 뒤 화물을 모두 당기지 않고 맨 위(마지막) 1개만 빈 칸으로 옮긴다 — 트윈 1개. 하차장 구덩이(`SharedStorage.pit`)가 켬. `SlotRotation`(칸마다 회전, null = 똑바로) · `RollIn`(공마다 비행 시간 × 0.8 ~ 1.25 · 높이 × 0.6 ~ 1.4가 다르고, 가운데 쪽 비탈(굴러갈 거리 0.25 ~ 1.3m × 0.55 높이, 방향 ±40°)에 떨어져 `DOLocalMove`로 곧장 2.6m/초 굴러 내려와 멈춤 — 제자리 회전 · 튐 없음(날아오는 동안 앉을 각도로만 돎), 모두 `임시`)도 구덩이 전용. `Add`의 `delay` = 그동안 제자리에 있다가 날아감(`Pour`).
 - **VisibleMax** (2026-12-13): 0보다 크면 그 순번부터 모델(`Cargo.Visual`)을 숨긴다 — 날아와 앉을 때 숨기고, 앞이 빠져 당겨지면 다시 켬. 빼낸 상자 · 풀로 돌아간 상자는 켬. 개수 · 집기는 그대로. 분류 테이블(`SharedStorage` Scan)이 `LogisticsConfig.ScanTableVisibleMax`(30)로 켠다 — 테이블 오른쪽 빈 판(`Pile` (0.49, 0.73, −0.03))에 1 × 1 한 줄 탑.
 
 
@@ -1196,9 +1197,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Logistics/SharedStorage.cs](../Scripts/Logistics/SharedStorage.cs)
 
 - **`TakeTop` (M57-11)**: 맨 위 상자 1개를 조건 없이 꺼낸다(분류 전이어도) — `LandmarkFeeder` 전용
+- **하차장 구덩이 (2026-12-18, 사용자)**: `pit`를 켜면 `Start`의 `BuildPit`(먼저 들어오면 `PitSlot`이 부름)이 쌓일 자리를 한 번만 정한다 — 캡슐 모델(`UnsortedBoxModel` × `UnsortedBoxScale`) 경계를 재서 구(지름 × `pitPacking` 0.95 `임시`)로 보고, 240개를 하나씩 떨어뜨린 셈으로 자리 · 무작위 회전을 정한다 — 가운데 둘레 가우스(구덩이 반폭 × `pitSpread` 0.6 `임시`) 후보 `pitTries`(6 `임시`)곳 중 이미 놓인 공에 처음 닿는 높이가 가장 낮은 곳(틈으로 굴러듦), 시드 고정(쏟을 때마다 같은 모양 — 쏟을 때는 계산 없이 순서대로 자리만 꺼냄), 같은 설정 하차장끼리는 처음 계산한 결과를 같이 씀(`PitCache`, Play마다 비움). 구덩이 안쪽 = `pitSize`(3.5 × 3.5m `임시` — 알바 자리 ±1.8m 안쪽). 물리 · 매 프레임 계산 없음 — 캡슐은 자리만 받아 `CargoPile`의 `RollIn`(무료 DOTween `Sequence`, `CargoPile` 참고)으로 앉고, 빠질 때는 `FillGapFromTop`으로 맨 위 1개만 옮긴다. **`Pour(batch)`** = 상자에 가득 찬 공을 통째로 쏟듯이 — 받은 화물을 첫 화물 자리(트럭 출구)에 캡슐 지름 간격의 정육면체 덩어리로 모은 뒤, 구덩이 쪽 앞줄 · 윗줄부터 0.025초씩 늦게(`CargoPile.Add`의 `delay`) 포물선 0.8m · 0.55초로 날아감(모두 `임시`), 먼저 나온 것이 아래 자리. 벽 · 바닥 = 기본 큐브 5개(콜라이더 뺌, 바닥 `pitMaterial` = `M_BallPool`, 옆벽 `pitWallMaterial` = `M_Glass` 투명 · 그림자 없음 — 안에 쌓이는 모습이 보임). 쌓인 뒤 휘청 없음(`StorageOverflow.NoSway`), `pileRoot`는 구덩이 바닥으로. `pitDepth` 2.4 · `pitLift` 2.4 `임시` — 바닥에 구멍이 없어 지금은 깊이만큼 끌어올려 둠(구멍을 내면 `pitLift` 0). `UnloadDock` 프리팹이 켬, 팔레트 모델(`Box_Interaction`)은 렌더러만 끔(콜라이더는 남김)
 
 - **M54-1 · 2 (2026-12-15)**: 분류 작업대 오브젝트(`Assets/Prefabs/Objects/SortStation` — 뿌리 `PlacedObject` + `SortColorCells`, 20 × 20칸(옛 `Module_Scan` 배치) = 가운데 `Buffer`(Scan, 임시 보관함 2 × 2 쌓기 · 존 = 앞 작업대 자리) · 앞 `Bench`(작업대 모델) · (±3, ±3)m 귀퉁이 `Line_Brown · Purple · Blue · Green/Storage`(옛 `SortPallet_*` 풀어 넣음, Sorted, 존 = 라인 + 바깥 두 면 1m · `visibleMax`)). 새 필드 `bench`(작업대 판 자리) · `visibleMax`(0보다 크면 `CargoPile.VisibleMax`). `BeginSort()` = 스캐너가 서면(`StorageZone`) 상자 1개를 판 위로 점프 → `SortOne`이 그 상자(`BenchIndex`)부터 색 라인으로. 같은 작업대 묶음 = `PlacedObject`(없으면 옛 `SiteModule`).
-- **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
+- **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 — 볼풀(`ballPit`) · 하차장 구덩이(`pit`)는 위 해당 항목 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
 - **2026-12-09 용량 · 넘침**: 하차 팔레트 **500** · layout **3 × 3**(`Module_LotInbound` · `_M`), 스캔 작업대 · 분류대 · 상차 중간 공간 **100** (`LogisticsConfig`). **바뀜 (M45-4, 2026-12-10)**: 분류 대기 칸(작업대) **50** · 색 칸 **25**, 벨트 해금 Lv.2. `Stored` · `DumpAll` = `IOverflowStorage`, 넘침은 `StorageOverflow`.
 
@@ -1377,6 +1379,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StorageOverflow
 
 [Logistics/StorageOverflow.cs](../Scripts/Logistics/StorageOverflow.cs) (2026-12-09)
+
+- **NoSway** (2026-12-18, 사용자): 켜면 파레트 휘청(`Sway`)만 끈다 — 넘침 · 터짐 판정은 그대로. 하차장 구덩이(`SharedStorage.pit`)가 켬(쌓인 뒤 움직이지 않음).
 
 - **역할**: 상자 보관 오브젝트의 넘침 (GDD 7.2). `IOverflowStorage`(`Stored` · `Capacity` · `DumpAll`) — `SharedStorage`(모든 팔레트) · `Shelf`가 구현하고 Awake에서 `StorageOverflow.Attach`로 붙인다 (프리팹 수정 없음).
 - **동작**: 매 프레임 채움 비율 확인. `OverflowWarnRatio`(0.9) 이상 = 경고(세기는 비율 · 가득 찬 시간에 따라 커짐) — 팔레트 `Sway`: 상자마다 `Cargo.Visual`을 옆으로, 폭 = 높이 비율² × (0.3 + 0.7 × 세기)m, 위일수록 위상이 늦음(CarryStack 휘어짐과 같은 방식). 선반 `Bulge`: 상자 뿌리 + `ShelfModel`들을 떨게 하고 크기를 부풀었다 줄였다(최대 12%, 빨라짐). 가득 찬 채 `OverflowBurstDelay`(20초, 2026-12-12) = `DumpAll` → 팔레트는 한 방향으로 넘어지듯(높이 있던 상자일수록 멀리), 선반은 사방으로 튕기고 `OverflowSmoke`(VFX_WorkDust × 3, 처음 25개 뿜기) · 펀치 스케일. 흩어진 상자는 1.6초 뒤 줄어들며 `Release`. 덜 차면 시간 0.
@@ -1557,10 +1561,11 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/TruckPickupZone.cs](../Scripts/Logistics/TruckPickupZone.cs)
 
+- **한꺼번에 쏟기** (2026-12-18, 사용자): 하차 더미가 `SharedStorage.PoursAtOnce`(구덩이)면 `PourBoxes` — 빈자리만큼(트럭 남은 수까지) 한 번에 꺼내 `SharedStorage.Pour`로 넘긴다. 빈자리가 `PourMin`(5 `임시`) 또는 트럭 남은 수보다 적으면 기다림(1개씩 쏟기로 돌아가지 않게). 그 밖의 더미는 예전대로 `truckDumpInterval`마다 1개.
 - **바뀜** (2026-12-02 2차): `DumpBoxes` — 하차 팔레트에 자리가 있으면 바로 쏟는다(1차의 `waitEmpty` 삭제). 방금 쏟은 상자가 먼저 집히던 문제는 `SharedStorage.FindForShelves`가 착지한 상자 먼저 고르는 것으로 막음.
 - **역할**: 주차한 트럭 뒷문 앞의 집기 존. `bay.DockedTruck`에서 화물을 꺼낸다. 트럭이 없거나 이동 중이면 아무것도 안 준다. `Bay` 프로퍼티로 베이를 노출한다 (알바가 예약할 트럭을 찾음). `HasCargoFor`(알바 판단용)는 트럭의 `Available > 0`이고 `Room > 0`일 때만 참이다. 둘 다 집는 알바의 자기 트럭 예약(`Interactor.Reserved(this, null)`)을 더해 본다(2026-11-26, `TryGive`의 `Room`도).
 
-- **M24-1 (2026-11-28)**: 일반 · 색 트럭은 정차하면 `DumpBoxes`가 `LogisticsConfig.truckDumpInterval`마다 하차 팔레트에 1개씩 쌓는다(팔레트가 차면 멈춤). `HasCargoFor` · `TryGive`는 D(가구) 트럭 + 지게차 알바만 — 플레이어 · 하차 알바는 트럭에서 꺼내지 않는다. 아래 꺼내기 설명은 옛 내용.
+- **M24-1 (2026-11-28)**: 일반 · 색 트럭은 정차하면 `DumpBoxes`가 `LogisticsConfig.truckDumpInterval`마다 하차 팔레트에 1개씩 쌓는다(팔레트가 차면 멈춤). 하차장 구덩이면 한꺼번에 — 위 "한꺼번에 쏟기". `HasCargoFor` · `TryGive`는 D(가구) 트럭 + 지게차 알바만 — 플레이어 · 하차 알바는 트럭에서 꺼내지 않는다. 아래 꺼내기 설명은 옛 내용.
 
 - **지게차** (M11-8): D 트럭은 지게차 알바만 꺼낸다 (`LargeRoom > 0`, `Home` 없음 — 하차 칸 공간 안 거침). 일반 트럭은 지게차가 못 꺼낸다.
 

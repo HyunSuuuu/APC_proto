@@ -42,6 +42,23 @@ namespace APC.Logistics
         [SerializeField, Tooltip("볼풀 (캡슐 맵): 공처럼 엇갈려 쌓기 — layout의 열 × 행 · 간격을 쓰고 층마다 반 칸 비켜 놓는다")] bool ballPit;
         [SerializeField, Min(0), Tooltip("보이는 상자 수 (넘는 상자는 개수만, M54-1 색 라인 — 좁은 라인에 25개 탑이 되지 않게). 0 = 기본(임시 보관함은 LogisticsConfig, 그 밖은 모두)")] int visibleMax;
 
+        [Header("하차장 구덩이 (팔레트 대신)")]
+        [SerializeField, Tooltip("바닥을 판 상자에 캡슐을 쏟아 쌓기 — 물리 없이 미리 정한 불규칙한 자리(가운데부터 봉긋하게)")] bool pit;
+        [SerializeField, Tooltip("구덩이 안쪽 가로 × 세로 (m). 하차장 알바 자리(±1.8m) 안쪽 `임시`")] Vector2 pitSize = new(3.5f, 3.5f);
+        [SerializeField, Min(0.1f), Tooltip("구덩이 깊이 (m) `임시`")] float pitDepth = 2.4f;
+        [SerializeField, Min(0f), Tooltip("구덩이를 끌어올린 높이 (m). 바닥에 구멍이 없는 동안 쌓이는 모습을 보려고 깊이만큼 올려 둠 — 바닥에 구멍을 내면 0 `임시`")] float pitLift = 2.4f;
+        [SerializeField, Tooltip("구덩이 바닥 재질")] Material pitMaterial;
+        [SerializeField, Tooltip("구덩이 옆벽 재질 — 투명이면 안에 쌓이는 모습이 보임. 비우면 바닥 재질")] Material pitWallMaterial;
+
+        [SerializeField, Range(0.8f, 1.1f), Tooltip("캡슐 간격 = 지름 × 이 값. 1 = 맞닿음, 작을수록 살짝 겹쳐 촘촘 `임시`")] float pitPacking = 0.95f;
+        [SerializeField, Range(0.1f, 1f), Tooltip("쏟는 자리 퍼짐 (구덩이 반폭 대비). 작을수록 가운데로 뾰족하게 쌓임 `임시`")] float pitSpread = 0.6f;
+        [SerializeField, Range(1, 12), Tooltip("떨어질 자리 후보 수 — 그중 가장 낮은 곳(틈)에 앉음. 많을수록 평평하게 퍼짐 `임시`")] int pitTries = 6;
+
+        const int PitSlotCount = 240; // 미리 정하는 자리 수 — 넘으면 맨 위 자리 위로 쌓음
+        const int PitSeed = 1217; // 늘 같은 모양으로
+        Vector3[] pitSlots; // 더미 기준점 = 모델 바닥 가운데 (Cargo.ShowModel)
+        Quaternion[] pitRotations;
+
         /// <summary>분류 작업대 판 위 자리 (M54-2). 작업대가 없는 더미는 null — 벨트 설치는 이것으로 임시 보관함을 알아본다(M54-3).</summary>
         public Transform Bench => bench != null ? bench : null; // 비운 직렬화 필드는 C# null이 아님 — `is { }` 검사가 통과해 버림
 
@@ -76,13 +93,20 @@ namespace APC.Logistics
         public int Limit => kind == StorageKind.Pallet ? Mathf.FloorToInt(capacity * GameManager.Instance.Database.Logistics.ShelfOverfillRatio) : capacity;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Registered.Clear();
+        static void ResetStatics()
+        {
+            Registered.Clear();
+            PitCache.Clear(); // Play마다 캡슐 모델 · 설정이 바뀌었을 수 있음
+        }
 
         // 보라(D)도 일반 상자와 같은 격자 (2026-12-09 큰 상자 삭제 — 옛 M38-2 절반 크기 · 한 줄 쌓기 없앰)
         void Awake()
         {
-            pile = new CargoPile(pileRoot, ballPit ? BallPitSlot : layout.GetLocalPosition);
-            Repair = StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false).Repair; // 90% 휘청 · 가득 5초 뒤 넘어짐 → 고장 (2026-12-09 · 10)
+            pile = new CargoPile(pileRoot, pit ? PitSlot : ballPit ? BallPitSlot : layout.GetLocalPosition) { FillGapFromTop = pit, RollIn = pit };
+            if (pit) pile.SlotRotation = PitRotation;
+            var overflow = StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false); // 90% 휘청 · 가득 5초 뒤 넘어짐 → 고장 (2026-12-09 · 10)
+            overflow.NoSway = pit;
+            Repair = overflow.Repair;
         }
 
         /// <summary>볼풀 자리: 층마다 반 칸 비켜 아래 공 사이에 얹히고, 조금씩 흔들어 줄이 안 보이게.</summary>
@@ -94,6 +118,177 @@ namespace APC.Logistics
             var shift = (layer & 1) == 1 ? layout.spacing * 0.5f : 0f;
             var jitter = new Vector3(Mathf.Sin(index * 12.9898f), 0f, Mathf.Sin(index * 78.233f)) * (layout.spacing * 0.15f);
             return p + new Vector3(shift, 0f, shift) + jitter;
+        }
+
+        Vector3 PitSlot(int index)
+        {
+            if (pitSlots == null) BuildPit(); // Start 전에 들어와도
+            return index < pitSlots.Length
+                ? pitSlots[index]
+                : pitSlots[^1] + Vector3.up * (pitLayerHeight * (index - pitSlots.Length + 1));
+        }
+
+        Quaternion PitRotation(int index)
+        {
+            if (pitSlots == null) BuildPit();
+            return pitRotations[Mathf.Min(index, pitRotations.Length - 1)];
+        }
+
+        float pitLayerHeight; // 자리를 넘을 때 한 개씩 올리는 높이 = 캡슐 지름(키)
+
+        /// <summary>하차장 구덩이 = 트럭이 한 번에 쏟는다 (`Pour`).</summary>
+        public bool PoursAtOnce => pit;
+
+        const float PourGap = 0.025f; // 한 알씩 흘러나오는 간격 (초) `임시`
+        const float PourFly = 0.55f; // 날아가는 시간 (초) `임시`
+        const float PourJump = 0.8f; // 포물선 높이 (m) `임시`
+        static readonly List<(float order, Cargo cargo)> PourScratch = new(); // 메인 스레드 · 재진입 없음
+
+        /// <summary>
+        /// 상자에 가득 찬 공을 통째로 쏟듯이 (2026-12-18 사용자, 물리 없음): 받은 화물을 첫 화물 자리(트럭 출구)에 빽빽한 덩어리로 모은 뒤,
+        /// 구덩이 쪽 앞 · 위 것부터 `PourGap`씩 늦게 흘러나와 날아간다 — 먼저 나온 것이 아래 자리. 화물은 Origin · Home을 정해서 넘긴다.
+        /// </summary>
+        public void Pour(List<Cargo> batch)
+        {
+            if (batch.Count == 0) return;
+            if (pitSlots == null) BuildPit();
+            var mouth = batch[0].transform.position;
+            var toPit = pileRoot.position - mouth;
+            toPit.y = 0f;
+            var forward = toPit.sqrMagnitude > 0.0001f ? toPit.normalized : Vector3.forward;
+            var side = Vector3.Cross(Vector3.up, forward);
+            var d = pitLayerHeight;
+            var edge = Mathf.CeilToInt(Mathf.Pow(batch.Count, 1f / 3f)); // 정육면체에 가깝게 채운 상자
+            PourScratch.Clear();
+            for (var i = 0; i < batch.Count; i++)
+            {
+                int x = i % edge, z = i / edge % edge, y = i / (edge * edge);
+                float fx = x - (edge - 1) * 0.5f, fz = z - (edge - 1) * 0.5f;
+                batch[i].transform.DOKill();
+                batch[i].transform.position = mouth + (side * fx + forward * fz + Vector3.up * y) * d;
+                PourScratch.Add((-fz - y * 0.6f + Mathf.Sin(i * 12.9898f) * 0.3f, batch[i])); // 구덩이 쪽 앞줄 · 윗줄부터, 조금 섞어서
+            }
+            PourScratch.Sort((a, b) => a.order.CompareTo(b.order));
+            for (var i = 0; i < PourScratch.Count; i++)
+            {
+                pile.Add(PourScratch[i].cargo, PourJump, PourFly, i * PourGap);
+            }
+            count.Value = pile.Count;
+            PourScratch.Clear();
+        }
+
+        /// <summary>캡슐 모델(`UnsortedBoxModel` × `UnsortedBoxScale`)의 가로 지름 · 높이 — `Cargo.ShowModel`과 같은 축으로 잰다. 모델이 없으면 layout 간격.</summary>
+        Vector2 CapsuleSize()
+        {
+            var config = GameManager.Instance.Database.Logistics;
+            var prefab = config.UnsortedBoxModel;
+            if (prefab == null) return new Vector2(layout.spacing, layout.layerHeight);
+            var root = prefab.transform;
+            var toModel = Matrix4x4.TRS(Vector3.zero, root.localRotation, root.localScale * config.UnsortedBoxScale) * root.worldToLocalMatrix;
+            var bounds = new Bounds();
+            var first = true;
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                var m = toModel * mf.transform.localToWorldMatrix;
+                for (var i = 0; i < 8; i++)
+                {
+                    var p = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                    if (first) { bounds = new Bounds(p, Vector3.zero); first = false; }
+                    else bounds.Encapsulate(p);
+                }
+            }
+            return first ? new Vector2(layout.spacing, layout.layerHeight) : new Vector2(Mathf.Max(bounds.size.x, bounds.size.z), bounds.size.y);
+        }
+
+        /// <summary>
+        /// 구덩이 (팔레트 대신): 쌓일 자리 · 회전을 시작할 때 한 번만 정하고 벽 · 바닥을 만든다.
+        /// 자리 = 공을 하나씩 떨어뜨린 셈 — 가운데 둘레 무작위 후보 `pitTries`곳 중 이미 놓인 공에 닿는 높이가 가장 낮은 곳(틈으로 굴러듦).
+        /// 캡슐은 자리만 받아 날아가 앉는다 — 물리 · 매 프레임 계산 없음. 더미 기준점은 구덩이 바닥으로 옮긴다.
+        /// 구덩이 안쪽 크기 = `pitSize`.
+        /// shortcut: 공 = 구로 봄(가로 지름 · 키로 늘인 구) — 길쭉한 화물을 쏟으려면 축 방향까지 따질 것
+        /// shortcut: 벽 · 바닥 = 기본 큐브 5개(콜라이더 뺌) — 아트 모델이 나오면 교체
+        /// </summary>
+        void BuildPit()
+        {
+            if (pitSlots != null) return;
+            float hx = pitSize.x * 0.5f, hz = pitSize.y * 0.5f;
+
+            var size = CapsuleSize();
+            float r = size.x * pitPacking * 0.5f, ry = size.y * pitPacking * 0.5f, pivotDrop = size.y * 0.5f; // 기준점 = 모델 바닥 → 가운데에서 반 키 아래
+            pitLayerHeight = ry * 2f;
+            float limitX = Mathf.Max(0f, hx - r), limitZ = Mathf.Max(0f, hz - r), spread = Mathf.Min(hx, hz) * pitSpread;
+            // 같은 설정이면 같은 자리 — 처음 계산한 하차장 것을 모두 같이 쓴다 (읽기만, 하차장마다 다시 계산하지 않음)
+            var key = (pitSize, pitPacking, pitSpread, pitTries, size);
+            if (PitCache.TryGetValue(key, out var cached)) (pitSlots, pitRotations) = cached;
+            else
+            {
+                BuildPitSlots(r, ry, pivotDrop, limitX, limitZ, spread);
+                PitCache[key] = (pitSlots, pitRotations);
+            }
+            BuildPitWalls(hx, hz);
+        }
+
+        static readonly Dictionary<(Vector2, float, float, int, Vector2), (Vector3[], Quaternion[])> PitCache = new();
+
+        void BuildPitSlots(float r, float ry, float pivotDrop, float limitX, float limitZ, float spread)
+        {
+            var rng = new System.Random(PitSeed);
+            var centers = new Vector3[PitSlotCount];
+            pitSlots = new Vector3[PitSlotCount];
+            pitRotations = new Quaternion[PitSlotCount];
+            for (var n = 0; n < PitSlotCount; n++)
+            {
+                var best = new Vector3(0f, float.MaxValue, 0f);
+                for (var k = 0; k < pitTries; k++)
+                {
+                    // 가우스 (Box-Muller) — 쏟는 곳 가운데에 몰림
+                    var radius = spread * Mathf.Sqrt(-2f * Mathf.Log(1f - (float)rng.NextDouble()));
+                    var angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                    var x = Mathf.Clamp(Mathf.Cos(angle) * radius, -limitX, limitX);
+                    var z = Mathf.Clamp(Mathf.Sin(angle) * radius, -limitZ, limitZ);
+                    var y = ry; // 바닥
+                    for (var j = 0; j < n; j++)
+                    {
+                        float dx = x - centers[j].x, dz = z - centers[j].z, h2 = dx * dx + dz * dz;
+                        if (h2 < 4f * r * r) y = Mathf.Max(y, centers[j].y + Mathf.Sqrt(4f * r * r - h2) * (ry / r)); // 위에서 내려와 처음 닿는 높이
+                    }
+                    if (y < best.y) best = new Vector3(x, y, z);
+                }
+                centers[n] = best;
+                var rotation = Quaternion.Euler((float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 360f);
+                pitRotations[n] = rotation;
+                pitSlots[n] = best - rotation * (Vector3.up * pivotDrop);
+            }
+        }
+
+        void BuildPitWalls(float hx, float hz)
+        {
+            const float wall = 0.08f;
+            var parent = pileRoot.parent;
+            var center = pileRoot.localPosition;
+            var bottom = pitLift - pitDepth;
+            Part(new Vector3(0f, bottom - wall * 0.5f, 0f), new Vector3(hx * 2f + wall * 2f, wall, hz * 2f + wall * 2f), pitMaterial);
+            var side = pitWallMaterial != null ? pitWallMaterial : pitMaterial;
+            Part(new Vector3(-hx - wall * 0.5f, bottom + pitDepth * 0.5f, 0f), new Vector3(wall, pitDepth, hz * 2f + wall * 2f), side);
+            Part(new Vector3(hx + wall * 0.5f, bottom + pitDepth * 0.5f, 0f), new Vector3(wall, pitDepth, hz * 2f + wall * 2f), side);
+            Part(new Vector3(0f, bottom + pitDepth * 0.5f, -hz - wall * 0.5f), new Vector3(hx * 2f, pitDepth, wall), side);
+            Part(new Vector3(0f, bottom + pitDepth * 0.5f, hz + wall * 0.5f), new Vector3(hx * 2f, pitDepth, wall), side);
+            pileRoot.localPosition = new Vector3(center.x, bottom, center.z);
+
+            void Part(Vector3 localCenter, Vector3 scale, Material material)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = "Pit";
+                Destroy(go.GetComponent<Collider>());
+                var renderer = go.GetComponent<Renderer>();
+                if (material != null) renderer.sharedMaterial = material;
+                if (material != pitMaterial) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 유리벽 그림자 없음
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = new Vector3(center.x, 0f, center.z) + localCenter;
+                go.transform.localScale = scale;
+            }
         }
 
         /// <summary>넘쳐서 고장 났을 때 수리 (2026-12-10).</summary>
@@ -158,6 +353,7 @@ namespace APC.Logistics
 
         void Start()
         {
+            if (pit) BuildPit(); // 캡슐 크기를 Database에서 재므로 Start에서
             var config = GameManager.Instance.Database.Logistics;
             capacity = kind switch
             {
