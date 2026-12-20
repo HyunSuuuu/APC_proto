@@ -29,6 +29,28 @@ namespace APC.Logistics
         /// <summary>이 순번부터는 모델을 숨긴다 (0 = 모두 보임). 개수 · 집기는 그대로 — 분류 테이블 한 줄 탑 (2026-12-13).</summary>
         public int VisibleMax { get; set; }
 
+        /// <summary>중간이 빠지면 맨 위(마지막) 1개만 그 자리로 옮긴다 — 뒤 화물을 모두 당기지 않음 (하차장 구덩이: 쌓인 수만큼 트윈이 생기지 않게).</summary>
+        public bool FillGapFromTop { get; set; }
+
+        /// <summary>칸마다 앉는 회전 (null = 똑바로). 하차장 구덩이: 물리로 굴러 앉은 듯 제각각.</summary>
+        public Func<int, Quaternion> SlotRotation { get; set; }
+
+        /// <summary>
+        /// 착지 = 쏟아진 공처럼 (하차장 구덩이): 가운데 쪽 비탈에 먼저 떨어져 자기 칸까지 데굴데굴 굴러 내려와 멈춘다 (튐 없음).
+        /// 공마다 비행 시간 · 높이 · 떨어지는 곳 · 굴러가는 거리가 다르다. 멈춘 뒤엔 움직이지 않음. 끄면 자기 칸에 바로 착지.
+        /// </summary>
+        public bool RollIn { get; set; }
+
+        /// <summary>굴리는 공 반지름 = 모델 바닥(기준점) ~ 가운데 (하차장 구덩이가 캡슐 크기로 정함). 0이면 굴리지 않고 미끄러짐.</summary>
+        public float RollRadius { get; set; }
+
+        const float RollMin = 0.25f; // 굴러 내려오는 거리 (m) — 이 사이에서 무작위, 가운데 칸은 더 짧게 `임시`
+        const float RollMax = 1.3f;
+        const float RollSlope = 0.55f; // 떨어지는 곳 높이 = 굴러갈 거리 × 이 값 (더미 비탈) `임시`
+        const float RollStartSpeed = 6f; // 굴러가기 시작 속도 (m/초) — OutQuint는 처음 속도 = 평균 × 5 `임시`
+
+        Quaternion RotationAt(int index) => SlotRotation != null ? SlotRotation(index) : Quaternion.identity;
+
         bool Hidden(int index) => VisibleMax > 0 && index >= VisibleMax;
 
         static CarryConfig Config => GameManager.Instance.Database.Carry;
@@ -43,8 +65,40 @@ namespace APC.Logistics
             var t = cargo.transform;
             t.DOKill();
             t.SetParent(root, true);
+            var index = items.Count - 1;
+            var slot = slotPosition(index);
+            if (RollIn)
+            {
+                // 가운데(더미 기준점) 쪽으로 조금 비틀어 — 모두 똑같이 곧게 굴러오지 않게
+                var inward = Quaternion.Euler(0f, UnityEngine.Random.Range(-40f, 40f), 0f) * new Vector3(-slot.x, 0f, -slot.z);
+                var roll = Mathf.Min(UnityEngine.Random.Range(RollMin, RollMax), Mathf.Max(RollMin, inward.magnitude));
+                // 기준점 = 모델 바닥이라 공 가운데(center)로 굴리고, 매번 기준점 = 가운데 − 회전 × 반지름으로 되돌린다
+                var radius = Mathf.Max(0.01f, RollRadius);
+                var slotRotation = RotationAt(index);
+                var slotCenter = slot + slotRotation * (Vector3.up * RollRadius);
+                var touchCenter = slotCenter + inward.normalized * roll + Vector3.up * (roll * RollSlope);
+                var path = slotCenter - touchCenter;
+                var axis = Vector3.Cross(Vector3.up, path).normalized; // 굴러가는 방향의 오른쪽 축 = 미끄러짐 없는 구름
+                var angle = RollRadius > 0f ? path.magnitude / radius * Mathf.Rad2Deg : 0f;
+                var touchRotation = Quaternion.AngleAxis(-angle, axis) * slotRotation;
+                var touch = touchCenter - touchRotation * (Vector3.up * RollRadius);
+                var fly = flyDuration * UnityEngine.Random.Range(0.8f, 1.25f);
+                var rollTime = 5f * path.magnitude / RollStartSpeed + 0.1f;
+                cargo.LandedAt = Time.time + fly + rollTime;
+                DOTween.Sequence().SetTarget(t)
+                    .Append(t.DOLocalJump(touch, jumpPower * UnityEngine.Random.Range(0.6f, 1.4f), 1, fly).SetEase(Ease.Linear))
+                    .Join(t.DOLocalRotateQuaternion(touchRotation, fly).SetEase(Ease.OutQuad)) // 날아오는 동안 굴러가기 시작할 각도로만
+                    .Append(DOTween.To(() => 0f, k =>
+                    {
+                        var rotation = Quaternion.AngleAxis(-angle * (1f - k), axis) * slotRotation;
+                        t.localRotation = rotation;
+                        t.localPosition = Vector3.Lerp(touchCenter, slotCenter, k) - rotation * (Vector3.up * RollRadius);
+                    }, 1f, rollTime).SetEase(Ease.OutQuint)) // 굴러간 거리만큼 돎 — 속도가 줄면 도는 것도 같이 줄어듦
+                    .OnComplete(() => { if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); });
+                return;
+            }
             cargo.LandedAt = Time.time + flyDuration;
-            t.DOLocalJump(slotPosition(items.Count - 1), jumpPower, 1, flyDuration)
+            t.DOLocalJump(slot, jumpPower, 1, flyDuration)
                 .OnComplete(() =>
                 {
                     if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); // 날아가는 모습은 보이고 앉으면 숨김
@@ -65,6 +119,17 @@ namespace APC.Logistics
             cargo.Visual.gameObject.SetActive(true);
 
             var duration = Config.ReflowDuration;
+            if (FillGapFromTop && index < items.Count)
+            {
+                var top = items[^1];
+                items.RemoveAt(items.Count - 1);
+                items.Insert(index, top);
+                top.transform.DOKill();
+                top.transform.DOLocalMove(slotPosition(index), duration).SetEase(Ease.OutQuad);
+                top.transform.DOLocalRotateQuaternion(RotationAt(index), duration);
+                if (VisibleMax > 0) top.Visual.gameObject.SetActive(!Hidden(index));
+                return cargo;
+            }
             for (var i = index; i < items.Count; i++)
             {
                 var t = items[i].transform;

@@ -630,6 +630,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### GameSave
 
+- **M58 (2026-12-21)**: `Version` 11 → 12 (하차장 크기 · 팔레트 자리). 벨트 시작 자리는 `SharedStorage.Center`로 적고 찾는다.
+
 - **M56-6 (2026-12-16)**: `Version` 10 → 11 — `truckCounts` · `truckStages` = [상차, 하차] (옛 색마다 칸).
 - **M56-1 (2026-12-16)**: `Version` 9 → 10 — 15레벨 · 10 × 10 부지로 옛 세이브는 안 읽음.
 - **최종 스키마 (2026-12-15)**: `Version` 6 → 7. 세이브 = [SaveDto](../Scripts/Data/SaveDto.cs) `user` · `region` · `staff[]` · `modules[]`, 칼럼 원본은 `Assets/Data/Schema/{User · Region · Staff · Module}.csv`(`CsvRowCodeGen`이 `{이름}Dto.cs` 생성). `CaptureUser` · `CaptureRegion` · `CaptureStaff` · `CaptureModules` · `CaptureBelts` ↔ `LoadEconomy` · `LoadStructure` · `LoadStaff` · `LoadBelts`. CSV에 칼럼을 더하면 DTO · 서버 컬럼은 자동, **값을 채우고 되살리는 줄은 여기 손으로** 더한다. 버전이 다르면 새로 시작하고 옛 파일은 `save_local.old.json`(`ServerService.BackupLocal`). 아래 덩어리(`LayoutData` 등) · `MigrateShelves` 설명은 옛 기록.
@@ -818,6 +820,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Controls/StaffDragger.cs](../Scripts/Controls/StaffDragger.cs)
 
+- **M58 (2026-12-21)**: 트럭 앞 존도 놓을 자리로 표시(하차). 하차 팔레트 = 분류, 분류 작업대가 없으면 운반.
+
 - **M50-14 (2026-12-14)**: 짧게 탭 = `TrackHold`에서 꾹 누르기(0.35초) 전에 안 움직이고(20px) 떼면 `StaffInfoSheet.Show`. 겹치면 가장 가까운 알바(기존 `TryBegin` 그대로).
 - **주차 지게차에 놓기 — 바뀜 (M50-1)**: 지게차 직무 대신 **열쇠**(`StaffService.ToggleKey`, 직무 그대로). `CanBoardForklift` = 지금 보관 · 상차 + 열쇠 없음 + 빈 열쇠. 머리 위 글 `지게차 열쇠`.
 - **화면 가장자리 이동** (2026-12-13 사용자): `Track`이 매 프레임 `CameraRig.DragEdgePan(손가락)`, 놓기 · 취소 때 `EndDragPan`. CameraRig: 띠 `EdgeBand` 0.12 · 속도 `EdgePanSpeed` 18m/s(× 거리 ÷ 기본 거리), 끄는 동안 추적 멈춤(`dragPan`), 미는 쪽 화면 끝 바닥이 `SiteGrid.TryGetOpenRect` + 반 칸(`CellSize` × 0.5)을 넘지 않게 축마다 자름. 밀었으면 놓을 때 `ReturnToFollow`(추적 모드만). 벨트 끌어 그리기(위에서 보기, M50-11)도 같은 함수를 쓴다.
@@ -853,7 +857,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **2026-12-17**: `VfxPool.CanShow`를 넣는다(`ShowsVfx`) — 화면 밖(가장자리 여유 `VfxScreenMargin` 0.1 `임시`)이면 이펙트를 안 터뜨리고, 줌아웃(`ZoomedOut`)이면 `showZoomedOut` 큰 것만. `OnDestroy`에서 뺌.
 - **2026-12-16 (해제)**: 알바 지켜보기는 `StaffInfoSheet.Hide`가 풂 — 시트가 열린 채 바닥을 탭하면 닫히며 플레이어로, UI(시점 회전 등) 탭은 그대로.
-- **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로.
+- **2026-12-16**: `Watch(Transform)` = 알바 지켜보기(추적 대상을 그 알바로, null이면 플레이어). `StaffDragger` 탭이 부르고 같은 알바를 다시 탭하면 풀림. 자유 모드로 바뀌거나 알바가 꺼지면 플레이어로. **자유(카메라) 모드에서 탭하면** 모드 · 줌은 그대로 두고 초점만 그 알바를 따라감(`LateUpdate`), 시트가 닫히면 그 자리에 남음. HUD 버튼(`ToggleMode`)은 지켜보기를 풀고 플레이어로 (2026-12-16 사용자).
 [Cameras/CameraRig.cs](../Scripts/Cameras/CameraRig.cs)
 
 - **M50-15 (2026-12-14)**: `LookAt(point)` — Toast 탭: 자유 모드로 바꾸고 초점만 `ReturnDuration`(0.4초)에 옮김 → HUD 버튼이 '내 캐릭터로'. 강조 · 위에서 보기 중엔 무시. `ReturnToFollow`는 남은 이동 트윈을 끊고 돌아옴.
@@ -1118,6 +1122,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/CarriedIndex.cs](../Scripts/Logistics/CarriedIndex.cs)
 
+- **M58 (2026-12-21)**: `Unsorted`는 `Unscanned` 출처만 센다 — 트럭 → 하차 팔레트로 가는 상자는 분류 자리를 안 차지.
+
 - **추가** (2026-12-02, M35-3): `HeldByPlayer(who, item, origin, unsortedOnly)` = 플레이어 손 상자 수(알바면 0 — 이미 집계에 있음). `SharedStorage.CanGive` · `ShelfZone.TryGive`가 플레이어 집기 한도에서 뺀다 (놓을 곳 없는 상자를 들지 않게).
 
 - **역할**: 플레이어 · 알바가 손에 든 화물 집계 (정적). 알바 판단마다 `Interactor.All` × 스택을 다시 세던 것을 한 번 세어 둔다. **바뀜** (2026-12-01, 사용자): 플레이어가 든 상자는 세지 않는다(`RestrictToTarget` = 알바만) — 세면 선반 빈자리 · 상차 수요가 그만큼 찬 것으로 잡혀 알바가 멈췄다.
@@ -1171,7 +1177,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 시설에 쌓인 화물 목록 + 배치 연출 (MonoBehaviour 아님). `SharedStorage`와 `Shelf`가 쓴다.
 
-- **동작**: `Add`는 포물선으로 자기 칸에 착지, `RemoveAt`은 뒤 화물들을 앞 칸으로 당긴다. 칸 위치는 생성자에 넘긴 함수가 정한다.
+- **동작**: `Add`는 포물선으로 자기 칸에 착지, `RemoveAt`은 뒤 화물들을 앞 칸으로 당긴다(`FillGapFromTop`이면 맨 위 1개만). 칸 위치는 생성자에 넘긴 함수가 정한다.
+- **FillGapFromTop** (2026-12-18): 켜면 `RemoveAt`이 뒤 화물을 모두 당기지 않고 맨 위(마지막) 1개만 빈 칸으로 옮긴다 — 트윈 1개. 하차장 구덩이(`SharedStorage.pit`)가 켬. `SlotRotation`(칸마다 회전, null = 똑바로) · `RollIn`(공마다 비행 시간 × 0.8 ~ 1.25 · 높이 × 0.6 ~ 1.4가 다르고, 가운데 쪽 비탈(굴러갈 거리 0.25 ~ 1.3m × 0.55 높이, 방향 ±40°)에 떨어져 데굴데굴 굴러 내려와 멈춤 — 진행도 하나를 `Ease.OutQuint`(처음 6m/초)로 트윈해 공 가운데를 옮기고, 굴러간 거리 ÷ `RollRadius`만큼 진행 방향 오른쪽 축으로 돌림(미끄러짐 없음, 기준점 = 가운데 − 회전 × 반지름). 날아오는 동안은 굴러가기 시작할 각도로만 돎, 튐 없음, 모두 `임시`)도 구덩이 전용.
 - **VisibleMax** (2026-12-13): 0보다 크면 그 순번부터 모델(`Cargo.Visual`)을 숨긴다 — 날아와 앉을 때 숨기고, 앞이 빠져 당겨지면 다시 켬. 빼낸 상자 · 풀로 돌아간 상자는 켬. 개수 · 집기는 그대로. 분류 테이블(`SharedStorage` Scan)이 `LogisticsConfig.ScanTableVisibleMax`(30)로 켠다 — 테이블 오른쪽 빈 판(`Pile` (0.49, 0.73, −0.03))에 1 × 1 한 줄 탑.
 
 
@@ -1196,10 +1203,13 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/SharedStorage.cs](../Scripts/Logistics/SharedStorage.cs)
 
+- **M58 (2026-12-21)**: `Center` = 더미 자리. 하차 팔레트는 하차장 원점에서 4m 떨어져 있어 `transform.position`을 쓰면 안 된다. 들고 있는 동안 하차장을 치운 상자(`Home` 없음)는 아무 하차 팔레트나 받는다.
+
 - **`TakeTop` (M57-11)**: 맨 위 상자 1개를 조건 없이 꺼낸다(분류 전이어도) — `LandmarkFeeder` 전용
+- **하차장 구덩이 (2026-12-18, 사용자)**: `pit`를 켜면 `Start`의 `BuildPit`(먼저 들어오면 `PitSlot`이 부름)이 쌓일 자리를 한 번만 정한다 — 캡슐 모델(`UnsortedBoxModel` × `UnsortedBoxScale`) 경계를 재서 구(지름 × `pitPacking` 0.95 `임시`)로 보고, 240개를 하나씩 떨어뜨린 셈으로 자리 · 무작위 회전을 정한다 — 가운데 둘레 가우스(구덩이 반폭 × `pitSpread` 0.6 `임시`) 후보 `pitTries`(6 `임시`)곳 중 이미 놓인 공에 처음 닿는 높이가 가장 낮은 곳(틈으로 굴러듦), 시드 고정(쏟을 때마다 같은 모양 — 쏟을 때는 계산 없이 순서대로 자리만 꺼냄), 같은 설정 하차장끼리는 처음 계산한 결과를 같이 씀(`PitCache`, Play마다 비움). 구덩이 안쪽 = `pitSize`(3.5 × 3.5m `임시` — 알바 자리 ±1.8m 안쪽). 물리 · 매 프레임 계산 없음 — 캡슐은 자리만 받아 `CargoPile`의 `RollIn`(무료 DOTween `Sequence`, `CargoPile` 참고)으로 앉고, 빠질 때는 `FillGapFromTop`으로 맨 위 1개만 옮긴다. 벽 · 바닥 = 기본 큐브 5개(콜라이더 뺌, 바닥 `pitMaterial` = `M_BallPool`, 옆벽 `pitWallMaterial` = `M_Glass` 투명 · 그림자 없음 — 안에 쌓이는 모습이 보임). 쌓인 뒤 휘청 없음(`StorageOverflow.NoSway`), `pileRoot`는 구덩이 바닥으로. `pitDepth` 2.4 · `pitLift` 2.4 `임시` — 바닥에 구멍이 없어 지금은 깊이만큼 끌어올려 둠(구멍을 내면 `pitLift` 0). `UnloadDock` 프리팹이 켬, 팔레트 모델(`Box_Interaction`)은 렌더러만 끔(콜라이더는 남김)
 
 - **M54-1 · 2 (2026-12-15)**: 분류 작업대 오브젝트(`Assets/Prefabs/Objects/SortStation` — 뿌리 `PlacedObject` + `SortColorCells`, 20 × 20칸(옛 `Module_Scan` 배치) = 가운데 `Buffer`(Scan, 임시 보관함 2 × 2 쌓기 · 존 = 앞 작업대 자리) · 앞 `Bench`(작업대 모델) · (±3, ±3)m 귀퉁이 `Line_Brown · Purple · Blue · Green/Storage`(옛 `SortPallet_*` 풀어 넣음, Sorted, 존 = 라인 + 바깥 두 면 1m · `visibleMax`)). 새 필드 `bench`(작업대 판 자리) · `visibleMax`(0보다 크면 `CargoPile.VisibleMax`). `BeginSort()` = 스캐너가 서면(`StorageZone`) 상자 1개를 판 위로 점프 → `SortOne`이 그 상자(`BenchIndex`)부터 색 라인으로. 같은 작업대 묶음 = `PlacedObject`(없으면 옛 `SiteModule`).
-- **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
+- **역할**: 보관 더미. `kind`(`StorageKind`)로 쓰임이 갈린다 — **Pallet**(하차 칸 공간: 이 칸 트럭에서 꺼낸 화물, 찌그러진 상자 포함), **Returns**(반품 팔레트: 하차 칸 공간에서 꺼낸(Origin Storage) 찌그러진 상자만 받고, 재포장 입력 여유만큼 준다 — Origin ReturnPallet), **RepackInput**(재포장 테이블 입력: Origin ReturnPallet인 찌그러진 상자만 받고 주지 않음), **Trash**(쓰레기 출력: 재포장 테이블만 `Store`, 쓰레기를 Origin Trash로 준다), **Repacked**(재포장 상자 팔레트: 재포장 테이블만 `Store`, 선반 빈자리만큼 준다). 용량은 `LogisticsConfig` (하차 칸 공간 10 · 반품 팔레트 12 · 재포장 입력 6 · 쓰레기 출력 6 · 재포장 팔레트 6). **enum 숫자 고정** (Returns 1 · Repacked 2 · RepackInput 4 · Trash 5, 3 = 삭제된 InspectOutput) — 프리팹에 int로 저장되므로 끼워 넣지 않는다. 팔레트는 하차장 모듈 Content에 붙고, 같은 모듈의 `InboundBay.Storage`가 이것을 가리킨다. 쌓는 자리 = 모든 상자 `layout` 격자 — 볼풀(`ballPit`) · 하차장 구덩이(`pit`)는 위 해당 항목 (2026-12-09 큰 상자 삭제 — 옛 보라 절반 크기 · 한 줄 쌓기 `LargePalletScale` 없앰, 보라 분류 팔레트 layout도 2 × 2 · 0.6 · 0.5).
 
 - **2026-12-09 용량 · 넘침**: 하차 팔레트 **500** · layout **3 × 3**(`Module_LotInbound` · `_M`), 스캔 작업대 · 분류대 · 상차 중간 공간 **100** (`LogisticsConfig`). **바뀜 (M45-4, 2026-12-10)**: 분류 대기 칸(작업대) **50** · 색 칸 **25**, 벨트 해금 Lv.2. `Stored` · `DumpAll` = `IOverflowStorage`, 넘침은 `StorageOverflow`.
 
@@ -1250,6 +1260,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **주의**: 색별 미끄럼틀 줄 없이 까는 구역 하나로 보냄(shortcut). 알바가 캡슐을 볼풀 대신 Buffer에 바로 놓을 수 있음(M57-13)
 
 #### ConveyorBelt · BeltPlacer
+
+- **M58 (2026-12-21)**: 트럭 ↔ 하차 팔레트 통로를 `facilityRects`에 넣어 벨트가 못 가로지른다.
 
 
 - **2026-12-16 (꺾임 사이)**: `MinTurnGap` 2m — `TryRoute` 상태 = 칸 × 방향 × 꺾은 뒤 곧게 온 칸 수(1 ~ `runCap`), runCap 전엔 못 꺾음(문 도착 포함). `BentEndReason`에 `ShortestTurnGap` 검사를 더해 그리기 · 직각 잇기 · 합류도 막음.
@@ -1338,6 +1350,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Logistics/StorageZone.cs](../Scripts/Logistics/StorageZone.cs)
 
+- **M58 (2026-12-21)**: 플레이어가 하차 팔레트에 트럭 상자를 내려놓으면 `ReturnedHere` — 나갔다 와야 다시 집는다.
+
 - **역할**: 팔레트 둘레 존 (4.2 × 3.8m). **트럭 화물 내려놓기 먼저**(`CanAccept`/`Store`), 내려놓을 것이 없으면 선반에 갈 화물을 집는다(`TakeForShelves`). `ShelfZone`과 같은 구조. `HasCargoFor`(분류 알바가 집기 전에 확인)를 구현한다. **바뀜** (2026-12-01, 사용자): 하차 팔레트(`UnloadSpace`) · 상차 중간 공간(`LoadingSpace`) 존 4 × 4 → 5 × 5(모듈 프리팹 4개), 분류 팔레트 5 × 5 — 모든 팔레트 사방 1m. **바뀜** (2026-12-09): 분류 팔레트(`SortPallet_*` 5종)는 모델 없이 바닥 테두리 `Zone/Line`(월드 Canvas Image, 2 × 2m) · 몸체 2 × 2칸 · 존 4 × 4 · WorkSlot ±1.5 · 충돌체 없음(밟고 지나감). 작업 지점(WorkSlot)도 사방 (2026-12-01) — 스캔 작업대 · 분류 팔레트 · 선반 = 앞 2 + 뒤 · 왼 · 오른, 스캔 작업대 존 5 × 5. 부지 밖 · 닫힌 칸 지점은 `StaffWorker.ChooseStand`가 건너뜀(`SiteGrid.IsWalkable`).
 
 - **같이 스캔** (M34-1, 2026-12-02): 스캔 작업대 = 이끄는 `scanner` + `helpers`(멈춰 선 지 `ScanStartDelay` 지난 사람, 최대 `LogisticsConfig.MaxScanners` 3명까지). 게이지 시간 × `ScannerCount`(2명 = 2배). 이끄는 사람이 떠나면 helper가 이어받아 게이지 유지. 스트레스(`NotifyWork`)는 이끄는 사람만. `StaffWorker.ScanTakersOther`로 같은 작업대에 최대 인원까지 감.
@@ -1378,6 +1392,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StorageOverflow
 
 [Logistics/StorageOverflow.cs](../Scripts/Logistics/StorageOverflow.cs) (2026-12-09)
+
+- **NoSway** (2026-12-18, 사용자): 켜면 파레트 휘청(`Sway`)만 끈다 — 넘침 · 터짐 판정은 그대로. 하차장 구덩이(`SharedStorage.pit`)가 켬(쌓인 뒤 움직이지 않음).
 
 - **역할**: 상자 보관 오브젝트의 넘침 (GDD 7.2). `IOverflowStorage`(`Stored` · `Capacity` · `DumpAll`) — `SharedStorage`(모든 팔레트) · `Shelf`가 구현하고 Awake에서 `StorageOverflow.Attach`로 붙인다 (프리팹 수정 없음).
 - **동작**: 매 프레임 채움 비율 확인. `OverflowWarnRatio`(0.9) 이상 = 경고(세기는 비율 · 가득 찬 시간에 따라 커짐) — 팔레트 `Sway`: 상자마다 `Cargo.Visual`을 옆으로, 폭 = 높이 비율² × (0.3 + 0.7 × 세기)m, 위일수록 위상이 늦음(CarryStack 휘어짐과 같은 방식). 선반 `Bulge`: 상자 뿌리 + `ShelfModel`들을 떨게 하고 크기를 부풀었다 줄였다(최대 12%, 빨라짐). 가득 찬 채 `OverflowBurstDelay`(20초, 2026-12-12) = `DumpAll` → 팔레트는 한 방향으로 넘어지듯(높이 있던 상자일수록 멀리), 선반은 사방으로 튕기고 `OverflowSmoke`(VFX_WorkDust × 3, 처음 25개 뿜기) · 펀치 스케일. 흩어진 상자는 1.6초 뒤 줄어들며 `Release`. 덜 차면 시간 0.
@@ -1509,6 +1525,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### InboundBay
 
 [Logistics/InboundBay.cs](../Scripts/Logistics/InboundBay.cs)
+
+- **M58 (2026-12-21)**: 트럭이 비었거나 마지막 꺼냄(`NotifyTaken`, 처음엔 문 열린 때) 뒤 `LogisticsConfig.InboundIdleSeconds`(60초)가 지나면 떠난다(`IdleTooLong`). 튜토리얼 · 금 트럭은 시간을 안 센다. 쿨타임은 그대로 떠날 때 `InboundQueue.Returned`부터.
+- **M58 프리팹**: `UnloadDock` 몸체 12 × 6m, 원점 = 가운데 — 벽 −6 · `PickupZone` −4(3 × 5m, `WorkSlot` 3) · `UnloadSpace`(팔레트) +4.
 - **M53-7 (2026-12-15)**: 하차 모듈 삭제 → 하차 오브젝트 `Prefabs/Objects/UnloadDock.prefab`(옛 `Module_LotInbound_M`의 `Content`를 뿌리로, 팔레트 가운데 = 원점, 바깥 −x 2m = 벽 줄). 뿌리 = `SharedStorage` + `PlacedObject` id `Unload`, `TruckDock/Parking`에 `WallDoor`. 로컬 좌표만 쓰므로 코드는 그대로 — 트럭은 벽 밖 주차 · 줄(옛 규칙).
 
 - **회차 삭제** (M26-1, 2026-11-29): 옛 '상차 파트 시작에 정차 트럭 회차' 없음 — 트럭은 다 비울 때까지 남는다.
@@ -1557,6 +1576,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### TruckPickupZone
 
 [Logistics/TruckPickupZone.cs](../Scripts/Logistics/TruckPickupZone.cs)
+
+- **M58 (2026-12-21)**: `DumpBoxes` 삭제 — 플레이어 · 하차 알바가 꺼낸다. 꺼낼 수 있는 수 = `TakeableBy`(팔레트 빈자리 · 트럭에 남은 것, 플레이어는 자기가 든 것을 뺌), `Home` = 그 하차장 팔레트. `Start`가 바닥에 선을 그린다(`FloorMarks`, 선반과 같음). 금만 스스로 쏟는다. 아래 `DumpBoxes` · D 트럭 설명은 옛 내용.
 
 - **바뀜** (2026-12-02 2차): `DumpBoxes` — 하차 팔레트에 자리가 있으면 바로 쏟는다(1차의 `waitEmpty` 삭제). 방금 쏟은 상자가 먼저 집히던 문제는 `SharedStorage.FindForShelves`가 착지한 상자 먼저 고르는 것으로 막음.
 - **역할**: 주차한 트럭 뒷문 앞의 집기 존. `bay.DockedTruck`에서 화물을 꺼낸다. 트럭이 없거나 이동 중이면 아무것도 안 준다. `Bay` 프로퍼티로 베이를 노출한다 (알바가 예약할 트럭을 찾음). `HasCargoFor`(알바 판단용)는 트럭의 `Available > 0`이고 `Room > 0`일 때만 참이다. 둘 다 집는 알바의 자기 트럭 예약(`Interactor.Reserved(this, null)`)을 더해 본다(2026-11-26, `TryGive`의 `Room`도).
@@ -1775,6 +1796,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Staff/StaffWorker.cs](../Scripts/Staff/StaffWorker.cs)
 
+- **M58 (2026-12-21)**: 하차 = `TruckPickupZone`만, 분류 = 분류할 것이 있으면 분류, 없으면 하차 팔레트 → 작업대, 운반 = 색 라인 → 선반 + 분류 작업대가 없을 때(`!HasSortTable`) 하차 팔레트 → 선반.
+
 - **2026-12-11 직무 정리**: `IsRoleZone` · `CouldBeRoleZone` — 하차 = 트럭 옆 · 하차 팔레트(분류 테이블이 없으면 하차 칸 → 선반까지, 그때 `PickBudget`), 운반(`Sort`) = 분류대(`Sorted`) → 선반만, 상차(`Pick`) = `ShelfZone` → 트럭 바로(예약 없음, `ShelfZone.TryGive`가 주문 수요만큼). 옛 운반의 하차 칸 → 선반(M45-3) · 선반 → 중간 공간(M24-3), 상차의 중간 공간 → 트럭 삭제. `StaffDragger`: 선반에 끌어 놓으면 상차.
 - **지게차 열쇠 — 바뀜 (M50-1, 2026-12-14)**: 지게차 직무 없음. `keyParts`(파트 비트, 세이브 `keyParts`) · `CanHoldKey`(보관 Sort · 상차 Pick만) · `HasKeyForPart` · `SetKeyForPart` · `HasKey`(지금 직무 + 지금 파트) · `KeyChanged`(다시 판단). `SetRoleForPart`가 하차 · 분류 · 대기로 바뀌면 그 파트 열쇠를 지움. 일 범위는 직무 그대로(옛 Forklift 존 규칙 · 하차 트럭 `LargeRoom` 예약 삭제), 아래 `NeedsYard` · 대기 말풍선이 `Role == Forklift` 대신 `HasKey`. `KeyReturnRole` 삭제. 불러오기: 옛 지게차 직무 → 대기 명단(`RestoreState`). 옛 설명 — (2026-12-10, 사용자 — GDD 18장 98): 지게차 직무 = 그 파트 열쇠, 타고 있는지는 `riding`으로 따로(`Riding` · `CountRiding`). `ApplyRide`가 모습 · 적재량(탔을 때만 × 4) · 상자 자리 · 그림자를 맞춤. `Think` 맨 앞 `NeedsYard`(빈손일 때): 열쇠 있는데 안 탐 → `GoYard`로 구역까지 걸어가 탐(서 있는 지게차가 없으면 `Hold`로 기다림), 탔는데 열쇠 없음 · 쉬러(`WantsRest`) · 퇴근 · 해고 → 배달을 먼저 끝낸 뒤 구역에 세우고 내림. `KeyReturnRole` = 열쇠를 받기 전 직무(HUD에서 거두면 여기로, 저장 안 함 — 모르면 대기실). 옛 '그 자리에 세워 두고 쉬기'(`ParkForklift` · `GoBackToForklift`) 삭제, 꺼지면(`OnDisable`) `riding = false`.
 - **파트별 직무 (M37, 2026-12-03)**: `partRoles[3]`(오전 · 오후 · 새벽, null = 그 파트 퇴근). `GetRoleForPart(part)`(파트 0 = 첫 직무) · `SetRoleForPart`(StaffService만) · `InReserve`(셋 다 null) · `Shifts`(칸에서 계산한 비트, 읽기만) · `WorksPart`. `Setup(role)`은 세 칸 모두 그 직무(Idle이면 비움). 지금 직무 `Role`은 `StaffService.ApplyPart`가 파트마다 `Assign`으로 바꾼다. 세이브 `SavePart()`(1 ~ 3, 0 = 대기) · `RestoreState(part, role, key, workedToday, …)` — 1명 1파트라 직무 + 파트 두 칸만 (2026-12-15).
@@ -1840,6 +1863,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 #### StaffService
 
 [Staff/StaffService.cs](../Scripts/Staff/StaffService.cs)
+
+- **M58 (2026-12-21)**: 분류 자리 = `Bench`가 있는 보관함 수(`CountSortBenches`) — `PlacedObject`가 아닌 `NewGame` 까는 구역도 센다.
 
 - **M54-1 (2026-12-15)**: 분류 알바 자리 = 놓인 분류 작업대 수(`PlacedObject.CountPlaced(SortStationId)`), 옛 `MaxSortSlots` 삭제. 작업대 1개 1명 = `StaffWorker.StaffPerSortStation`.
 - **대기 명단 · 뽑기 한도 (M50-4)**: `ApplyPart`는 그 파트 직무가 없으면 퇴근(대기 명단 = 맵에 없음, 옛 대기실 Idle 출근 삭제). `TryHire`가 만든 알바를 바로 꺼서 대기 명단으로. `HireLimit` = `SlotCount` 합 × 3, `HireFull` → `HireBlock.Full`(HireCard `자리 꽉 참` · `알바 자리가 꽉 찼어요`, HirePanel `알바 n/한도`). 옛 세이브가 넘으면 고용만 막음.
@@ -2656,6 +2681,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/TutorialGuide.cs](../Scripts/UI/TutorialGuide.cs)
 
+- **M58 (2026-12-21)**: 트럭 도착 → 트럭 앞에서 꺼내기 → 하차 팔레트에 내려놓기 → 다시 밟아 들기 → 선반. 팔레트가 비면 트럭을 가리킨다. 하차장 자리 `UnloadSpot` 12 × 6m.
+
 - **M56-13 (2026-12-16)**: 열림 안내 사서 놓기 = `BuyPlaceStep(문구, id, 사는 탭, 놓임)` — 보관함에 있으면(`InStorage`) 화살표 · `SetTutorialTab` = 모형 탁자 [배치], 없으면 전화기 사는 탭(`Target`에서 바뀔 때만 잠금 갱신). `ObjectTabStep` · `ShelfStep` · E21이 씀, `ObjectStep` 삭제. `CanGet(id)` = 보관함에 있거나 살 돈.
 - **M56-12 (2026-12-16)**: 첫 튜토리얼 = `튜토리얼_v2` 18단계, **새 게임마다**(`ReplayFirst` 조건 삭제 — 디버그 버튼은 세이브만 지움). 시작 때 사장을 `PlayerStart`(18, −1)로(`MovePlayer`, CharacterController 끄고). 사장실 놓기 단계 · `BossCell` · `WalkCell` 삭제. `ExcelRect(x, y, w, d)` = 엑셀 `배치` 좌표 → 월드 사각형(6 + x, 6 − y), `UnloadSpot` · `ShelfSpot` · `LoadSpot` · `WalkSpot`. `PlaceStep(문구, id, 자리)` = `ObjectPlacer.HintRect` + [물류] 탭 잠금 + 반짝이는 판(`GlowRect`, 몸체 크기), 놓이면 끝. `TruckStep` = [트럭] 탭, 하차 · 상차 트럭 1대 이상. `ObjectStep`은 열림 안내용(모형 탁자 [배치]).
 - **M54-1 (2026-12-15)**: 열림 안내 E14(분류) = 분류 작업대 오브젝트 사서 놓기(`ObjectTabStep`), E15 · E16 = `SortBuilt()`. 모듈 사기 · 놓기 도우미(`BuyModuleStep` · `PlaceModuleStep` 등) 삭제.
@@ -3032,9 +3059,10 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [UI/StaffInfoSheet.cs](../Scripts/UI/StaffInfoSheet.cs)
 
-- **역할**: 알바 정보 시트, 보기만 (M50-14, GDD 11). 이름 · 직무(색) · 열쇠 · 이동 속도 · 정확도 · 힘 · 일급 · 밀린 일급(₩ · 일) · 스트레스(쉬어야 하면 빨강).
-- **동작**: 처음 `Show` 때 오버레이 캔버스(정렬 450)를 코드로 만든다. 화면 아래 가운데 960 × 280 `임시`, 기준 해상도는 화면 방향마다(세로 1080 × 1920 · 가로 1920 × 1080). 게임은 안 멈추고 매 프레임 글 갱신.
-- **주의**: 다음 탭(`PointerInput` Began) · 팝업(`IsGameplayInputBlocked`) · 해고 · 퇴근이면 닫힘. 레이캐스트 안 받음 — 탭은 게임으로 간다.
+- **역할**: 알바 정보 시트, 보기만 (M50-14, GDD 11). **명찰 모양** (2026-12-16 사용자 샘플): 직무 색 머리띠(번호 · 직무 · 열쇠 · 일급 · ✕) · 왼쪽 증명사진 · 능력치 게이지 4개 · 스트레스(쉬어야 하면 빨강) · 밀린 일급.
+- **동작**: 처음 `Show` 때 오버레이 캔버스(정렬 450)를 코드로 만든다. 화면 아래 가운데, 폭 세로 1000 · 가로 1240 `임시`, 기준 해상도는 화면 방향마다(세로 1080 × 1920 · 가로 1920 × 1080, `Layout`). 게임은 안 멈추고 글은 값이 바뀔 때만 갱신. 게이지 = `HUD_Capsule` Sliced의 폭만 바꿈(양 끝 반원 유지), 트윈 = `DOVirtual.Float` + `OutQuintBound`(가득이면 `OutQuint`) — DOTween 무료 기능만.
+- **연결**: 사진 = [UI/StaffPortrait.cs](../Scripts/UI/StaffPortrait.cs) `Capture` — `StaffWorker.Model`을 y −500에 복제해 정면 상반신을 `RenderTexture`에 한 장 찍고 지움(열 때마다).
+- **주의**: 바닥 탭(`PointerInput` Began) · ✕ · 팝업(`IsGameplayInputBlocked`) · 해고 · 퇴근이면 닫힘. 명찰은 레이캐스트를 받아 그 위 탭은 닫지 않고 게임으로도 안 간다 (2026-12-16 바뀜).
 
 #### RosterPanel
 
@@ -3531,6 +3559,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 #### DebugMenu
 
+- **M58 (2026-12-21)**: [최종 형태]는 놓기 전에 구역 팝 연출을 끝낸다(안 그러면 자리가 틀어짐). 엑셀 하차장 4m 줄은 벽에 맞춰 12m로 읽는다.
+
 - **M56-14 (2026-12-16)**: [최종 형태] = 엑셀 `배치 좌표` Lv.15 자리(`FinalFormLayout.Lv15`, 새 파일 [Debugging/FinalFormLayout.cs](../Scripts/Debugging/FinalFormLayout.cs) — "id,x,y,너비,깊이" 315줄, 월드 = (6 + x + 너비/2, 6 − y − 깊이/2)) — 벽(하차 · 상차) → `PlaceSortStations`(9) → 선반 · 쉼을 `DebugPlaceAt`, 못 놓은 것은 `DebugFill`로 수만. `FinalObjects` = 지게차 4 · 분류 작업대 9만. 옛 '하차 4 · 선반 색마다 2' 수는 삭제.
 - **2026-12-16**: [최종 형태] 휴게(소파 · 자판기 · 휴지통)는 `DebugFill(..., fromEnd: true)`로 반대 끝부터 — 지게차와 떨어뜨림.
 [Debugging/DebugMenu.cs](../Scripts/Debugging/DebugMenu.cs)
@@ -3655,7 +3685,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Editor/BalanceSync.cs](../Scripts/Editor/BalanceSync.cs)
 - **역할**: 밸런스 CSV 4개(`Assets/Data/Balance/{Economy · Level · Upgrade · Price}.csv`) ↔ SO 양방향. 게임은 SO만 읽는다(빌드 · 서버에 CSV 없음, DTO와 무관).
 - **동작**: CSV 저장 → `CsvToSo`, SO 저장(Ctrl+S) → `SoToCsv`(`OnPostprocessAllAssets` → 다음 틱 `Flush`). 같이 바뀌면 CSV 우선, 값이 같으면 안 씀. 값 오류(숫자 아님 · `[Min]` · `[Range]` 밖 · UTF-8 아님 · 모르는 줄) → 그 표는 SO에 안 넣고 콘솔 에러, 고칠 때까지 SO → CSV도 막음.
-- **연결**: Economy = `EconomyConfig` · `StaffRules` · `GoldenTruckConfig` · `LogisticsConfig`, Level = `SiteLayout.Stages` + `LevelTable`, Upgrade = `PlayerConfig` + `EconomyConfig` 단계 비용 + `CompanyDefinition.outboundCapacity`(`truckLoad{회사 ID}{단계}` = 색별 상차 트럭 싣는 수), Price = `CompanyDefinition` · `SiteLayout` 모듈 · `ObjectCatalog`. 메뉴 `APC/Data/밸런스 CSV 자가 점검`.
+- **연결**: Economy = `EconomyConfig` · `StaffRules`(알바 기본 수치 포함) · `PlayerConfig` 기본 적재 · 이동 속도 · `GoldenTruckConfig` · `LogisticsConfig`, Level = `SiteLayout.Stages` + `LevelTable`, Upgrade = `PlayerConfig` + `EconomyConfig` 단계 비용 + `CompanyDefinition.outboundCapacity`(`truckLoad{회사 ID}{단계}` = 색별 상차 트럭 싣는 수), Price = `CompanyDefinition` · `SiteLayout` 모듈 · `ObjectCatalog`. 메뉴 `APC/Data/밸런스 CSV 자가 점검`.
 - **주의**: CSV로 줄을 더하고 빼는 것은 Upgrade 단계만(`truckStage` · `truckLoad` 제외). `truckStage`의 효과 값은 빈칸 — `PlayerConfig.truckSteps`의 `value`는 게임이 안 읽는다. 모듈 · 오브젝트 · 레벨은 SO에서 더한다. `#` 열은 설명이라 고쳐도 다시 쓰인다.
 
 #### CsvTableEditorWindow (2026-12-10, 패키지 `com.company.csvsystem/Editor`)

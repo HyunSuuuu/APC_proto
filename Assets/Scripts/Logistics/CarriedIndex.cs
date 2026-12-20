@@ -88,7 +88,7 @@ namespace APC.Logistics
                     if (cargo == null) continue;
                     var key = (cargo.Item, cargo.Origin);
                     ByItem[key] = ByItem.TryGetValue(key, out var n) ? n + 1 : 1;
-                    if (cargo.Unsorted) unsorted++;
+                    if (cargo.Unsorted && cargo.Origin == CargoOrigin.Unscanned) unsorted++; // 트럭 → 하차 팔레트로 가는 상자는 분류 자리를 안 차지 (M58)
                     if (cargo.Origin == CargoOrigin.Truck && cargo.Home != null) TruckCargoByHome[cargo.Home] = TruckCargoByHome.TryGetValue(cargo.Home, out var h) ? h + 1 : 1;
                 }
             }

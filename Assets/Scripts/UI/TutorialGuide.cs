@@ -75,7 +75,7 @@ namespace APC.UI
 
         // `튜토리얼_v2` `배치` 탭 (부지 왼쪽 위 = (0, 0) m, x 동 · y 남, 몸체) → 월드 x = 6 + x, z = 6 − y (Lv.1 3 × 3 = 36m, 칸 12m)
         static Rect ExcelRect(float x, float y, float w, float d) => Rect.MinMaxRect(6f + x, 6f - y - d, 6f + x + w, 6f - y);
-        static readonly Rect UnloadSpot = ExcelRect(0f, 15f, 4f, 6f);  // 하차장 서쪽 벽
+        static readonly Rect UnloadSpot = ExcelRect(0f, 15f, 12f, 6f); // 하차장 서쪽 벽 (팔레트까지 12m, M58)
         static readonly Rect ShelfSpot = ExcelRect(19f, 14f, 3f, 2f);  // 갈색 선반
         static readonly Rect LoadSpot = ExcelRect(32f, 15f, 4f, 6f);   // 상차장 동쪽 벽
         static readonly Rect WalkSpot = ExcelRect(25.5f, 6.5f, 3f, 2f); // 전화기(26, 3) 앞 — 전화기 작업 자리 조금 아래
@@ -332,14 +332,26 @@ namespace APC.UI
                 new()
                 {
                     Message = "트럭이 상자를 싣고 왔어요",
-                    Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
-                    Done = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet && z.Storage.Count.CurrentValue > 0) != null,
+                    Target = () => Find<TruckPickupZone>(_ => true),
+                    Done = () => Find<TruckPickupZone>(z => z.Bay.DockedTruck != null) != null,
                 },
                 new()
                 {
-                    Message = $"발판을 밟으면 상자를 {GameManager.Instance.Upgrades.Capacity}개 들어요",
+                    Message = $"트럭 앞 발판을 밟으면 상자를 {GameManager.Instance.Upgrades.Capacity}개 꺼내요",
+                    Target = () => Find<TruckPickupZone>(_ => true),
+                    Done = () => Carrying() || PalletCount() > 0,
+                },
+                new()
+                {
+                    Message = "하차 팔레트에 내려놓아요",
                     Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
-                    Done = Carrying,
+                    Done = () => PalletCount() > 0 && !Carrying(),
+                },
+                new()
+                {
+                    Message = "팔레트를 나갔다 다시 밟으면 상자를 들어요",
+                    Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
+                    Done = () => Carrying(CargoOrigin.Unscanned) || ShelvedCount() > 0,
                 },
                 new()
                 {
@@ -351,7 +363,7 @@ namespace APC.UI
                 {
                     // 트럭에 바로 실은 것도 센다 — 선반만 세면 몇 개를 먼저 상차했을 때 영영 8개가 안 됐다 (2026-12-14 사용자)
                     Message = $"선반에 {boxes}개를 모아요",
-                    Target = () => Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet),
+                    Target = () => PalletCount() > 0 ? Find<StorageZone>(z => z.Storage.Kind == StorageKind.Pallet) : Find<TruckPickupZone>(_ => true), // 팔레트가 비었으면 트럭에서 더
                     Done = () => ShelvedCount() + Loaded() >= boxes || Shipped(),
                 },
                 // 4. 선반 → 상차
@@ -434,6 +446,16 @@ namespace APC.UI
         static bool BeltPlacing() => BeltPlacer.Instance != null && BeltPlacer.Instance.IsActive;
 
         bool Carrying() => player != null && player.Stack != null && player.Stack.Items.Count > 0;
+
+        bool Carrying(CargoOrigin origin) => Carrying() && player.Stack.Items[0].Origin == origin;
+
+        /// <summary>하차 팔레트에 쌓인 상자 수.</summary>
+        static int PalletCount()
+        {
+            var n = 0;
+            foreach (var storage in SharedStorage.All) if (storage.Kind == StorageKind.Pallet) n += storage.Count.CurrentValue;
+            return n;
+        }
 
         Vector2Int PlayerCell() => player == null || SiteGrid.Instance == null ? new Vector2Int(-99, -99) : SiteGrid.Instance.WorldToCell(player.transform.position);
 

@@ -21,7 +21,7 @@ namespace APC.Core
     /// </summary>
     public sealed class GameSave : MonoBehaviour
     {
-        const int Version = 11; // 11 = 트럭 칸 [상차, 하차] 대수 · 단계 (M56-6, 2026-12-16), 10 = 15레벨 · 10 × 10 (M56-1, 2026-12-16), 9 = 분류 모듈 → 분류 작업대 오브젝트 (M54-1, 2026-12-15), 8 = 모듈 삭제 · 오브젝트화 시작 (M53-2, 2026-12-15), 7 = 최종 스키마 (User · Region · Staff · Module, 2026-12-15), 6 = 사무실 3 × 1 모듈 · 맨 위 행 (M52-3, 2026-12-15), 5 = 인사 담당실 · 사무실 모듈 삭제 (M51-2, 2026-12-14), 4 = 레벨 = 장 · 누적 번 돈 (M46-1) — 옛 세이브는 안 읽고 새로 시작 (사용자)
+        const int Version = 12; // 12 = 하차장 12 × 6m · 팔레트 8m 떨어짐 (M58, 2026-12-21), 11 = 트럭 칸 [상차, 하차] 대수 · 단계 (M56-6, 2026-12-16), 10 = 15레벨 · 10 × 10 (M56-1, 2026-12-16), 9 = 분류 모듈 → 분류 작업대 오브젝트 (M54-1, 2026-12-15), 8 = 모듈 삭제 · 오브젝트화 시작 (M53-2, 2026-12-15), 7 = 최종 스키마 (User · Region · Staff · Module, 2026-12-15), 6 = 사무실 3 × 1 모듈 · 맨 위 행 (M52-3, 2026-12-15), 5 = 인사 담당실 · 사무실 모듈 삭제 (M51-2, 2026-12-14), 4 = 레벨 = 장 · 누적 번 돈 (M46-1) — 옛 세이브는 안 읽고 새로 시작 (사용자)
 
         [SerializeField, Tooltip("끄면 시작할 때 불러오지 않는다 (저장은 그대로)")] bool loadOnStart = true;
         [SerializeField, Tooltip("끄면 저장하지 않는다 — 시험 씬(NewGame 캡슐토이, M57)이 Game 세이브를 덮지 않게")] bool writeSave = true;
@@ -227,7 +227,7 @@ namespace APC.Core
                 if (belt.Start is not Component start || belt.End is not Component end) continue;
                 belts.Add(new BeltDto
                 {
-                    points = belt.Points.ToArray(), start = start.transform.position, end = end.transform.position, cost = belt.Cost,
+                    points = belt.Points.ToArray(), start = start is Logistics.SharedStorage pallet ? pallet.Center : start.transform.position, end = end.transform.position, cost = belt.Cost,
                     gates = belt.Gates.Select(g => g.Distance).ToArray(),
                     startNode = junctions.IndexOf(start as Logistics.BeltJunction) + 1,
                     endNode = junctions.IndexOf(end as Logistics.BeltJunction) + 1,
@@ -306,7 +306,7 @@ namespace APC.Core
             foreach (var storage in Logistics.SharedStorage.All)
             {
                 if (storage == null || !storage.isActiveAndEnabled || storage.Kind != kind) continue;
-                var d = (storage.transform.position - at).sqrMagnitude;
+                var d = (storage.Center - at).sqrMagnitude;
                 if (d > bestDistance) continue;
                 best = storage;
                 bestDistance = d;

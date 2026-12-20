@@ -15,7 +15,7 @@ namespace APC.Debugging
     public sealed class CapsuleFinalForm : MonoBehaviour
     {
         [SerializeField] Vector3 playerStart = new(12f, 0.1f, -13f);
-        [SerializeField, Tooltip("하차장 (2층 왼쪽 벽) — 1층 높이에 놓고 2층으로 올린다")] Vector3 unloadAt = new(8f, 0f, 0f);
+        [SerializeField, Tooltip("하차장 (2층 왼쪽 벽) — 1층 높이에 놓고 2층으로 올린다")] Vector3 unloadAt = new(12f, 0f, 0f);
         [SerializeField, Tooltip("상차장 (1층 오른쪽 벽, 빨강)")] Vector3 loadAt = new(40f, 0f, -24f);
         [SerializeField] string loadId = "LoadBrown";
         [SerializeField] int unloadStaff = 2;

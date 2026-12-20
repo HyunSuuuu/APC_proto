@@ -139,11 +139,18 @@ namespace APC.Staff
             return role switch
             {
                 StaffRole.Unload => Logistics.InboundBay.All.Count, // 놓인 하차 오브젝트 수 (M53-7, 옛 하차 모듈 수)
-                StaffRole.Scan => PlacedObject.CountPlaced(SortStationId), // 분류 작업대 1개 = 1명 (M54-1, 옛: 분류 모듈이 있으면 하차 수 최대 3)
+                StaffRole.Scan => CountSortBenches(), // 분류 작업대 1개 = 1명 (M54-1) — 씬에 고정된 까는 구역(PlacedObject 아님)도 (M58)
                 StaffRole.Sort => Logistics.Warehouse.Instance != null ? Logistics.Warehouse.Instance.Shelves.Count : 0, // 놓인 선반 수 (M53-4, 옛 보관 모듈 수)
                 StaffRole.Pick => Logistics.OutboundBay.All.Count, // 놓인 상차 오브젝트 수 (M53-8)
                 _ => 0,
             };
+        }
+
+        static int CountSortBenches()
+        {
+            var n = 0;
+            foreach (var storage in Logistics.SharedStorage.All) if (storage.Bench != null) n++;
+            return n;
         }
 
         /// <summary>뽑을 수 있는 수 = 알바 자리 수 × 3파트 (대기 명단 포함, M50-4). 부지가 없는 씬은 제한 없음.</summary>

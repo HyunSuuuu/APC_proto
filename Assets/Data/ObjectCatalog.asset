@@ -605,7 +605,7 @@ MonoBehaviour:
   - id: Unload
     displayName: "\uD558\uCC28"
     kind: 0
-    size: {x: 8, y: 12}
+    size: {x: 24, y: 12}
     zones: 128
     mount: 1
     required: 0

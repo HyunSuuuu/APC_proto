@@ -8963,7 +8963,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::APC.Debugging.CapsuleFinalForm
   playerStart: {x: 12, y: 0.1, z: -13}
-  unloadAt: {x: 8, y: 0, z: 0}
+  unloadAt: {x: 12, y: 0, z: 0}
   loadAt: {x: 40, y: 0, z: -24}
   loadId: LoadBrown
   unloadStaff: 2
@@ -47145,6 +47145,15 @@ MonoBehaviour:
   bench: {fileID: 0}
   ballPit: 1
   visibleMax: 400
+  pit: 0
+  pitSize: {x: 3.5, y: 3.5}
+  pitDepth: 2.4
+  pitLift: 2.4
+  pitMaterial: {fileID: 0}
+  pitWallMaterial: {fileID: 0}
+  pitPacking: 0.95
+  pitSpread: 0.6
+  pitTries: 6
 --- !u!1 &696545139
 GameObject:
   m_ObjectHideFlags: 0
