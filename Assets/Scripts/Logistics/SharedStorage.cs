@@ -82,6 +82,17 @@ namespace APC.Logistics
         public List<Cargo> Items => pile.Items; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지 (2026-11-26)
         public StorageKind Kind => kind;
 
+        /// <summary>더미가 있는 자리. 하차 팔레트는 하차장 오브젝트 원점에서 떨어져 있다 (M58), 그 밖은 원점.</summary>
+        public Vector3 Center
+        {
+            get
+            {
+                if (kind != StorageKind.Pallet) return transform.position;
+                var p = pileRoot.position;
+                return new Vector3(p.x, transform.position.y, p.z);
+            }
+        }
+
         /// <summary>분류대(Sorted)가 받는 색 품목. 다른 종류는 null.</summary>
         public ItemDefinition Item => item;
 
@@ -341,7 +352,7 @@ namespace APC.Logistics
             if (pile.Count >= Limit) return false;
             return kind switch
             {
-                StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && cargo.Home == this,
+                StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && (cargo.Home == this || cargo.Home == null), // 들고 있는 동안 그 하차장을 치웠으면(null) 아무 팔레트나 (M58)
                 StorageKind.Scan => cargo.Origin == CargoOrigin.Unscanned, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
                 _ => false,
             };

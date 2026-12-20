@@ -18,7 +18,11 @@ namespace APC.Logistics
         // 플레이어는 여기서 집은 상자를 되돌려 놓을 수 있다 (2026-12-02) — 알바는 아니다(가장 가까운 놓을 곳이라 집고 놓기를 반복)
         protected override bool CanReceive(Cargo cargo, Interactor who) => storage.CanAccept(cargo) || (!who.RestrictToTarget && storage.CanTakeBack(cargo));
 
-        protected override void Receive(Cargo cargo, Interactor who) => storage.Store(cargo);
+        protected override void Receive(Cargo cargo, Interactor who)
+        {
+            if (storage.Kind == StorageKind.Pallet && cargo.Origin == CargoOrigin.Truck) who.ReturnedHere = true; // 트럭 상자를 내려놓자마자 다시 집지 않게 — 나갔다 오면 집는다 (M58)
+            storage.Store(cargo);
+        }
 
         protected override CargoOrigin GiveOrigin => storage.Kind switch
         {

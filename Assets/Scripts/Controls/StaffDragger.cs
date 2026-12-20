@@ -150,7 +150,7 @@ namespace APC.Controls
             marks.Clear();
             foreach (var zone in InteractionZone.Active)
             {
-                if (zone is TruckPickupZone || RoleFor(zone, dragged) == null) continue; // 트럭 옆은 하차 팔레트 자리 안이라 겹쳐 그리지 않음
+                if (RoleFor(zone, dragged) == null) continue;
                 MarkZone(zone.WorldRect);
             }
             if (CanBoardForklift(dragged))
@@ -386,7 +386,7 @@ namespace APC.Controls
                 case StorageZone storage when storage.Storage != null:
                     return storage.Storage.Kind switch
                     {
-                        StorageKind.Pallet => StaffRole.Unload,
+                        StorageKind.Pallet => SharedStorage.HasSortTable ? StaffRole.Scan : StaffRole.Sort, // 팔레트에서 나르는 직무 (M58)
                         StorageKind.Scan => StaffRole.Scan,
                         StorageKind.Sorted => StaffRole.Sort,
                         _ => null,

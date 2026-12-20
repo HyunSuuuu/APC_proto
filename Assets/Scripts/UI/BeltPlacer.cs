@@ -261,7 +261,7 @@ namespace APC.UI
                 targets.RemoveAll(p => Vector3.Distance(p, first) < 2f || Vector3.Distance(p, last) < 2f);
             }
             if (targets.Count == 0) targets.Add(to.transform.position);
-            var home = from.transform.position;
+            var home = from.Center;
             targets.Sort((a, b) => (a - home).sqrMagnitude.CompareTo((b - home).sqrMagnitude));
             var aim = targets[0];
             candidates.Sort((a, b) => (a.Edge - aim).sqrMagnitude.CompareTo((b.Edge - aim).sqrMagnitude));
@@ -1584,6 +1584,14 @@ namespace APC.UI
                 var b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 AddFacility(b);
+            }
+            // 트럭 ↔ 하차 팔레트 통로 (M58): 벨트가 가로지르면 하차 알바가 못 지나간다
+            foreach (var zone in InteractionZone.Active)
+            {
+                if (zone is not TruckPickupZone { Bay: { Storage: { } pallet } }) continue;
+                var r = zone.WorldRect;
+                var inner = pallet.Center - pallet.transform.right * 2.5f; // 팔레트 존(5 × 5m)의 트럭 쪽 변
+                facilityRects.Add(Rect.MinMaxRect(Mathf.Min(r.center.x, inner.x), Mathf.Min(r.yMin, inner.z), Mathf.Max(r.center.x, inner.x), Mathf.Max(r.yMax, inner.z)));
             }
             // 분류 작업대 임시 보관함(M54): 충돌체 · 존이 없어 다른 벨트가 가로질렀다 — 안쪽 1m만 막음 (변에 붙는 벨트 끝은 0.5m 덜 들어가 안 닿음)
             foreach (var storage in SharedStorage.All)
