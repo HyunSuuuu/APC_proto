@@ -32266,7 +32266,7 @@ Transform:
   m_GameObject: {fileID: 488970365}
   serializedVersion: 2
   m_LocalRotation: {x: 0.3535534, y: -0.3535534, z: 0.14644663, w: 0.85355335}
-  m_LocalPosition: {x: 20.8, y: 16.142136, z: -23.2}
+  m_LocalPosition: {x: 76, y: 16.142136, z: -76}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -37933,6 +37933,7 @@ GameObject:
   m_Component:
   - component: {fileID: 564901557}
   - component: {fileID: 564901556}
+  - component: {fileID: 564901558}
   m_Layer: 0
   m_Name: FullMap
   m_TagString: Untagged
@@ -37968,6 +37969,44 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &564901558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 564901555}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78d448718d809d54baed97c13496f3a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::APC.Site.FullMapStart
+  placements:
+  - id: LandmarkMain
+    at: {x: 66, y: 0, z: -54}
+    yaw: 0
+  - id: Unload
+    at: {x: 66, y: 0, z: -21}
+    yaw: 90
+  - id: LoadBrown
+    at: {x: 60, y: 0, z: -88}
+    yaw: 270
+  - id: LoadBlue
+    at: {x: 72, y: 0, z: -88}
+    yaw: 270
+  - id: ShelfBrown
+    at: {x: 56, y: 0, z: -72}
+    yaw: 0
+  - id: ShelfBrown
+    at: {x: 62, y: 0, z: -72}
+    yaw: 0
+  - id: ShelfBlue
+    at: {x: 70, y: 0, z: -72}
+    yaw: 0
+  - id: ShelfBlue
+    at: {x: 76, y: 0, z: -72}
+    yaw: 0
+  playerStart: {x: 66, y: 0.1, z: -44}
 --- !u!1 &566535469
 GameObject:
   m_ObjectHideFlags: 0
