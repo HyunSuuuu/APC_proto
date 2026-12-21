@@ -107,6 +107,21 @@ namespace APC.Logistics
             t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration);
         }
 
+        /// <summary>칸 자리가 바뀜 (상자 크기 배율, CargoPool) — 모두 새 자리로 바로 옮긴다. 놓인 크기(선반 0.8)는 root 크기 트윈째 끊기므로 scale로 맞춘다.</summary>
+        internal void Relayout(float scale = 1f)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var t = items[i].transform;
+                t.DOKill();
+                t.localPosition = slotPosition(i);
+                t.localRotation = RotationAt(i);
+                t.localScale = Vector3.one * scale;
+                items[i].LandedAt = Mathf.Min(items[i].LandedAt, Time.time);
+                items[i].Visual.gameObject.SetActive(!Hidden(i));
+            }
+        }
+
         /// <summary>빼낸 화물은 받는 쪽이 옮긴다.</summary>
         public Cargo RemoveAt(int index)
         {

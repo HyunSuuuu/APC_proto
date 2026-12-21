@@ -213,6 +213,9 @@ namespace APC.Logistics
             billboard.KeepApart(countLabel);
         }
 
+        /// <summary>상자 크기 배율이 바뀜 (CargoPool).</summary>
+        internal void Relayout() => pile.Relayout(boxScale);
+
         public void Store(Cargo cargo)
         {
             var fly = Core.GameManager.Instance.Database.Carry.FlyDuration;
