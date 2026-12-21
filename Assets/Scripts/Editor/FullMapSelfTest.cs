@@ -1,0 +1,33 @@
+using APC.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace APC.EditorTools
+{
+    /// <summary>전체 맵(NewGame) 계산 자가 점검: 칸이 열리는 단계 · 상하차 상한. 성공은 `통과`, 실패는 줄마다 에러.</summary>
+    static class FullMapSelfTest
+    {
+        static int failed;
+
+        [MenuItem("APC/Test/전체 맵 자가 점검")]
+        static void Run()
+        {
+            failed = 0;
+            var config = ScriptableObject.CreateInstance<FullMapConfig>(); // 기본값 = 설계 값
+            Check(FullMapConfig.StageOfCell(3, 3) == 1 && FullMapConfig.StageOfCell(8, 8) == 1, "6 × 6 = 1단계");
+            Check(FullMapConfig.StageOfCell(2, 5) == 2 && FullMapConfig.StageOfCell(9, 9) == 2, "8 × 8 = 2단계");
+            Check(FullMapConfig.StageOfCell(1, 1) == 3 && FullMapConfig.StageOfCell(10, 6) == 3, "10 × 10 = 3단계");
+            Check(config.DockCap(WallMount.North, 1) == 2 && config.DockCap(WallMount.North, 3) == 6, "하차 2 → 6");
+            Check(config.DockCap(WallMount.South, 1) == 4 && config.DockCap(WallMount.South, 2) == 6 && config.DockCap(WallMount.South, 3) == 8, "상차 4 → 6 → 8");
+            Object.DestroyImmediate(config);
+            if (failed == 0) Debug.Log("[전체 맵] 자가 점검 통과");
+        }
+
+        static void Check(bool ok, string what)
+        {
+            if (ok) return;
+            failed++;
+            Debug.LogError($"[전체 맵] 자가 점검 실패 — {what}");
+        }
+    }
+}
