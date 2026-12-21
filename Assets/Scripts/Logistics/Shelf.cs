@@ -166,7 +166,7 @@ namespace APC.Logistics
             while (pile.Count < naturalSlots && packed.Count > 0)
             {
                 var refill = Unpack(0);
-                refill.transform.localScale = Vector3.one * boxScale;
+                refill.transform.localScale = Vector3.one * PlacedScale;
                 pile.Add(refill);
             }
         }
@@ -214,7 +214,7 @@ namespace APC.Logistics
         }
 
         /// <summary>상자 크기 배율이 바뀜 (CargoPool).</summary>
-        internal void Relayout() => pile.Relayout(boxScale);
+        internal void Relayout() => pile.Relayout(PlacedScale);
 
         public void Store(Cargo cargo)
         {
@@ -222,7 +222,7 @@ namespace APC.Logistics
             if (pile.Count < naturalSlots)
             {
                 pile.Add(cargo);
-                cargo.transform.DOScale(boxScale, fly);
+                cargo.transform.DOScale(PlacedScale, fly);
             }
             else
             {
@@ -243,11 +243,11 @@ namespace APC.Logistics
             var cargo = pile.RemoveAt(index);
             cargo.transform.localScale = Vector3.one;
             cargo.TakenFrom = this;
-            foreach (var rest in pile.Items) rest.transform.localScale = Vector3.one * boxScale;
+            foreach (var rest in pile.Items) rest.transform.localScale = Vector3.one * PlacedScale;
             if (packed.Count > 0)
             {
                 var refill = Unpack(0);
-                refill.transform.localScale = Vector3.one * boxScale;
+                refill.transform.localScale = Vector3.one * PlacedScale;
                 pile.Add(refill);
             }
             count.Value = Stored;
@@ -316,6 +316,12 @@ namespace APC.Logistics
             }
             return null;
         }
+
+        /// <summary>선반 위에서 쓰는 상자 크기 배율 — 판 간격이 고정이라 1보다 커지지 않는다 (배율 1에서 이미 칸이 꽉 참).</summary>
+        internal static float BoxSize => Mathf.Min(1f, Cargo.SizeScale);
+
+        /// <summary>선반에 놓인 상자 루트 크기 (겉모습이 받은 전체 배율에서 제한한 만큼 줄임).</summary>
+        float PlacedScale => boxScale * BoxSize / Cargo.SizeScale;
 
         // 모델을 돌아가며 한 칸씩 (빈 선반에 하나씩). boxRoot는 Shelf 로컬 원점이라 모델 로컬 TRS로 바로 계산한다
         Vector3 SlotPosition(int index)

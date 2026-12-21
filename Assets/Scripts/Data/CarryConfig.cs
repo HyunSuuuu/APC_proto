@@ -7,7 +7,7 @@ namespace APC.Data
     public sealed class CarryConfig : ScriptableObject
     {
         [Header("상자")]
-        [SerializeField, Range(0.3f, 2f), Tooltip("모든 상자 · 캡슐 크기 배율 (1 = 모델 크기). 쌓는 층 높이 · 옆 간격 · 구덩이 자리도 같이 바뀐다. Play 중에 바꾸면 바로 보임. 금덩이는 그대로. 선반은 판 높이가 고정이라 약 1.1을 넘으면 상자가 위 판에 닿는다")] float boxScale = 1f;
+        [SerializeField, Range(0.3f, 2f), Tooltip("모든 상자 · 캡슐 크기 배율 (1 = 모델 크기). 쌓는 층 높이 · 옆 간격 · 구덩이 자리도 같이 바뀐다. Play 중에 바꾸면 바로 보임. 금덩이는 그대로. 선반 위 상자는 판 간격이 고정이라 1보다 커지지 않는다")] float boxScale = 1f;
         [SerializeField, Min(0.05f), Tooltip("상자 한 칸 높이 = 색 상자 모델 높이 0.3 × 배율 1.667 = 0.5 (M15-2). 화물 HeightScale = 모델 높이 / 이 값. boxScale = 1일 때 값")] float boxHeight = 0.5f;
 
         [Header("집기 / 내려놓기 비행 (DOJump)")]

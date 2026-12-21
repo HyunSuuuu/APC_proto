@@ -46,7 +46,7 @@ namespace APC.Logistics
             var inLevel = index % perLevel;
             var halfX = (boxesPerSide - 1) * 0.5f;
             var halfZ = (rows - 1) * 0.5f;
-            var spacing = boxSpacing * Cargo.SizeScale; // 단 높이는 선반 판 자리라 그대로
+            var spacing = boxSpacing * Shelf.BoxSize; // 단 높이는 선반 판 자리라 그대로
             return new Vector3((inLevel % boxesPerSide - halfX) * spacing, LevelY(level), (inLevel / boxesPerSide - halfZ) * spacing);
         }
 
