@@ -32,6 +32,44 @@ MonoBehaviour:
     company: {fileID: 0}
     prefab: {fileID: 991097569170538817, guid: 22787bcc4f5bdae46ab661dd114f1501, type: 3}
     icon: {fileID: 0}
+  - id: LandmarkTrain
+    displayName: "\uAE30\uCC28\uC5ED \uB79C\uB4DC\uB9C8\uD06C"
+    kind: 0
+    size: {x: 8, y: 8}
+    zones: 8
+    mount: 0
+    required: 1
+    price: 0
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 1
+    maxPerLevel: 
+    limitGroup: Shelf
+    startCount: 0
+    capacity: 6
+    company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
+    prefab: {fileID: 4674230928544537857, guid: b031a0498aaa6194492bd937dafea4d5, type: 3}
+    icon: {fileID: 5026558574180510885, guid: 0409f12463135d94db3c7fe04dc6b918, type: 3}
+  - id: RailStation
+    displayName: "\uC5ED (\uAE30\uCC28 \uC2B9\uAC15\uC7A5)"
+    kind: 0
+    size: {x: 8, y: 4}
+    zones: 8
+    mount: 0
+    required: 0
+    price: 300
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 12
+    maxPerLevel: 
+    limitGroup: Shelf
+    startCount: 0
+    capacity: 6
+    company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
+    prefab: {fileID: 3729095920382864744, guid: da63867f8a1d3fe4ea4e332893086db8, type: 3}
+    icon: {fileID: 5026558574180510885, guid: 0409f12463135d94db3c7fe04dc6b918, type: 3}
   - id: ShelfBrown
     displayName: "\uBE68\uAC15 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0

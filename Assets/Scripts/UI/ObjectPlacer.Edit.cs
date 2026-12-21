@@ -375,11 +375,23 @@ namespace APC.UI
             return false;
         }
 
+        /// <summary>역 (전체 맵) — 레일 옆에만 놓고, 마지막 하나는 못 뺀다.</summary>
+        internal const string StationId = "RailStation";
+
         void RemoveSelected()
         {
             if (selected == null) return;
             var definition = Catalog.Get(selected.Id);
             if (definition == null || definition.required) return;
+            if (selected.TryGetComponent<Rail.RailStation>(out var station))
+            {
+                if (Rail.RailStation.All.Count <= 1)
+                {
+                    Hint("마지막 역은 뺄 수 없어요", true);
+                    return;
+                }
+                station.HandOver();
+            }
             Remember(selected);
             var boxes = (selected.TryGetComponent<Shelf>(out var shelf) ? shelf.Count.CurrentValue : 0)
                 + (selected.TryGetComponent<SharedStorage>(out var storage) ? storage.Count.CurrentValue : 0);
@@ -712,6 +724,7 @@ namespace APC.UI
                 return false;
             }
             if (Rail.RailTrack.Instance != null && Rail.RailTrack.Instance.Covers(rect)) { why = "레일 위에는 놓을 수 없어요"; return false; }
+            if (definition != null && definition.id == StationId && (Rail.RailTrack.Instance == null || !Rail.RailTrack.Instance.Covers(rect, Rail.RailStation.RailReach))) { why = "레일 바로 옆에 놓으세요"; return false; }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
             // 상 · 하차 입구 모델(6m)은 몸체(4m)보다 넓다 — 입구끼리 겹치면 겹쳐 그려져 깜빡인다 (2026-12-16 사용자)
             if (definition != null && definition.mount != WallMount.None && DoorRect(definition.prefab != null ? definition.prefab.transform : null, true, center, yaw, out var door))

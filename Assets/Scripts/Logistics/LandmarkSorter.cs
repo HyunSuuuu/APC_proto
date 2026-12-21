@@ -19,7 +19,15 @@ namespace APC.Logistics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
+        /// <summary>몸체 한 변의 절반 (m).</summary>
+        public const float HalfSize = 6f;
+
         public SharedStorage Intake => intake;
+
+        SharedStorage[] lines;
+
+        /// <summary>색별 자리 (역이 자동으로 싣는다).</summary>
+        public SharedStorage[] Lines => lines ??= System.Array.FindAll(GetComponentsInChildren<SharedStorage>(), s => s.Kind == StorageKind.Sorted);
         public float PerSecond => perSecond[Mathf.Min(Core.GameManager.Instance.Upgrades.UnloadStage, perSecond.Length) - 1];
 
         float timer;

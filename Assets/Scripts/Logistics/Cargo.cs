@@ -69,6 +69,9 @@ namespace APC.Logistics
         /// <summary>트럭에서 꺼낸 화물이 가야 할 하차 칸 공간 (하차 칸마다 따로, GDD 7.2). 그 밖에는 null.</summary>
         public SharedStorage Home { get; set; }
 
+        /// <summary>방금 기차에서 내린 상자 — 다음 자리에 놓일 때까지 역의 싣는 자리가 받지 않는다 (전체 맵).</summary>
+        public bool RodeTrain { get; set; }
+
         /// <summary>더미 · 선반에 착지하는 게임 시각 (CargoPile.Add). 벨트는 착지 후 잠깐 지난 상자만 가져간다 (GDD 7.10).</summary>
         public float LandedAt { get; set; }
 
@@ -192,6 +195,7 @@ namespace APC.Logistics
             LandedAt = 0f;
             TakenFrom = null;
             Unsorted = false;
+            RodeTrain = false;
             revealTween?.Kill();
             revealTween = null;
             ApplyLook();

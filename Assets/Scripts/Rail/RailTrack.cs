@@ -14,7 +14,7 @@ namespace APC.Rail
         public static RailTrack Instance { get; private set; }
 
         readonly List<Mesh> made = new();
-        readonly List<Vector3> samples = new(); // 0.25m마다 — 배치 판정용
+        List<Vector3> samples = new(); // 0.25m마다 — 배치 판정용
         GameObject view;
 
         /// <summary>깔린 고리. 아직 없으면 null.</summary>
@@ -40,25 +40,35 @@ namespace APC.Rail
         {
             if (!RailLoop.TryBuild(corners, out var loop, out why)) return false;
             why = UI.ObjectPlacer.RailBlock(loop);
+            if (why == null && RailStation.NoneBeside(loop)) why = "역이 하나는 레일 옆에 있어야 해요";
             if (why != null) return false;
             Changing?.Invoke();
             Loop = loop;
-            samples.Clear();
-            for (var s = 0f; s < loop.Length; s += 0.25f)
-            {
-                loop.Sample(s, out var p, out _);
-                samples.Add(p);
-            }
+            samples = Points(loop);
             BuildView();
             Changed?.Invoke();
             return true;
         }
 
-        /// <summary>그 자리(x = 월드 x, y = 월드 z)에 레일이 지나는가.</summary>
-        public bool Covers(Rect body)
+        /// <summary>고리를 0.25m마다 찍은 점.</summary>
+        internal static List<Vector3> Points(RailLoop loop)
         {
-            const float r = RailLoop.HalfWidth - 0.01f; // 딱 맞닿는 것은 됨
-            foreach (var p in samples)
+            var points = new List<Vector3>();
+            for (var s = 0f; s < loop.Length; s += 0.25f)
+            {
+                loop.Sample(s, out var p, out _);
+                points.Add(p);
+            }
+            return points;
+        }
+
+        /// <summary>그 자리(x = 월드 x, y = 월드 z)에서 reach(m) 안에 레일이 지나는가. 0 = 레일 위.</summary>
+        public bool Covers(Rect body, float reach = 0f) => Covers(samples, body, reach);
+
+        internal static bool Covers(List<Vector3> points, Rect body, float reach)
+        {
+            var r = RailLoop.HalfWidth + reach + (reach > 0f ? 0.01f : -0.01f); // 딱 맞닿는 것은 겹침이 아니고, 딱 reach는 안
+            foreach (var p in points)
             {
                 var dx = Mathf.Max(body.xMin - p.x, p.x - body.xMax, 0f);
                 var dz = Mathf.Max(body.yMin - p.z, p.z - body.yMax, 0f);

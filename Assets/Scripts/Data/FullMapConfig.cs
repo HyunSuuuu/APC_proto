@@ -24,6 +24,43 @@ namespace APC.Data
         public GameObject RailStraight => railStraight;
         public GameObject RailCurve => railCurve;
 
+        [SerializeField, Tooltip("기관차: 원점 = 가운데 바닥, +z가 앞, 길이 2.2m")] GameObject trainEngine;
+        [SerializeField, Tooltip("짐칸: 원점 = 가운데 바닥, 길이 2.2m, 바닥 높이 0.55m")] GameObject trainCar;
+
+        public GameObject TrainEngine => trainEngine;
+        public GameObject TrainCar => trainCar;
+
+        /// <summary>기차가 열릴 때 놓이는 역 자리.</summary>
+        [System.Serializable]
+        public struct StationSpot
+        {
+            public Vector3 at;
+            public float yaw;
+        }
+
+        [Header("기차 `임시`")]
+        [SerializeField] int trainUnlockPrice = 2000;
+        [SerializeField, Tooltip("처음 짐칸 수 (칸마다 상자 8개)")] int trainCars = 4;
+        [SerializeField, Tooltip("처음 속도 (m/s)")] float trainSpeed = 12f;
+        [SerializeField, Min(0.1f), Tooltip("싣거나 내릴 때 서는 시간 (초)")] float stationStop = 1f;
+        [SerializeField, Tooltip("역의 싣는 자리 · 내리는 자리 각각")] int stationCapacity = 60;
+        [SerializeField, Tooltip("짐칸 +1 값 (최대 6칸)")] int[] carPrices = { 500, 900 };
+        [SerializeField, Tooltip("기차 +1 값 (최대 4대)")] int[] trainPrices = { 1500, 3000, 5000 };
+        [SerializeField, Tooltip("속도 +1m/s 값 (최대 15)")] int[] speedPrices = { 600, 1000, 1600 };
+        [SerializeField, Tooltip("열릴 때 깔리는 고리 모서리 (x, z)")] Vector2Int[] defaultRail = { new(40, -28), new(75, -28), new(75, -65), new(82, -65), new(82, -80), new(40, -80) };
+        [SerializeField, Tooltip("열릴 때 놓이는 역 (북 · 분류기 · 남)")] StationSpot[] defaultStations;
+
+        public int TrainUnlockPrice => trainUnlockPrice;
+        public int TrainCars => trainCars;
+        public float TrainSpeed => trainSpeed;
+        public float StationStop => stationStop;
+        public int StationCapacity => stationCapacity;
+        public int[] CarPrices => carPrices;
+        public int[] TrainPrices => trainPrices;
+        public int[] SpeedPrices => speedPrices;
+        public Vector2Int[] DefaultRail => defaultRail;
+        public StationSpot[] DefaultStations => defaultStations;
+
         /// <summary>칸(1 ~ 10)이 열리는 땅 단계: 3 ~ 8 = 1, 2 · 9 = 2, 1 · 10 = 3.</summary>
         public static int StageOfCell(int row, int column)
         {

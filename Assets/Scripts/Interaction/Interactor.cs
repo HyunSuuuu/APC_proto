@@ -53,6 +53,9 @@ namespace APC.Interaction
         public bool RestrictToTarget { get; set; }
 
 
+        /// <summary>이 사람 직무가 나르는 상자 출처 (역의 내리는 자리에서 고를 때). None = 무엇이든 (플레이어).</summary>
+        public CargoOrigin WorkOrigin { get; set; }
+
         /// <summary>RestrictToTarget일 때 상호작용할 존 (작업 지점에 도착하면 알바가 정한다).</summary>
         public InteractionZone Target { get; set; }
 

@@ -39,6 +39,14 @@ namespace APC.EditorTools
             Check(!RailLoop.TryBuild(new[] { V(0, 0), V(20, 0), V(20, 20), V(10, 20), V(10, -10), V(0, -10) }, out _, out _), "스스로 교차");
             Check(!RailLoop.TryBuild(new[] { V(0, 0), V(20, 0) }, out _, out _), "고리가 아님");
             Check(!RailLoop.TryBuild(new[] { V(0, 0), V(20, 0), V(20, 10), V(5, 15) }, out _, out _), "비스듬함");
+            Vector3[] s3 = { new(0, 0, 30), new(0, 0, 0), new(0, 0, -30) };
+            Vector3[] near1 = { new(3, 0, 2) };
+            Check(RailRouting.Destination(0, s3, near1) == 1, "받을 곳과 가까운 역으로");
+            Check(RailRouting.Destination(1, s3, near1) == -1, "이미 가장 가까운 역이면 안 태움");
+            Check(RailRouting.Destination(-1, s3, near1) == 1, "타고 있는 상자가 내릴 역");
+            Check(RailRouting.Destination(0, s3, new Vector3[] { new(0, 0, 50), new(0, 0, -31) }) == 2, "받을 곳이 여럿이면 가장 가까운 짝");
+            Check(RailRouting.Destination(0, s3, System.Array.Empty<Vector3>()) == -1, "받을 곳 없음");
+            Check(RailRouting.Destination(-1, System.Array.Empty<Vector3>(), near1) == -1, "역 없음");
             if (failed == 0) Debug.Log("[레일] 자가 점검 통과");
         }
 
