@@ -21,7 +21,10 @@ namespace APC.Logistics
         bool absorbing;
         float absorbReadyTime;
 
-        protected override CargoOrigin GiveOrigin => CargoOrigin.Truck;
+        protected override CargoOrigin GiveOrigin => FullMap ? CargoOrigin.Unscanned : CargoOrigin.Truck;
+
+        /// <summary>전체 맵: 하차 팔레트 없이 꺼낸 상자를 바로 분류기 입구로 나른다.</summary>
+        static bool FullMap => Site.FullMap.Instance != null;
 
         public InboundBay Bay => bay;
 
@@ -30,11 +33,24 @@ namespace APC.Logistics
         {
             get
             {
+                if (FullMap) return SorterRoom();
                 var storage = bay.Storage;
                 if (storage == null) return 0;
                 var reserved = bay.DockedTruck != null ? bay.DockedTruck.Reserved : 0;
                 return storage.Limit - storage.Count.CurrentValue - CountHeadingTo(storage) - reserved; // 1.5배까지 (2026-12-12)
             }
+        }
+
+        /// <summary>분류기 입구에 더 보낼 수 있는 수 = 빈자리 − 들고 가는 상자 − 모든 트럭에 걸린 예약.</summary>
+        static int SorterRoom()
+        {
+            var room = SharedStorage.ScanAllowance();
+            var bays = InboundBay.All;
+            for (var i = 0; i < bays.Count; i++)
+            {
+                if (bays[i].DockedTruck != null) room -= bays[i].DockedTruck.Reserved;
+            }
+            return room;
         }
 
         /// <summary>그 사람이 지금 더 꺼낼 수 있는 수 = 팔레트 자리 · 트럭에 남은 것 중 적은 쪽 (알바는 남의 예약을 빼고, 플레이어는 자기가 든 것을 뺌).</summary>
@@ -47,6 +63,7 @@ namespace APC.Logistics
                 var own = who.Reserved(this, null); // 자기 예약은 남의 것이 아니다
                 return Mathf.Min(Room, truck.Available) + own;
             }
+            if (FullMap) return Room + truck.Reserved - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true);
             var held = 0; // CarriedIndex는 플레이어가 든 것을 안 센다
             foreach (var cargo in who.Stack.Items)
             {
@@ -63,11 +80,13 @@ namespace APC.Logistics
             if (TakeableBy(who) <= 0)
             {
                 var truck = bay.DockedTruck;
-                if (truck != null && !truck.Golden && truck.HasCargo && bay.Storage != null) Notice(who, bay.Storage.CountLabel, transform.position + Vector3.up * 2.5f, "하차 팔레트 가득");
+                if (FullMap && truck != null && truck.HasCargo && LandmarkSorter.All.Count > 0) Notice(who, LandmarkSorter.All[0].Intake.CountLabel, transform.position + Vector3.up * 2.5f, "분류기 가득");
+                else if (truck != null && !truck.Golden && truck.HasCargo && bay.Storage != null) Notice(who, bay.Storage.CountLabel, transform.position + Vector3.up * 2.5f, "하차 팔레트 가득");
                 return false;
             }
             cargo = bay.DockedTruck.TakeCargo();
             cargo.Home = bay.Storage;
+            if (FullMap) cargo.Origin = CargoOrigin.Unscanned; // 팔레트에서 집은 상자와 같은 상태 — 분류기 입구가 받는다
             bay.NotifyTaken();
             return true;
         }

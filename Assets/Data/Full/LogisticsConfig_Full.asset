@@ -74,9 +74,9 @@ MonoBehaviour:
   beltRefundRate: 0.5
   beltPickupDelay: 0.3
   beltOverlayMaterial: {fileID: 2100000, guid: dd04889c7e3026e4d93ffa9210d9c68c, type: 2}
-  scanPalletCapacity: 50
+  scanPalletCapacity: 120
   scanTableVisibleMax: 30
-  sortPalletCapacity: 25
+  sortPalletCapacity: 60
   normalTruckCapacity: 1e000000200000002400000028000000
   outboundLoadSeconds:
   - 1
@@ -90,8 +90,8 @@ MonoBehaviour:
   scanSecondsPerBox: 1
   maxScanners: 3
   scanRevealInterval: 0.05
-  unsortedBoxModel: {fileID: 5456838561217934411, guid: 464f9b39e64d7a94eb44425983db6bf9, type: 3}
-  unsortedBoxScale: 0.4
+  unsortedBoxModel: {fileID: 5352223157800867904, guid: 643056610bb8fc84bb4f09895854bade, type: 3}
+  unsortedBoxScale: 1
   scanFont: {fileID: 11400000, guid: 3424636d70da88e499df43646bf3ac75, type: 2}
   scanRingSprite: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}
   scanBubbleSprite: {fileID: 5977680567927273324, guid: c8c55f01f5a95054483fdff4769fabbf, type: 3}

@@ -577,6 +577,17 @@ namespace APC.Logistics
         /// <summary>분류할 수 있는가: 제 색에 남은 빈자리가 있는 분류 전 상자가 하나라도 있다 (M45-2).</summary>
         public bool CanScan => NextSortable() >= 0;
 
+        /// <summary>입구에 있는데 제 색 자리가 가득 차서 못 나가는 첫 색. 없으면 null (전체 맵 표시).</summary>
+        public ItemDefinition BlockedItem()
+        {
+            for (var i = pile.Count - 1; i >= 0; i--)
+            {
+                var item = pile.Items[i].Item;
+                if (item != null && SortedFree(item, this) <= 0) return item;
+            }
+            return null;
+        }
+
         static readonly Dictionary<ItemDefinition, int> SortRoom = new();
 
         /// <summary>다음에 분류할 상자 = 나중에 온 것부터(후입선출 — 하차 칸과 같음, 2026-12-10 사용자), 제 색 `ScanRoom` ≥ 1인 분류 전 상자 (M45-2). 없으면 −1.</summary>
@@ -635,6 +646,7 @@ namespace APC.Logistics
         /// <param name="station">스캔하는 작업대 — 분류대 빈자리는 그 작업대 모듈 것만 (2026-12-02, 스캔 구역 2개). null = 모든 분류대.</param>
         public static int ScanRoom(ItemDefinition item, SharedStorage station = null)
         {
+            if (Site.FullMap.Instance != null) return SortedFree(item, station); // 전체 맵: 적재함과 상관없이 색별 자리가 빌 때까지 쌓는다
             var warehouse = Warehouse.Instance;
             if (warehouse == null) return 0;
             var room = warehouse.GetShelfFreeSpace(item) - Warehouse.CountCarried(item, CargoOrigin.Storage) - Warehouse.CountCarried(item, CargoOrigin.Shelf);

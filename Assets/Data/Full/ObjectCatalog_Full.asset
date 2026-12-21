@@ -13,6 +13,25 @@ MonoBehaviour:
   m_Name: ObjectCatalog_Full
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.ObjectCatalog
   objects:
+  - id: LandmarkMain
+    displayName: "\uBA54\uC778 \uB79C\uB4DC\uB9C8\uD06C"
+    kind: 0
+    size: {x: 24, y: 24}
+    zones: 8
+    mount: 0
+    required: 1
+    price: 0
+    priceRate: 1
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 991097569170538817, guid: 22787bcc4f5bdae46ab661dd114f1501, type: 3}
+    icon: {fileID: 0}
   - id: ShelfBrown
     displayName: "\uBE68\uAC15 \uC120\uBC18 (\uC77C\uBC18)"
     kind: 0
@@ -27,7 +46,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
-    startCount: 2
+    startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
@@ -65,7 +84,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: Shelf
-    startCount: 2
+    startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
     prefab: {fileID: 3037548127290089540, guid: 06f533184048f2246b451030a64735f2, type: 3}
@@ -586,7 +605,7 @@ MonoBehaviour:
   - id: Unload
     displayName: "\uD558\uCC28"
     kind: 0
-    size: {x: 24, y: 12}
+    size: {x: 12, y: 12}
     zones: 128
     mount: 3
     required: 0
@@ -597,10 +616,10 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: 
-    startCount: 1
+    startCount: 0
     capacity: 0
     company: {fileID: 0}
-    prefab: {fileID: 7447776141266342780, guid: c707149a5e4364649b95ec35cceab458, type: 3}
+    prefab: {fileID: 1963938317311181367, guid: d7aed92975c378d46af8fed3a745a156, type: 3}
     icon: {fileID: 0}
   - id: LoadBrown
     displayName: "\uC0C1\uCC28 \uBE68\uAC15"
@@ -616,7 +635,7 @@ MonoBehaviour:
     maxCount: 100
     maxPerLevel: 
     limitGroup: Load
-    startCount: 1
+    startCount: 0
     capacity: 0
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
     prefab: {fileID: 3037445510970623318, guid: 1c2c0a3d7183f3f4aad14f81568d21c8, type: 3}
