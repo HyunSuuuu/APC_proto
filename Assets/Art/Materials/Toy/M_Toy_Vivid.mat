@@ -56,15 +56,16 @@ Material:
     - _GradientStrength: 0
     - _HighlightWidth: 0.7
     - _InnerShade: 0.86
-    - _PastelStrength: 0.08
+    - _PastelStrength: 0.18
     - _QueueControl: 0
     - _QueueOffset: 0
     - _RimPower: 3
     - _RimStrength: 0.25
     - _Saturation: 1.45
     - _ScatterStrength: 0.28
-    - _ShadeSoftness: 1
-    - _ShadeTint: 0.75
+    - _ShadeSoftness: 0.5
+    - _ShadeStart: 0.47
+    - _ShadeTint: 0.4
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
@@ -83,7 +84,7 @@ Material:
     - _PastelColor: {r: 1, g: 0.92, b: 0.9, a: 1}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ScatterColor: {r: 1, g: 0.86, b: 0.87, a: 1}
-    - _ShadeColor: {r: 0.8, g: 0.7, b: 0.88, a: 1}
+    - _ShadeColor: {r: 0.88, g: 0.83, b: 0.93, a: 1}
     - _ShadeDir: {r: -0.3, g: 0.8, b: 0.5, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

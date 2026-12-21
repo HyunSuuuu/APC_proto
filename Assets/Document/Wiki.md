@@ -3231,6 +3231,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 `Shaders/Toon/APC_MatCapToon.shader` · [Editor/FurShellBuilder.cs](../Scripts/Editor/FurShellBuilder.cs) · [Visuals/FurLod.cs](../Scripts/Visuals/FurLod.cs) · 재질 `Art/Materials/M_SofaFur` · 무늬 `Art/Textures/T_FurMap.png` · 시험 프리팹 `Prefabs/Objects/sofa_rim`
 
+- **지금 꺼짐 (2026-12-21)**: 중간 톤 적용으로 `M_SofaFur`가 `APC/CapsuleMatte`가 돼 털이 안 나온다(GDD 18장 109 확인 필요).
 - **역할**: 소파 털. 얇은 털 층 8겹(`Shells` `임시`, 털 5cm에서 16겹과 구분 안 됨 — 10cm 넘게 늘리면 16)을 **메시 하나로 미리 합쳐**(`Vertex_Paint_Sofa_Fur.asset`) 드로를 몇 개만 늘린다. 셰이더는 따로 없이 `APC/MatCapToon`의 **Fur Shells** 체크(`_FUR`, `shader_feature`) — 끈 재질은 변형 · 그림이 그대로(2026-12-15, 사용자: 새로 만들지 말고 MatCapToon에).
 - **동작**: 털 자리 = 모델 **정점 색 G**(기존 마스크 규칙, 값 = 털 길이 배율). 층마다 부드러운 노멀(uv3) 쪽으로 밀고 끝은 아래로 처짐 → `T_FurMap`(R 높이, G 밝기)이 층 높이보다 낮은 픽셀은 버림(반투명 아님). 앞 패스 · 깊이 · 깊이노멀 · 스텐실 마스크가 같은 모양으로 버림. 색 = 팔레트 × 뿌리 → 끝 색 뒤로는 MatCapToon 순서 그대로(툰 음영 · 림 · SSAO · 시간대 색). 외곽선은 바깥 층 하나를 털 길이 70% 자리에 검게 — 털 끝이 선 밖으로 나온다.
 - **연결**: `sofa_rim` = `Sofa`(원본, `M_Prop2`) + `Fur`(털 층, `FurLod`). `FurLod`는 `CameraRig.ZoomedOut`이면 털만 끔(`LODGroup`은 Mobile · PC의 lodBias가 달라 안 씀). 길이 · 굵기(`Fur Tile`이 작을수록 굵음) · 처짐 · 색은 `M_SofaFur`에서.
@@ -3447,7 +3448,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
 - **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 - **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐.
-- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/MatCapToon`.
+- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/CapsuleMatte`(중간 톤, 2026-12-21).
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
@@ -3739,6 +3740,24 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 아트 납품 검사 — 삼각형 수 · 텍스처 원본 크기 · 이름 규칙 · 재질 셰이더. 메뉴 `APC/Art/Check Delivery`.
 - **동작**: Project 창에서 고른 폴더 · 파일(없으면 `Art/Model` 전체)을 검사해 파일마다 경고 한 줄(누르면 그 에셋 선택) + 끝에 합계. 시작할 때 규칙 자가 점검.
 - **주의**: 보고만 하고 고치지 않는다. 기준 값은 파일 위쪽 상수(`임시`, TechStack 5절).
+
+#### 손그림 외곽선 — APC/SketchOutline (2026-12-21, 브랜치 `TA`)
+
+[Shaders/SketchOutline.shader](../Shaders/SketchOutline.shader) · 재질 `Art/Materials/Toy/M_SketchOutline`
+
+- **역할**: 얇고 가끔 끊기는 색연필 느낌 외곽선. 스크립트 없이 렌더러 에셋 2개의 Full Screen Pass 피처가 그린다.
+- **동작**: 깊이 텍스처에서 한쪽만 갑자기 멀어지는 픽셀(윤곽)과 바닥 · 벽에 닿는 안쪽 모서리에 선 색을 곱한다. 끊김 · 필압 = 월드 좌표 노이즈라 화면을 움직여도 자리가 물체에 붙는다.
+- **주의**: 컷아웃 디더 점에 선이 생기지 않게 한 픽셀 더 바깥도 먼지 본다 — 디더 무늬를 바꾸면 다시 확인. 움직이는 물체는 끊긴 자리가 조금씩 바뀐다. 투명 물체에는 선이 없다.
+
+#### ToyLookCompareBuilder (2026-12-21, 브랜치 `TA`)
+
+[Editor/ToyLookCompareBuilder.cs](../Scripts/Editor/ToyLookCompareBuilder.cs)
+
+- **역할**: 장난감 재질 톤 3종 비교 씬 `Lab/ToyLook/ToyLook_Compare.unity`를 만든다(GDD 18장 109). 메뉴 `APC/Lab/Build ToyLook Compare`.
+- **동작**: 공 5색 줄 + 소품 프리팹 9종을 세 열(Soft · Mid · Vivid)로 놓고, `APC/MatCapToon` 재질을 `M_Toy_Soft` / `M_Toy_Vivid`의 Material Variant(색 · 팔레트만 덮어씀)로 바꾼다. Mid = Soft + `M_Ball0~4` · `M_Tape`만 Vivid. 변형 재질은 `Lab/ToyLook/compare/`.
+- **중간 톤 적용**: 메뉴 `APC/Lab/Apply ToyLook Mid To All MatCapToon`(`ApplyMid`) — 프로젝트의 `APC/MatCapToon` 재질(.mat)을 전부 같은 방식의 변형으로 바꾼다. 팔레트 · 색 · `_Cull` · `_WALL_CUTOUT`만 남긴다. 2026-12-21에 60개 적용(`Game` · `NewGame` 공용).
+- **연결**: 톤 값은 `Art/Materials/Toy/M_Toy_Soft` · `M_Toy_Vivid`만 고치면 게임 재질 · 비교 씬이 따라간다.
+- **주의**: 다시 누르면 씬 · `compare/` 폴더를 지우고 새로 만든다. 복사본의 게임 스크립트는 뺀다(그림만). `M_Tape`는 흰색이고 색은 게임 중에 입혀져 이 씬에선 톤 차이가 안 보인다.
 
 #### ModelRotationFix (2026-12-07)
 

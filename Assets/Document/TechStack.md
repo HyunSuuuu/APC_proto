@@ -261,6 +261,10 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 - 캐릭터 · 구조물 셰이더 교체는 Play 중 재질 사본으로 한다 (`CharacterToon` · `WallCutout`). 실행 코드에서 `Shader.Find`를 쓰지 않고 재질 참조로 셰이더를 빌드에 넣는다.
 - **정해진 몇 색으로 칠하기** (2026-12-18): 품목 색처럼 색 수가 정해진 것은 `MaterialPropertyBlock` 대신 `Visuals/TintedMaterials.Apply`(색마다 공유 재질 하나). 매 프레임 바뀌는 색에는 쓰지 않는다(재질이 계속 늘어남).
 - **아트 납품 검사** (2026-12-18): 새 모델 · 텍스처를 받으면 폴더를 고르고 `APC/Art/Check Delivery`. 기준 `임시`: 삼각형 2,000(트럭 · 캐릭터 3,500) · 텍스처 원본 1024px 이하, 2의 거듭제곱 · 이름은 영문으로 시작해 영문 · 숫자 · `_` · 재질은 `APC/` 셰이더(캐릭터 fbx는 실행 중 바뀌므로 안 봄).
+- **장난감 재질 톤 비교** (2026-12-21, 브랜치 `TA`): `APC/Lab/Build ToyLook Compare` → `Lab/ToyLook/ToyLook_Compare.unity`(Soft · Mid · Vivid 세 열). 톤 값은 `Art/Materials/Toy/`의 `M_Toy_Soft` · `M_Toy_Vivid`에서 고친다(변형 재질이 따라감).
+- **소품 재질 = 중간 톤** (2026-12-21, 브랜치 `TA`): 옛 `APC/MatCapToon` 재질은 전부 `APC/CapsuleMatte` + 위 두 재질의 Material Variant(공 · `M_Tape` = Vivid, 나머지 = Soft). 새로 생긴 MatCapToon 재질은 `APC/Lab/Apply ToyLook Mid To All MatCapToon`으로 바꾼다. CapsuleMatte에는 털(`_FUR`) · 벽 그라데이션(`_WALL_GRADIENT`) · 외곽선 패스가 없다.
+- **툰 그늘 경계** (2026-12-21): `APC/CapsuleMatte`의 `_ShadeStart`(시작) ~ `_ShadeSoftness`(끝). 두 값이 가까울수록 또렷하다. 시작 0 · 끝 1 = 옛 부드러운 그늘. 그늘 진하기는 `_ShadeTint` · `_ShadeColor`.
+- **손그림 외곽선** (2026-12-21): `Shaders/SketchOutline.shader` + `Art/Materials/Toy/M_SketchOutline`(색 · 폭 · 끊김, 값 `임시`). `Mobile_Renderer` · `PC_Renderer`의 Full Screen Pass 피처 `SketchOutline`(투명 그리기 전, Depth 요구)이 화면 전체에 1드로로 그린다 — 캐릭터 · 뽑기 기계에도 나오고 두 씬 모두 적용. 끄기 = 피처 체크 해제. 정사영 카메라에서만. 옛 `OutlinePasses`(물체마다 그리는 검은 외곽선)와 따로다. Mobile은 이 피처 때문에 깊이 텍스처를 새로 만든다 — 실기기 측정 전.
 - **외곽선 켜고 끄기** (2026-12-18): `OutlinePasses.Enabled` 한 곳(기본 끔 `임시`, 실행 중에는 디버그 메뉴 Site). 새 외곽선 재질은 관찰 전용 `OutlineOuter` 패스를 꺼 둔다(`SetShaderPassEnabled`) — 켜 두면 외곽선을 꺼도 검은 테두리가 남는다.
 - **내부 구분선** (2026-12-18): 재질의 `_CreaseColor`(제 색에 곱함) · `_CreaseWidth`(0 = 끔)로 조절. 선 자리는 `Prop_1 · Prop_2 · Prop_old` fbx를 가져올 때 uv2에 굽는다 — 정점 수가 약 1.5배. 다른 용도로 uv2를 쓰지 않는다. 바닥 · 벽(`M_PropFloor` · P4), 기본 큐브, 캐릭터에는 없다.
 - **투명한 것을 많이 놓을 때** (2026-12-18): 투명 렌더러는 GPU Resident Drawer가 묶지 않아 하나 = 1드로. 캡슐 뚜껑처럼 `Graphics.RenderMeshInstanced`로 모아 그린다(재질 GPU Instancing 켬).
