@@ -186,7 +186,7 @@ namespace APC.EditorTools
                 count++;
             }
             AssetDatabase.SaveAssets();
-            Debug.Log($"[ToyLookMid] MatCapToon 재질 {count}개 → 중간 톤 (APC/CapsuleMatte)");
+            Debug.Log($"[ToyLookMid] MatCapToon 재질 {count}개 → 중간 톤 (APC/Matte)");
         }
 
         static Bounds WorldBounds(GameObject go)

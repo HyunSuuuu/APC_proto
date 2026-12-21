@@ -11,6 +11,7 @@ namespace APC.Site
     {
         [SerializeField, Tooltip("선을 그을 타일 메시 (P4 Floor_store)")] Mesh store;
         [SerializeField, Tooltip("선 색의 바탕 재질 (M_P4_Bright)")] Material store2Material;
+        [SerializeField, Tooltip("넣으면 타일을 이 재질로 바꾸고 선은 안 긋는다 (전체 맵 스펀지 바닥 — 이음매가 셰이더에 있음)")] Material floor;
 
         void Awake() => ModuleFloor.BeforeCombine = Apply;
 
@@ -31,6 +32,11 @@ namespace APC.Site
             foreach (var filter in art.GetComponentsInChildren<MeshFilter>())
             {
                 if (filter.sharedMesh != store || !filter.TryGetComponent<MeshRenderer>(out var renderer)) continue;
+                if (floor != null)
+                {
+                    renderer.sharedMaterial = floor;
+                    continue;
+                }
                 AddTileEdges(renderer.bounds, lines);
             }
             if (lines.Count > 0) BuildLines(art, lines);

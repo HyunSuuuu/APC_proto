@@ -1,4 +1,4 @@
-// 내부 구분선 (2026-12-18): 면이 꺾이는 모서리에 제 색보다 어두운 가는 선. 추가 패스 없이 본 패스에서 그린다 (APC/MatCapToon · 셰이더 그래프 APC/CapsuleMatte 공용).
+// 내부 구분선 (2026-12-18): 면이 꺾이는 모서리에 제 색보다 어두운 가는 선. 추가 패스 없이 본 패스에서 그린다 (APC/MatCapToon · 셰이더 그래프 APC/Matte 공용).
 // uv2 = 삼각형의 세 변마다 1 - (그 변까지 거리, 메시 단위). 선이 없는 변 · uv2가 없는 메시는 0 → 거리 1이라 선이 안 생긴다. 굽기는 Scripts/Visuals/CreaseEdges.cs.
 #ifndef APC_CREASE_LINE_INCLUDED
 #define APC_CREASE_LINE_INCLUDED

@@ -21,7 +21,7 @@ float4 _WallCutoutParams;                   // x: 3단계 사이 그라데이션
 
 // hull: 외곽선 헐 패스(벽 뒷면을 검정으로 그림). 앞면이 뚫린 자리로 뒷면이 보이므로 대상보다 카메라 쪽이면 앞뒤 디더 없이 다 지운다 —
 // 벽에 붙으면 뒷면이 디더 폭 안에 걸려 반만 지워져 구멍 안이 검게 보였다 (2026-12-12 사용자)
-// positionWS · pixel을 이미 아는 쪽(셰이더 그래프 APC/CapsuleMatte, Capsule/CapsuleCutout.hlsl)은 이것을 바로 부른다 (2026-12-18)
+// positionWS · pixel을 이미 아는 쪽(셰이더 그래프 APC/Matte, Capsule/CapsuleCutout.hlsl)은 이것을 바로 부른다 (2026-12-18)
 void WallCutoutClipAt(float3 positionWS, float2 pixel, bool hull)
 {
     int count = (int)_WallCutoutCount;

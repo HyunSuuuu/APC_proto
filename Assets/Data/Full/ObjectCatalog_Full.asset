@@ -125,7 +125,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
-    prefab: {fileID: 4487216312243251542, guid: 884a3a7db608dc04f9d1109abc1b3017, type: 3}
+    prefab: {fileID: 4203411576741836675, guid: d9de040771d6a7f4b935f4465ed67a2b, type: 3}
     icon: {fileID: 5026558574180510885, guid: 0409f12463135d94db3c7fe04dc6b918, type: 3}
   - id: ShelfGreen
     displayName: "\uCD08\uB85D \uC120\uBC18 (\uC74C\uC2DD)"
@@ -144,7 +144,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
-    prefab: {fileID: 1404001630247481234, guid: b0056a1182502cf47b42ab5bc6aae4fc, type: 3}
+    prefab: {fileID: 6467166517705202347, guid: cb65dbcd6119d1c419e65d8c9b8211d5, type: 3}
     icon: {fileID: -1842160080455701802, guid: c4f365c897fa4ec45936a76a07c4a9e8, type: 3}
   - id: ShelfBlue
     displayName: "\uD30C\uB791 \uC120\uBC18 (\uC804\uC790)"
@@ -163,7 +163,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 6
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
-    prefab: {fileID: 3037548127290089540, guid: 06f533184048f2246b451030a64735f2, type: 3}
+    prefab: {fileID: 4326884215705836121, guid: 1ec49889cf714c8478ae7399bb1f5bc4, type: 3}
     icon: {fileID: 3511830736129060692, guid: 3913df6207dd4ed4baacd0e09fda38d6, type: 3}
   - id: ShelfPurple
     displayName: "\uB178\uB791 \uC120\uBC18 (\uAC00\uAD6C)"
@@ -182,7 +182,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 4
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
-    prefab: {fileID: 5673437376717348233, guid: 7bae53b4cae40eb428f7d3ac28c68045, type: 3}
+    prefab: {fileID: 6295669666989883580, guid: 2e4b7a4a10378fd4fa2777e4f47ed1fd, type: 3}
     icon: {fileID: -2712967502130293957, guid: fa4080f412e24d14295b4944ee4f2a2d, type: 3}
   - id: BossComputer
     displayName: "\uCEF4\uD4E8\uD130"
@@ -714,7 +714,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 0
     company: {fileID: 11400000, guid: ae61e0246f9cd114ca74e2ad611dbd33, type: 2}
-    prefab: {fileID: 3037445510970623318, guid: 1c2c0a3d7183f3f4aad14f81568d21c8, type: 3}
+    prefab: {fileID: 4966437528591180552, guid: d5feead7e1065d4479dc63ac3bb0937c, type: 3}
     icon: {fileID: 0}
   - id: LoadGreen
     displayName: "\uC0C1\uCC28 \uCD08\uB85D"
@@ -733,7 +733,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 0
     company: {fileID: 11400000, guid: da80bd5f1993a934b80589a33b5313d6, type: 2}
-    prefab: {fileID: 5408410687302164871, guid: 8d45d2e4fbfee824a9b98bbbd95c5def, type: 3}
+    prefab: {fileID: 3472041676931715614, guid: ad445e4290e2f414e8e093d17e903f38, type: 3}
     icon: {fileID: 0}
   - id: LoadBlue
     displayName: "\uC0C1\uCC28 \uD30C\uB791"
@@ -752,7 +752,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 0
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
-    prefab: {fileID: 6454745789655783407, guid: 780e75a37d9ed13449866012291ae8d0, type: 3}
+    prefab: {fileID: 2427868892604878643, guid: a62c2ad731deb9c47b3b397c7cc5a8d2, type: 3}
     icon: {fileID: 0}
   - id: LoadPurple
     displayName: "\uC0C1\uCC28 \uB178\uB791"
@@ -771,5 +771,5 @@ MonoBehaviour:
     startCount: 0
     capacity: 0
     company: {fileID: 11400000, guid: 4d1f6b2c8e3a4f7b0c9d2e3f4a5b6c7d, type: 2}
-    prefab: {fileID: 4415781153898978893, guid: e0916d3a91453d3428c402ce2ed5a263, type: 3}
+    prefab: {fileID: 8046692026936605638, guid: a781bb1f0604715459eac51ecc6fedef, type: 3}
     icon: {fileID: 0}

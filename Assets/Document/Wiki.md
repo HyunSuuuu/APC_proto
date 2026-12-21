@@ -3189,14 +3189,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### 셰이더 그래프 APC/CapsuleClear · APC/CapsuleMatte (2026-12-18)
+#### 셰이더 그래프 APC/CapsuleClear · APC/Matte (2026-12-18)
 
 `Shaders/Capsule/*.shadergraph`, 재질 `Art/Materials/Capsule/`
 
 - **역할**: 캡슐의 투명 플라스틱 · 매트 플라스틱. 둘 다 게임 Light를 읽지 않는다.
 - **동작**: Clear = Premultiply 투명 · 양면, 비스듬한 면일수록 진한 막(Fresnel) + 뒷면은 `_InnerWall`만큼 옅게 + 서브 그래프 `WindowReflection`(테두리를 따라 휜 창문 반사, `_Window1` ~ `3` = 화면 X · Y · 반폭 · 반두께)과 유리 두께선(`_EdgeLine`, 지금 0 = 끔)을 막 위에 더함. 번짐 = `_WindowSoftness`. 불투명도 = `_Opacity` 하나(테두리는 `_RimBoost`만큼 더 진함). 시험 씬 = `Lab/Capsule/CapsuleShader_Test.unity`(빌드에 없음). 이음매 줄(`_SeamY` · `_SeamWidth` · `_SeamLines` · `_SeamStrength`)은 모델 좌표 높이로 그려서 `Capsule.fbx`(이음매 y 0.8)에 맞춰져 있고, 메시를 합치면 어긋난다. Matte = 불투명 · 양면, 화면 기준 그늘(`_ShadeDir` · `_ShadeColor`, `_ShadeTint` = 그늘에 물체 제 색 섞기)에 다섯 가지를 얹음: 초광폭 하이라이트(`_TopGlow` 세기 · `_HighlightWidth` 폭), 산란 흉내(밝음과 그늘 경계에 `_ScatterColor`), 벨벳(`_RimStrength` · `_RimPower`), 아래쪽 AO(`_AOStrength` · `_AOHeight`), 위아래 색 전이(`_GradientColor`). 뒷면은 `_InnerShade`만큼 어둡게, 색 진하기 = `_Saturation`, 파스텔 = `_PastelColor`를 `_PastelStrength`만큼 섞음(기본 0). `M_CapsuleMatte` = 다섯 가지를 모두 합친 기본 재질, 품목 상자 = `M_BoxMatte` · 노랑 `M_BoxMatte_Yellow`(`ItemDefinition.boxMaterial`, 팔레트 텍스처, 높이 0 ~ 0.79, 앞면만, 외곽선 없음), 비교 씬 = `Lab/Capsule/CapsuleMatte_Test.unity`. AO · 색 전이는 모델 좌표 높이(`_HeightRange`, 캡슐 0 ~ 1.6)라 다른 모델엔 범위를 맞추고, 메시를 합치면 어긋난다.
-- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다. Matte는 그 뒤 `Capsule/CapsuleCutout.hlsl` → `WallCutout.hlsl`의 `WallCutoutClipAt`으로 선반 구멍을 뚫는다(`_WALL_CUTOUT`을 켠 사본만, 사본은 `WallCutout.CutoutCopy`가 셰이더 이름 `APC/CapsuleMatte`로 가려 만듦).
-- **주의**: 그래프 이름 · 경로를 바꾸면 `WallCutout.CapsuleMatteShader`도 같이 바꾼다 — 안 그러면 선반 상자에 구멍이 안 뚫린다.
+- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다. Matte는 그 뒤 `Capsule/CapsuleCutout.hlsl` → `WallCutout.hlsl`의 `WallCutoutClipAt`으로 선반 구멍을 뚫는다(`_WALL_CUTOUT`을 켠 사본만, 사본은 `WallCutout.CutoutCopy`가 셰이더 이름 `APC/Matte`로 가려 만듦).
+- **주의**: 그래프 이름 · 경로를 바꾸면 `WallCutout.MatteShader`도 같이 바꾼다 — 안 그러면 선반 상자에 구멍이 안 뚫린다.
 
 #### 셰이더 APC/Flat · APC/ParticleFlat · APC_DayTint.hlsl (2026-12-05)
 
@@ -3232,7 +3232,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 `Shaders/Toon/APC_MatCapToon.shader` · [Editor/FurShellBuilder.cs](../Scripts/Editor/FurShellBuilder.cs) · [Visuals/FurLod.cs](../Scripts/Visuals/FurLod.cs) · 재질 `Art/Materials/M_SofaFur` · 무늬 `Art/Textures/T_FurMap.png` · 시험 프리팹 `Prefabs/Objects/sofa_rim`
 
-- **지금 꺼짐 (2026-12-21)**: 중간 톤 적용으로 `M_SofaFur`가 `APC/CapsuleMatte`가 돼 털이 안 나온다(GDD 18장 109 확인 필요).
+- **지금 꺼짐 (2026-12-21)**: 중간 톤 적용으로 `M_SofaFur`가 `APC/Matte`가 돼 털이 안 나온다(GDD 18장 109 확인 필요).
 - **역할**: 소파 털. 얇은 털 층 8겹(`Shells` `임시`, 털 5cm에서 16겹과 구분 안 됨 — 10cm 넘게 늘리면 16)을 **메시 하나로 미리 합쳐**(`Vertex_Paint_Sofa_Fur.asset`) 드로를 몇 개만 늘린다. 셰이더는 따로 없이 `APC/MatCapToon`의 **Fur Shells** 체크(`_FUR`, `shader_feature`) — 끈 재질은 변형 · 그림이 그대로(2026-12-15, 사용자: 새로 만들지 말고 MatCapToon에).
 - **동작**: 털 자리 = 모델 **정점 색 G**(기존 마스크 규칙, 값 = 털 길이 배율). 층마다 부드러운 노멀(uv3) 쪽으로 밀고 끝은 아래로 처짐 → `T_FurMap`(R 높이, G 밝기)이 층 높이보다 낮은 픽셀은 버림(반투명 아님). 앞 패스 · 깊이 · 깊이노멀 · 스텐실 마스크가 같은 모양으로 버림. 색 = 팔레트 × 뿌리 → 끝 색 뒤로는 MatCapToon 순서 그대로(툰 음영 · 림 · SSAO · 시간대 색). 외곽선은 바깥 층 하나를 털 길이 70% 자리에 검게 — 털 끝이 선 밖으로 나온다.
 - **연결**: `sofa_rim` = `Sofa`(원본, `M_Prop2`) + `Fur`(털 층, `FurLod`). `FurLod`는 `CameraRig.ZoomedOut`이면 털만 끔(`LODGroup`은 Mobile · PC의 lodBias가 달라 안 씀). 길이 · 굵기(`Fur Tile`이 작을수록 굵음) · 처짐 · 색은 `M_SofaFur`에서.
@@ -3424,8 +3424,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/CreaseEdges.cs](../Scripts/Visuals/CreaseEdges.cs) · `Shaders/CreaseLine.hlsl`
 
 - **역할**: 내부 구분선 — 면이 꺾이는 모서리에 제 색보다 어두운 가는 선. 추가 패스 없음.
-- **동작**: 두 삼각형이 나눠 쓰는 변에서 정점 노멀이 약 37도(`CreaseCos` `임시`) 넘게 꺾이면, 그 변까지 거리를 uv2에 굽는다(1 − 거리, 없으면 0 = 선 없음). 셰이더가 화면 픽셀 폭으로 선을 긋고 멀면 옅어진다. 손그림처럼 군데군데 끊기고 진하기가 다르다(물체 좌표 노이즈 — 움직여도 끊긴 자리가 그대로, 2026-12-21, `APC/CapsuleMatte`만).
-- **연결**: `FlatMaterialImport`가 소품 fbx마다 부른다(바닥 · 벽 재질 `M_PropFloor` 제외). `APC/MatCapToon` · 셰이더 그래프 `APC/CapsuleMatte`의 `_CreaseColor` · `_CreaseWidth`.
+- **동작**: 두 삼각형이 나눠 쓰는 변에서 정점 노멀이 약 37도(`CreaseCos` `임시`) 넘게 꺾이면, 그 변까지 거리를 uv2에 굽는다(1 − 거리, 없으면 0 = 선 없음). 셰이더가 화면 픽셀 폭으로 선을 긋고 멀면 옅어진다. 손그림처럼 군데군데 끊기고 진하기가 다르다(물체 좌표 노이즈 — 움직여도 끊긴 자리가 그대로, 2026-12-21, `APC/Matte`만).
+- **연결**: `FlatMaterialImport`가 소품 fbx마다 부른다(바닥 · 벽 재질 `M_PropFloor` 제외). `APC/MatCapToon` · 셰이더 그래프 `APC/Matte`의 `_CreaseColor` · `_CreaseWidth`.
 - **주의**: 가져오기 중 `Mesh.Clear`를 부르면 읽기가 막혀 메시가 빈다 — 정점은 뒤에 덧붙인다. `SmoothNormals`보다 먼저 부른다.
 
 #### TintedMaterials (2026-12-18)
@@ -3449,7 +3449,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
 - **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 - **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐.
-- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/CapsuleMatte`(중간 톤, 2026-12-21).
+- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/Matte`(중간 톤, 2026-12-21).
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
