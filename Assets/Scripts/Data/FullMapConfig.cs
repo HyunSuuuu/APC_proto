@@ -14,6 +14,9 @@ namespace APC.Data
         [SerializeField, Tooltip("하차 최대 개수 (땅 단계마다)")] int[] unloadCaps = { 2, 4, 6 };
         [SerializeField, Tooltip("상차 최대 개수 — 4색 합 (땅 단계마다)")] int[] loadCaps = { 4, 6, 8 };
 
+        [SerializeField, Tooltip("메인 직무(하차 · 보관 · 상차)마다 최대 알바")] int mainStaff = 10;
+        [SerializeField, Tooltip("냉동 · 온실이 열리면 창고마다 보관 · 상차에 더해지는 알바")] int annexStaff = 10;
+
         /// <summary>칸(1 ~ 10)이 열리는 땅 단계: 3 ~ 8 = 1, 2 · 9 = 2, 1 · 10 = 3.</summary>
         public static int StageOfCell(int row, int column)
         {
@@ -27,5 +30,13 @@ namespace APC.Data
             var caps = mount == WallMount.North ? unloadCaps : loadCaps;
             return caps[Mathf.Clamp(stage - 1, 0, caps.Length - 1)];
         }
+
+        /// <summary>그 직무의 최대 알바. 냉동 · 온실이 열리면 보관 · 상차가 늘어난다. 분류는 랜드마크가 하므로 0.</summary>
+        public int StaffCap(StaffRole role, bool cold, bool green) => role switch
+        {
+            StaffRole.Unload => mainStaff,
+            StaffRole.Sort or StaffRole.Pick => mainStaff + (cold ? annexStaff : 0) + (green ? annexStaff : 0),
+            _ => 0,
+        };
     }
 }

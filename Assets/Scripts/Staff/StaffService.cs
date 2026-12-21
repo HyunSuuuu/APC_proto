@@ -136,6 +136,7 @@ namespace APC.Staff
         public static int SlotCount(StaffRole role)
         {
             if (SiteGrid.Instance == null || GameManager.Instance == null) return int.MaxValue;
+            if (FullMap.Instance != null) return FullMap.Instance.Config.StaffCap(role, false, false);
             return role switch
             {
                 StaffRole.Unload => Logistics.InboundBay.All.Count, // 놓인 하차 오브젝트 수 (M53-7, 옛 하차 모듈 수)
@@ -160,7 +161,7 @@ namespace APC.Staff
             {
                 var n = 0L;
                 foreach (var role in SlotRoles) n += SlotCount(role);
-                return (int)System.Math.Min(int.MaxValue, n * PartService.PartsPerDay);
+                return (int)System.Math.Min(int.MaxValue, n * (FullMap.Instance != null ? 1 : PartService.PartsPerDay));
             }
         }
 
@@ -367,7 +368,7 @@ namespace APC.Staff
         }
 
         /// <summary>직무가 열렸는가. 지게차 직무는 없어져(M50-1) 늘 false, 나머지는 늘 true.</summary>
-        public bool IsRoleOpen(StaffRole role) => role != StaffRole.Forklift;
+        public bool IsRoleOpen(StaffRole role) => role != StaffRole.Forklift && (role != StaffRole.Scan || FullMap.Instance == null); // 전체 맵 분류는 랜드마크가 한다
 
         /// <summary>열쇠를 줄 수 있는가: 지게차 구역이 있고(치우는 중 아님) 지게차를 한 대라도 샀다.</summary>
         public bool KeysOpen => ForkliftYard.Open && (SiteExpansion.Instance == null || SiteExpansion.Instance.Forklifts > 0);
@@ -454,7 +455,7 @@ namespace APC.Staff
                 Assigned++;
                 // 알바 1명 = 칸 1개 = 파트 1개 (M50-3): 다른 파트 칸에서 뺀다
                 var workingNow = part == CurrentPart && worker.GetRoleForPart(part) != null && !worker.OffDuty && worker.gameObject.activeSelf;
-                for (var p = 1; p <= PartService.PartsPerDay; p++) if (p != part) worker.SetRoleForPart(p, null);
+                for (var p = 1; p <= PartService.PartsPerDay; p++) if (p != part) worker.SetRoleForPart(p, FullMap.Instance != null ? role : null); // 전체 맵은 교대 없음 — 세 파트 모두 같은 직무
                 // 오늘 이미 일한 알바를 오늘 남은 파트 칸에 놓으면 내일부터 (지금 그 파트에서 일하는 중이면 직무만 바뀜)
                 if (part >= CurrentPart && CurrentPart >= 1 && worker.WorkedToday && !workingNow) worker.StartsTomorrow = true;
             }
@@ -574,7 +575,7 @@ namespace APC.Staff
             worker.Setup(role, stats, costume);
             worker.PartShare = CurrentPartShare();
             var parts = PartService.Instance;
-            if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial) // 고용한 파트만 그 직무 (M26-2 → M37 파트별 직무). 대기(Idle)면 원래 보관함
+            if (parts != null && parts.Part.CurrentValue > 0 && !parts.Tutorial && FullMap.Instance == null) // 고용한 파트만 그 직무 (M26-2 → M37 파트별 직무). 대기(Idle)면 원래 보관함
             {
                 for (var p = 1; p <= PartService.PartsPerDay; p++)
                     if (p != parts.Part.CurrentValue) worker.SetRoleForPart(p, null);

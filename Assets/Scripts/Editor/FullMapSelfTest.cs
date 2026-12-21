@@ -19,6 +19,10 @@ namespace APC.EditorTools
             Check(FullMapConfig.StageOfCell(1, 1) == 3 && FullMapConfig.StageOfCell(10, 6) == 3, "10 × 10 = 3단계");
             Check(config.DockCap(WallMount.North, 1) == 2 && config.DockCap(WallMount.North, 3) == 6, "하차 2 → 6");
             Check(config.DockCap(WallMount.South, 1) == 4 && config.DockCap(WallMount.South, 2) == 6 && config.DockCap(WallMount.South, 3) == 8, "상차 4 → 6 → 8");
+            Check(config.StaffCap(StaffRole.Unload, false, false) == 10, "하차 알바 10");
+            Check(config.StaffCap(StaffRole.Sort, false, false) == 10 && config.StaffCap(StaffRole.Pick, false, false) == 10, "보관 · 상차 알바 10");
+            Check(config.StaffCap(StaffRole.Scan, true, true) == 0, "분류 알바 0");
+            Check(config.StaffCap(StaffRole.Sort, true, true) == 30 && config.StaffCap(StaffRole.Pick, true, true) == 30, "메인 10 + 냉동 10 + 온실 10");
             Object.DestroyImmediate(config);
             if (failed == 0) Debug.Log("[전체 맵] 자가 점검 통과");
         }
