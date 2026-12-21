@@ -83,9 +83,18 @@ namespace APC.Logistics
         /// </summary>
         public void Punch(float amount, float duration)
         {
-            visual.DOKill();
-            visual.localScale = activeModel != null || State == CargoState.Gold ? Vector3.one : new Vector3(1f, HeightScale, 1f); // ApplyLook과 같은 기본 크기
+            ResetVisualScale();
             visual.DOPunchScale(Vector3.one * amount, duration, 6, 0.5f);
+        }
+
+        /// <summary>상자 크기 배율 (CarryConfig.BoxScale). 에디터 기즈모처럼 GameManager가 없으면 1.</summary>
+        internal static float SizeScale => Core.GameManager.Instance != null ? Core.GameManager.Instance.Database.Carry.BoxScale : 1f;
+
+        /// <summary>겉모습을 기본 크기로 (펀치 중이면 멈춤). 금덩이는 상자 배율을 안 받는다.</summary>
+        internal void ResetVisualScale()
+        {
+            visual.DOKill();
+            visual.localScale = Vector3.one * (State == CargoState.Gold ? 1f : SizeScale);
         }
 
         /// <summary>
@@ -96,7 +105,7 @@ namespace APC.Logistics
         {
             get
             {
-                if (activeModel != null) return activeHeight / Mathf.Max(0.01f, Core.GameManager.Instance.Database.Carry.BoxHeight);
+                if (activeModel != null) return activeHeight * SizeScale / Mathf.Max(0.01f, Core.GameManager.Instance.Database.Carry.BoxHeight);
                 return 1f;
             }
         }
@@ -206,14 +215,14 @@ namespace APC.Logistics
             {
                 if (boxRenderer != null) boxRenderer.enabled = false;
                 tapeRenderer.enabled = false;
-                visual.localScale = Vector3.one;
+                ResetVisualScale();
                 return;
             }
 
             if (boxRenderer != null) boxRenderer.enabled = true;
             tapeRenderer.enabled = true;
             Visuals.TintedMaterials.Apply(tapeRenderer, Item != null ? Item.TapeColor : Color.white);
-            visual.localScale = new Vector3(1f, HeightScale, 1f);
+            ResetVisualScale();
         }
 
         /// <summary>캡슐 아래쪽(이름에 "bottom")을 안의 상자 색으로 — 윗 뚜껑은 투명이라 색을 안 넣는다 (2026-12-18, 옛: "top" M57-8).</summary>

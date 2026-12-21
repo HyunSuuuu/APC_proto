@@ -113,11 +113,22 @@ namespace APC.Logistics
         // 보라(D)도 일반 상자와 같은 격자 (2026-12-09 큰 상자 삭제 — 옛 M38-2 절반 크기 · 한 줄 쌓기 없앰)
         void Awake()
         {
-            pile = new CargoPile(pileRoot, pit ? PitSlot : ballPit ? BallPitSlot : layout.GetLocalPosition) { FillGapFromTop = pit, RollIn = pit };
+            pile = new CargoPile(pileRoot, pit ? PitSlot : ballPit ? BallPitSlot : LayoutSlot) { FillGapFromTop = pit, RollIn = pit };
             if (pit) pile.SlotRotation = PitRotation;
             var overflow = StorageOverflow.Attach(gameObject, this, pileRoot, isShelf: false); // 90% 휘청 · 가득 5초 뒤 넘어짐 → 고장 (2026-12-09 · 10)
             overflow.NoSway = pit;
             Repair = overflow.Repair;
+        }
+
+        // 층 높이 · 옆 간격 모두 상자 크기 배율만큼
+        Vector3 LayoutSlot(int index) => layout.GetLocalPosition(index) * Cargo.SizeScale;
+
+        /// <summary>상자 크기 배율이 바뀜 (CargoPool). 구덩이는 자리를 다시 정한다.</summary>
+        internal void Relayout()
+        {
+            pitSlots = null;
+            onBench = null; // 판 위 상자도 더미로 돌아감
+            pile.Relayout();
         }
 
         /// <summary>볼풀 자리: 층마다 반 칸 비켜 아래 공 사이에 얹히고, 조금씩 흔들어 줄이 안 보이게.</summary>
@@ -128,7 +139,7 @@ namespace APC.Logistics
             var layer = index / perLayer;
             var shift = (layer & 1) == 1 ? layout.spacing * 0.5f : 0f;
             var jitter = new Vector3(Mathf.Sin(index * 12.9898f), 0f, Mathf.Sin(index * 78.233f)) * (layout.spacing * 0.15f);
-            return p + new Vector3(shift, 0f, shift) + jitter;
+            return (p + new Vector3(shift, 0f, shift) + jitter) * Cargo.SizeScale;
         }
 
         Vector3 PitSlot(int index)
@@ -147,14 +158,15 @@ namespace APC.Logistics
 
         float pitLayerHeight; // 자리를 넘을 때 한 개씩 올리는 높이 = 캡슐 지름(키)
 
-        /// <summary>캡슐 모델(`UnsortedBoxModel` × `UnsortedBoxScale`)의 가로 지름 · 높이 — `Cargo.ShowModel`과 같은 축으로 잰다. 모델이 없으면 layout 간격.</summary>
+        /// <summary>캡슐 모델(`UnsortedBoxModel` × `UnsortedBoxScale` × 상자 크기 배율)의 가로 지름 · 높이 — `Cargo.ShowModel`과 같은 축으로 잰다. 모델이 없으면 layout 간격.</summary>
         Vector2 CapsuleSize()
         {
             var config = GameManager.Instance.Database.Logistics;
             var prefab = config.UnsortedBoxModel;
-            if (prefab == null) return new Vector2(layout.spacing, layout.layerHeight);
+            var fallback = new Vector2(layout.spacing, layout.layerHeight) * Cargo.SizeScale;
+            if (prefab == null) return fallback;
             var root = prefab.transform;
-            var toModel = Matrix4x4.TRS(Vector3.zero, root.localRotation, root.localScale * config.UnsortedBoxScale) * root.worldToLocalMatrix;
+            var toModel = Matrix4x4.TRS(Vector3.zero, root.localRotation, root.localScale * (config.UnsortedBoxScale * Cargo.SizeScale)) * root.worldToLocalMatrix;
             var bounds = new Bounds();
             var first = true;
             foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>())
@@ -169,7 +181,7 @@ namespace APC.Logistics
                     else bounds.Encapsulate(p);
                 }
             }
-            return first ? new Vector2(layout.spacing, layout.layerHeight) : new Vector2(Mathf.Max(bounds.size.x, bounds.size.z), bounds.size.y);
+            return first ? fallback : new Vector2(Mathf.Max(bounds.size.x, bounds.size.z), bounds.size.y);
         }
 
         /// <summary>
@@ -187,6 +199,7 @@ namespace APC.Logistics
 
             var size = CapsuleSize();
             float r = size.x * pitPacking * 0.5f, ry = size.y * pitPacking * 0.5f, pivotDrop = size.y * 0.5f; // 기준점 = 모델 바닥 → 가운데에서 반 키 아래
+            var wallsBuilt = pitLayerHeight > 0f; // 배율이 바뀌어 자리만 다시 정할 때
             pitLayerHeight = ry * 2f;
             pile.RollRadius = pivotDrop; // 굴러갈 때 도는 양 = 굴러간 거리 ÷ 반지름
             float limitX = Mathf.Max(0f, hx - r), limitZ = Mathf.Max(0f, hz - r), spread = Mathf.Min(hx, hz) * pitSpread;
@@ -198,7 +211,7 @@ namespace APC.Logistics
                 BuildPitSlots(r, ry, pivotDrop, limitX, limitZ, spread);
                 PitCache[key] = (pitSlots, pitRotations);
             }
-            BuildPitWalls(hx, hz);
+            if (!wallsBuilt) BuildPitWalls(hx, hz);
         }
 
         static readonly Dictionary<(Vector2, float, float, int, Vector2), (Vector3[], Quaternion[])> PitCache = new();
@@ -297,7 +310,7 @@ namespace APC.Logistics
         void OnDrawGizmos()
         {
             var n = Application.isPlaying && capacity > 0 ? capacity : layout.columns * layout.rows * 2;
-            CargoGizmos.DrawSlots(pileRoot != null ? pileRoot : transform, layout.GetLocalPosition, n, new Color(1f, 0.8f, 0.2f), CargoGizmos.BoxSize);
+            CargoGizmos.DrawSlots(pileRoot != null ? pileRoot : transform, LayoutSlot, n, new Color(1f, 0.8f, 0.2f), CargoGizmos.BoxSize);
         }
 
         void OnEnable() => Registered.Add(this);
