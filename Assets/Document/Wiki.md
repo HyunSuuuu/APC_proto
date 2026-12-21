@@ -2309,6 +2309,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **2026-12-16**: `Floor_store` 타일마다 네 변 안쪽에 반 굵기 띠를 모아 `FloorLines` 메시 하나(모듈 아래, 그림자 · 외곽선 없음, 색 = 체크 칸 × 0.72 `임시`) — 칸 구분 선.
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
+- **바뀜 (2026-12-21 사용자)**: 체크무늬를 뺐다 — 타일 면은 모두 `Floor_store` 하나, 칸 구분 선만 긋는다(`store2Material`은 선 색 바탕으로만 씀). 사무실 둘레 · 방 바닥이 더 밝던 것은 `RoomFloor` 메시의 uv1이 구분선 값으로 읽힌 탓이라 uv1을 뺐다(`OfficeWalls.BuildRoomFloor`). 아래는 옛 동작.
 - **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game.unity`의 `Site`에 붙어 있다 (12-15 `Game_duple` 실험 씬을 Game에 합치고 Game_duple 삭제).
 - **동작**: Awake에서 `ModuleFloor.BeforeCombine`을 걸고, 모듈마다 합치기 직전 P4 `Floor_store` 타일만 월드 1m 격자(칸 = floor(x), 줄 = floor(z)) 기준으로 바꾼다. 방(FloorArt 꺼짐) · 배경 풀밭 · 도로 · 주차장은 그대로.
 - **주의**: 실행 중에만 보인다(에디터 씬 뷰는 원래 타일). `DefaultExecutionOrder(-1000)`로 씬 모듈 Awake보다 먼저 건다.
@@ -3423,7 +3424,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/CreaseEdges.cs](../Scripts/Visuals/CreaseEdges.cs) · `Shaders/CreaseLine.hlsl`
 
 - **역할**: 내부 구분선 — 면이 꺾이는 모서리에 제 색보다 어두운 가는 선. 추가 패스 없음.
-- **동작**: 두 삼각형이 나눠 쓰는 변에서 정점 노멀이 약 37도(`CreaseCos` `임시`) 넘게 꺾이면, 그 변까지 거리를 uv2에 굽는다(1 − 거리, 없으면 0 = 선 없음). 셰이더가 화면 픽셀 폭으로 선을 긋고 멀면 옅어진다.
+- **동작**: 두 삼각형이 나눠 쓰는 변에서 정점 노멀이 약 37도(`CreaseCos` `임시`) 넘게 꺾이면, 그 변까지 거리를 uv2에 굽는다(1 − 거리, 없으면 0 = 선 없음). 셰이더가 화면 픽셀 폭으로 선을 긋고 멀면 옅어진다. 손그림처럼 군데군데 끊기고 진하기가 다르다(물체 좌표 노이즈 — 움직여도 끊긴 자리가 그대로, 2026-12-21, `APC/CapsuleMatte`만).
 - **연결**: `FlatMaterialImport`가 소품 fbx마다 부른다(바닥 · 벽 재질 `M_PropFloor` 제외). `APC/MatCapToon` · 셰이더 그래프 `APC/CapsuleMatte`의 `_CreaseColor` · `_CreaseWidth`.
 - **주의**: 가져오기 중 `Mesh.Clear`를 부르면 읽기가 막혀 메시가 빈다 — 정점은 뒤에 덧붙인다. `SmoothNormals`보다 먼저 부른다.
 
@@ -3745,9 +3746,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Shaders/SketchOutline.shader](../Shaders/SketchOutline.shader) · 재질 `Art/Materials/Toy/M_SketchOutline`
 
-- **역할**: 얇고 가끔 끊기는 색연필 느낌 외곽선. 스크립트 없이 렌더러 에셋 2개의 Full Screen Pass 피처가 그린다.
-- **동작**: 깊이 텍스처에서 한쪽만 갑자기 멀어지는 픽셀(윤곽)과 바닥 · 벽에 닿는 안쪽 모서리에 선 색을 곱한다. 끊김 · 필압 = 월드 좌표 노이즈라 화면을 움직여도 자리가 물체에 붙는다.
-- **주의**: 컷아웃 디더 점에 선이 생기지 않게 한 픽셀 더 바깥도 먼지 본다 — 디더 무늬를 바꾸면 다시 확인. 움직이는 물체는 끊긴 자리가 조금씩 바뀐다. 투명 물체에는 선이 없다.
+- **역할**: 얇고 끊기지 않는 외곽선(끊기는 손그림 느낌은 내부 구분선이 맡는다). 스크립트 없이 렌더러 에셋 2개의 Full Screen Pass 피처가 그린다.
+- **동작**: 깊이 텍스처에서 한쪽만 갑자기 멀어지는 픽셀(윤곽)과 바닥 · 벽에 닿는 안쪽 모서리에 선 색을 곱한다.
+- **주의**: 컷아웃 디더 점에 선이 생기지 않게 한두 픽셀 더 바깥도 먼지 본다. 바닥 타일 틈에 점이 찍히지 않게, 닿는 모서리는 2 · 3배 거리도 봐서 좁은 홈이면 뺀다 — 디더 무늬를 바꾸면 다시 확인. 투명 물체에는 선이 없다.
 
 #### ToyLookCompareBuilder (2026-12-21, 브랜치 `TA`)
 
