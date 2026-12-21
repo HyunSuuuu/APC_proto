@@ -404,7 +404,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Logistics.Shelf
   boxRoot: {fileID: 3888727504724750912}
   countLabel: {fileID: 3804032779985921892}
-  boxScale: 0.8
+  boxScale: 0.7
   stageModels: []
   stageLevels: 02000000
   labelHeights:

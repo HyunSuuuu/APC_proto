@@ -317,7 +317,7 @@ namespace APC.Logistics
             return null;
         }
 
-        /// <summary>선반 위에서 쓰는 상자 크기 배율 — 판 간격이 고정이라 1보다 커지지 않는다 (배율 1에서 이미 칸이 꽉 참).</summary>
+        /// <summary>선반 위에서 쓰는 상자 크기 배율 — 판 간격이 고정이라 1보다 커지지 않는다 (배율 1에서 이미 칸이 거의 꽉 참).</summary>
         internal static float BoxSize => Mathf.Min(1f, Cargo.SizeScale);
 
         /// <summary>선반에 놓인 상자 루트 크기 (겉모습이 받은 전체 배율에서 제한한 만큼 줄임).</summary>
