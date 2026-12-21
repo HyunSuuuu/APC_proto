@@ -457,6 +457,41 @@ namespace APC.UI
             return new Vector3(Axis(p.x, size.x), 0f, Axis(p.z, size.y));
         }
 
+        /// <summary>전체 맵: 그 구역을 사무실과 맞바꿀 수 없는 까닭 (null = 됨). 랜드마크 · 상하차가 있거나 옆 구역에 걸친 오브젝트가 있으면 막는다.</summary>
+        internal static string ZoneSwapBlock(SiteModule module)
+        {
+            var center = module.transform.position; // 지도에서 이미 옮긴 구역도 실제로 있는 자리로 본다
+            var zone = new Rect(center.x - CellSize * 0.5f, center.z - CellSize * 0.5f, CellSize, CellSize);
+            foreach (var placed in PlacedObject.All)
+            {
+                var definition = Catalog.Get(placed.Id);
+                if (definition == null || !placed.gameObject.activeInHierarchy) continue;
+                var body = Body(definition, placed.transform.position, placed.transform.eulerAngles.y);
+                if (!body.Overlaps(zone)) continue;
+                if (placed.Id.StartsWith("Landmark")) return "랜드마크가 있는 구역에는 놓을 수 없어요";
+                if (definition.mount != WallMount.None) return "하차 · 상차가 있는 구역에는 놓을 수 없어요";
+                if (FullMapConfig.StraddlesZone(body, zone)) return $"{definition.displayName}이(가) 옆 구역에 걸쳐 있어요";
+            }
+            return null;
+        }
+
+        /// <summary>전체 맵: 구역 지도 칸에 보일 글자 — 놓인 것 이름(여럿이면 `외 n`), 없으면 `빈 공간`.</summary>
+        internal static string ZoneLabel(SiteModule module)
+        {
+            var center = module.transform.position;
+            var zone = new Rect(center.x - CellSize * 0.5f, center.z - CellSize * 0.5f, CellSize, CellSize);
+            string first = null;
+            var count = 0;
+            foreach (var placed in PlacedObject.All)
+            {
+                var definition = Catalog.Get(placed.Id);
+                if (definition == null || !placed.gameObject.activeInHierarchy || !Body(definition, placed.transform.position, placed.transform.eulerAngles.y).Overlaps(zone)) continue;
+                first ??= definition.displayName;
+                count++;
+            }
+            return count == 0 ? "빈 공간" : count == 1 ? first : $"{first} 외 {count - 1}";
+        }
+
         /// <summary>
         /// 몸체 = 차지 칸 = 원점 가운데 size (월드 사각형, M32-3). 배치 겹침 · 경계 판정은 몸체만 본다 —
         /// 작업 자리(상호작용 존)는 칸 수에 안 들어가고, 존끼리는 겹쳐도 되지만 다른 몸체가 존을 덮으면 안 된다.

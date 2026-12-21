@@ -165,11 +165,11 @@ MonoBehaviour:
     company: {fileID: 0}
     prefab: {fileID: 7000502206620883388, guid: c07618e4c138b9f40bbd421b5ca9e182, type: 3}
     icon: {fileID: -533356194972968637, guid: ee8e2902cd0b36b459c491148891b095, type: 3}
-  - id: PiggyBank
-    displayName: "\uB3FC\uC9C0 \uC800\uAE08\uD1B5"
+  - id: LandmarkPiggy
+    displayName: "\uD0C0\uC77C \uD655\uC7A5 \uC800\uAE08\uD1B5"
     kind: 0
-    size: {x: 4, y: 4}
-    zones: 16
+    size: {x: 8, y: 8}
+    zones: 8
     mount: 0
     required: 1
     price: 0
@@ -182,7 +182,7 @@ MonoBehaviour:
     startCount: 0
     capacity: 0
     company: {fileID: 0}
-    prefab: {fileID: 6930111219650074952, guid: ed4f53cc88eb6d9498c2c54a69c0306f, type: 3}
+    prefab: {fileID: 6930111219650074952, guid: 7da05fab5f0b111438af90c3a82aa67b, type: 3}
     icon: {fileID: -2229383389180679000, guid: f4ba42ae9acebbb47bc30a0286653434, type: 3}
   - id: Sofa
     displayName: "\uD734\uAC8C\uC2E4 \uC758\uC790 (2\uC790\uB9AC)"

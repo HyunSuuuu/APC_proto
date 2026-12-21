@@ -23,6 +23,10 @@ namespace APC.EditorTools
             Check(config.StaffCap(StaffRole.Sort, false, false) == 10 && config.StaffCap(StaffRole.Pick, false, false) == 10, "보관 · 상차 알바 10");
             Check(config.StaffCap(StaffRole.Scan, true, true) == 0, "분류 알바 0");
             Check(config.StaffCap(StaffRole.Sort, true, true) == 30 && config.StaffCap(StaffRole.Pick, true, true) == 30, "메인 10 + 냉동 10 + 온실 10");
+            var zone = new Rect(60f, -66f, 12f, 12f);
+            Check(FullMapConfig.StraddlesZone(new Rect(66f, -60f, 12f, 12f), zone), "구역에 걸친 랜드마크는 사무실을 막음");
+            Check(!FullMapConfig.StraddlesZone(new Rect(62f, -64f, 2f, 2f), zone), "구역 안 오브젝트는 함께 옮겨짐");
+            Check(!FullMapConfig.StraddlesZone(new Rect(72f, -60f, 4f, 4f), zone), "맞닿기만 한 것은 안 막음");
             Object.DestroyImmediate(config);
             if (failed == 0) Debug.Log("[전체 맵] 자가 점검 통과");
         }

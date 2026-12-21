@@ -480,6 +480,12 @@ namespace APC.UI
                 return;
             }
 
+            if (FullMap.Instance != null && staged.TryGetValue(to, out var there) && there != null && ObjectPlacer.ZoneSwapBlock(there) is { } blocked)
+            {
+                Fail(source, blocked);
+                return;
+            }
+
             MoveCell(source, from, to);
         }
 
@@ -1104,7 +1110,7 @@ namespace APC.UI
             if (IsInbound(module)) return (name, inboundColor, darkText);
             switch (module.Kind)
             {
-                case SiteModule.ModuleKind.Empty: return (name, emptyColor, EmptyText);
+                case SiteModule.ModuleKind.Empty: return (FullMap.Instance != null ? ObjectPlacer.ZoneLabel(module) : name, emptyColor, EmptyText);
                 case SiteModule.ModuleKind.Fixed: return (name, fixedColor, Color.white);
                 default:
                     var color = StoreColor(id);

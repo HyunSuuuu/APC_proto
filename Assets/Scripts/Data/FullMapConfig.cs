@@ -24,6 +24,11 @@ namespace APC.Data
             return Mathf.Clamp(4 - edge, 1, 3);
         }
 
+        /// <summary>몸체가 구역에 일부만 들어와 있다 — 그 구역을 옮기면 겹치거나 따로 논다.</summary>
+        public static bool StraddlesZone(Rect body, Rect zone)
+            => body.xMin < zone.xMax - 0.01f && body.xMax > zone.xMin + 0.01f && body.yMin < zone.yMax - 0.01f && body.yMax > zone.yMin + 0.01f
+               && (body.xMin < zone.xMin - 0.01f || body.xMax > zone.xMax + 0.01f || body.yMin < zone.yMin - 0.01f || body.yMax > zone.yMax + 0.01f);
+
         /// <summary>그 벽에 붙는 것의 최대 개수 (북 = 하차, 남 = 상차).</summary>
         public int DockCap(WallMount mount, int stage)
         {
