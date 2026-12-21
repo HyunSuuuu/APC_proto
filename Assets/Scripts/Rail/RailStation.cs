@@ -31,7 +31,7 @@ namespace APC.Rail
         static int unsortedInTransit;
         static bool transitDirty;
 
-        public static IReadOnlyList<RailStation> All => Registered;
+        public static List<RailStation> All => Registered; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지
 
         public SharedStorage Boarding => boarding;
         public SharedStorage Arrivals => arrivals;

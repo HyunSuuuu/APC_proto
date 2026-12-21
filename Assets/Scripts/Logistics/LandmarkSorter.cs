@@ -14,7 +14,7 @@ namespace APC.Logistics
 
         static readonly List<LandmarkSorter> Registered = new();
 
-        public static IReadOnlyList<LandmarkSorter> All => Registered;
+        public static List<LandmarkSorter> All => Registered; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
