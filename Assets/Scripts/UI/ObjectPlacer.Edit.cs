@@ -462,6 +462,7 @@ namespace APC.UI
         {
             var center = module.transform.position; // 지도에서 이미 옮긴 구역도 실제로 있는 자리로 본다
             var zone = new Rect(center.x - CellSize * 0.5f, center.z - CellSize * 0.5f, CellSize, CellSize);
+            if (Rail.RailTrack.Instance != null && Rail.RailTrack.Instance.Covers(zone)) return "레일이 지나는 구역에는 놓을 수 없어요";
             foreach (var placed in PlacedObject.All)
             {
                 var definition = Catalog.Get(placed.Id);
@@ -471,6 +472,31 @@ namespace APC.UI
                 if (placed.Id.StartsWith("Landmark")) return "랜드마크가 있는 구역에는 놓을 수 없어요";
                 if (definition.mount != WallMount.None) return "하차 · 상차가 있는 구역에는 놓을 수 없어요";
                 if (FullMapConfig.StraddlesZone(body, zone)) return $"{definition.displayName}이(가) 옆 구역에 걸쳐 있어요";
+            }
+            return null;
+        }
+
+        /// <summary>레일을 못 까는 자리: 놓인 오브젝트 몸체와 방(사무실) 구역.</summary>
+        internal static IEnumerable<Rect> RailObstacles()
+        {
+            foreach (var placed in PlacedObject.All) if (placed.gameObject.activeInHierarchy) yield return BodyOf(placed);
+            foreach (var entry in SiteGrid.Instance.Entries)
+                if (entry.instance != null && entry.instance.gameObject.activeSelf && entry.instance.Kind != SiteModule.ModuleKind.Empty) yield return ModuleRect(entry.instance);
+        }
+
+        /// <summary>그 고리를 못 까는 까닭 (null = 됨): 열린 땅 밖이거나 오브젝트 · 사무실 위를 지난다.</summary>
+        internal static string RailBlock(Rail.RailLoop loop)
+        {
+            const float half = Rail.RailLoop.HalfWidth - 0.01f;
+            var obstacles = new List<Rect>(RailObstacles());
+            for (var s = 0f; s < loop.Length; s += 0.5f)
+            {
+                loop.Sample(s, out var p, out _);
+                var strip = new Rect(p.x - half, p.z - half, half * 2f, half * 2f);
+                var grid = SiteGrid.Instance;
+                for (var k = 0; k < 4; k++)
+                    if (!grid.IsCellOpen(grid.WorldToCell(new Vector3((k & 1) == 0 ? strip.xMin : strip.xMax, 0f, k < 2 ? strip.yMin : strip.yMax)))) return "열린 땅 안에 그려 주세요";
+                foreach (var rect in obstacles) if (rect.Overlaps(strip)) return "놓인 물건이나 사무실 위로는 지나갈 수 없어요";
             }
             return null;
         }
@@ -685,6 +711,7 @@ namespace APC.UI
                 SetConflict(BodyOf(other));
                 return false;
             }
+            if (Rail.RailTrack.Instance != null && Rail.RailTrack.Instance.Covers(rect)) { why = "레일 위에는 놓을 수 없어요"; return false; }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
             // 상 · 하차 입구 모델(6m)은 몸체(4m)보다 넓다 — 입구끼리 겹치면 겹쳐 그려져 깜빡인다 (2026-12-16 사용자)
             if (definition != null && definition.mount != WallMount.None && DoorRect(definition.prefab != null ? definition.prefab.transform : null, true, center, yaw, out var door))

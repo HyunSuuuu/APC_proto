@@ -14,3 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.FullMapConfig
   unloadCaps: 020000000400000006000000
   loadCaps: 040000000600000008000000
+  mainStaff: 10
+  annexStaff: 10
+  railStraight: {fileID: 1777729948505387927, guid: 461b2269cc127bf4091dd9a8f17712aa, type: 3}
+  railCurve: {fileID: 6803478247019964496, guid: 5f69371e16bbc9e4bb3a44f90f949c13, type: 3}
