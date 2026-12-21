@@ -136,7 +136,7 @@ namespace APC.Staff
         public static int SlotCount(StaffRole role)
         {
             if (SiteGrid.Instance == null || GameManager.Instance == null) return int.MaxValue;
-            if (FullMap.Instance != null) return FullMap.Instance.Config.StaffCap(role, false, false);
+            if (FullMap.Instance != null) return FullMap.Instance.Config.StaffCap(role, Logistics.LandmarkSorter.Of(Logistics.CargoBranch.Cold) != null, Logistics.LandmarkSorter.Of(Logistics.CargoBranch.Green) != null);
             return role switch
             {
                 StaffRole.Unload => Logistics.InboundBay.All.Count, // 놓인 하차 오브젝트 수 (M53-7, 옛 하차 모듈 수)
@@ -145,6 +145,19 @@ namespace APC.Staff
                 StaffRole.Pick => Logistics.OutboundBay.All.Count, // 놓인 상차 오브젝트 수 (M53-8)
                 _ => 0,
             };
+        }
+
+        /// <summary>전체 맵: 이 알바가 맡는 곳 — 같은 직무로 먼저 뽑힌 순서대로 메인 → 냉동 → 온실.</summary>
+        public Logistics.CargoBranch BranchOf(StaffWorker worker)
+        {
+            if (FullMap.Instance == null) return Logistics.CargoBranch.Main;
+            var rank = 0;
+            foreach (var other in workers)
+            {
+                if (other == worker) break;
+                if (other.Role == worker.Role) rank++;
+            }
+            return FullMap.Instance.Config.StaffBranch(worker.Role, rank);
         }
 
         static int CountSortBenches()

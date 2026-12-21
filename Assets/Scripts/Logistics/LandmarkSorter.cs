@@ -24,10 +24,34 @@ namespace APC.Logistics
 
         public SharedStorage Intake => intake;
 
+        [SerializeField, Tooltip("이 분류기가 맡는 상자 (메인 · 냉동 창고 · 온실 창고)")] CargoBranch branch;
+
+        public CargoBranch Branch => branch;
+
+        /// <summary>그 분류기 (창고는 연 뒤에만). 없으면 null.</summary>
+        public static LandmarkSorter Of(CargoBranch branch)
+        {
+            foreach (var sorter in Registered) if (sorter.branch == branch) return sorter;
+            return null;
+        }
+
+        /// <summary>그 분류기 입구가 받는 상자 출처.</summary>
+        public static CargoOrigin OriginOf(CargoBranch branch) => branch switch
+        {
+            CargoBranch.Cold => CargoOrigin.Cold,
+            CargoBranch.Green => CargoOrigin.Green,
+            _ => CargoOrigin.Unscanned,
+        };
+
+        /// <summary>트럭에서 꺼낸 상자가 갈 분류기. 열린 창고만, 메인 옆 창고행 자리가 가득이면 메인으로 (메인 입구가 창고 상자로 막히지 않게).</summary>
+        public static CargoBranch PickBranch()
+            => Site.FullMap.Instance == null ? CargoBranch.Main
+                : Site.FullMap.Instance.Config.BranchFor(Random.value, SharedStorage.TransferOf(CargoBranch.Cold) is { HasTransferRoom: true }, SharedStorage.TransferOf(CargoBranch.Green) is { HasTransferRoom: true });
+
         SharedStorage[] lines;
 
-        /// <summary>색별 자리 (역이 자동으로 싣는다).</summary>
-        public SharedStorage[] Lines => lines ??= System.Array.FindAll(GetComponentsInChildren<SharedStorage>(), s => s.Kind == StorageKind.Sorted);
+        /// <summary>색별 자리 · 창고행 자리 (역이 자동으로 싣는다). 창고행 자리는 창고가 열릴 때 켜진다.</summary>
+        public SharedStorage[] Lines => lines ??= System.Array.FindAll(GetComponentsInChildren<SharedStorage>(true), s => s.Kind is StorageKind.Sorted or StorageKind.Transfer);
         public float PerSecond => perSecond[Mathf.Min(Core.GameManager.Instance.Upgrades.UnloadStage, perSecond.Length) - 1];
 
         float timer;

@@ -34,7 +34,9 @@ MonoBehaviour:
   - {x: 75, y: -65}
   - {x: 82, y: -65}
   - {x: 82, y: -80}
-  - {x: 40, y: -80}
+  - {x: 46, y: -80}
+  - {x: 46, y: -72}
+  - {x: 40, y: -72}
   defaultStations:
   - at: {x: 60, y: 0, z: -25.5}
     yaw: 180
@@ -42,3 +44,10 @@ MonoBehaviour:
     yaw: 270
   - at: {x: 66, y: 0, z: -78}
     yaw: 180
+  coldPrice: 6000
+  greenPrice: 12000
+  annexShare: 0.2
+  annexBonus: 0.5
+  annexWorkRange: 24
+  coldBox: {fileID: 3724412990121253789, guid: 63c3a42b37982fc4e8d8bfa4afdaff78, type: 3}
+  greenBox: {fileID: 7564816704046618752, guid: 80cab5a8c2d7afc438701c6629cc779a, type: 3}

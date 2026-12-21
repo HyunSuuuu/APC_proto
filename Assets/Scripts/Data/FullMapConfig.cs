@@ -1,3 +1,4 @@
+using APC.Logistics;
 using UnityEngine;
 
 namespace APC.Data
@@ -47,7 +48,7 @@ namespace APC.Data
         [SerializeField, Tooltip("짐칸 +1 값 (최대 6칸)")] int[] carPrices = { 500, 900 };
         [SerializeField, Tooltip("기차 +1 값 (최대 4대)")] int[] trainPrices = { 1500, 3000, 5000 };
         [SerializeField, Tooltip("속도 +1m/s 값 (최대 15)")] int[] speedPrices = { 600, 1000, 1600 };
-        [SerializeField, Tooltip("열릴 때 깔리는 고리 모서리 (x, z)")] Vector2Int[] defaultRail = { new(40, -28), new(75, -28), new(75, -65), new(82, -65), new(82, -80), new(40, -80) };
+        [SerializeField, Tooltip("열릴 때 깔리는 고리 모서리 (x, z)")] Vector2Int[] defaultRail = { new(40, -28), new(75, -28), new(75, -65), new(82, -65), new(82, -80), new(46, -80), new(46, -72), new(40, -72) };
         [SerializeField, Tooltip("열릴 때 놓이는 역 (북 · 분류기 · 남)")] StationSpot[] defaultStations;
 
         public int TrainUnlockPrice => trainUnlockPrice;
@@ -60,6 +61,28 @@ namespace APC.Data
         public int[] SpeedPrices => speedPrices;
         public Vector2Int[] DefaultRail => defaultRail;
         public StationSpot[] DefaultStations => defaultStations;
+
+        [Header("냉동 · 온실 창고 `임시`")]
+        [SerializeField] int coldPrice = 6000;
+        [SerializeField] int greenPrice = 12000;
+        [SerializeField, Range(0f, 0.5f), Tooltip("열린 창고마다 그 상자가 나오는 비율")] float annexShare = 0.2f;
+        [SerializeField, Tooltip("창고를 거친 상자에 더 받는 비율")] float annexBonus = 0.5f;
+        [SerializeField, Tooltip("창고 알바가 일감을 찾는 거리 (m, 창고 가운데에서)")] float annexWorkRange = 24f;
+        [SerializeField, Tooltip("냉동 상자 (분류 전, 파란 띠)")] GameObject coldBox;
+        [SerializeField, Tooltip("온실 상자 (분류 전, 초록 띠)")] GameObject greenBox;
+
+        public float AnnexBonus => annexBonus;
+        public float AnnexWorkRange => annexWorkRange;
+        public int AnnexPrice(CargoBranch branch) => branch == CargoBranch.Cold ? coldPrice : greenPrice;
+        public GameObject BoxModel(CargoBranch branch) => branch == CargoBranch.Cold ? coldBox : greenBox;
+
+        /// <summary>분류 전 상자가 갈 분류기 (roll 0 ~ 1). 안 열린 창고 몫은 메인.</summary>
+        public CargoBranch BranchFor(float roll, bool cold, bool green)
+            => cold && roll < annexShare ? CargoBranch.Cold : green && roll >= annexShare && roll < annexShare * 2f ? CargoBranch.Green : CargoBranch.Main;
+
+        /// <summary>같은 직무 중 rank번째(0부터) 알바가 맡는 곳: 메인 자리를 채우고 냉동 → 온실. 하차는 늘 메인.</summary>
+        public CargoBranch StaffBranch(StaffRole role, int rank)
+            => role is not (StaffRole.Sort or StaffRole.Pick) || rank < mainStaff ? CargoBranch.Main : rank < mainStaff + annexStaff ? CargoBranch.Cold : CargoBranch.Green;
 
         /// <summary>칸(1 ~ 10)이 열리는 땅 단계: 3 ~ 8 = 1, 2 · 9 = 2, 1 · 10 = 3.</summary>
         public static int StageOfCell(int row, int column)

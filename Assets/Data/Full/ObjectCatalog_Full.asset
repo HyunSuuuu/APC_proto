@@ -32,6 +32,44 @@ MonoBehaviour:
     company: {fileID: 0}
     prefab: {fileID: 991097569170538817, guid: 22787bcc4f5bdae46ab661dd114f1501, type: 3}
     icon: {fileID: 0}
+  - id: LandmarkGreen
+    displayName: "\uC628\uC2E4 \uCC3D\uACE0"
+    kind: 0
+    size: {x: 24, y: 24}
+    zones: 8
+    mount: 0
+    required: 1
+    price: 0
+    priceRate: 1
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 1866110948600313851, guid: 4514b793af6a54348bde0e9080d855ca, type: 3}
+    icon: {fileID: 0}
+  - id: LandmarkCold
+    displayName: "\uB0C9\uB3D9 \uCC3D\uACE0"
+    kind: 0
+    size: {x: 24, y: 24}
+    zones: 8
+    mount: 0
+    required: 1
+    price: 0
+    priceRate: 1
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 1
+    maxPerLevel: 
+    limitGroup: 
+    startCount: 0
+    capacity: 0
+    company: {fileID: 0}
+    prefab: {fileID: 7471865334163923441, guid: 2d912f3c6f3a82649bade6debb070686, type: 3}
+    icon: {fileID: 0}
   - id: LandmarkTrain
     displayName: "\uAE30\uCC28\uC5ED \uB79C\uB4DC\uB9C8\uD06C"
     kind: 0

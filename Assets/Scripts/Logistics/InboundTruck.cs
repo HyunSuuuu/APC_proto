@@ -191,7 +191,7 @@ namespace APC.Logistics
             // 일반 트럭 = 분류 전 상자 — 색은 하차 때 정한다 (M45-2 — 옛: 스캔할 때, GDD 7.2a)
             var cargo = CargoPool.Instance.Spawn(item, Golden ? CargoState.Gold : CargoState.Normal, null, cargoExit.position);
             cargo.Origin = CargoOrigin.Truck;
-            if (Company == null && !Golden) cargo.MarkUnsorted(SharedStorage.PickInboundItem());
+            if (Company == null && !Golden) cargo.MarkUnsorted(SharedStorage.PickInboundItem(), LandmarkSorter.PickBranch());
             return cargo;
         }
     }

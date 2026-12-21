@@ -80,7 +80,7 @@ namespace APC.Logistics
             if (TakeableBy(who) <= 0)
             {
                 var truck = bay.DockedTruck;
-                if (FullMap && truck != null && truck.HasCargo && LandmarkSorter.All.Count > 0) Notice(who, LandmarkSorter.All[0].Intake.CountLabel, transform.position + Vector3.up * 2.5f, "분류기 가득");
+                if (FullMap && truck != null && truck.HasCargo && LandmarkSorter.Of(CargoBranch.Main) is { } sorter) Notice(who, sorter.Intake.CountLabel, transform.position + Vector3.up * 2.5f, "분류기 가득");
                 else if (truck != null && !truck.Golden && truck.HasCargo && bay.Storage != null) Notice(who, bay.Storage.CountLabel, transform.position + Vector3.up * 2.5f, "하차 팔레트 가득");
                 return false;
             }

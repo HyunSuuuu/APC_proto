@@ -69,7 +69,7 @@ namespace APC.EditorTools
             trains.Configure(2, cars, 60f); // 점검을 1분 안에 — 상자가 타고 있을 때 바꾸도록 빨리 돈다
             await Awaitable.WaitForSecondsAsync(0.5f);
             var usual = FullMap.Instance.Config.DefaultRail;
-            Vector2Int[] other = { new(38, -28), new(75, -28), new(75, -65), new(82, -65), new(82, -80), new(38, -80) };
+            Vector2Int[] other = { new(38, -28), new(75, -28), new(75, -65), new(82, -65), new(82, -80), new(46, -80), new(46, -72), new(38, -72) };
             for (var i = 0; i < 10; i++)
             {
                 await UntilRiding();

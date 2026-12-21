@@ -1,4 +1,5 @@
 using APC.Data;
+using APC.Logistics;
 using UnityEditor;
 using UnityEngine;
 
@@ -23,6 +24,11 @@ namespace APC.EditorTools
             Check(config.StaffCap(StaffRole.Sort, false, false) == 10 && config.StaffCap(StaffRole.Pick, false, false) == 10, "보관 · 상차 알바 10");
             Check(config.StaffCap(StaffRole.Scan, true, true) == 0, "분류 알바 0");
             Check(config.StaffCap(StaffRole.Sort, true, true) == 30 && config.StaffCap(StaffRole.Pick, true, true) == 30, "메인 10 + 냉동 10 + 온실 10");
+            Check(config.BranchFor(0.1f, true, true) == CargoBranch.Cold && config.BranchFor(0.3f, true, true) == CargoBranch.Green && config.BranchFor(0.5f, true, true) == CargoBranch.Main, "냉동 20% · 온실 20%");
+            Check(config.BranchFor(0.1f, false, false) == CargoBranch.Main && config.BranchFor(0.3f, true, false) == CargoBranch.Main && config.BranchFor(0.1f, false, true) == CargoBranch.Main, "안 열린 창고 상자는 안 나옴");
+            Check(config.StaffBranch(StaffRole.Sort, 9) == CargoBranch.Main && config.StaffBranch(StaffRole.Sort, 10) == CargoBranch.Cold && config.StaffBranch(StaffRole.Pick, 20) == CargoBranch.Green, "메인 → 냉동 → 온실 차례로 채움");
+            Check(config.StaffBranch(StaffRole.Unload, 15) == CargoBranch.Main, "하차는 늘 메인");
+            Check(Orders.Order.Bonus(10, 0.5f) == 5 && Orders.Order.Bonus(10, 0f) == 0, "창고 상자 값 1.5배");
             var zone = new Rect(60f, -66f, 12f, 12f);
             Check(FullMapConfig.StraddlesZone(new Rect(66f, -60f, 12f, 12f), zone), "구역에 걸친 랜드마크는 사무실을 막음");
             Check(!FullMapConfig.StraddlesZone(new Rect(62f, -64f, 2f, 2f), zone), "구역 안 오브젝트는 함께 옮겨짐");

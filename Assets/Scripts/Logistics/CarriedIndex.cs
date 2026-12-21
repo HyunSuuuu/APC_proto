@@ -27,10 +27,19 @@ namespace APC.Logistics
             return ByItem.TryGetValue((item, origin), out var n) ? n : 0;
         }
 
+        /// <summary>그 출처 전부 (품목 상관없이) — 냉동 · 온실 창고로 가는 상자.</summary>
+        public static int CountOrigin(CargoOrigin origin)
+        {
+            Refresh();
+            var n = 0;
+            foreach (var pair in ByItem) if (pair.Key.Item2 == origin) n += pair.Value;
+            return n;
+        }
+
         /// <summary>
         /// 플레이어가 손에 든 그 품목 · 출처 수 (알바는 이미 Count에 들어 있어 0). 집기 한도에서 뺀다 —
         /// 안 빼면 플레이어가 놓을 곳 없는 상자를 계속 집었다 (2026-12-02, 선반 가득인데 집힘).
-        /// item이 null이면 품목 상관없이, unsortedOnly면 미분류만 센다.
+        /// item이 null이면 품목 상관없이, unsortedOnly면 메인으로 갈 미분류만 센다.
         /// </summary>
         public static int HeldByPlayer(Interactor who, ItemDefinition item, CargoOrigin origin, bool unsortedOnly = false)
         {
@@ -41,7 +50,7 @@ namespace APC.Logistics
             {
                 var cargo = items[i];
                 if (cargo == null) continue;
-                if (unsortedOnly ? cargo.Unsorted : cargo.Item == item && cargo.Origin == origin) n++;
+                if (unsortedOnly ? cargo.Unsorted && cargo.Origin is not (CargoOrigin.Cold or CargoOrigin.Green) : (item == null || cargo.Item == item) && cargo.Origin == origin) n++;
             }
             return n;
         }

@@ -31,6 +31,9 @@ namespace APC.Logistics
 
         /// <summary>역의 내리는 자리 (전체 맵): 기차가 내린 상자를 사람이 집는다.</summary>
         StationOut = 10,
+
+        /// <summary>메인 분류기 옆 냉동 · 온실 창고행 자리 (전체 맵): 분류 전 상자가 창고로 옮겨지길 기다린다.</summary>
+        Transfer = 11,
     }
 
     /// <summary>
@@ -74,6 +77,8 @@ namespace APC.Logistics
         static readonly List<SharedStorage> Registered = new();
 
         readonly ReactiveProperty<int> count = new(0);
+        [SerializeField, Tooltip("전체 맵: 입구(Scan)가 어느 분류기 것인가 · 창고행 자리(Transfer)가 어느 창고로 가나")] CargoBranch branch;
+
         CargoPile pile;
         int capacity;
 
@@ -358,13 +363,13 @@ namespace APC.Logistics
             capacity = kind switch
             {
                 StorageKind.Scan => config.ScanPalletCapacity,
-                StorageKind.Sorted => config.SortPalletCapacity,
+                StorageKind.Sorted or StorageKind.Transfer => config.SortPalletCapacity,
                 StorageKind.StationIn or StorageKind.StationOut => Site.FullMap.Instance.Config.StationCapacity,
                 _ => config.SharedStorageCapacity,
             };
             if (kind == StorageKind.Scan) pile.VisibleMax = config.ScanTableVisibleMax; // 한 줄 탑이 너무 높아지지 않게 (2026-12-13 사용자)
             if (visibleMax > 0) pile.VisibleMax = visibleMax;
-            var title = kind switch { StorageKind.StationIn => "싣기 ", StorageKind.StationOut => "내리기 ", _ => "" };
+            var title = kind switch { StorageKind.StationIn => "싣기 ", StorageKind.StationOut => "내리기 ", StorageKind.Transfer => branch == CargoBranch.Cold ? "냉동 " : "온실 ", _ => "" };
             count.Subscribe(n => countLabel.text = $"{title}{n}/{capacity}").AddTo(this);
             Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
             if (!countLabel.TryGetComponent<UI.Billboard>(out var billboard)) return;
@@ -385,7 +390,7 @@ namespace APC.Logistics
             {
                 StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && (cargo.Home == this || cargo.Home == null), // 들고 있는 동안 그 하차장을 치웠으면(null) 아무 팔레트나 (M58)
                 StorageKind.StationIn => Station.Boards(cargo),
-                StorageKind.Scan => cargo.Origin == CargoOrigin.Unscanned, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
+                StorageKind.Scan => cargo.Origin == IntakeOrigin, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
                 _ => false,
             };
         }
@@ -488,7 +493,7 @@ namespace APC.Logistics
             return cargo;
         }
 
-        CargoOrigin OriginOnTake(Cargo cargo) => IsStation ? cargo.Origin : cargo.Unsorted ? CargoOrigin.Unscanned : CargoOrigin.Storage;
+        CargoOrigin OriginOnTake(Cargo cargo) => IsStation ? cargo.Origin : cargo.Unsorted ? kind == StorageKind.Transfer ? IntakeOrigin : CargoOrigin.Unscanned : CargoOrigin.Storage;
 
         /// <summary>TakeForShelves로 꺼낼 화물이 있는가 (꺼내지 않음, 분류 알바용).</summary>
         public bool HasCargoForShelves(APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => FindForShelves(who, at) >= 0;
@@ -502,6 +507,7 @@ namespace APC.Logistics
             plan.Clear();
             FillSkip(null, null);
             if (IsStation) return PlanInStation(max, plan);
+            if (kind == StorageKind.Transfer) return Mathf.Clamp(AnnexRoom(IntakeOrigin), 0, Mathf.Min(max, pile.Count)); // 적재함 자리를 안 쓰니 예약 없이 수만
             var total = 0;
             for (var i = pile.Count - 1; i >= 0 && total < max; i--)
             {
@@ -604,7 +610,7 @@ namespace APC.Logistics
             for (var i = pile.Count - 1; i >= 0; i--)
             {
                 var item = pile.Items[i].Item;
-                if (item != null && SortedFree(item, this) <= 0) return item;
+                if (item != null && !Relays(pile.Items[i]) && SortedFree(item, this) <= 0) return item;
             }
             return null;
         }
@@ -620,6 +626,11 @@ namespace APC.Logistics
             {
                 var cargo = pile.Items[i];
                 if (!cargo.Unsorted || cargo.Item == null) continue;
+                if (Relays(cargo))
+                {
+                    if (CanRelay(cargo)) return i;
+                    continue;
+                }
                 if (!SortRoom.TryGetValue(cargo.Item, out var room)) SortRoom[cargo.Item] = room = ScanRoom(cargo.Item, this);
                 if (room <= 0) continue;
                 if (Time.time >= cargo.LandedAt) return i;
@@ -692,6 +703,13 @@ namespace APC.Logistics
             onBench = null;
             if (i < 0) return 0;
             var cargo = pile.Items[i];
+            if (Relays(cargo)) // 창고 상자는 색으로 나누지 않고 창고행 자리로
+            {
+                TransferOf(cargo.Branch).Put(Take(i));
+                count.Value = pile.Count;
+                return 1;
+            }
+            cargo.Premium = branch != CargoBranch.Main;
             cargo.Reveal(cargo.Item, CargoState.Normal, 0f);
             MoveRevealedToSorted();
             return 1;
@@ -830,6 +848,7 @@ namespace APC.Logistics
             StorageKind.Pallet => candidate.Unsorted
                                   && (ScanAllowance() - CarriedIndex.HeldByPlayer(who, null, default, unsortedOnly: true) > 0
                                       || (who != null && (!who.RestrictToTarget || !HasSortTable) && Warehouse.CanHandle(who, candidate.Item) && ShelfAllowanceFor(who, candidate.Item) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Unscanned) > 0)),
+            StorageKind.Transfer => AnnexRoom(IntakeOrigin) - CarriedIndex.HeldByPlayer(who, null, IntakeOrigin) > 0,
             _ => !candidate.Unsorted && candidate.State == CargoState.Normal
                  && ShelfAllowanceFor(who, candidate.Item) + (who != null ? who.Reserved(at, candidate.Item) : 0)
                     - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Storage) - CarriedIndex.HeldByPlayer(who, candidate.Item, CargoOrigin.Shelf) > 0,
@@ -841,7 +860,7 @@ namespace APC.Logistics
             var free = 0;
             foreach (var storage in Registered)
             {
-                if (storage.kind == StorageKind.Scan) free += storage.capacity - storage.pile.Count;
+                if (storage.kind == StorageKind.Scan && storage.branch == CargoBranch.Main) free += storage.capacity - storage.pile.Count;
             }
             if (free <= 0) return 0;
             free -= ConveyorBelt.CountOnBelts(_ => true, c => c.Unsorted);

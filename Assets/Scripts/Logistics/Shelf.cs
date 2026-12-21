@@ -32,6 +32,7 @@ namespace APC.Logistics
         struct Packed
         {
             public ItemDefinition item;
+            public bool premium; // 창고를 거친 상자 (전체 맵)
         }
 
         readonly ReactiveProperty<int> count = new(0);
@@ -224,7 +225,7 @@ namespace APC.Logistics
             else
             {
                 // 칸이 다 참: 선반 안으로 날아 들어가 사라지고 숫자만 남는다
-                packed.Add(new Packed { item = cargo.Item });
+                packed.Add(new Packed { item = cargo.Item, premium = cargo.Premium });
                 var t = cargo.transform;
                 t.DOKill();
                 t.SetParent(null, true);
@@ -258,6 +259,7 @@ namespace APC.Logistics
             packed.RemoveAt(index);
             var cargo = CargoPool.Instance.Spawn(p.item, CargoState.Normal, boxRoot, SlotPosition(naturalSlots - 1));
             cargo.Restore(p.item);
+            cargo.Premium = p.premium;
             cargo.TakenFrom = this;
             return cargo;
         }

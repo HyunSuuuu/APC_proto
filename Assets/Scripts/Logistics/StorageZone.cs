@@ -27,6 +27,7 @@ namespace APC.Logistics
         protected override CargoOrigin GiveOrigin => storage.Kind switch
         {
             StorageKind.Pallet => CargoOrigin.Unscanned, // 하차 칸 공간 = 미분류만 줌 (SharedStorage.OriginOnTake와 같게 — 다르면 작업 고정에 걸려 1개만 집힘)
+            StorageKind.Transfer => storage.IntakeOrigin,
             _ => CargoOrigin.Storage,
         };
 
@@ -44,6 +45,7 @@ namespace APC.Logistics
             {
                 if (storage.Kind == StorageKind.Sorted) Notice(who, storage.CountLabel, LabelPosition, "선반 가득"); // 분류대 (M24-2)
                 else if (storage.Kind == StorageKind.Pallet) Notice(who, storage.CountLabel, LabelPosition, "분류 대기 칸 가득");
+                else if (storage.Kind == StorageKind.Transfer) Notice(who, storage.CountLabel, LabelPosition, "창고 입구 가득");
             }
             return cargo != null;
         }

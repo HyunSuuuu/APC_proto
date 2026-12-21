@@ -907,6 +907,7 @@ namespace APC.Staff
             var bestScore = float.MaxValue;
             var from = transform.position;
 
+            var area = drop ? null : WorkArea();
             RefreshZoneLists();
             var candidates = drop ? DropZones : RoleZones[(int)Role];
             for (var i = 0; i < candidates.Count; i++)
@@ -916,6 +917,7 @@ namespace APC.Staff
                 var ok = drop ? cargoZone.CanReceiveAny(interactor)
                     : IsRoleZone(cargoZone) && HasWork(cargoZone);
                 if (!ok) continue;
+                if (area != null && FlatDistance(cargoZone.transform.position, area.transform.position) > Site.FullMap.Instance.Config.AnnexWorkRange) continue;
 
                 var score = NearestSlotDistance(cargoZone, from) + CountSameRoleAt(cargoZone, drop) * (drop ? rules.CrowdPenalty : rules.WorkCrowdPenalty);
                 if (score >= bestScore) continue;
@@ -923,6 +925,14 @@ namespace APC.Staff
                 bestScore = score;
             }
             return bestZone != null;
+        }
+
+        /// <summary>전체 맵: 창고 알바는 그 창고 둘레에서만 집는다 (놓는 곳은 어디든 — 든 채 멈추지 않게). 메인 · 다른 씬은 null.</summary>
+        LandmarkSorter WorkArea()
+        {
+            var service = StaffService.Instance;
+            var branch = service != null ? service.BranchOf(this) : CargoBranch.Main;
+            return branch == CargoBranch.Main ? null : LandmarkSorter.Of(branch);
         }
 
         // 직무별로 볼 존을 미리 나눠 둔다 (2026-11-27). 판단마다 존 전체(TycoonTest 약 190개)를 돌며 직무와 상관없는 존까지 확인하던 것.
@@ -952,7 +962,7 @@ namespace APC.Staff
         {
             StaffRole.Unload => zone is TruckPickupZone || IsArrivals(zone),
             StaffRole.Scan => zone is StorageZone pallet && pallet.Storage.Kind == StorageKind.Pallet,
-            StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind is StorageKind.Sorted or StorageKind.Pallet or StorageKind.StationOut,
+            StaffRole.Sort => zone is StorageZone storage && storage.Storage.Kind is StorageKind.Sorted or StorageKind.Pallet or StorageKind.StationOut or StorageKind.Transfer,
             StaffRole.Pick => zone is ShelfZone || IsArrivals(zone), // 선반 → 트럭 바로 (2026-12-11, 옛 M24-3 중간 공간 삭제)
             _ => false,
         };
@@ -988,7 +998,7 @@ namespace APC.Staff
             StaffRole.Unload => candidate is TruckPickupZone || IsArrivals(candidate), // 하차 = 트럭 → 하차 팔레트만 (M58)
             StaffRole.Scan => SharedStorage.HasSortTable && candidate is StorageZone pallet && pallet.Storage.Kind == StorageKind.Pallet, // 분류 = 하차 팔레트 → 분류 작업대 (+ TryScan, M58)
             // 운반 = 분류대 → 선반, 분류 작업대가 하나도 없으면 하차 팔레트 → 선반도 (M58)
-            StaffRole.Sort => candidate is StorageZone storage && (storage.Storage.Kind is StorageKind.Sorted or StorageKind.StationOut || (storage.Storage.Kind == StorageKind.Pallet && !SharedStorage.HasSortTable)),
+            StaffRole.Sort => candidate is StorageZone storage && (storage.Storage.Kind is StorageKind.Sorted or StorageKind.StationOut or StorageKind.Transfer || (storage.Storage.Kind == StorageKind.Pallet && !SharedStorage.HasSortTable)),
             StaffRole.Pick => candidate is ShelfZone || IsArrivals(candidate), // 상차 = 선반 → 트럭 바로 (2026-12-11, 옛 M24-3 중간 공간 삭제)
             _ => false,
         };

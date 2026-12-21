@@ -114,7 +114,7 @@ namespace APC.Rail
         /// <summary>그 상자를 내릴 역 = 받을 곳(분류기 · 빈 적재함 · 그 색 트럭)과 가장 가까운 역. 받을 곳이 없으면 null.</summary>
         public static RailStation DestinationOf(ItemDefinition item, CargoOrigin origin)
         {
-            var key = (origin == CargoOrigin.Unscanned ? null : item, origin);
+            var key = (origin is CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green ? null : item, origin);
             if (Routes.TryGetValue(key, out var route) && Time.time < route.until) return route.station;
             Attached.Clear();
             Points.Clear();
@@ -136,8 +136,8 @@ namespace APC.Rail
             Targets.Clear();
             switch (origin)
             {
-                case CargoOrigin.Unscanned:
-                    foreach (var sorter in LandmarkSorter.All) Targets.Add(sorter.Intake.transform.position);
+                case CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green:
+                    foreach (var sorter in LandmarkSorter.All) if (LandmarkSorter.OriginOf(sorter.Branch) == origin) Targets.Add(sorter.Intake.transform.position);
                     break;
                 case CargoOrigin.Storage when Warehouse.Instance != null:
                     foreach (var shelf in Warehouse.Instance.Shelves) if (shelf.Item == item && shelf.HasSpace) Targets.Add(shelf.transform.position);
@@ -170,6 +170,15 @@ namespace APC.Rail
             return Transit.TryGetValue((item, origin), out var n) ? n : 0;
         }
 
+        /// <summary>그 출처 전부 (품목 상관없이).</summary>
+        public static int InTransit(CargoOrigin origin)
+        {
+            CountTransit();
+            var n = 0;
+            foreach (var pair in Transit) if (pair.Key.Item2 == origin) n += pair.Value;
+            return n;
+        }
+
         static void CountTransit()
         {
             if (!transitDirty) return;
@@ -186,7 +195,7 @@ namespace APC.Rail
 
         static readonly System.Action<Cargo> CountOne = cargo =>
         {
-            if (cargo.Unsorted) unsortedInTransit++;
+            if (cargo.Origin == CargoOrigin.Unscanned) unsortedInTransit++;
             var key = (cargo.Item, cargo.Origin);
             Transit[key] = Transit.TryGetValue(key, out var n) ? n + 1 : 1;
         };
@@ -219,7 +228,7 @@ namespace APC.Rail
             for (var k = 0; k < lines.Length; k++) // 색마다 돌아가며
             {
                 var line = lines[(nextLine + k) % lines.Length];
-                if (line.Items.Count == 0 || DestinationOf(line.Item, CargoOrigin.Storage) is not { } to || to == this || line.TakeForShelves() is not { } sorted) continue;
+                if (!line.isActiveAndEnabled || line.Items.Count == 0 || DestinationOf(line.Item, line.Kind == StorageKind.Transfer ? line.IntakeOrigin : CargoOrigin.Storage) is not { } to || to == this || line.TakeForShelves() is not { } sorted) continue;
                 boarding.Store(sorted);
                 nextLine = (nextLine + k + 1) % lines.Length;
                 break;
