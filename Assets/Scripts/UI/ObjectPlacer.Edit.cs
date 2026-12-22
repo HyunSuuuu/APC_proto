@@ -219,7 +219,7 @@ namespace APC.UI
             if (!FindSpot(definition, center, out var position))
             {
                 Hint(definition.mount != WallMount.None
-                    ? $"{(definition.mount == WallMount.Left ? "왼쪽" : "오른쪽")} 바깥 벽에 {definition.displayName}을(를) 놓을 자리가 없어요 — 벽 근처 바닥으로 화면을 옮기세요"
+                    ? $"{MountName(definition)} 바깥 벽에 {definition.displayName}을(를) 놓을 자리가 없어요 — 벽 근처 바닥으로 화면을 옮기세요"
                     : $"화면 가운데 근처에 {definition.displayName}을(를) 놓을 자리가 없어요 — 놓을 구역으로 화면을 옮기세요", true);
                 return;
             }
@@ -375,11 +375,23 @@ namespace APC.UI
             return false;
         }
 
+        /// <summary>역 (전체 맵) — 레일 옆에만 놓고, 마지막 하나는 못 뺀다.</summary>
+        internal const string StationId = "RailStation";
+
         void RemoveSelected()
         {
             if (selected == null) return;
             var definition = Catalog.Get(selected.Id);
             if (definition == null || definition.required) return;
+            if (selected.TryGetComponent<Rail.RailStation>(out var station))
+            {
+                if (Rail.RailStation.All.Count <= 1)
+                {
+                    Hint("마지막 역은 뺄 수 없어요", true);
+                    return;
+                }
+                station.HandOver();
+            }
             Remember(selected);
             var boxes = (selected.TryGetComponent<Shelf>(out var shelf) ? shelf.Count.CurrentValue : 0)
                 + (selected.TryGetComponent<SharedStorage>(out var storage) ? storage.Count.CurrentValue : 0);
@@ -455,6 +467,67 @@ namespace APC.UI
             const float s = ObjectDefinition.Cell;
             float Axis(float v, int n) => (n & 1) == 1 ? (Mathf.Floor(v / s) + 0.5f) * s : Mathf.Round(v / s) * s;
             return new Vector3(Axis(p.x, size.x), 0f, Axis(p.z, size.y));
+        }
+
+        /// <summary>전체 맵: 그 구역을 사무실과 맞바꿀 수 없는 까닭 (null = 됨). 랜드마크 · 상하차가 있거나 옆 구역에 걸친 오브젝트가 있으면 막는다.</summary>
+        internal static string ZoneSwapBlock(SiteModule module)
+        {
+            var center = module.transform.position; // 지도에서 이미 옮긴 구역도 실제로 있는 자리로 본다
+            var zone = new Rect(center.x - CellSize * 0.5f, center.z - CellSize * 0.5f, CellSize, CellSize);
+            if (Rail.RailTrack.Instance != null && Rail.RailTrack.Instance.Covers(zone)) return "레일이 지나는 구역에는 놓을 수 없어요";
+            foreach (var placed in PlacedObject.All)
+            {
+                var definition = Catalog.Get(placed.Id);
+                if (definition == null || !placed.gameObject.activeInHierarchy) continue;
+                var body = Body(definition, placed.transform.position, placed.transform.eulerAngles.y);
+                if (!body.Overlaps(zone)) continue;
+                if (placed.Id.StartsWith("Landmark")) return "랜드마크가 있는 구역에는 놓을 수 없어요";
+                if (definition.mount != WallMount.None) return "하차 · 상차가 있는 구역에는 놓을 수 없어요";
+                if (FullMapConfig.StraddlesZone(body, zone)) return $"{definition.displayName}이(가) 옆 구역에 걸쳐 있어요";
+            }
+            return null;
+        }
+
+        /// <summary>레일을 못 까는 자리: 놓인 오브젝트 몸체와 방(사무실) 구역.</summary>
+        internal static IEnumerable<Rect> RailObstacles()
+        {
+            foreach (var placed in PlacedObject.All) if (placed.gameObject.activeInHierarchy) yield return BodyOf(placed);
+            foreach (var entry in SiteGrid.Instance.Entries)
+                if (entry.instance != null && entry.instance.gameObject.activeSelf && entry.instance.Kind != SiteModule.ModuleKind.Empty) yield return ModuleRect(entry.instance);
+        }
+
+        /// <summary>그 고리를 못 까는 까닭 (null = 됨): 열린 땅 밖이거나 오브젝트 · 사무실 위를 지난다.</summary>
+        internal static string RailBlock(Rail.RailLoop loop)
+        {
+            const float half = Rail.RailLoop.HalfWidth - 0.01f;
+            var obstacles = new List<Rect>(RailObstacles());
+            for (var s = 0f; s < loop.Length; s += 0.5f)
+            {
+                loop.Sample(s, out var p, out _);
+                var strip = new Rect(p.x - half, p.z - half, half * 2f, half * 2f);
+                var grid = SiteGrid.Instance;
+                for (var k = 0; k < 4; k++)
+                    if (!grid.IsCellOpen(grid.WorldToCell(new Vector3((k & 1) == 0 ? strip.xMin : strip.xMax, 0f, k < 2 ? strip.yMin : strip.yMax)))) return "열린 땅 안에 그려 주세요";
+                foreach (var rect in obstacles) if (rect.Overlaps(strip)) return "놓인 물건이나 사무실 위로는 지나갈 수 없어요";
+            }
+            return null;
+        }
+
+        /// <summary>전체 맵: 구역 지도 칸에 보일 글자 — 놓인 것 이름(여럿이면 `외 n`), 없으면 `빈 공간`.</summary>
+        internal static string ZoneLabel(SiteModule module)
+        {
+            var center = module.transform.position;
+            var zone = new Rect(center.x - CellSize * 0.5f, center.z - CellSize * 0.5f, CellSize, CellSize);
+            string first = null;
+            var count = 0;
+            foreach (var placed in PlacedObject.All)
+            {
+                var definition = Catalog.Get(placed.Id);
+                if (definition == null || !placed.gameObject.activeInHierarchy || !Body(definition, placed.transform.position, placed.transform.eulerAngles.y).Overlaps(zone)) continue;
+                first ??= definition.displayName;
+                count++;
+            }
+            return count == 0 ? "빈 공간" : count == 1 ? first : $"{first} 외 {count - 1}";
         }
 
         /// <summary>
@@ -628,7 +701,7 @@ namespace APC.UI
             }
             if (definition != null && definition.mount != WallMount.None && !OnWall(definition, rect))
             {
-                why = definition.mount == WallMount.Left ? "왼쪽 바깥 벽에 붙여 놓으세요" : "오른쪽 바깥 벽에 붙여 놓으세요";
+                why = $"{MountName(definition)} 바깥 벽에 붙여 놓으세요";
                 return false;
             }
             // 빈 바닥이면 무엇이든 (M53-3 · 선반도 M53-4, GDD 4.2 — 옛 ㄷ자 선반 구역 가운데 1개 M45-6 삭제), 남은 모듈 방은 구역 규칙 그대로
@@ -650,6 +723,8 @@ namespace APC.UI
                 SetConflict(BodyOf(other));
                 return false;
             }
+            if (Rail.RailTrack.Instance != null && Rail.RailTrack.Instance.Covers(rect)) { why = "레일 위에는 놓을 수 없어요"; return false; }
+            if (definition != null && definition.id == StationId && (Rail.RailTrack.Instance == null || !Rail.RailTrack.Instance.Covers(rect, Rail.RailStation.RailReach))) { why = "레일 바로 옆에 놓으세요"; return false; }
             if (OverlapsBelt(inner)) { why = "컨베이어 벨트 위에는 놓을 수 없어요"; return false; }
             // 상 · 하차 입구 모델(6m)은 몸체(4m)보다 넓다 — 입구끼리 겹치면 겹쳐 그려져 깜빡인다 (2026-12-16 사용자)
             if (definition != null && definition.mount != WallMount.None && DoorRect(definition.prefab != null ? definition.prefab.transform : null, true, center, yaw, out var door))
@@ -726,45 +801,76 @@ namespace APC.UI
 
         // ── 벽에 붙는 오브젝트 (M53-7) ─────────────────────────
 
-        /// <summary>벽에 붙는 것의 회전 — 왼쪽 0 · 오른쪽 180 (로컬 −x = 바깥).</summary>
-        static float MountYaw(ObjectDefinition definition) => definition != null && definition.mount == WallMount.Right ? 180f : 0f;
+        /// <summary>벽에 붙는 것의 회전 — 왼쪽 0 · 북 90 · 오른쪽 180 · 남 270 (로컬 −x = 바깥).</summary>
+        static float MountYaw(ObjectDefinition definition) => definition == null ? 0f : definition.mount switch
+        {
+            WallMount.North => 90f,
+            WallMount.Right => 180f,
+            WallMount.South => 270f,
+            _ => 0f,
+        };
 
-        /// <summary>몸체 바깥 변(왼쪽 = xMin · 오른쪽 = xMax)이 열린 칸의 그쪽 끝이고, 그 너머가 안 열린 칸인가 (변 전체).</summary>
+        /// <summary>바깥 방향 (월드 x · z).</summary>
+        static Vector2 MountOutward(ObjectDefinition definition) => definition.mount switch
+        {
+            WallMount.North => Vector2.up,
+            WallMount.Right => Vector2.right,
+            WallMount.South => Vector2.down,
+            _ => Vector2.left,
+        };
+
+        static string MountName(ObjectDefinition definition) => definition.mount switch
+        {
+            WallMount.North => "북쪽",
+            WallMount.Right => "오른쪽",
+            WallMount.South => "남쪽",
+            _ => "왼쪽",
+        };
+
+        /// <summary>사각형의 바깥쪽 변 자리 (바깥 축 좌표).</summary>
+        static float EdgeOf(Rect rect, Vector2 outward) => outward.x < 0f ? rect.xMin : outward.x > 0f ? rect.xMax : outward.y < 0f ? rect.yMin : rect.yMax;
+
+        /// <summary>몸체 바깥 변이 열린 칸의 그쪽 끝이고, 그 너머가 안 열린 칸인가 (변 전체).</summary>
         static bool OnWall(ObjectDefinition definition, Rect rect)
         {
             const float e = 0.25f;
-            var left = definition.mount == WallMount.Left;
-            var edge = left ? rect.xMin : rect.xMax;
-            var inward = left ? e : -e;
-            var n = Mathf.Max(1, Mathf.CeilToInt(rect.height / (CellSize * 0.5f)));
+            var outward = MountOutward(definition);
+            var alongZ = outward.x != 0f; // 왼쪽 · 오른쪽 벽은 z를 따라, 북 · 남은 x를 따라
+            var edge = EdgeOf(rect, outward);
+            var n = Mathf.Max(1, Mathf.CeilToInt((alongZ ? rect.height : rect.width) / (CellSize * 0.5f)));
             for (var j = 0; j <= n; j++) // 정수 횟수 (InsideFloor와 같은 이유)
             {
-                var z = Mathf.Lerp(rect.yMin + 0.01f, rect.yMax - 0.01f, (float)j / n);
-                var inside = ModuleAt(new Vector3(edge + inward, 0f, z));
-                if (inside == null || ModuleAt(new Vector3(edge - inward, 0f, z)) != null) return false;
-                var r = ModuleRect(inside);
-                if (Mathf.Abs((left ? r.xMin : r.xMax) - edge) > 0.01f) return false;
+                var t = (float)j / n;
+                var p = alongZ
+                    ? new Vector3(edge, 0f, Mathf.Lerp(rect.yMin + 0.01f, rect.yMax - 0.01f, t))
+                    : new Vector3(Mathf.Lerp(rect.xMin + 0.01f, rect.xMax - 0.01f, t), 0f, edge);
+                var step = new Vector3(outward.x, 0f, outward.y) * e;
+                var inside = ModuleAt(p - step);
+                if (inside == null || ModuleAt(p + step) != null) return false;
+                if (Mathf.Abs(EdgeOf(ModuleRect(inside), outward) - edge) > 0.01f) return false;
             }
             return true;
         }
 
-        /// <summary>p가 있는 열린 칸에서 그쪽(왼쪽 · 오른쪽)으로 열린 칸을 따라가 바깥 벽에 몸체를 붙인 자리 (z는 격자). 열린 칸이 아니면 false.</summary>
+        /// <summary>p가 있는 열린 칸에서 그쪽으로 열린 칸을 따라가 바깥 벽에 몸체를 붙인 자리 (벽 방향은 격자). 열린 칸이 아니면 false.</summary>
         static bool SnapToWall(ObjectDefinition definition, Vector3 p, out Vector3 snapped)
         {
             snapped = p;
             var module = ModuleAt(p);
             if (module == null) return false;
-            var left = definition.mount == WallMount.Left;
+            var outward = MountOutward(definition);
+            var alongZ = outward.x != 0f;
             var size = RotatedSize(definition, MountYaw(definition));
-            var half = size.x * 0.5f * ObjectDefinition.Cell;
+            var half = (alongZ ? size.x : size.y) * 0.5f * ObjectDefinition.Cell;
             for (var guard = 0; guard < 256; guard++)
             {
-                var r = ModuleRect(module);
-                var edge = left ? r.xMin : r.xMax;
-                var next = ModuleAt(new Vector3(edge + (left ? -0.25f : 0.25f), 0f, p.z));
+                var edge = EdgeOf(ModuleRect(module), outward);
+                var sign = outward.x + outward.y;
+                var next = ModuleAt(alongZ ? new Vector3(edge + sign * 0.25f, 0f, p.z) : new Vector3(p.x, 0f, edge + sign * 0.25f));
                 if (next == null)
                 {
-                    snapped = new Vector3(left ? edge + half : edge - half, p.y, Snap(definition, p, size).z);
+                    var onGrid = Snap(definition, p, size);
+                    snapped = alongZ ? new Vector3(edge - sign * half, p.y, onGrid.z) : new Vector3(onGrid.x, p.y, edge - sign * half);
                     return true;
                 }
                 module = next;
@@ -772,18 +878,19 @@ namespace APC.UI
             return false;
         }
 
-        /// <summary>origin 높이에서 벽에 붙인 뒤 벽을 따라(z) 가까운 자리부터 찾는다.</summary>
+        /// <summary>origin 줄에서 벽에 붙인 뒤 벽을 따라 가까운 자리부터 찾는다.</summary>
         static bool FindWallSpot(ObjectDefinition definition, Vector3 origin, out Vector3 spot)
         {
             spot = origin;
             if (!SnapToWall(definition, origin, out var start)) return false;
             var yaw = MountYaw(definition);
+            var along = MountOutward(definition).x != 0f ? Vector3.forward : Vector3.right;
             for (var r = 0; r <= Rings(WallSpotSearch); r++)
             {
                 for (var sign = -1; sign <= 1; sign += 2)
                 {
                     if (r == 0 && sign > 0) continue;
-                    var p = start + new Vector3(0f, 0f, sign * r * ObjectDefinition.Cell);
+                    var p = start + along * (sign * r * ObjectDefinition.Cell);
                     if (!SnapToWall(definition, p, out var onWall) || !CanPlaceAt(definition, null, onWall, yaw, out _)) continue;
                     spot = onWall;
                     return true;

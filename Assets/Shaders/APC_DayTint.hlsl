@@ -48,7 +48,7 @@ half3 ApplyDayTint(half3 color, float3 positionWS)
     return color * (1.0h - lerp(_DayExteriorShade.rgb, _DayInteriorShade.rgb, max(inside, glow)));
 }
 
-// Shader Graph의 Custom Function 노드용 (APC/CapsuleClear · APC/CapsuleMatte)
+// Shader Graph의 Custom Function 노드용 (APC/CapsuleClear · APC/Matte)
 void ApplyDayTint_float(float3 Color, float3 PositionWS, out float3 Out)
 {
     Out = ApplyDayTint(Color, PositionWS);

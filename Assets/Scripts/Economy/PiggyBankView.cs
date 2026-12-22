@@ -112,12 +112,12 @@ namespace APC.Economy
         {
             var expansion = Site.SiteExpansion.Instance;
             if (expansion == null || expansion.IsMaxStage) return;
-            var need = GameManager.Instance.Level.Level.CurrentValue + 1;
+            var need = Site.FullMap.Instance != null ? expansion.Stage.CurrentValue + 1 : GameManager.Instance.Level.Level.CurrentValue + 1;
             var ready = expansion.EarnedReady;
             if (need == shownNeed && ready == shownReady) return;
             shownNeed = need;
             shownReady = ready;
-            var line = $"다음 확장 Lv.{need}";
+            var line = Site.FullMap.Instance != null ? $"다음 확장 {expansion.NextStage.size.x} × {expansion.NextStage.size.y}" : $"다음 확장 Lv.{need}";
             if (ready) line = $"<color=#{ColorUtility.ToHtmlStringRGB(levelReadyColor)}>{line}</color>";
             hintLabel.text = hintText + "\n" + line;
         }

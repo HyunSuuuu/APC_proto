@@ -1,4 +1,4 @@
-// 셰이더 그래프(APC/CapsuleMatte)의 Custom Function용 — 선반에 올라간 상자가 플레이어를 가리면 선반과 같이 구멍을 뚫는다.
+// 셰이더 그래프(APC/Matte)의 Custom Function용 — 선반에 올라간 상자가 플레이어를 가리면 선반과 같이 구멍을 뚫는다.
 // WallCutout.cs가 재질 사본에 _WALL_CUTOUT을 켤 때만 계산한다 (키워드는 그래프에 선언).
 #ifndef APC_CAPSULE_CUTOUT_INCLUDED
 #define APC_CAPSULE_CUTOUT_INCLUDED

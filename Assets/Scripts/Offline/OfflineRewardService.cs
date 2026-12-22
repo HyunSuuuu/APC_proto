@@ -82,6 +82,7 @@ namespace APC.Offline
         static void Create()
         {
             if (!Enabled || Instance != null || GameManager.Instance == null) return;
+            if (Site.FullMap.Instance != null) return; // 전체 맵 프로토타입은 세이브 · 부재중 정산 없음
             if (FindAnyObjectByType<GameSave>() == null) return; // 세이브 없는 시험 씬(TycoonTest) — 시험 알바 수가 Game의 부재중 정산으로 새지 않게 (2026-12-14 사용자)
             new GameObject(nameof(OfflineRewardService)).AddComponent<OfflineRewardService>();
         }

@@ -2309,6 +2309,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **2026-12-16**: `Floor_store` 타일마다 네 변 안쪽에 반 굵기 띠를 모아 `FloorLines` 메시 하나(모듈 아래, 그림자 · 외곽선 없음, 색 = 체크 칸 × 0.72 `임시`) — 칸 구분 선.
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
+- **바뀜 (2026-12-21 사용자)**: 체크무늬를 뺐다 — 타일 면은 모두 `Floor_store` 하나, 칸 구분 선만 긋는다(`store2Material`은 선 색 바탕으로만 씀). 사무실 둘레 · 방 바닥이 더 밝던 것은 `RoomFloor` 메시의 uv1이 구분선 값으로 읽힌 탓이라 uv1을 뺐다(`OfficeWalls.BuildRoomFloor`). 아래는 옛 동작.
 - **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game.unity`의 `Site`에 붙어 있다 (12-15 `Game_duple` 실험 씬을 Game에 합치고 Game_duple 삭제).
 - **동작**: Awake에서 `ModuleFloor.BeforeCombine`을 걸고, 모듈마다 합치기 직전 P4 `Floor_store` 타일만 월드 1m 격자(칸 = floor(x), 줄 = floor(z)) 기준으로 바꾼다. 방(FloorArt 꺼짐) · 배경 풀밭 · 도로 · 주차장은 그대로.
 - **주의**: 실행 중에만 보인다(에디터 씬 뷰는 원래 타일). `DefaultExecutionOrder(-1000)`로 씬 모듈 Awake보다 먼저 건다.
@@ -3188,14 +3189,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
-#### 셰이더 그래프 APC/CapsuleClear · APC/CapsuleMatte (2026-12-18)
+#### 셰이더 그래프 APC/CapsuleClear · APC/Matte (2026-12-18)
 
 `Shaders/Capsule/*.shadergraph`, 재질 `Art/Materials/Capsule/`
 
 - **역할**: 캡슐의 투명 플라스틱 · 매트 플라스틱. 둘 다 게임 Light를 읽지 않는다.
 - **동작**: Clear = Premultiply 투명 · 양면, 비스듬한 면일수록 진한 막(Fresnel) + 뒷면은 `_InnerWall`만큼 옅게 + 서브 그래프 `WindowReflection`(테두리를 따라 휜 창문 반사, `_Window1` ~ `3` = 화면 X · Y · 반폭 · 반두께)과 유리 두께선(`_EdgeLine`, 지금 0 = 끔)을 막 위에 더함. 번짐 = `_WindowSoftness`. 불투명도 = `_Opacity` 하나(테두리는 `_RimBoost`만큼 더 진함). 시험 씬 = `Lab/Capsule/CapsuleShader_Test.unity`(빌드에 없음). 이음매 줄(`_SeamY` · `_SeamWidth` · `_SeamLines` · `_SeamStrength`)은 모델 좌표 높이로 그려서 `Capsule.fbx`(이음매 y 0.8)에 맞춰져 있고, 메시를 합치면 어긋난다. Matte = 불투명 · 양면, 화면 기준 그늘(`_ShadeDir` · `_ShadeColor`, `_ShadeTint` = 그늘에 물체 제 색 섞기)에 다섯 가지를 얹음: 초광폭 하이라이트(`_TopGlow` 세기 · `_HighlightWidth` 폭), 산란 흉내(밝음과 그늘 경계에 `_ScatterColor`), 벨벳(`_RimStrength` · `_RimPower`), 아래쪽 AO(`_AOStrength` · `_AOHeight`), 위아래 색 전이(`_GradientColor`). 뒷면은 `_InnerShade`만큼 어둡게, 색 진하기 = `_Saturation`, 파스텔 = `_PastelColor`를 `_PastelStrength`만큼 섞음(기본 0). `M_CapsuleMatte` = 다섯 가지를 모두 합친 기본 재질, 품목 상자 = `M_BoxMatte` · 노랑 `M_BoxMatte_Yellow`(`ItemDefinition.boxMaterial`, 팔레트 텍스처, 높이 0 ~ 0.79, 앞면만, 외곽선 없음), 비교 씬 = `Lab/Capsule/CapsuleMatte_Test.unity`. AO · 색 전이는 모델 좌표 높이(`_HeightRange`, 캡슐 0 ~ 1.6)라 다른 모델엔 범위를 맞추고, 메시를 합치면 어긋난다.
-- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다. Matte는 그 뒤 `Capsule/CapsuleCutout.hlsl` → `WallCutout.hlsl`의 `WallCutoutClipAt`으로 선반 구멍을 뚫는다(`_WALL_CUTOUT`을 켠 사본만, 사본은 `WallCutout.CutoutCopy`가 셰이더 이름 `APC/CapsuleMatte`로 가려 만듦).
-- **주의**: 그래프 이름 · 경로를 바꾸면 `WallCutout.CapsuleMatteShader`도 같이 바꾼다 — 안 그러면 선반 상자에 구멍이 안 뚫린다.
+- **연결**: 끝에 `APC_DayTint.hlsl`의 `ApplyDayTint_float`(Custom Function 노드용)를 부른다. Matte는 그 뒤 `Capsule/CapsuleCutout.hlsl` → `WallCutout.hlsl`의 `WallCutoutClipAt`으로 선반 구멍을 뚫는다(`_WALL_CUTOUT`을 켠 사본만, 사본은 `WallCutout.CutoutCopy`가 셰이더 이름 `APC/Matte`로 가려 만듦).
+- **주의**: 그래프 이름 · 경로를 바꾸면 `WallCutout.MatteShader`도 같이 바꾼다 — 안 그러면 선반 상자에 구멍이 안 뚫린다.
 
 #### 셰이더 APC/Flat · APC/ParticleFlat · APC_DayTint.hlsl (2026-12-05)
 
@@ -3231,6 +3232,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 `Shaders/Toon/APC_MatCapToon.shader` · [Editor/FurShellBuilder.cs](../Scripts/Editor/FurShellBuilder.cs) · [Visuals/FurLod.cs](../Scripts/Visuals/FurLod.cs) · 재질 `Art/Materials/M_SofaFur` · 무늬 `Art/Textures/T_FurMap.png` · 시험 프리팹 `Prefabs/Objects/sofa_rim`
 
+- **지금 꺼짐 (2026-12-21)**: 중간 톤 적용으로 `M_SofaFur`가 `APC/Matte`가 돼 털이 안 나온다(GDD 18장 109 확인 필요).
 - **역할**: 소파 털. 얇은 털 층 8겹(`Shells` `임시`, 털 5cm에서 16겹과 구분 안 됨 — 10cm 넘게 늘리면 16)을 **메시 하나로 미리 합쳐**(`Vertex_Paint_Sofa_Fur.asset`) 드로를 몇 개만 늘린다. 셰이더는 따로 없이 `APC/MatCapToon`의 **Fur Shells** 체크(`_FUR`, `shader_feature`) — 끈 재질은 변형 · 그림이 그대로(2026-12-15, 사용자: 새로 만들지 말고 MatCapToon에).
 - **동작**: 털 자리 = 모델 **정점 색 G**(기존 마스크 규칙, 값 = 털 길이 배율). 층마다 부드러운 노멀(uv3) 쪽으로 밀고 끝은 아래로 처짐 → `T_FurMap`(R 높이, G 밝기)이 층 높이보다 낮은 픽셀은 버림(반투명 아님). 앞 패스 · 깊이 · 깊이노멀 · 스텐실 마스크가 같은 모양으로 버림. 색 = 팔레트 × 뿌리 → 끝 색 뒤로는 MatCapToon 순서 그대로(툰 음영 · 림 · SSAO · 시간대 색). 외곽선은 바깥 층 하나를 털 길이 70% 자리에 검게 — 털 끝이 선 밖으로 나온다.
 - **연결**: `sofa_rim` = `Sofa`(원본, `M_Prop2`) + `Fur`(털 층, `FurLod`). `FurLod`는 `CameraRig.ZoomedOut`이면 털만 끔(`LODGroup`은 Mobile · PC의 lodBias가 달라 안 씀). 길이 · 굵기(`Fur Tile`이 작을수록 굵음) · 처짐 · 색은 `M_SofaFur`에서.
@@ -3391,6 +3393,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Visuals/OutlinePasses.cs](../Scripts/Visuals/OutlinePasses.cs)
 
+- **바뀜 (2026-12-18)**: `Enabled`(기본 거짓 `임시`)가 꺼져 있으면 Mask · Hull을 넣지 않는다. 관찰 테두리(Outer)는 남고, 이때 `ObserveOutline`이 Outer 색을 흰색으로 준다. 디버그 메뉴 Site의 Outlines 버튼으로 바꾸며 저장하지 않는다.
+
 - **역할**: 외곽선 셰이더(`APC/OutlineStencil` · `APC/Toon`)의 LightMode 패스 3개(Mask · Hull · Outer)를 카메라마다 넣는다 — 렌더러 에셋 수정 없음. Play 중에만(편집 화면엔 외곽선 없음).
 - **바뀜 (2026-12-11, 최적화 3차)**: 게임 카메라가 줌아웃(`CameraRig.ZoomedOut`, 40m 넘음)이면 Mask · Hull을 넣지 않는다 — 일반 외곽선이 모두(캐릭터 포함) 꺼지고 관찰 테두리(Outer)만 남음. 줌아웃 Batches 342 → 186 (Optimization.md 1.2i).
 
@@ -3402,8 +3406,35 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Visuals/GraphicsTier.cs](../Scripts/Visuals/GraphicsTier.cs)
 
 - **역할**: 저사양 등급 (2026-12-15 사용자). 기기 RAM 4GB 이하(`LowMemoryMb` `임시`)면 `Low` — 렌더 배율 0.65(`LowRenderScale`), `OutlinePasses`가 Mask를 뺀다.
-- **연결**: `GameManager.Awake`가 `Apply()` 한 번. 결과는 로그 `[GraphicsTier] RAM …MB → 저사양/보통`.
-- **주의**: 에디터는 건너뛴다(렌더 에셋 자산 `renderScale`을 고치게 됨). fuffi(2.8GB) = 저사양, 8GB 테스트 기기 = 보통.
+- **동작** (2026-12-18): 보통 등급이면 `Watch()`가 10초씩 프레임을 재다가 `SlowFps`(24) 아래가 두 번 이어지면 저사양으로 내린다. 0.5초 넘는 프레임은 빼고 재며, 다시 올리지 않고 저장도 안 한다(켤 때마다 새로 잼).
+- **연결**: `GameManager.Awake`가 `Apply()` 한 번 · `Watch()` 코루틴. 결과는 로그 `[GraphicsTier] RAM …MB → 저사양/보통`.
+- **주의**: 에디터는 건너뛴다(렌더 에셋 자산 `renderScale`을 고치게 됨). fuffi(2.8GB) = 저사양, 8GB 테스트 기기 = 보통으로 시작(느리면 실행 중 내려감).
+
+#### InstancedLid (2026-12-18)
+
+[Visuals/InstancedLid.cs](../Scripts/Visuals/InstancedLid.cs)
+
+- **역할**: 캡슐 투명 뚜껑을 모아 드로 하나로 그린다.
+- **동작**: 켜지면 제 `MeshRenderer`를 끄고 목록에 든다. 목록의 첫 뚜껑이 `LateUpdate`(순서 1000)에서 화면 안의 것만 먼 순서로 늘어놓아 `RenderMeshInstanced`.
+- **연결**: 프리팹 `CapsuleCargo`의 `Capsule_top`, 재질 `M_CapsuleClear`(GPU Instancing 켬).
+- **주의**: 첫 뚜껑의 메시 · 재질로 전부 그린다 — 뚜껑 모양이 둘 이상이 되면 나눠야 한다.
+
+#### CreaseEdges · CreaseLine.hlsl (2026-12-18)
+
+[Visuals/CreaseEdges.cs](../Scripts/Visuals/CreaseEdges.cs) · `Shaders/CreaseLine.hlsl`
+
+- **역할**: 내부 구분선 — 면이 꺾이는 모서리에 제 색보다 어두운 가는 선. 추가 패스 없음.
+- **동작**: 두 삼각형이 나눠 쓰는 변에서 정점 노멀이 약 37도(`CreaseCos` `임시`) 넘게 꺾이면, 그 변까지 거리를 uv2에 굽는다(1 − 거리, 없으면 0 = 선 없음). 셰이더가 화면 픽셀 폭으로 선을 긋고 멀면 옅어진다. 손그림처럼 군데군데 끊기고 진하기가 다르다(물체 좌표 노이즈 — 움직여도 끊긴 자리가 그대로, 2026-12-21, `APC/Matte`만).
+- **연결**: `FlatMaterialImport`가 소품 fbx마다 부른다(바닥 · 벽 재질 `M_PropFloor` 제외). `APC/MatCapToon` · 셰이더 그래프 `APC/Matte`의 `_CreaseColor` · `_CreaseWidth`.
+- **주의**: 가져오기 중 `Mesh.Clear`를 부르면 읽기가 막혀 메시가 빈다 — 정점은 뒤에 덧붙인다. `SmoothNormals`보다 먼저 부른다.
+
+#### TintedMaterials (2026-12-18)
+
+[Visuals/TintedMaterials.cs](../Scripts/Visuals/TintedMaterials.cs)
+
+- **역할**: 원본 재질 × 색마다 사본 하나를 만들어 같이 쓴다 — 렌더러마다 `MaterialPropertyBlock`을 넣지 않게.
+- **연결**: `Cargo`(캡슐 아래쪽 · 옛 테이프), `Shelf.Setup`(아이콘).
+- **주의**: 컷아웃 사본이 끼워진 렌더러에는 부르지 않는다(`Shelf.Setup`은 먼저 되돌림). 색이 계속 바뀌는 것에는 쓰지 않는다.
 
 
 
@@ -3418,7 +3449,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: fbx 렌더러 재질이 이미 legacy(`M_Prop_Old`)면 옛 모델로 본다 — fbx는 가져올 때 폴더대로 `M_Prop` · `M_Prop_Old`를 입고 나온다(`FlatMaterialImport` v4).
 - **바뀜 (2026-12-07, M41-5)**: 옛 판정(fbx 내장 재질의 `_BASE_COLOR_MAP`이 옛 텍스처인지)은 Prop_old fbx에 내장 재질이 없어져 `재질 == legacy` 비교로 바꿈.
 - **바뀜 (2026-12-11, M47-3)**: fbx 재질이 modern과 **같은 셰이더**면(예: `Prop_2` = `M_Prop2`) 갈아 끼우지 않고 그대로 둔다 — 안 그러면 Prop_2 상자 · 트럭이 Prop_1 팔레트로 색이 틀어짐.
-- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/MatCapToon`.
+- **주의** (2026-12-12): 그래서 `M_Prop`과 `M_Prop2`는 **셰이더를 늘 같이** 바꾼다 — 한쪽만 바꾸면 Prop_2가 `M_Prop`(다른 팔레트)으로 갈아 끼워진다. 지금 둘 다 `APC/Matte`(중간 톤, 2026-12-21).
 
 - **연결**: `Cargo.ShowModel` · `RepackTable`(열린 상자) · `InboundTruck.SetModel`이 `LogisticsConfig.LegacyPropMaterial`(M_Prop_Old)과 함께 부른다.
 
@@ -3527,6 +3558,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 ### 4.10 Debugging
 
 
+
+#### FullMapFinalForm (2026-12-22)
+
+[Debugging/FullMapFinalForm.cs](../Scripts/Debugging/FullMapFinalForm.cs)
+
+- **역할**: 전체 맵(`NewGame`)의 [최종 형태] 자리 표와 만들기.
+- **동작**: `Build()` = 기차 · 냉동 · 온실 `LockedLandmark.DebugMax`(열고 최대 강화, 발판 지움) → 하차 6 · 상차 8 → 큰 레일 고리로 바꾸고 새 고리에서 떨어진 역은 치움 → 역 8 · 적재함 → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다.
+- **연결**: `DebugMenu.FinalForm`이 `FullMap.Instance`가 있을 때 땅을 끝까지 넓힌 뒤 부르고, 끝나면 선반을 최대 단계로(`RaiseShelves`).
+- **주의**: 처음 자리의 랜드마크 · 사무실 기준이다. 옮겨 놓았으면 겹치는 것이 빠질 수 있다. 분류기 역 (73, −54)은 기본 고리와 함께 쓰는 역이라 빼면 레일을 못 바꾼다.
 
 #### DebugMenu
 
@@ -3702,6 +3742,32 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **바뀜 (2026-12-11, 버전 9, 최적화 3차)**: 외곽선 없는 `M_PropFloor` 대상(파일 이름 앞부분 `NoOutlinePrefixes`)에 `tulip` 추가 — 메시는 `floor_tulip`인데 파일이 `tulip.fbx`라 빠져 있던 배경 꽃.
 - **바뀜 (2026-12-12, 버전 10)**: 규칙은 그대로, 번호만 올림 — v9가 Prop_2 줄이 있는 것 · 없는 것 두 가지(브랜치 병합)라 Unity가 다시 안 가져와 Prop_2 30개가 기본 Lit · uv3 없이 남은 PC가 있었음. **두 브랜치 규칙을 합치면 번호도 올린다.**
 - **주의**: 에디터 빌더(`BuildKit` · `ArtModuleBuilder` · `OfficeWalls`)도 새 재질을 `APC/Flat`으로 만든다.
+
+#### ArtDeliveryCheck (2026-12-18)
+
+[Editor/ArtDeliveryCheck.cs](../Scripts/Editor/ArtDeliveryCheck.cs)
+
+- **역할**: 아트 납품 검사 — 삼각형 수 · 텍스처 원본 크기 · 이름 규칙 · 재질 셰이더. 메뉴 `APC/Art/Check Delivery`.
+- **동작**: Project 창에서 고른 폴더 · 파일(없으면 `Art/Model` 전체)을 검사해 파일마다 경고 한 줄(누르면 그 에셋 선택) + 끝에 합계. 시작할 때 규칙 자가 점검.
+- **주의**: 보고만 하고 고치지 않는다. 기준 값은 파일 위쪽 상수(`임시`, TechStack 5절).
+
+#### 손그림 외곽선 — APC/SketchOutline (2026-12-21, 브랜치 `TA`)
+
+[Shaders/SketchOutline.shader](../Shaders/SketchOutline.shader) · 재질 `Art/Materials/Toy/M_SketchOutline`
+
+- **역할**: 얇고 끊기지 않는 외곽선(끊기는 손그림 느낌은 내부 구분선이 맡는다). 스크립트 없이 렌더러 에셋 2개의 Full Screen Pass 피처가 그린다.
+- **동작**: 깊이 텍스처에서 한쪽만 갑자기 멀어지는 픽셀(윤곽)과 바닥 · 벽에 닿는 안쪽 모서리에 선 색을 곱한다.
+- **주의**: 컷아웃 디더 점에 선이 생기지 않게 한두 픽셀 더 바깥도 먼지 본다. 바닥 타일 틈에 점이 찍히지 않게, 닿는 모서리는 2 · 3배 거리도 봐서 좁은 홈이면 뺀다 — 디더 무늬를 바꾸면 다시 확인. 투명 물체에는 선이 없다.
+
+#### ToyLookCompareBuilder (2026-12-21, 브랜치 `TA`)
+
+[Editor/ToyLookCompareBuilder.cs](../Scripts/Editor/ToyLookCompareBuilder.cs)
+
+- **역할**: 장난감 재질 톤 3종 비교 씬 `Lab/ToyLook/ToyLook_Compare.unity`를 만든다(GDD 18장 109). 메뉴 `APC/Lab/Build ToyLook Compare`.
+- **동작**: 공 5색 줄 + 소품 프리팹 9종을 세 열(Soft · Mid · Vivid)로 놓고, `APC/MatCapToon` 재질을 `M_Toy_Soft` / `M_Toy_Vivid`의 Material Variant(색 · 팔레트만 덮어씀)로 바꾼다. Mid = Soft + `M_Ball0~4` · `M_Tape`만 Vivid. 변형 재질은 `Lab/ToyLook/compare/`.
+- **중간 톤 적용**: 메뉴 `APC/Lab/Apply ToyLook Mid To All MatCapToon`(`ApplyMid`) — 프로젝트의 `APC/MatCapToon` 재질(.mat)을 전부 같은 방식의 변형으로 바꾼다. 팔레트 · 색 · `_Cull` · `_WALL_CUTOUT`만 남긴다. 2026-12-21에 60개 적용(`Game` · `NewGame` 공용).
+- **연결**: 톤 값은 `Art/Materials/Toy/M_Toy_Soft` · `M_Toy_Vivid`만 고치면 게임 재질 · 비교 씬이 따라간다.
+- **주의**: 다시 누르면 씬 · `compare/` 폴더를 지우고 새로 만든다. 복사본의 게임 스크립트는 뺀다(그림만). `M_Tape`는 흰색이고 색은 게임 중에 입혀져 이 씬에선 톤 차이가 안 보인다.
 
 #### ModelRotationFix (2026-12-07)
 

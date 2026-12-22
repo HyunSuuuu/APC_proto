@@ -108,6 +108,7 @@ namespace APC.UI
 
         void LateUpdate()
         {
+            if (label != null && !label.enabled) return; // 줌아웃 때 숨긴 용량 글자
             if (cameraTransform == null)
             {
                 var cam = Camera.main;

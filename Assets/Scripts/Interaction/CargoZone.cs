@@ -53,7 +53,7 @@ namespace APC.Interaction
                 if (stack.Count.CurrentValue > 0) OnNothingDropped(who);
             }
 
-            if (who.ReturnedHere || (stack.IsFull && !IgnoresCarryCapacity) || !who.CanTransfer(drop: false) || !who.CanPickOrigin(GiveOrigin)) return false;
+            if (who.ReturnedHere || (stack.IsFull && !IgnoresCarryCapacity) || !who.CanTransfer(drop: false) || !CanPick(who)) return false;
             if (!TryGive(who, out var given)) return false;
             stack.TryAdd(given, IgnoresCarryCapacity);
             who.PickedHere = true;
@@ -83,6 +83,9 @@ namespace APC.Interaction
 
         /// <summary>이 존이 주는 화물의 출처 (작업 고정 확인용). 주지 않는 존은 그대로 둔다.</summary>
         protected virtual CargoOrigin GiveOrigin => CargoOrigin.None;
+
+        /// <summary>작업 고정: 들고 있는 일과 같은 출처를 주는 존인가.</summary>
+        protected virtual bool CanPick(Interactor who) => who.CanPickOrigin(GiveOrigin);
 
         /// <summary>이 화물을 받을 수 있는가 (빈자리 포함).</summary>
         protected virtual bool CanReceive(Cargo cargo, Interactor who) => false;

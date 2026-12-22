@@ -72,6 +72,7 @@ namespace APC.Core
             Upgrades = new PlayerUpgrades(database.Player, database.Logistics, Wallet, Level);
             if (database.Objects != null) Objects = new Site.ObjectInventory(database.Objects, Wallet, Level);
             ApplyState();
+            StartCoroutine(Visuals.GraphicsTier.Watch());
         }
 
         void OnDestroy()
