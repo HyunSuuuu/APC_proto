@@ -22,8 +22,12 @@ MonoBehaviour:
   trainCar: {fileID: 5144518527327318482, guid: e5e30f16dca71e74fb43ff552d493cb1, type: 3}
   trainUnlockPrice: 2000
   trainCars: 4
-  trainSpeed: 12
-  stationStop: 1
+  trainSpeed: 8
+  stationWait: 12
+  stationCrew: {fileID: 3900006928470608752, guid: 15cfdb93b69cda448b285f075296189f, type: 3}
+  crewPerStation: 3
+  crewAtSorter: 8
+  staffCarry: 5
   stationCapacity: 60
   carPrices: f401000084030000
   trainPrices: dc050000b80b000088130000

@@ -1,3 +1,4 @@
+using R3;
 using UnityEngine;
 
 namespace APC.Site
@@ -13,7 +14,45 @@ namespace APC.Site
         [SerializeField, Tooltip("선 색의 바탕 재질 (M_P4_Bright)")] Material store2Material;
         [SerializeField, Tooltip("넣으면 타일을 이 재질로 바꾸고 선은 안 긋는다 (전체 맵 스펀지 바닥 — 이음매가 셰이더에 있음)")] Material floor;
 
+        [SerializeField, Tooltip("퍼즐 바닥 한 구역 메시 16개 (PuzzleFloor_Near0 ~ 15 = 자리 x % 4 + z % 4 × 4). 넣으면 구역 · 방 바닥을 통째로 이것 + 위 재질로 바꾼다. 메뉴 APC/Art/Build Puzzle Floor가 굽는다")] Mesh[] puzzle = {};
+        [SerializeField, Tooltip("홈이 안 보일 만큼 멀 때 퍼즐 바닥 (PuzzleFloor_Far, 정점 4개)")] Mesh puzzleFar;
+
+        const float FarPixel = 0.01f; // 화면 한 픽셀(m)이 퍼즐 크기의 이 비율보다 크면 판으로 — 홈(퍼즐의 2%)이 두 픽셀이 안 된다 `임시`
+        static readonly int ToyScaleId = Shader.PropertyToID("_ToyScale"); // 퍼즐 한 개 크기 m
+        readonly System.Collections.Generic.List<MeshFilter> laid = new();
+        bool far;
+
         void Awake() => ModuleFloor.BeforeCombine = Apply;
+
+        void Start()
+        {
+            if (puzzle.Length > 0 && SiteGrid.Instance != null) SiteGrid.Instance.OnMoved.Subscribe(_ => Fit()).AddTo(this);
+        }
+
+        /// <summary>구역 자리와 거리에 맞는 메시로. 구역(사무실)을 돌려도 퍼즐은 돌리지 않는다 — 이웃 구역과 무늬가 어긋난다.</summary>
+        void Fit()
+        {
+            laid.RemoveAll(f => f == null);
+            foreach (var filter in laid)
+            {
+                var t = filter.transform;
+                t.rotation = Quaternion.identity;
+                var size = puzzle[0].bounds.size;
+                int x = Mathf.RoundToInt(t.position.x / size.x), z = Mathf.RoundToInt(t.position.z / size.z), phases = Mathf.RoundToInt(Mathf.Sqrt(puzzle.Length));
+                filter.sharedMesh = far ? puzzleFar : puzzle[(x % phases + phases) % phases + (z % phases + phases) % phases * phases];
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (laid.Count == 0) return;
+            var cam = Camera.main;
+            if (cam == null || !cam.orthographic) return;
+            var now = cam.orthographicSize * 2f / cam.pixelHeight > FarPixel * floor.GetFloat(ToyScaleId);
+            if (now == far) return;
+            far = now;
+            Fit();
+        }
 
         void OnDestroy()
         {
@@ -27,6 +66,7 @@ namespace APC.Site
 
         void Apply(Transform art)
         {
+            if (puzzle.Length > 0 && LayPuzzle(art)) return;
             if (!art.gameObject.activeSelf) return; // 방은 RoomFloor를 쓴다
             var lines = new System.Collections.Generic.List<Vector3>();
             foreach (var filter in art.GetComponentsInChildren<MeshFilter>())
@@ -40,6 +80,36 @@ namespace APC.Site
                 AddTileEdges(renderer.bounds, lines);
             }
             if (lines.Count > 0) BuildLines(art, lines);
+        }
+
+        /// <summary>1m 타일을 끄고 구역 크기 퍼즐 바닥 하나를 놓는다 — 구역들이 메시 16개를 나눠 쓴다. 방은 꺼 둔 FloorArt를 다시 쓰고 RoomFloor를 숨긴다. 구역이 `Floor_store`로 꽉 차 있지 않으면 그대로(false).</summary>
+        bool LayPuzzle(Transform art)
+        {
+            var tiles = new System.Collections.Generic.List<MeshRenderer>();
+            foreach (var filter in art.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.sharedMesh == store && filter.TryGetComponent<MeshRenderer>(out var renderer)) tiles.Add(renderer);
+            var size = puzzle[0].bounds.size;
+            if (tiles.Count != Mathf.RoundToInt(size.x) * Mathf.RoundToInt(size.z)) return false;
+
+            var room = art.parent.GetComponentInChildren<RoomFloor>(true);
+            if (room != null) room.GetComponent<Renderer>().enabled = false;
+            art.gameObject.SetActive(true);
+            var bounds = tiles[0].bounds;
+            foreach (var tile in tiles)
+            {
+                bounds.Encapsulate(tile.bounds);
+                tile.gameObject.SetActive(false);
+            }
+            var go = new GameObject("PuzzleFloor", typeof(MeshFilter), typeof(MeshRenderer)) { layer = art.gameObject.layer };
+            go.transform.SetParent(art, false);
+            go.transform.position = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+            laid.Add(go.GetComponent<MeshFilter>());
+            Fit();
+            art.GetComponentInParent<ModuleFloor>(true).FarByBackground = true; // 멀리용 바닥은 여기서 바꾼다
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = floor;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return true;
         }
 
         /// <summary>타일 안쪽 네 변에 반 굵기 띠 — 이웃 타일 것과 붙어 경계마다 한 줄 (2026-12-16 사용자: 짙은 선으로 칸 구분).</summary>

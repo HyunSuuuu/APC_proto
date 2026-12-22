@@ -101,7 +101,8 @@ namespace APC.Interaction
         {
             if (who.RestrictToTarget || Time.time - lastNotice < NoticeInterval) return; // RestrictToTarget = 알바
             lastNotice = Time.time;
-            FloatingNotice.Show(template, position, text);
+            if (Site.FullMap.Instance != null) FloatingNotice.ShowIcon(StorageGauge.Sprite(StorageGauge.Icon.Warn), position, 1.4f); // 전체 맵은 글자 대신 느낌표
+            else FloatingNotice.Show(template, position, text);
         }
 
         /// <summary>'넣을 수 없음' 그림 (candoit). 플레이어만, 존마다 1.5초에 한 번.</summary>

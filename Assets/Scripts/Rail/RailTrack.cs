@@ -15,6 +15,9 @@ namespace APC.Rail
 
         readonly List<Mesh> made = new();
         List<Vector3> samples = new(); // 0.25m마다 — 배치 판정용
+        readonly Dictionary<Vector2Int, float> near = new(); // 0.5m 칸 → 가장 가까운 레일 거리 (레일 둘레만)
+        const float NearCell = 0.5f;
+        const float NearRadius = 1.4f; // 기차 폭 절반 + 알바 몸
         GameObject view;
 
         /// <summary>깔린 고리. 아직 없으면 null.</summary>
@@ -45,6 +48,7 @@ namespace APC.Rail
             Changing?.Invoke();
             Loop = loop;
             samples = Points(loop);
+            MarkNear();
             BuildView();
             Changed?.Invoke();
             return true;
@@ -60,6 +64,32 @@ namespace APC.Rail
                 points.Add(p);
             }
             return points;
+        }
+
+        /// <summary>기차가 지나가면 부딪히는 자리인가. at = 레일 거리.</summary>
+        public bool Near(Vector3 p, out float at) => near.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x / NearCell), Mathf.FloorToInt(p.z / NearCell)), out at);
+
+        /// <summary>레일 위인가 (알바가 서서 기다리거나 일하지 않을 자리). 레일이 없는 씬은 늘 false.</summary>
+        public static bool OnTrack(Vector3 p) => Instance != null && Instance.Near(p, out _);
+
+        void MarkNear()
+        {
+            near.Clear();
+            var best = new Dictionary<Vector2Int, float>();
+            var reach = Mathf.CeilToInt(NearRadius / NearCell);
+            for (var i = 0; i < samples.Count; i++)
+            {
+                var c = new Vector2Int(Mathf.FloorToInt(samples[i].x / NearCell), Mathf.FloorToInt(samples[i].z / NearCell));
+                for (var x = c.x - reach; x <= c.x + reach; x++)
+                for (var z = c.y - reach; z <= c.y + reach; z++)
+                {
+                    var d = new Vector2((x + 0.5f) * NearCell - samples[i].x, (z + 0.5f) * NearCell - samples[i].z).sqrMagnitude;
+                    var cell = new Vector2Int(x, z);
+                    if (d > NearRadius * NearRadius || best.TryGetValue(cell, out var old) && old <= d) continue;
+                    best[cell] = d;
+                    near[cell] = i * 0.25f;
+                }
+            }
         }
 
         /// <summary>그 자리(x = 월드 x, y = 월드 z)에서 reach(m) 안에 레일이 지나는가. 0 = 레일 위.</summary>

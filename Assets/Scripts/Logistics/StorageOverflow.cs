@@ -164,7 +164,7 @@ namespace APC.Logistics
             {
                 if (Time.time < nextMark) return;
                 nextMark = Time.time + MarkInterval;
-                UpdateMark(stored >= capacity * config.OverflowWarnRatio);
+                UpdateMark(stored, capacity, config.OverflowWarnRatio);
                 return;
             }
             var guiding = UI.TutorialGuide.Guiding; // 안내 중엔 시간 · 확률 판정을 멈춘다 (경고 흔들림은 그대로) — 2026-12-12 사용자
@@ -187,34 +187,20 @@ namespace APC.Logistics
 
         const float MarkInterval = 0.5f;
         float nextMark;
-        TMPro.TMP_Text mark;
-        Data.ItemDefinition markItem;
+        UI.StorageGauge gauge;
 
-        // 전체 맵: 90%부터 위에 `가득`, 분류기 입구는 자리가 막힌 색 이름 (줌아웃해도 보인다)
-        void UpdateMark(bool full)
+        // 전체 맵 (2026-12-22 사용자): 글자 없이 아이콘 + 게이지. 90%부터 빨강 + 느낌표, 분류기 입구는 자리가 막힌 색을 아이콘에
+        void UpdateMark(int stored, int capacity, float warnRatio)
         {
-            var blocked = storage is SharedStorage { Kind: StorageKind.Scan } intake ? intake.BlockedItem() : null;
-            if (!full && blocked == null)
+            var shared = storage as SharedStorage;
+            if (gauge == null)
             {
-                if (mark != null) mark.gameObject.SetActive(false);
-                return;
+                if (storage.CountLabel == null) return;
+                var item = shared != null ? shared.Item : ((Shelf)storage).Item;
+                gauge = UI.StorageGauge.Replace(storage.CountLabel, shared != null ? shared.GaugeIcon : UI.StorageGauge.Icon.Box, item != null ? item.TapeColor : Color.white);
             }
-            if (mark == null)
-            {
-                var label = storage.CountLabel;
-                if (label == null) return;
-                mark = Instantiate(label, label.transform.parent);
-                mark.name = "FullMark";
-                mark.enabled = true; // 줌아웃 중이면 원본 글자가 꺼져 있다
-                mark.transform.position = label.transform.position + Vector3.up * 0.9f;
-                mark.color = new Color(1f, 0.25f, 0.2f);
-                mark.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-                mark.text = "가득";
-            }
-            mark.gameObject.SetActive(true);
-            if (blocked == markItem) return;
-            markItem = blocked;
-            mark.text = blocked != null ? $"{GameManager.Instance.Database.GetCompanyOf(blocked).DisplayName} 자리 가득" : "가득";
+            var blocked = shared != null && shared.Kind == StorageKind.Scan ? shared.BlockedItem() : null;
+            gauge.Show((float)stored / capacity, blocked != null || stored >= capacity * warnRatio, blocked != null ? blocked.TapeColor : null);
         }
 
         // 선반 · 하차 팔레트 (2026-12-12 사용자): 정량까지는 안 터짐, 정량 × 1.5까지 더 넣을 수 있고 넘은 동안 10초마다 확률(넘친 비율)로 터짐. 정량 이하로 내려가면 시간 처음부터

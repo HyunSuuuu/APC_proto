@@ -21,16 +21,17 @@ namespace APC.Site
 
         void Awake() => Instance = this;
 
+        void Start() => UI.MiniMap.Create();
+
         const int LightRenderer = 1; // Mobile · PC_RPAsset 렌더러 목록의 `*_Renderer_Light` (손그림 외곽선 `SketchOutline` 없음)
         UniversalAdditionalCameraData cameraData;
         bool lightOn;
 
-        /// <summary>줌아웃 · 저사양이면 손그림 외곽선을 끈다 — 화면 해상도 깊이를 한 번 더 만들어 비싸고, 멀면 선이 거의 안 보인다.</summary>
+        /// <summary>저사양에서만 손그림 외곽선을 끈다 — 화면 해상도 깊이를 한 번 더 만들어 비싸다. 줌아웃은 유지 (2026-12-22 사용자).</summary>
         void LateUpdate()
         {
-            var rig = Cameras.CameraRig.Instance;
-            if (rig == null) return;
-            var want = rig.ZoomedOut.CurrentValue || Visuals.GraphicsTier.Low;
+            if (Cameras.CameraRig.Instance == null) return;
+            var want = Visuals.GraphicsTier.Low;
             if (want == lightOn) return;
             lightOn = want;
             if (cameraData == null) cameraData = Camera.main.GetUniversalAdditionalCameraData();

@@ -12,6 +12,7 @@ namespace APC.Rail
             var mark = FloorMarks.Create(transform);
             mark.Add(new Rect(-Size * 0.5f, Size), new Color(1f, 1f, 1f, 0.8f), 0.2f);
             mark.Apply();
+            if (GetComponentInChildren<TMPro.TMP_Text>() is { } label) StorageGauge.Swap(label, StorageGauge.Icon.Rail, 1.6f);
         }
 
         protected override bool CanProgress(Interactor who) => !who.RestrictToTarget;

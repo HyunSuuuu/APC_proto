@@ -167,6 +167,11 @@ namespace APC.Staff
                 if (worker.CrowdId >= 0 && Shared.crowd.IsMoving(worker.CrowdId) && Shared.crowd.PathTouchesRooms(worker.CrowdId, world.Grid, world.ChangedRooms)) worker.RefreshPath();
             }
         }
+        internal void Nudge(int id, Vector3 offset)
+        {
+            if (!riding.Contains(id)) crowd.Nudge(id, offset);
+        }
+
         internal void Stop(int id)
         {
             legs.Remove(id);

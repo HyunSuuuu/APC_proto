@@ -122484,6 +122484,24 @@ MonoBehaviour:
   store: {fileID: -4264924664478711698, guid: 0c4797f8a2c64cb4292cb5a9670d41fd, type: 3}
   store2Material: {fileID: 2100000, guid: f70104f2305338848b341d45139887b2, type: 2}
   floor: {fileID: 2100000, guid: 49e3ac39695eeb04d891777492ebc08b, type: 2}
+  puzzle:
+  - {fileID: 4300000, guid: 3f807a0a8ebac3948ba4710dfb8c93e9, type: 2}
+  - {fileID: 4300000, guid: 4433b12ff5969064d8dfc5cb558c0ec1, type: 2}
+  - {fileID: 4300000, guid: 403671042494a5a448a7d4af5d54cd11, type: 2}
+  - {fileID: 4300000, guid: 6a61ce3280ca9ca448147a5969a1d082, type: 2}
+  - {fileID: 4300000, guid: b0d07b7dfee794a439ceb76a1cd7c75b, type: 2}
+  - {fileID: 4300000, guid: de6a1f9499e052e4083a4be159da0bcd, type: 2}
+  - {fileID: 4300000, guid: 007fe8c713651b542a414239daf9532d, type: 2}
+  - {fileID: 4300000, guid: 1853bb0bb09e92f40aa6de97ccdb98a3, type: 2}
+  - {fileID: 4300000, guid: f4fbf93894f30794084b3401df467eb3, type: 2}
+  - {fileID: 4300000, guid: 6dccc1cb52d20d54e914a6a45c95295b, type: 2}
+  - {fileID: 4300000, guid: 41bbf8c5c207fe244bc1dc173cc77c43, type: 2}
+  - {fileID: 4300000, guid: dcc594419df1f4744b0bc09a5bfe2fbe, type: 2}
+  - {fileID: 4300000, guid: 1e4da02b633646549a94ee9ad4f9306f, type: 2}
+  - {fileID: 4300000, guid: aad4f38a55574134d810643926a05247, type: 2}
+  - {fileID: 4300000, guid: 900cd4da4e900b94bb37c71852695737, type: 2}
+  - {fileID: 4300000, guid: bc5e363b6b2aa1446a30534c3ee39093, type: 2}
+  puzzleFar: {fileID: 4300000, guid: 5f3e65ddac8f4b6469e28726a8781cae, type: 2}
 --- !u!1 &1731557066
 GameObject:
   m_ObjectHideFlags: 0
