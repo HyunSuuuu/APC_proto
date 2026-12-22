@@ -156,7 +156,8 @@ namespace APC.Data
         public float GetMoveSpeed(int moveSpeed) => Mathf.Lerp(baseMoveSpeed, maxMoveSpeed, (moveSpeed - 1) / (float)Mathf.Max(1, statMax - 1));
 
         /// <summary>그 직무의 최대 적재 수: 지게차는 고정, 나머지는 적재량 스탯 (GDD 11.2 · 11.3).</summary>
-        public int GetCarry(StaffRole role, int carry) => GetCarryCapacity(carry) * (role == StaffRole.Forklift ? forkliftCarryMultiplier : 1);
+        public int GetCarry(StaffRole role, int carry) => role == StaffRole.Forklift ? GetCarryCapacity(carry) * forkliftCarryMultiplier
+            : Site.FullMap.Instance != null ? Mathf.Min(GetCarryCapacity(carry), Site.FullMap.Instance.Config.StaffCarry) : GetCarryCapacity(carry); // 전체 맵은 최대 5개 (2026-12-22 사용자)
 
         /// <summary>고용금 = 능력치 합 × 계수 (M46-9 엑셀: 일급 × 3 = 합 × 9). 옛 지게차 추가금 +300은 삭제 (2026-12-11 사용자 — 지게차는 열쇠, 직무 고용 없음).</summary>
         public int GetHireCost(int statTotal) => statTotal * hireCostPerStat;

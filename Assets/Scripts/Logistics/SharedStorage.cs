@@ -110,6 +110,14 @@ namespace APC.Logistics
 
         /// <summary>수량 글자 (떠오르는 알림 글자의 폰트 · 모양 원본으로도 쓴다).</summary>
         public TMP_Text CountLabel => countLabel;
+
+        internal UI.StorageGauge.Icon GaugeIcon => kind switch
+        {
+            StorageKind.StationIn => UI.StorageGauge.Icon.Up,
+            StorageKind.StationOut => UI.StorageGauge.Icon.Down,
+            StorageKind.Transfer => branch == CargoBranch.Cold ? UI.StorageGauge.Icon.Cold : UI.StorageGauge.Icon.Green,
+            _ => UI.StorageGauge.Icon.Box,
+        };
         public bool HasSpace => pile.Count < Limit;
 
         /// <summary>넣을 수 있는 최대 — 하차 팔레트(Pallet)는 정량 × `ShelfOverfillRatio`(1.5, 선반과 같음 · 2026-12-12 사용자), 그 밖은 정량. 고장(용량 0)이면 0.</summary>
@@ -369,12 +377,12 @@ namespace APC.Logistics
             };
             if (kind == StorageKind.Scan) pile.VisibleMax = config.ScanTableVisibleMax; // 한 줄 탑이 너무 높아지지 않게 (2026-12-13 사용자)
             if (visibleMax > 0) pile.VisibleMax = visibleMax;
-            var title = kind switch { StorageKind.StationIn => "싣기 ", StorageKind.StationOut => "내리기 ", StorageKind.Transfer => branch == CargoBranch.Cold ? "냉동 " : "온실 ", _ => "" };
-            count.Subscribe(n => countLabel.text = $"{title}{n}/{capacity}").AddTo(this);
-            Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
             if (!countLabel.TryGetComponent<UI.Billboard>(out var billboard)) return;
-            billboard.KeepApart(countLabel);
             billboard.PullToCamera = Shelf.LabelPull; // 높이 쌓인 상자 · 앞에 놓인 선반에 안 가리게 (선반 글자와 같게, 2026-12-14 사용자 — 옛 4m)
+            if (Site.FullMap.Instance != null) return; // 글자 대신 게이지 (StorageOverflow)
+            count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
+            Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
+            billboard.KeepApart(countLabel);
         }
 
         void OnDestroy() => count.Dispose();

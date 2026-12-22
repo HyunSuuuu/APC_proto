@@ -111,6 +111,7 @@ namespace APC.EditorTools
         {
             var n = Object.FindObjectsByType<SharedStorage>(FindObjectsSortMode.None).Sum(s => s.Items.Count);
             TrainService.Instance.ForEachCargo(_ => n++);
+            RailStation.ForEachHeld(_ => n++);
             return n;
         }
     }

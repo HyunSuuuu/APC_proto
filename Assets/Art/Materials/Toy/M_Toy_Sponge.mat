@@ -21,7 +21,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Toy_Sponge
-  m_Shader: {fileID: -6465566751694194690, guid: 236ee0662940429db7ff11293cbe73c7, type: 3}
+  m_Shader: {fileID: 4800000, guid: a2247afe1be35634aa8b0d86ecce7852, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -47,6 +47,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 4a971a127904b8c4393014ae58eab75b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _PieceMap:
+        m_Texture: {fileID: 2800000, guid: d913376a4097d6d4981564bb2f827613, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - unity_Lightmaps:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -69,6 +73,7 @@ Material:
     - _CastShadows: 1
     - _CreaseWidth: 1.2
     - _Cull: 2
+    - _DarkThreshold: 0.44
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _GradientStrength: 0
@@ -88,8 +93,9 @@ Material:
     - _SrcBlendAlpha: 1
     - _Surface: 0
     - _TopGlow: 0.15
+    - _TopThreshold: 0.68
     - _ToyKind: 0
-    - _ToyScale: 3
+    - _ToyScale: 8
     - _ToyStrength: 1
     - _XRMotionVectorsPass: 1
     - _ZTest: 4
@@ -99,13 +105,21 @@ Material:
     - _AOColor: {r: 0.66, g: 0.6, b: 0.7, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _CreaseColor: {r: 0.62, g: 0.55, b: 0.62, a: 1}
+    - _DarkTint: {r: 0.73, g: 0.69, b: 0.76, a: 1}
     - _GradientColor: {r: 0.92, g: 0.89, b: 1, a: 1}
     - _HeightRange: {r: 0, g: 1.6, b: 0, a: 0}
     - _HighlightColor: {r: 1, g: 1, b: 1, a: 1}
+    - _LightDir: {r: 0.32, g: 0.77, b: -0.56, a: 0}
     - _PastelColor: {r: 1, g: 0.92, b: 0.9, a: 1}
+    - _PieceA: {r: 0.64705884, g: 0.72156864, b: 0.28627452, a: 1}
+    - _PieceB: {r: 0.47058824, g: 0.6313726, b: 0.36078432, a: 1}
+    - _PieceC: {r: 0.6431373, g: 0.7294118, b: 0.30588236, a: 1}
+    - _PieceD: {r: 0.50980395, g: 0.7607843, b: 0.34117648, a: 1}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}
     - _ScatterColor: {r: 1, g: 0.86, b: 0.87, a: 1}
     - _ShadeColor: {r: 0.88, g: 0.83, b: 0.93, a: 1}
     - _ShadeDir: {r: -0.3, g: 0.8, b: 0.5, a: 0}
+    - _SideTint: {r: 0.92, g: 0.88, b: 0.87, a: 1}
+    - _TopTint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

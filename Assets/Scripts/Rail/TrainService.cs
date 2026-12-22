@@ -9,7 +9,8 @@ using UnityEngine;
 namespace APC.Rail
 {
     /// <summary>
-    /// 레일을 도는 기차 전부 (전체 맵, Full_설계 3.3): 기관차 + 짐칸(칸마다 상자 8개), 한 방향. 싣거나 내릴 것이 있는 역에만 잠깐 선다.
+    /// 레일을 도는 기차 전부 (전체 맵, Full_설계 3.3): 기관차 + 짐칸(칸마다 상자 8개), 한 방향. 싣거나 내릴 것이 있는 역에만 서고, 역원(`StationCrew`)이 다 나르거나 `StationWait`초가 지나면 떠난다.
+    /// 알바는 기차가 지나갈 레일 앞에서 멈춰 기다리고(`KeepClear`), 이미 레일 위에 있으면 기차가 멈춰 준다.
     /// 앞 기차와 차 길이 + 2m를 지킨다. 물리 · Animator 없이 이 Update 하나가 모두 옮기고, 차량은 다시 쓴다.
     /// </summary>
     public sealed class TrainService : MonoBehaviour
@@ -25,8 +26,8 @@ namespace APC.Rail
         sealed class Train
         {
             public float head; // 기관차 앞 끝의 거리
-            public float dwell;
-            public float budget;
+            public float waited; // 역에 선 시간
+            public float held;   // 앞의 알바 때문에 멈춘 시간
             public RailStation stop;
             public Transform engine;
             public readonly List<Transform> cars = new();
@@ -46,6 +47,12 @@ namespace APC.Rail
 
         /// <summary>지금 도는 기차 수 (레일이 짧으면 산 것보다 적다).</summary>
         public int Running => trains.Count;
+
+        /// <summary>달리는 기차의 맨 앞 레일 거리와 길이 (미니맵).</summary>
+        public IEnumerable<(float head, float length)> Trains
+        {
+            get { foreach (var train in trains) yield return (train.head, TrainLength); }
+        }
 
         static FullMapConfig Config => FullMap.Instance.Config;
         float TrainLength => (Cars + 1) * (VehicleLength + VehicleGap) - VehicleGap;
@@ -135,20 +142,24 @@ namespace APC.Rail
             if (deltaTime <= 0f || loop == null) return;
             foreach (var train in trains)
             {
-                if (train.dwell > 0f)
-                {
-                    Dwell(train, deltaTime);
-                    continue;
-                }
+                if (train.stop != null && Waits(train, deltaTime)) continue;
+                train.stop = null;
                 Move(train, loop, deltaTime);
                 Place(train, loop);
             }
+            KeepClear(loop, deltaTime);
         }
 
         void Move(Train train, RailLoop loop, float deltaTime)
         {
             var step = Speed * deltaTime;
             if (trains.Count > 1) step = Mathf.Min(step, Mathf.Max(0f, GapAhead(train, loop.Length) - TrainLength - SafeGap));
+            if (SomeoneAhead(train, loop.Length) && train.held < HoldLimit)
+            {
+                train.held += deltaTime;
+                return;
+            }
+            train.held = 0f;
             var middle = TrainLength * 0.5f;
             RailStation stop = null;
             foreach (var station in RailStation.All) // 이번 걸음에 지나는 첫 역
@@ -162,8 +173,63 @@ namespace APC.Rail
             train.head = Mathf.Repeat(train.head + step, loop.Length);
             if (stop == null) return;
             train.stop = stop;
-            train.dwell = Config.StationStop;
-            train.budget = 0f;
+            train.waited = 0f;
+        }
+
+        // ── 알바와 부딪히지 않게 (2026-12-22 사용자) ─────────────
+
+        const float HoldLimit = 6f;    // 레일 위 알바를 이만큼(초) 기다려도 안 비키면 지나간다 — 영영 멈추지 않게 `임시`
+        const float HoldDistance = 2.5f;
+        const float LookAhead = 1f;    // 알바가 레일을 살피는 거리 (m)
+        const float CrossTime = 1.6f;  // 알바가 레일을 건너는 시간 (초)
+        const float StepAsideTime = 0.6f;
+        const float StepAsideSpeed = 4f;
+        readonly List<float> onRail = new(); // 지금 레일 위에 있는 알바의 레일 거리
+
+        void KeepClear(RailLoop loop, float deltaTime)
+        {
+            var length = loop.Length;
+            onRail.Clear();
+            var track = RailTrack.Instance;
+            var workers = Staff.StaffWorker.All;
+            for (var i = 0; i < workers.Count; i++)
+            {
+                var t = workers[i].transform;
+                if (track.Near(t.position, out var at))
+                {
+                    onRail.Add(at);
+                    var coming = Blocked(at, length, StepAsideTime);
+                    workers[i].WaitForTrain(coming);
+                    if (!coming || workers[i].CrowdId < 0) continue;
+                    // 레일을 따라 걷던 알바도 가까운 쪽 옆으로 비켜선다
+                    loop.Sample(at, out var center, out var rotation);
+                    var right = rotation * Vector3.right;
+                    var away = Vector3.Dot(t.position - center, right) >= 0f ? right : -right;
+                    Staff.StaffNav.Shared.Nudge(workers[i].CrowdId, away * (StepAsideSpeed * deltaTime));
+                    continue;
+                }
+                workers[i].WaitForTrain(track.Near(t.position + t.forward * LookAhead, out at) && Blocked(at, length, CrossTime));
+            }
+        }
+
+        /// <summary>그 자리에 기차가 있거나 seconds 안에 온다.</summary>
+        bool Blocked(float at, float length, float seconds)
+        {
+            foreach (var train in trains)
+            {
+                if (Mathf.Repeat(train.head - at, length) < TrainLength + 0.6f) return true;
+                if (train.stop == null && Mathf.Repeat(at - train.head, length) < Speed * seconds + 1f) return true;
+            }
+            return false;
+        }
+
+        /// <summary>감시원이 깃발을 드는 때: 기차가 와 있거나 4초 안에 온다.</summary>
+        public bool Watched(float at) => Blocked(Mathf.Repeat(at, RailTrack.Instance.Loop.Length), RailTrack.Instance.Loop.Length, 4f);
+
+        bool SomeoneAhead(Train train, float length)
+        {
+            foreach (var at in onRail) if (Mathf.Repeat(at - train.head, length) < HoldDistance) return true;
+            return false;
         }
 
         /// <summary>앞 기차 머리까지의 거리 (혼자면 한 바퀴).</summary>
@@ -190,25 +256,104 @@ namespace APC.Rail
 
         // ── 싣고 내리기 ───────────────────────────────────────
 
-        void Dwell(Train train, float deltaTime)
+        /// <summary>아직 역에 서 있어야 하는가: 옮길 것이나 하던 일이 남았고 `StationWait`초가 안 지났다.</summary>
+        bool Waits(Train train, float deltaTime)
         {
-            train.dwell -= deltaTime;
-            if (train.stop == null || !train.stop.isActiveAndEnabled || !train.stop.OnRail) return;
-            train.budget += deltaTime * train.slots.Count * 2f / Config.StationStop; // 서 있는 동안 다 내리고 다 실을 만큼
-            while (train.budget >= 1f)
-            {
-                train.budget -= 1f;
-                if (!UnloadOne(train) && !LoadOne(train)) return;
-            }
+            train.waited += deltaTime;
+            var stop = train.stop;
+            return stop.isActiveAndEnabled && stop.OnRail && train.waited < Config.StationWait && (HasWork(train, stop) || stop.CrewServing);
         }
 
-        static bool HasWork(Train train, RailStation station) => Leaving(train, station) >= 0 || EmptySlot(train) >= 0 && Boarding(station) >= 0;
-
-        /// <summary>이 역에 내릴 상자 자리. 없거나 내리는 자리가 가득이면 −1 (다음 바퀴에 다시).</summary>
-        static int Leaving(Train train, RailStation station)
+        Train At(RailStation station)
         {
-            if (!station.Arrivals.HasSpace) return -1;
-            for (var i = 0; i < train.slots.Count; i++)
+            foreach (var train in trains) if (train.stop == station) return train;
+            return null;
+        }
+
+        /// <summary>이 역에 기차가 서 있는가.</summary>
+        public bool StoppedAt(RailStation station) => At(station) != null;
+
+        /// <summary>내릴 상자가 있는 짐칸 (역원마다 다른 칸부터). 없으면 −1.</summary>
+        public int CarToUnload(RailStation station, int from)
+        {
+            if (At(station) is not { } train || !station.Arrivals.HasSpace) return -1;
+            for (var k = 0; k < train.cars.Count; k++)
+            {
+                var car = (from + k) % train.cars.Count;
+                if (LeavingFrom(train, station, car) >= 0) return car;
+            }
+            return -1;
+        }
+
+        /// <summary>빈자리가 있는 짐칸 (역원마다 다른 칸부터). 없으면 −1.</summary>
+        public int CarToLoad(RailStation station, int from)
+        {
+            if (At(station) is not { } train) return -1;
+            for (var k = 0; k < train.cars.Count; k++)
+            {
+                var car = (from + k) % train.cars.Count;
+                if (EmptySlot(train, car) >= 0) return car;
+            }
+            return -1;
+        }
+
+        public int EmptySlots(RailStation station)
+        {
+            var n = 0;
+            if (At(station) is { } train) foreach (var slot in train.slots) if (slot.cargo == null) n++;
+            return n;
+        }
+
+        /// <summary>그 짐칸 가운데 — 역 앞에서 레일을 따라간 거리 (기차는 가운데가 역 앞에 오게 선다).</summary>
+        public float CarAt(RailStation station, int car) => TrainLength * 0.5f - VehicleLength * 0.5f - (car + 1) * (VehicleLength + VehicleGap);
+
+        /// <summary>그 짐칸에서 이 역에 내릴 상자 하나를 꺼낸다. 없으면 null.</summary>
+        public Cargo Unload(RailStation station, int car)
+        {
+            var train = At(station);
+            var i = LeavingFrom(train, station, car);
+            if (i < 0) return null;
+            var cargo = train.slots[i].cargo;
+            train.slots[i] = default;
+            return cargo;
+        }
+
+        /// <summary>그 짐칸 빈자리에 싣는다 (`CarToLoad`로 확인한 뒤).</summary>
+        public void Load(RailStation station, Cargo cargo, int car)
+        {
+            var train = At(station);
+            var slot = EmptySlot(train, car);
+            train.slots[slot] = (cargo, station);
+            RailStation.MarkTransit();
+            var place = slot % BoxesPerCar;
+            var t = cargo.transform;
+            t.DOKill(); // 손으로 뛰어오르던 중이면
+            t.SetParent(train.cars[car], true);
+            t.DOLocalJump(new Vector3((place & 1) == 0 ? -0.4f : 0.4f, FloorHeight + place / 4 * BoxStep, (place & 2) == 0 ? 0.5f : -0.5f), 1f, 1, 0.3f);
+            t.DOLocalRotateQuaternion(Quaternion.identity, 0.3f);
+        }
+
+        static bool HasWork(Train train, RailStation station) => Leaving(train, station) || WantsLoad(train, station);
+
+        const float Linger = 4f; // 이만큼 선 뒤에는 새로 오는 상자 몇 개를 기다리지 않고 떠난다 (초)
+
+        static bool WantsLoad(Train train, RailStation station)
+            => HasEmpty(train) && Boarding(station) >= 0 && (train.stop != station || train.waited < Linger || station.Boarding.Items.Count >= Config.StaffCarry);
+
+        /// <summary>서 있는 기차에 실을 상자가 있는가.</summary>
+        public bool WantsLoad(RailStation station) => At(station) is { } train && WantsLoad(train, station);
+
+        /// <summary>이 역에 내릴 상자가 있는가. 내리는 자리가 가득이면 아니다 (다음 바퀴에 다시).</summary>
+        static bool Leaving(Train train, RailStation station)
+        {
+            if (!station.Arrivals.HasSpace) return false;
+            for (var car = 0; car < train.cars.Count; car++) if (LeavingFrom(train, station, car) >= 0) return true;
+            return false;
+        }
+
+        static int LeavingFrom(Train train, RailStation station, int car)
+        {
+            for (var i = car * BoxesPerCar; i < (car + 1) * BoxesPerCar; i++)
             {
                 var cargo = train.slots[i].cargo;
                 if (cargo != null && RailStation.DestinationOf(cargo.Item, cargo.Origin) == station) return i;
@@ -217,7 +362,7 @@ namespace APC.Rail
         }
 
         /// <summary>이 역에서 태울 상자 번호 (먼저 놓인 것부터). 내릴 역이 없거나 가득이면 안 태운다.</summary>
-        static int Boarding(RailStation station)
+        internal static int Boarding(RailStation station)
         {
             var items = station.Boarding.Items;
             for (var i = 0; i < items.Count; i++)
@@ -228,37 +373,16 @@ namespace APC.Rail
             return -1;
         }
 
-        static int EmptySlot(Train train)
+        static int EmptySlot(Train train, int car)
         {
-            for (var i = 0; i < train.slots.Count; i++) if (train.slots[i].cargo == null) return i;
+            for (var i = car * BoxesPerCar; i < (car + 1) * BoxesPerCar; i++) if (train.slots[i].cargo == null) return i;
             return -1;
         }
 
-        static bool UnloadOne(Train train)
+        static bool HasEmpty(Train train)
         {
-            var i = Leaving(train, train.stop);
-            if (i < 0) return false;
-            var cargo = train.slots[i].cargo;
-            train.slots[i] = default;
-            train.stop.Arrivals.Store(cargo);
-            return true;
-        }
-
-        static bool LoadOne(Train train)
-        {
-            var slot = EmptySlot(train);
-            var i = slot < 0 ? -1 : Boarding(train.stop);
-            if (i < 0) return false;
-            var cargo = train.stop.Boarding.TakeAt(i);
-            train.slots[slot] = (cargo, train.stop);
-            RailStation.MarkTransit();
-            var place = slot % BoxesPerCar;
-            var t = cargo.transform;
-            t.DOKill(); // 역 더미로 뛰어오르던 중이면
-            t.SetParent(train.cars[slot / BoxesPerCar], true);
-            t.DOLocalJump(new Vector3((place & 1) == 0 ? -0.4f : 0.4f, FloorHeight + place / 4 * BoxStep, (place & 2) == 0 ? 0.5f : -0.5f), 1f, 1, 0.3f);
-            t.DOLocalRotateQuaternion(Quaternion.identity, 0.3f);
-            return true;
+            foreach (var slot in train.slots) if (slot.cargo == null) return true;
+            return false;
         }
 
         /// <summary>실린 상자를 처음 태운 역의 싣는 자리로 돌려놓는다 (그 역이 없으면 가장 가까운 역). 자리가 넘쳐도 받는다.</summary>
@@ -272,7 +396,7 @@ namespace APC.Rail
                 var home = from != null && from.isActiveAndEnabled ? from : RailStation.Nearest(cargo.transform.position);
                 home.Boarding.Store(cargo); // 역은 늘 하나 이상 있다 (마지막 역은 못 치움 — ObjectPlacer)
             }
-            train.dwell = 0f;
+            train.stop = null;
             RailStation.MarkTransit();
         }
 

@@ -47,7 +47,12 @@ namespace APC.Logistics
 
         void Awake() => remaining.Subscribe(n => countLabel.text = n.ToString()).AddTo(this);
 
-        void Start() => Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 남은 개수 글자 숨김 (2026-11-30, Start = 풀이 먼저 만들어도 카메라 Awake 뒤)
+        // 전체 맵은 글자를 안 쓴다 — 남은 상자는 짐칸에 보인다 (2026-12-22 사용자)
+        void Start()
+        {
+            if (Site.FullMap.Instance != null) countLabel.enabled = false;
+            else Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 남은 개수 글자 숨김 (2026-11-30, Start = 풀이 먼저 만들어도 카메라 Awake 뒤)
+        }
 
         void OnDestroy() => remaining.Dispose();
 

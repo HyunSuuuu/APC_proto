@@ -42,19 +42,27 @@ namespace APC.Data
         [Header("기차 `임시`")]
         [SerializeField] int trainUnlockPrice = 2000;
         [SerializeField, Tooltip("처음 짐칸 수 (칸마다 상자 8개)")] int trainCars = 4;
-        [SerializeField, Tooltip("처음 속도 (m/s)")] float trainSpeed = 12f;
-        [SerializeField, Min(0.1f), Tooltip("싣거나 내릴 때 서는 시간 (초)")] float stationStop = 1f;
+        [SerializeField, Tooltip("처음 속도 (m/s)")] float trainSpeed = 8f;
+        [SerializeField, Min(1f), Tooltip("역원이 나르는 동안 기차가 기다려 주는 최대 시간 (초)")] float stationWait = 12f;
+        [SerializeField, Tooltip("역원 · 감시원 프리팹")] GameObject stationCrew;
+        [SerializeField, Min(1), Tooltip("역마다 역원 수 (감시원 1명은 따로)")] int crewPerStation = 3;
+        [SerializeField, Min(1), Tooltip("분류기 옆 역의 역원 수 — 분류기까지 나르는 몫")] int crewAtSorter = 8;
+        [SerializeField, Min(1), Tooltip("알바 · 역원이 한 번에 드는 최대 상자 수 (지게차 제외)")] int staffCarry = 5;
         [SerializeField, Tooltip("역의 싣는 자리 · 내리는 자리 각각")] int stationCapacity = 60;
         [SerializeField, Tooltip("짐칸 +1 값 (최대 6칸)")] int[] carPrices = { 500, 900 };
         [SerializeField, Tooltip("기차 +1 값 (최대 4대)")] int[] trainPrices = { 1500, 3000, 5000 };
-        [SerializeField, Tooltip("속도 +1m/s 값 (최대 15)")] int[] speedPrices = { 600, 1000, 1600 };
+        [SerializeField, Tooltip("속도 +1m/s 값 (최대 11)")] int[] speedPrices = { 600, 1000, 1600 };
         [SerializeField, Tooltip("열릴 때 깔리는 고리 모서리 (x, z)")] Vector2Int[] defaultRail = { new(40, -28), new(75, -28), new(75, -65), new(82, -65), new(82, -80), new(46, -80), new(46, -72), new(40, -72) };
         [SerializeField, Tooltip("열릴 때 놓이는 역 (북 · 분류기 · 남)")] StationSpot[] defaultStations;
 
         public int TrainUnlockPrice => trainUnlockPrice;
         public int TrainCars => trainCars;
         public float TrainSpeed => trainSpeed;
-        public float StationStop => stationStop;
+        public float StationWait => stationWait;
+        public GameObject StationCrew => stationCrew;
+        public int CrewPerStation => crewPerStation;
+        public int CrewAtSorter => crewAtSorter;
+        public int StaffCarry => staffCarry;
         public int StationCapacity => stationCapacity;
         public int[] CarPrices => carPrices;
         public int[] TrainPrices => trainPrices;

@@ -117,6 +117,7 @@
 | `Site` | 부지 격자와 모듈 해금 |
 
 | `Navigation` | 방 단위 2층 A* 길찾기 코어 (2026-11-24, 측정용 · 알파 후보). 어셈블리 `APC.Navigation` — 게임 코드를 참조하지 않는다 |
+| `Rail` | 전체 맵의 레일 · 역 · 기차 · 역원 (M59, `NewGame`만) |
 | `Vfx` | 한 번 터지는 파티클 이펙트 풀 `VfxPool` (2026-12-17). 어셈블리 `APC.Vfx` — 게임 코드를 참조하지 않는다 |
 | `ClawMachine` | 인형 뽑기 기계 동작 (외부 에셋, 네임스페이스 `ithappy`) |
 
@@ -1846,7 +1847,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
   - 도착 후 3초 + 대기 시간 동안 존이 잡히지 않으면 경고 로그 `작업 지점 … 밖에 있습니다`.
 
-  - 외형 (GDD 11.1): 프리팹 `Model` 아래 `models` = [0] `uniformT`(물류 유니폼) · [1..] macaron · rabbit · macaron2 · **oceansunfish · takoyaki**(코스튬, 2026-11-26 M22 — Animator `Character`, fbx 아바타 `Create From This Model`, 재질 `M_Char_worker_oceansunfish`(조개 메시 `M`만 `M_Char_worker_oceansunfishM` = 텍스처 `oceansunfishM_P`) · `M_Char_worker_takoyaki`) · **minticecream**(2026-12-09, `CharacterArt.Model`로 추가 — 재질 `M_Char_worker_minticecream` = `worker_minticecream_P.psd`, 아바타 · Read/Write 켬) · **mushroom**(2026-12-10, [7] — 같은 방식, 재질 `M_Char_worker_mushroom` = 민트 재질 복사(APC/Toon) + `worker_mushroom_P.psd`, fbx 애니 Generic · 아바타 · Read/Write 켬) · **puppy**(2026-12-11, [8] — 같은 방식, 재질 `M_Char_worker_puppy` = 버섯 재질 복사(APC/Toon) + `worker_puppy_P.psd`. 꼬리 = `Character.controller` 2번째 레이어 `Tail`(가중치 1, Override, 마스크 `PuppyTail.mask` = `Bip001 Tail` 줄기만) 상태 `wag` = `Ani/puppy_tail.anim`(루프 켬, 0.47초) — 다른 모델엔 그 뼈가 없어 영향 없음. `.bip`은 Unity가 못 읽어 안 씀). 코스튬 fbx는 Read/Write를 켜야 `SkinnedCombine`이 메시를 합친다. `APC/Art/Apply Character Models`의 `Workers` 배열엔 3개뿐이라 그 메뉴로 다시 만들면 macaron2 · oceansunfish · takoyaki · minticecream · mushroom이 빠진다(프리팹은 손으로 관리). macaron2 = macaron 모델 복제 + 재질 `M_Char_worker_macaron2`(텍스처 `macaron2_P`, 2026-11-19) — 텍스처만 다른 코스튬은 이렇게 모델을 복제해 재질만 바꾸고 `models`에 넣는다. 마카롱 두 모델의 Animator = `Character_Macaron.overrideController`(`Character.controller`에서 `idle`만 `idle_macaron`, 루프 켬, 2026-11-19). SBS는 2026-11-18 플레이어 아바타 `player_SBS`로 옮겨 빠짐. `Setup`에서 `costume`이면 코스튬 중 무작위, 아니면 유니폼을 켠다 (`Costume`). 역할 색은 모델이 아니라 발밑 원판 `RoleRing`(`body`)에 칠한다. 퇴사 연출은 `Model`째 뛴다. **바뀜** (2026-12-05, 최적화 2차 D3 · 4.5): 원판은 `DecalBatch.AddRing(body)`로 모든 알바 것을 메시 하나로 그리고 `body` 렌더러는 끈다 — `SetColor`는 `Decal.Color`만 바꾼다(묶음이 없으면 옛 MaterialPropertyBlock). 퇴근 중(`leaving`)엔 판단(`Think`)을 건너뛰고 길만 따라간다.
+  - 외형 (GDD 11.1): 프리팹 `Model` 아래 `models` = [0] `uniformT`(물류 유니폼) · [1..] macaron · rabbit · macaron2 · **oceansunfish · takoyaki**(코스튬, 2026-11-26 M22 — Animator `Character`, fbx 아바타 `Create From This Model`, 재질 `M_Char_worker_oceansunfish`(조개 메시 `M`만 `M_Char_worker_oceansunfishM` = 텍스처 `oceansunfishM_P`) · `M_Char_worker_takoyaki`) · **minticecream**(2026-12-09, `CharacterArt.Model`로 추가 — 재질 `M_Char_worker_minticecream` = `worker_minticecream_P.psd`, 아바타 · Read/Write 켬) · **mushroom**(2026-12-10, [7] — 같은 방식, 재질 `M_Char_worker_mushroom` = 민트 재질 복사(APC/Toon) + `worker_mushroom_P.psd`, fbx 애니 Generic · 아바타 · Read/Write 켬) · **puppy**(2026-12-11, [8] — 같은 방식, 재질 `M_Char_worker_puppy` = 버섯 재질 복사(APC/Toon) + `worker_puppy_P.psd`. 꼬리 = `Character.controller` 2번째 레이어 `Tail`(가중치 1, Override, 마스크 `PuppyTail.mask` = `Bip001 Tail` 줄기만) 상태 `wag` = `Ani/puppy_tail.anim`(루프 켬, 0.47초) — 다른 모델엔 그 뼈가 없어 영향 없음. `.bip`은 Unity가 못 읽어 안 씀). **spacesuit · alien**(2026-12-22, [9] · [10] — fbx 이름은 `spacesuit_walk_ani` · `alien_walk_ani`, 재질 `M_Char_spacesuit` · `M_Char_alien` = 강아지 재질 복사 + `spacesuit_P.psd` · `alien_P.psd`(`.tga`는 UV 틀이라 안 씀), 역원 프리팹 `Full/StationCrew`에도 넣음). 코스튬 fbx는 Read/Write를 켜야 `SkinnedCombine`이 메시를 합친다. `APC/Art/Apply Character Models`의 `Workers` 배열엔 3개뿐이라 그 메뉴로 다시 만들면 macaron2 · oceansunfish · takoyaki · minticecream · mushroom이 빠진다(프리팹은 손으로 관리). macaron2 = macaron 모델 복제 + 재질 `M_Char_worker_macaron2`(텍스처 `macaron2_P`, 2026-11-19) — 텍스처만 다른 코스튬은 이렇게 모델을 복제해 재질만 바꾸고 `models`에 넣는다. 마카롱 두 모델의 Animator = `Character_Macaron.overrideController`(`Character.controller`에서 `idle`만 `idle_macaron`, 루프 켬, 2026-11-19). SBS는 2026-11-18 플레이어 아바타 `player_SBS`로 옮겨 빠짐. `Setup`에서 `costume`이면 코스튬 중 무작위, 아니면 유니폼을 켠다 (`Costume`). 역할 색은 모델이 아니라 발밑 원판 `RoleRing`(`body`)에 칠한다. 퇴사 연출은 `Model`째 뛴다. **바뀜** (2026-12-05, 최적화 2차 D3 · 4.5): 원판은 `DecalBatch.AddRing(body)`로 모든 알바 것을 메시 하나로 그리고 `body` 렌더러는 끈다 — `SetColor`는 `Decal.Color`만 바꾼다(묶음이 없으면 옛 MaterialPropertyBlock). 퇴근 중(`leaving`)엔 판단(`Think`)을 건너뛰고 길만 따라간다.
 
   - 해고(`Fire`): 바로 `StaffService` 명단에서 빠진다. 배달하러 가는 중 · 내려놓는 중이면 끝내고, 아니면 일을 멈춘다. 손에 화물이 있으면 배달부터 하고, 빈손이 되면 `Leave()` — 생성 지점으로 걸어가 도착하면 `Destroy`.
 
@@ -2294,6 +2295,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `SiteWalls.ShowOfficeWalls`가 부른다. 메시는 `OfficeWalls.BuildRoomFloor`(메뉴 `APC/Setup/Office Walls`)가 굽는다.
 - **바뀜 (2026-12-12, 최적화 3차 V1)**: 줌아웃(`CameraRig.ZoomedOut`)이면 지금 방향 메시의 윗면만(`FloorTops.Of`)으로 바꾼다 — 1개 3,300 → 약 700정점. `Show`가 고른 메시는 `near`에 두고 `Apply`가 고른다.
 
+#### PuzzleFloorBuilder (2026-12-22, 에디터)
+
+[Editor/PuzzleFloorBuilder.cs](../Scripts/Editor/PuzzleFloorBuilder.cs)
+
+- **역할**: 메뉴 `APC/Art/Build Puzzle Floor` — 받은 `Art/Model/Floor/Floor_test.fbx`를 12m 구역 바닥으로 굽는다.
+- **동작**: 2m 모델을 8배로 키워 깔고(퍼즐 1개 = 1m 타일 64개) 구역 경계에서 잘라(`Clip`) 자리별 16개를 만든다. 퍼즐 번호는 정점 색에 넣고, 옆면은 구역 가장자리에만 새로 붙인다. 멀리용 판과 퍼즐 번호 텍스처(512²)도 같이 만들고 재질의 퍼즐 크기(`_ToyScale`)를 맞춘다.
+- **연결**: 결과를 `FloorChecker`(NewGame)와 `M_Toy_Sponge`(`APC/ToyTone`)가 쓴다.
+- **주의**: 모델을 바꾸면 다시 실행. 규칙은 TechStack 5절 '퍼즐 바닥'.
+
 #### FloorTops (2026-12-12)
 
 [Site/FloorTops.cs](../Scripts/Site/FloorTops.cs)
@@ -2309,6 +2319,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **2026-12-16**: `Floor_store` 타일마다 네 변 안쪽에 반 굵기 띠를 모아 `FloorLines` 메시 하나(모듈 아래, 그림자 · 외곽선 없음, 색 = 체크 칸 × 0.72 `임시`) — 칸 구분 선.
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
+- **바뀜 (2026-12-22 사용자)**: 전체 맵(`NewGame`)은 `puzzle` · `puzzleFar`가 들어 있어 `LayPuzzle`이 구역의 1m 타일 144장을 끄고 퍼즐 바닥 메시 하나를 놓는다(`Fit`이 구역 자리에 맞는 16개 중 하나를 고름, 구역을 옮기면 다시)(사장실은 `RoomFloor`를 숨김). 구역이 `Floor_store`로 꽉 차 있지 않으면 옛 방식. `LateUpdate`가 화면 1픽셀이 퍼즐 크기의 1%(`FarPixel` `임시`, 지금 8cm)보다 크면 정점 4개짜리로 바꾼다 — 줌아웃 신호(`ZoomedOut`)와 별개. 구역을 돌려도 퍼즐 바닥은 월드 방향 그대로(`SiteGrid.OnMoved`) — 무늬가 이웃과 어긋나지 않게. `Game`은 비어 있어 그대로.
 - **바뀜 (2026-12-21 사용자)**: 체크무늬를 뺐다 — 타일 면은 모두 `Floor_store` 하나, 칸 구분 선만 긋는다(`store2Material`은 선 색 바탕으로만 씀). 사무실 둘레 · 방 바닥이 더 밝던 것은 `RoomFloor` 메시의 uv1이 구분선 값으로 읽힌 탓이라 uv1을 뺐다(`OfficeWalls.BuildRoomFloor`). 아래는 옛 동작.
 - **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game.unity`의 `Site`에 붙어 있다 (12-15 `Game_duple` 실험 씬을 Game에 합치고 Game_duple 삭제).
 - **동작**: Awake에서 `ModuleFloor.BeforeCombine`을 걸고, 모듈마다 합치기 직전 P4 `Floor_store` 타일만 월드 1m 격자(칸 = floor(x), 줄 = floor(z)) 기준으로 바꾼다. 방(FloorArt 꺼짐) · 배경 풀밭 · 도로 · 주차장은 그대로.
@@ -3554,6 +3565,30 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 랜드마크 `PlayableClawMachine`을 움직이는 외부 에셋 스크립트 15개(네임스페이스 `ithappy`, `Scripts/ClawMachine/`). 손대지 않고 쓴다.
 - **연결**: 프리팹 `Prefabs/ClawMachine/`, 모델 · 재질 · 텍스처 `Art/Model/ClawMachine/`, 소리 `Art/Audio/ClawMachine/`, 셰이더 `Shaders/ClawImageStyle.shader`.
+
+### 4.9f Rail · 전체 맵 표시 (2026-12-22)
+
+#### StationCrew
+
+[Rail/StationCrew.cs](../Scripts/Rail/StationCrew.cs)
+
+- **역할**: 역에 딸린 역원 · 감시원 (전체 맵). 역원은 기차 짐칸 ↔ 역 더미 ↔ 분류기를 최대 5개씩 나르고, 감시원은 기차가 오면 깃발을 든다.
+- **동작**: `Choose`가 일을 고름(기차 내리기 → 싣기 → 내린 상자를 분류기로 → 색별 자리를 역으로). 기차 쪽에서는 레일을 따라 걷고(`GoAlong`), 밖에서는 승강장 끝을 돌아 길찾기(`Walk`).
+- **연결**: `RailStation.Locate`가 만들고 역이 꺼지면 지움. 짐칸은 `TrainService.Unload` · `Load`. 프리팹 `Prefabs/Full/StationCrew`, 인원은 `FullMapConfig.crewPerStation` · `crewAtSorter`.
+- **주의**: 고용 명단에 없고 일급도 없음. 든 상자는 `RailStation.ForEachHeld`로 센다 — 상자 수를 세는 새 코드는 이것도 더할 것.
+
+#### 기차와 알바가 부딪히지 않게
+
+- **동작**: `RailTrack.Near`(레일 둘레 0.5m 칸 → 레일 거리)로 `TrainService.KeepClear`가 매 프레임 알바를 레일 앞에서 멈추거나(`StaffWorker.WaitForTrain`) 옆으로 비키게(`StaffNav.Nudge`) 하고, 기차도 앞의 알바를 기다린다. 대기 · 작업 자리는 `RailTrack.OnTrack`이면 뺀다.
+- **주의**: 플레이어는 대상이 아님. 기다리다 6초가 지나면 지나가므로 드물게 겹칠 수 있다.
+
+#### StorageGauge · MiniMap
+
+[UI/StorageGauge.cs](../Scripts/UI/StorageGauge.cs) · [UI/MiniMap.cs](../Scripts/UI/MiniMap.cs)
+
+- **역할**: 전체 맵의 월드 표시(글자 대신 아이콘 + 게이지)와 HUD 왼쪽 위 미니맵(땅 · 분류기 · 적재함 · 레일 · 역 · 기차 · 찬 곳 · 보는 곳 · 내 위치).
+- **연결**: 게이지는 `StorageOverflow.UpdateMark`가 만들고 0.5초마다 고침. 대기 트럭은 `Row`, 글자 하나는 `Swap`, 알림은 `FloatingNotice.ShowIcon`. 미니맵은 `FullMap.Start`가 만든다.
+- **주의**: 비면 숨고, 줌아웃하면 경고만 남음. `Game` 씬은 옛 글자 그대로. 그림은 코드로 그린 텍스처 한 장.
 
 ### 4.10 Debugging
 

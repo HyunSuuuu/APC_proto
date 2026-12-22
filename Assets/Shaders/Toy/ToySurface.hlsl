@@ -1,6 +1,5 @@
-// 셰이더 그래프(APC/ToyMatte)의 Custom Function용 — 월드 좌표 장난감 무늬 (전체 맵, 2026-12-22). 텍스처 없이 색에 곱한다.
+// APC/ToyTone용 월드 좌표 장난감 무늬 (전체 맵, 2026-12-22). 텍스처 없이 색에 곱한다. 퍼즐 매트 · 원목은 사용자가 준 사진을 따랐다.
 // 무늬 종류는 재질 값 _ToyKind: 0 스펀지(퍼즐 매트) · 1 나무 · 2 레고 · 3 클레이. 키워드로 나누지 않아 변형이 늘지 않는다.
-// 진짜 재료처럼 보이는 잔무늬는 넣지 않는다 (참고 그림 Document/image.png).
 #ifndef APC_TOY_SURFACE_INCLUDED
 #define APC_TOY_SURFACE_INCLUDED
 
@@ -24,38 +23,35 @@ float ToyGroove(float d, float px, float width, float dark, float light)
 
 float ToyPixel(float2 p) { return max(length(ddx(p)), length(ddy(p))); }
 
-float3 ToySponge(float3 color, float2 p, float scale, float strength)
+// tint = 퍼즐 조각 색 (모델이 정한 조각마다 재질 색 하나)
+float3 ToySponge(float3 color, float3 tint, float2 p, float strength)
 {
-    // 이음매를 톱니로 밀어 퍼즐 조각처럼 맞물리게 — 한 변에 톱니 세 개
-    const float Teeth = 0.13;
-    float freq = 6.2831853 * 3 / scale;
-    float2 s, c;
-    sincos(p.yx * freq, s, c);
-    float2 q = p + Teeth * clamp(s * 5, -1, 1);
-    float2 slope = Teeth * 5 * freq * c * step(abs(s * 5), 1); // 톱니 옆면에서도 홈 굵기가 같게
-    float2 cell = floor(q / scale);
-    float2 toEdge = abs(frac(q / scale + 0.5) - 0.5) * scale / sqrt(1 + slope * slope);
-    float groove = ToyGroove(min(toEdge.x, toEdge.y), ToyPixel(p), 0.022, 0.18, 0.05);
-
-    // 조각 여러 개가 한 색으로 모여 큰 파스텔 덩어리가 된다 (분홍 · 살구 · 민트 · 라벤더) — 조각마다 다르면 멀리서 얼룩덜룩하다
-    float pick = smoothstep(0.15, 0.85, ToyNoise(cell * 0.31 + 3.7)) * 4;
-    float3 tint = pick < 1 ? float3(1.10, 0.93, 0.92) : pick < 2 ? float3(1.12, 1.02, 0.90) : pick < 3 ? float3(0.94, 1.06, 1.00) : float3(1.00, 0.93, 1.10);
-
-    // 고운 알갱이 — 한 알이 픽셀보다 작아지면 사라진다
-    float2 grainUv = p * 22;
-    float fade = saturate(1.5 - 3 * max(fwidth(grainUv.x), fwidth(grainUv.y)));
-    float grain = 1 + (ToyNoise(grainUv) - 0.5) * 0.10 * fade;
-    return color * lerp(1, tint * groove * grain, strength);
+    // 엮은 천 같은 겉면: 가로 · 세로 올이 번갈아. 한 올이 픽셀보다 작아지면 사라진다
+    float2 w = p / 0.09;
+    float2 f = frac(w) - 0.5;
+    float2 strand = fmod(abs(floor(w.x) + floor(w.y)), 2) < 0.5 ? f : f.yx;
+    float weave = 1 - smoothstep(0.22, 0.42, abs(strand.y)) * 0.75;
+    float fade = saturate(1.6 - 4 * ToyPixel(w));
+    float surface = 1 + (weave - 0.62) * 0.20 * fade;
+    return lerp(color, tint * surface, strength); // 매트 색을 그대로 — 바닥 팔레트가 탁해 곱하면 물이 빠진다
 }
 
 float3 ToyWood(float3 color, float2 p, float scale, float strength)
 {
-    // 굵고 연한 결: x를 따라 흐르고 천천히 휜다
-    float wave = ToyNoise(float2(p.x * 0.7, p.y * 1.3)) * 1.6;
-    float t = p.y / scale + wave;
-    float band = smoothstep(0.25, 0.75, abs(frac(t) - 0.5) * 2);
-    float fade = saturate(1.5 - 2 * fwidth(p.y / scale));
-    return color * lerp(1, lerp(float3(0.90, 0.85, 0.80), float3(1.05, 1.03, 1.0), band), strength * fade);
+    // 나무토막마다 색이 다르다: 밝은 단풍나무 ~ 진한 호두나무
+    float2 plank = p / float2(scale * 6, scale * 2.5);
+    plank.x += 0.5 * fmod(abs(floor(plank.y)), 2);
+    float2 id = floor(plank);
+    float3 tone = lerp(float3(0.62, 0.36, 0.20), float3(1.02, 0.80, 0.52), ToyHash(id));
+
+    // 휘어진 나이테: 넓은 띠 위에 가는 결
+    float wave = ToyNoise(float2(p.x * 0.9, p.y * 2.2) + id * 7.3) * 2.4;
+    float ring = p.y / scale + wave;
+    float band = abs(frac(ring) - 0.5) * 2;
+    float line_ = smoothstep(0.55, 0.95, abs(frac(ring * 3) - 0.5) * 2);
+    float px = ToyPixel(p) / scale;
+    float grain = 1 - band * 0.10 * saturate(1.5 - 2 * px) - line_ * 0.16 * saturate(1.5 - 6 * px);
+    return color * lerp(1, tone * grain, strength);
 }
 
 float3 ToyLego(float3 color, float3 positionWS, float3 n, float2 p, float scale, float strength)
@@ -80,12 +76,12 @@ float3 ToyClay(float3 color, float3 positionWS, float2 p, float scale, float str
     return color * (1 + (lump - 0.5) * 0.16 * strength);
 }
 
-void ToySurface_float(float3 Color, float3 PositionWS, float3 NormalWS, float Kind, float Scale, float Strength, out float3 Out)
+void ToySurface_float(float3 Color, float3 PuzzleTint, float3 PositionWS, float3 NormalWS, float Kind, float Scale, float Strength, out float3 Out)
 {
     float3 a = abs(NormalWS);
     // 면이 보는 축을 뺀 두 축 (가로, 세로)
     float2 p = a.y > 0.5 ? PositionWS.xz : a.x > a.z ? PositionWS.zy : PositionWS.xy;
-    if (Kind < 0.5) Out = a.y > 0.5 ? ToySponge(Color, p, Scale, Strength) : Color;
+    if (Kind < 0.5) Out = ToySponge(Color, PuzzleTint, p, Strength);
     else if (Kind < 1.5) Out = ToyWood(Color, p, Scale, Strength);
     else if (Kind < 2.5) Out = ToyLego(Color, PositionWS, NormalWS, p, Scale, Strength);
     else Out = ToyClay(Color, PositionWS, p, Scale, Strength);

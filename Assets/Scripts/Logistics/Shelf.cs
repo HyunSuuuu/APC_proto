@@ -205,9 +205,11 @@ namespace APC.Logistics
                 if (model.IconRenderer != null) Visuals.TintedMaterials.Apply(model.IconRenderer, item.TapeColor);
 
             count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
-            Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
+            var full = Site.FullMap.Instance != null; // 글자 대신 게이지 (StorageOverflow)
+            if (!full) Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
             if (!countLabel.TryGetComponent<UI.Billboard>(out var billboard)) return;
             billboard.PullToCamera = LabelPull;
+            if (full) return;
             billboard.KeepApart(countLabel);
         }
 

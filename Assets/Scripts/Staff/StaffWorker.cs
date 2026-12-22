@@ -346,6 +346,16 @@ namespace APC.Staff
             if (OnNav) StaffNav.Shared.Pause(crowdId, paused);
         }
 
+        bool waitingForTrain;
+
+        /// <summary>전체 맵: 기차가 지나갈 때까지 레일 앞에서 멈춘다 (`TrainService.KeepClear`).</summary>
+        internal void WaitForTrain(bool wait)
+        {
+            if (waitingForTrain == wait) return;
+            waitingForTrain = wait;
+            PauseMove(wait);
+        }
+
         /// <summary>순간 이동 (벨트 설치에 밀려남, BeltPlacer). 가던 중이면 새 자리에서 같은 목적지로 다시 길을 찾는다.</summary>
         internal void Warp(Vector3 position)
         {
@@ -1143,7 +1153,7 @@ namespace APC.Staff
                 if (!slot.isActiveAndEnabled) continue;
                 var p = ClampInside(target, slot.transform.position);
                 // 사방 작업 지점(2026-12-01) 중 부지 밖 · 닫힌 칸 쪽은 건너뜀. A* 칸은 안 봄 — 몸체 둘레 장애물 부풀림에 앞 지점도 걸려 있고 길찾기가 가까운 칸으로 붙인다
-                if (site != null && !site.IsWalkable(p)) continue;
+                if (site != null && !site.IsWalkable(p) || Rail.RailTrack.OnTrack(p)) continue;
                 var crowd = CountNear(p, spacing);
                 var distance = FlatDistance(p, from);
                 if (crowd > bestCrowd || (crowd == bestCrowd && distance >= bestDistance)) continue;
@@ -1211,7 +1221,7 @@ namespace APC.Staff
             if (!OnNav) return false;
             var grid = StaffNav.Shared.Site.World.Grid;
             var cell = grid.WorldToCell(point);
-            return grid.IsWalkable(cell.x, cell.y);
+            return grid.IsWalkable(cell.x, cell.y) && !Rail.RailTrack.OnTrack(point);
         }
 
         /// <summary>다른 알바(가는 · 일하는 · 대기 위치 포함, 나 빼고) 중 점에서 radius 안에 있는 수.</summary>
