@@ -155,6 +155,7 @@ Editor ─→ 전부   (런타임 코드는 Editor를 참조하지 않는다)
 
 **씬 구성** (`Assets/Scenes/Game.unity`)
 
+- **`NewGame_Teams.unity`** (2026-12-23, CL M59): `NewGame` 복사에서 `CannonShow`를 `TeamShow`로 바꾼 발표용 씬. 빌드 목록에는 없음.
 - **`NewGame.unity`** (2026-12-17, CL M57): 캡슐토이 프로토타입 씬 = `Game.unity` 복사 + 루트에 `05_Capybara` · `14_Great_White_Shark` · `PlayableClawMachine` · `Capsule`(사용자가 놓음). 데이터 · 프리팹은 Game과 같이 쓴다. `PlayableClawMachine`의 `ClawKick` · `ClawInput`(옛 `UnityEngine.Input`)이 Play 에러 → 에디터 Error Pause면 1프레임에서 멈춤(M57-7에서 끔)
   - **M57 구성 (2026-12-17)**: `GameManager.database` = `GameDatabase_Capsule`(복사본 — `site`만 `SiteLayout_Capsule`, 회사 · 카탈로그 · 설정은 같은 에셋). 사장실 = `Module_BossRoom` 1칸 r2c1(12, −12), 맨 위 행 r1c1 ~ 3 = 빈 칸(2층), 넓히기 = 오른쪽 열 → 아래 줄 → 왼쪽 열 … (열 −2 ~ 7). `Site/Upper` = 2층 바닥판(연출만) · 남쪽 난간(충돌체 = 길 막음) · 사무실 옆 계단 틈. `Site/Landmark` = `BallPool`(Scan 더미, 작업대 없음) · `PlayableClawMachine`(`ClawInput` · `ClawKick` 끔) · 미끄럼틀(기본 큐브) · `OpenZone`(= `SortStation` 인스턴스, `PlacedObject` 뺌) + `LandmarkFeeder`. 재질 `Art/Materials/Landmark/*` = `APC/MatCapToon`. `GameSave` 불러오기 · 저장 끔(새 게임으로 시작, Game 세이브 안 덮음)
 
@@ -3591,6 +3592,21 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **연결**: `FullMapFinalForm.Build`가 `Begin`, 디버그 메뉴 Site가 `Begin` / `End`. 누른 손가락은 `StaffDragger.ClaimsPointer`를 거쳐 조이스틱 · 카메라 · 알바 끌기가 건너뛴다. 기관차는 `TrainService.EngineNear`, 앉는 자세는 `CharacterAnimator.UseSitting`.
 - **주의**: 고용 명단 · 일급 · 상자 흐름과 무관하다. 만든 것은 `Site` 아래에 두어야 길찾기가 건물을 피한다. 사장실을 옮기면 대포는 따라가지 않는다 — 끄고 다시 켠다.
 
+#### TeamShow · WorkTeam · TeamCrew (2026-12-23)
+
+[Site/TeamShow.cs](../Scripts/Site/TeamShow.cs) · [Site/TeamShow.Managers.cs](../Scripts/Site/TeamShow.Managers.cs) · [Site/TeamShow.Urgent.cs](../Scripts/Site/TeamShow.Urgent.cs) · [Site/TeamShow.Jobs.cs](../Scripts/Site/TeamShow.Jobs.cs) · [Site/FanSectors.cs](../Scripts/Site/FanSectors.cs) · [Staff/WorkTeam.cs](../Scripts/Staff/WorkTeam.cs) · [Staff/TeamCrew.cs](../Scripts/Staff/TeamCrew.cs)
+
+- **역할**: 사장이 알바를 조별로 구역에 보내는 발표용 시안(씬 `NewGame_Teams`). `TeamShow` = 구역 · 시간 방식 · 대기 인원 · 매니저 · 화면 글자, `WorkTeam` = 한 조가 어디서 무엇을 할지, `TeamCrew` = 한 명의 걷기 · 자세 · 든 것, `FanSectors` = 사장실에서 부채꼴로 나누는 계산.
+- **동작**: 구역 표(`zones`)와 시간 방식 표(`paces`)는 `FullMap` 오브젝트의 `TeamShow`에 있다. `Send(zone)`가 구역 종류(일 · 교육 · 휴식 · 설비)마다 다르게 보내고, 이름표 누르기는 `Press`(급한 일이 있으면 그것부터). 매니저(`Hire`)는 보낼 수 있게 된 지 성격만큼 지나면 조가 가장 적은 구역부터 `Send`를 대신 부르고, 성격이 그 구역 알바의 기운이 빠지는 속도도 정한다. 급한 일은 조의 첫 사람이 닿으면(`Reached`) 성공. 일하는 조 · 설비는 `TeamShow.NewRoute`가 고른 집는 곳 → 놓는 곳(`PlacedObject` · `RailStation`)을 한 명씩 오가고(`WorkTeam.TickHaul`) 25초마다 다른 물건으로 바꾼다. `SetPace`는 처음부터 다시 시작한다(매니저는 남음). 퇴근한 사람은 끄고 다시 쓴다.
+- **연결**: `FullMapFinalForm.Build`가 `Begin`. 카메라는 `CameraRig.LookAt(point, zoomTo)`로 물러난다. 상자를 든 자세는 `CharacterAnimator.UseCarrying`. 점검은 메뉴 `APC/Test/전체 맵 자가 점검`.
+- **주의**: 고용 명단 · 돈 · 상자 흐름과 무관하다. `FanSectors.Site`는 10 × 10 부지 고정이다. 시작한 뒤 사장실을 옮기면 부채꼴은 따라가지 않는다.
+
+#### ShowWalker · ShowLabel (2026-12-23)
+
+[Staff/ShowWalker.cs](../Scripts/Staff/ShowWalker.cs) · [Site/ShowLabel.cs](../Scripts/Site/ShowLabel.cs)
+
+- **역할**: 발표용 시안 2개가 함께 쓰는 걷기(길찾기 + 레일 앞 대기)와 화면 이름표 · 버튼 만들기.
+
 #### StorageGauge · MiniMap
 
 [UI/StorageGauge.cs](../Scripts/UI/StorageGauge.cs) · [UI/MiniMap.cs](../Scripts/UI/MiniMap.cs)
@@ -3608,7 +3624,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Debugging/FullMapFinalForm.cs](../Scripts/Debugging/FullMapFinalForm.cs)
 
 - **역할**: 전체 맵(`NewGame`)의 [최종 형태] 자리 표와 만들기.
-- **동작**: `Build()` = 기차 · 냉동 · 온실 `LockedLandmark.DebugMax`(열고 최대 강화, 발판 지움) → 하차 6 · 상차 8 → 큰 레일 고리로 바꾸고 새 고리에서 떨어진 역은 치움 → 역 8 · 적재함 → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다. 알바 앞에 `CenterOffice`가 사장실을 가운데 구역과 맞바꾸고 분류기 · 저금통을 옮긴 뒤 소품을 놓고 `CannonShow.Begin` (2026-12-23).
+- **동작**: `Build()` = 기차 · 냉동 · 온실 `LockedLandmark.DebugMax`(열고 최대 강화, 발판 지움) → 하차 6 · 상차 8 → 큰 레일 고리로 바꾸고 새 고리에서 떨어진 역은 치움 → 역 8 · 적재함 → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다. 알바 앞에 `CenterOffice`가 사장실을 가운데 구역과 맞바꾸고 분류기 · 저금통을 옮긴 뒤 소품을 놓고 `CannonShow.Begin` 또는 `TeamShow.Begin` (씬에 있는 쪽, 2026-12-23).
 - **연결**: `DebugMenu.FinalForm`이 `FullMap.Instance`가 있을 때 땅을 끝까지 넓힌 뒤 부르고, 끝나면 선반을 최대 단계로(`RaiseShelves`).
 - **주의**: 처음 자리의 랜드마크 · 사무실 기준이다. 옮겨 놓았으면 겹치는 것이 빠질 수 있다. 새 역을 먼저 놓고 옛 역을 치운다 — 옛 역의 상자를 넘겨받아야 한다.
 
@@ -3873,6 +3889,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 메뉴는 바로 끝나고 다음 에디터 틱(`delayCall`)에 빌드. Game = 지금 패키지 ID · 이름 그대로, Tycoon = ID + `.tycoon` · 이름 + ` Tycoon`. 씬은 빌드 설정 목록과 상관없이 하나씩 넘긴다. 끝나면 ID · 이름을 되돌린다. 결과 `Builds/Android/APC_Game.apk` · `APC_Tycoon.apk`(git 제외), 콘솔 `[AndroidBuilds]` 줄. 메뉴 `APC > Build > Android — GameVertical` = GameVertical 씬 하나만 `APC_Vertical.apk`(ID + `.vertical`, 이름 + ` Vertical`) (2026-11-27).
 
 - **Windows 측정 빌드** (2026-12-04): 메뉴 `APC > Build > Windows — RenderingTest (Development)` = RenderingTest 씬 하나만 Windows 64 Development(렌더 카운터가 나오게) → `Builds/Windows/RenderingTest/APC_RenderingTest.exe`. 에디터 탓인지 가르는 용도 — 실행 인수 · F5는 `RenderingProbe` 항목.
+- **Windows 발표 빌드** (2026-12-23): 메뉴 `APC > Build > Windows — NewGame + NewGame_Teams (세로 창)` = 씬마다 540 × 960 창으로 → `Builds/Windows/<씬 이름>/`. 창 설정 · 이름은 빌드 뒤 되돌린다.
 - **주의**: 메뉴를 스크립트 컴파일 · 다시 불러오기 도중에 부르면 `delayCall` 예약이 사라져 빌드가 안 돈다(콘솔에 `[AndroidBuilds]` 줄이 안 나옴) → 끝난 뒤 다시 부른다. TycoonTest 씬은 커밋하지 않으므로 먼저 `APC > Test > Build Tycoon 15x15`로 만든다(Game 씬을 복사하므로 Game의 UI가 그대로 들어간다). 활성 대상이 Android가 아니면 처음 한 번 전환 · 재임포트로 오래 걸린다(2026-11-27: Game 515초 · Tycoon 85초, APK 각 약 56MB).
 
 

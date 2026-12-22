@@ -25,7 +25,7 @@ namespace APC.Staff
         CharacterAnimator body;
         Transform model;
         TrailRenderer trail; // 날아가는 동안만 구역 색 꼬리 — 멀리서도 뻗는 방향이 보이게
-        int crowdId = -1;
+        ShowWalker walker;
         State state;
 
         // 뛰기 (발사 · 올라타기 · 잡혀가기)
@@ -34,11 +34,6 @@ namespace APC.Staff
         Vector3 seatOffset;
         float height, seconds, time, spin;
         Action landed;
-
-        // 걷기
-        bool walking;
-        bool paused;
-        float walkSince;
 
         int target;           // 지금 일하는 구역
         int tasks;
@@ -62,6 +57,7 @@ namespace APC.Staff
             show = owner;
             Zone = target = zone;
             body = GetComponent<CharacterAnimator>();
+            walker = new ShowWalker(transform);
             model = transform.Find("Model");
             var looks = model.GetComponentsInChildren<Animator>(true);
             var pick = Random.Range(0, looks.Length);
@@ -77,10 +73,7 @@ namespace APC.Staff
             GoInside();
         }
 
-        void OnDestroy()
-        {
-            if (crowdId >= 0 && StaffNav.Shared != null) StaffNav.Shared.Release(crowdId);
-        }
+        void OnDestroy() => walker?.Release();
 
         void GoInside()
         {
@@ -95,7 +88,7 @@ namespace APC.Staff
         {
             target = zone;
             tasks = Random.Range(2, 5);
-            var ground = Ground(Spot());
+            var ground = ShowWalker.Ground(Spot());
             transform.position = show.Muzzle;
             Hop(ground, big ? 20f : 11f, big ? 2f : 1.5f, big ? 3f : 2f, () =>
             {
@@ -160,7 +153,7 @@ namespace APC.Staff
         {
             if (!atSpot)
             {
-                if (!Walk(spot, excited ? Speed * 1.7f : Speed)) return;
+                if (!walker.Walk(spot, excited ? Speed * 1.7f : Speed)) return;
                 atSpot = true;
                 busyUntil = Time.time + Random.Range(2f, 4f) * (excited ? 0.5f : 1f);
                 Face(show.Zones[target].at);
@@ -183,13 +176,13 @@ namespace APC.Staff
 
         void Return()
         {
-            if (!Walk(show.Chair != null ? show.Chair.position : show.Muzzle, Speed)) return;
+            if (!walker.Walk(show.Chair != null ? show.Chair.position : show.Muzzle, Speed)) return;
             if (Plan != Mischief.Chair)
             {
                 Hop(show.Muzzle, 4f, 0.8f, 0f, GoInside); // 대포로 쏙
                 return;
             }
-            StopWalk();
+            walker.Stop();
             HopOnto(show.Chair, new Vector3(0f, 0.35f, 0f), 1f); // 앉는 높이 `임시`
         }
 
@@ -209,7 +202,7 @@ namespace APC.Staff
                 if (engine != null && !show.Taken(engine)) HopOnto(engine, Vector3.up * Top(engine), 1.5f);
                 return;
             }
-            if (Walk(seat.position, Speed)) HopOnto(seat, Vector3.up * (Top(seat) + 0.25f), 1.5f);
+            if (walker.Walk(seat.position, Speed)) HopOnto(seat, Vector3.up * (Top(seat) + 0.25f), 1.5f);
         }
 
         /// <summary>가장 가까운 적재함.</summary>
@@ -255,7 +248,7 @@ namespace APC.Staff
             if (seat == null || !seat.gameObject.activeInHierarchy || Time.time > until)
             {
                 EndSlack();
-                Hop(Ground(transform.position), 1.5f, 0.6f, 0f, () => state = State.Return);
+                Hop(ShowWalker.Ground(transform.position), 1.5f, 0.6f, 0f, () => state = State.Return);
                 return;
             }
             transform.position = seat.position + seatOffset;
@@ -292,7 +285,7 @@ namespace APC.Staff
 
         void Hop(Vector3 goal, float arc, float duration, float turns, Action then)
         {
-            StopWalk();
+            walker.Stop();
             from = transform.position;
             to = goal;
             seat = null;
@@ -329,58 +322,6 @@ namespace APC.Staff
             body.UseHandling = flail;
             body.UseSitting = sit;
             body.UsePacking = pack;
-        }
-
-        // ── 걷기 ─────────────────────────────────────────────
-
-        static Vector3 Ground(Vector3 p)
-        {
-            p.y = 0f;
-            var nav = StaffNav.Ensure();
-            return nav != null && nav.TrySnap(p, out var snapped) ? snapped : p;
-        }
-
-        /// <summary>길찾기로 걷는다. 닿았거나 길이 없으면 true.</summary>
-        bool Walk(Vector3 goal, float speed)
-        {
-            var nav = StaffNav.Ensure();
-            if (nav == null) return true;
-            if (crowdId < 0) crowdId = nav.Register(transform, speed);
-            if (!walking)
-            {
-                nav.Warp(crowdId, Ground(transform.position));
-                if (!nav.SetPath(crowdId, Ground(goal), speed)) return true;
-                walking = true;
-                walkSince = Time.time;
-                return false;
-            }
-            WaitForTrain(nav);
-            if (nav.Remaining(crowdId) > 0.2f && Time.time - walkSince < 60f) return false;
-            StopWalk();
-            return true;
-        }
-
-        void StopWalk()
-        {
-            if (!walking) return;
-            walking = false;
-            SetPaused(StaffNav.Shared, false);
-            StaffNav.Shared.Stop(crowdId);
-        }
-
-        /// <summary>레일을 밟기 직전이고 기차가 오면 멈춘다.</summary>
-        void WaitForTrain(StaffNav nav)
-        {
-            var track = RailTrack.Instance;
-            SetPaused(nav, track != null && track.Loop != null && !track.Near(transform.position, out _)
-                && track.Near(transform.position + transform.forward * 1.2f, out var at) && TrainService.Instance.Watched(at));
-        }
-
-        void SetPaused(StaffNav nav, bool value)
-        {
-            if (paused == value) return;
-            paused = value;
-            nav.Pause(crowdId, value);
         }
 
         void Face(Vector3 at)

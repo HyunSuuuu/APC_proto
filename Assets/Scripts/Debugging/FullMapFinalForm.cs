@@ -73,6 +73,7 @@ namespace APC.Debugging
             CenterOffice(grid);
             foreach (var (id, x, z, yaw) in Props) Place(id, x, z, yaw, 99, missed);
             if (CannonShow.Instance != null) CannonShow.Instance.Begin();
+            if (TeamShow.Instance != null) TeamShow.Instance.Begin(); // `NewGame_Teams` 씬
             grid.NotifyMoved(); // 벽 · 길찾기 다시
 
             var staff = StaffService.Instance;

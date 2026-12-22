@@ -7,7 +7,6 @@ using APC.UI;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace APC.Site
@@ -63,7 +62,6 @@ namespace APC.Site
         Transform root, office, barrel, muzzle, chair;
         CannonCrew sitter;
         Canvas canvas;
-        TMP_FontAsset font;
         float nextShot, aimUntil;
         int claimed = NoPointer;
 
@@ -294,7 +292,7 @@ namespace APC.Site
         internal void SlackStarted(CannonCrew crew)
         {
             slackers.Add(crew);
-            var rect = spareBubbles.Count > 0 ? spareBubbles.Pop() : NewLabel("Bubble", Color.white, new Color(0.24f, 0.16f, 0.1f), false);
+            var rect = spareBubbles.Count > 0 ? spareBubbles.Pop() : ShowLabel.Create(canvas.transform, "Bubble", Color.white, new Color(0.24f, 0.16f, 0.1f), new Vector2(136f, 50f), 26f);
             rect.GetComponentInChildren<TextMeshProUGUI>().text = crew.Plan switch { Mischief.Nap => "쿨쿨...", Mischief.Roof => "야호~!", _ => "내가 사장!" };
             rect.gameObject.SetActive(true);
             bubbles.Add((crew, rect));
@@ -342,59 +340,24 @@ namespace APC.Site
 
         // ── 화면 글자 ─────────────────────────────────────────
 
-        static float Unit => Mathf.Min(Screen.width, Screen.height) / 900f; // 세로 · 가로 화면 모두 짧은 쪽 기준
-        static float BubbleLift => 58f * Unit;
+        static float BubbleLift => 58f * ShowLabel.Unit;
 
         void BuildCanvas()
         {
-            font = System.Array.Find(Resources.FindObjectsOfTypeAll<TMP_FontAsset>(), f => f.name == "TmoneyRoundWindExtraBold SDF"); // 씬 UI가 이미 불러 둔 한글 폰트
-            var go = new GameObject("Labels", typeof(Canvas), typeof(GraphicRaycaster));
-            go.transform.SetParent(root, false);
-            canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 400;
+            canvas = ShowLabel.NewCanvas(root);
             for (var i = 0; i < zones.Length; i++)
             {
                 var zone = i;
-                var tag = NewLabel(zones[i].name, zones[i].color, Color.white, true);
-                tag.GetComponent<Button>().onClick.AddListener(() => FireAt(zone));
+                var tag = ShowLabel.Create(canvas.transform, zones[i].name, zones[i].color, Color.white, new Vector2(190f, 72f), 36f, () => FireAt(zone));
                 tag.gameObject.SetActive(false);
                 tags.Add(tag);
             }
         }
 
-        RectTransform NewLabel(string text, Color fill, Color ink, bool button)
-        {
-            var go = new GameObject(text, typeof(RectTransform), typeof(UIShape));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(canvas.transform, false);
-            rect.sizeDelta = button ? new Vector2(190f, 72f) : new Vector2(136f, 50f);
-            var shape = go.GetComponent<UIShape>();
-            shape.Setup(UIShape.Kind.RoundRect, fill, new Color(0.24f, 0.16f, 0.1f), 5f, 20f);
-            if (button)
-            {
-                shape.raycastTarget = true;
-                go.AddComponent<Button>().targetGraphic = shape;
-            }
-            var label = new GameObject("Text", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
-            label.transform.SetParent(rect, false);
-            label.rectTransform.anchorMin = Vector2.zero;
-            label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.sizeDelta = Vector2.zero;
-            if (font != null) label.font = font;
-            label.text = text;
-            label.color = ink;
-            label.fontSize = button ? 36f : 26f;
-            label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
-            label.raycastTarget = false;
-            return rect;
-        }
-
         void PlaceLabels()
         {
             var camera = Camera.main;
-            var unit = Unit;
+            var unit = ShowLabel.Unit;
             foreach (var (who, rect) in bubbles)
             {
                 rect.localScale = Vector3.one * unit;

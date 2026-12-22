@@ -259,13 +259,19 @@ namespace APC.Cameras
             focusVelocity = Vector3.zero;
         }
 
-        /// <summary>Toast를 누르면 그곳으로 (M50-15): 자유 모드로 바꿔 초점만 옮긴다 — HUD 버튼이 '내 캐릭터로'가 된다.</summary>
-        public void LookAt(Vector3 point)
+        /// <summary>Toast를 누르면 그곳으로 (M50-15): 자유 모드로 바꿔 초점만 옮긴다 — HUD 버튼이 '내 캐릭터로'가 된다. zoomTo가 있으면 그 거리까지 당기거나 물러난다.</summary>
+        public void LookAt(Vector3 point, float zoomTo = 0f)
         {
             if (spotlight || topDown) return;
             EnterFree();
             var startFocus = focus;
-            returnTween = DOVirtual.Float(0f, 1f, config.ReturnDuration, t => focus = Vector3.Lerp(startFocus, point, t))
+            var startDistance = distance;
+            var goal = zoomTo > 0f ? config.ClampDistance(zoomTo) : startDistance;
+            returnTween = DOVirtual.Float(0f, 1f, config.ReturnDuration, t =>
+                {
+                    focus = Vector3.Lerp(startFocus, point, t);
+                    if (zoomTo > 0f) distance = Mathf.Lerp(startDistance, goal, t);
+                })
                 .SetEase(Ease.OutCubic)
                 .SetUpdate(true)
                 .SetLink(gameObject)
