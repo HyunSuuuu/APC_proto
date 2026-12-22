@@ -206,6 +206,13 @@ namespace APC.UI
             return go;
         }
 
+        /// <summary>디버그: 놓인 오브젝트를 검사 없이 그 자리로 옮긴다 (그 구역에 딸리게). 부른 뒤 `SiteGrid.NotifyMoved`.</summary>
+        internal static void DebugMoveTo(Transform placed, Vector3 to)
+        {
+            placed.SetParent(ContentOf(ModuleAt(to)), true);
+            placed.position = to;
+        }
+
         /// <summary>added의 작업 존이 다른 존과 겹치나 (몸체 밖으로 나온 존 — 분류 작업대 색 라인 · 작업대 앞). 맞닿는 것은 괜찮음.</summary>
         static bool ZonesOverlap(Transform added)
         {

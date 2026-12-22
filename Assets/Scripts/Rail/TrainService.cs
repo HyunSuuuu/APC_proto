@@ -45,6 +45,21 @@ namespace APC.Rail
         public int Cars { get; private set; }
         public float Speed { get; private set; }
 
+        /// <summary>그 자리에서 가장 가까운 기관차 (reach m 안). 없으면 null.</summary>
+        public Transform EngineNear(Vector3 p, float reach)
+        {
+            Transform best = null;
+            var bestDistance = reach * reach;
+            foreach (var train in trains)
+            {
+                var d = (train.engine.position - p).sqrMagnitude;
+                if (d >= bestDistance) continue;
+                bestDistance = d;
+                best = train.engine;
+            }
+            return best;
+        }
+
         /// <summary>지금 도는 기차 수 (레일이 짧으면 산 것보다 적다).</summary>
         public int Running => trains.Count;
 

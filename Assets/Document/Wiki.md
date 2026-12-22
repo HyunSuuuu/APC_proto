@@ -3582,6 +3582,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `RailTrack.Near`(레일 둘레 0.5m 칸 → 레일 거리)로 `TrainService.KeepClear`가 매 프레임 알바를 레일 앞에서 멈추거나(`StaffWorker.WaitForTrain`) 옆으로 비키게(`StaffNav.Nudge`) 하고, 기차도 앞의 알바를 기다린다. 대기 · 작업 자리는 `RailTrack.OnTrack`이면 뺀다.
 - **주의**: 플레이어는 대상이 아님. 기다리다 6초가 지나면 지나가므로 드물게 겹칠 수 있다.
 
+#### CannonShow · CannonCrew (2026-12-23)
+
+[Site/CannonShow.cs](../Scripts/Site/CannonShow.cs) · [Staff/CannonCrew.cs](../Scripts/Staff/CannonCrew.cs)
+
+- **역할**: 사장실 대포가 알바를 구역으로 쏘는 발표용 시안. `CannonShow` = 대포 · 구역 건물 · 색 길 · 말풍선 / 이름표 · 누르기, `CannonCrew` = 알바 한 명(날기 → 일 → 딴짓 → 걸어서 복귀).
+- **동작**: 구역 표(이름 · 색 · 자리 · 건물 · 인원 · 딴짓)는 `NewGame`의 `FullMap` 오브젝트에 있다. 자동 발사는 0.6초마다, 딴짓 알바가 대포에 있으면 조준을 기다린다. 알바는 `StationCrew` 프리팹의 모습만 쓰고 그 스크립트는 끈다.
+- **연결**: `FullMapFinalForm.Build`가 `Begin`, 디버그 메뉴 Site가 `Begin` / `End`. 누른 손가락은 `StaffDragger.ClaimsPointer`를 거쳐 조이스틱 · 카메라 · 알바 끌기가 건너뛴다. 기관차는 `TrainService.EngineNear`, 앉는 자세는 `CharacterAnimator.UseSitting`.
+- **주의**: 고용 명단 · 일급 · 상자 흐름과 무관하다. 만든 것은 `Site` 아래에 두어야 길찾기가 건물을 피한다. 사장실을 옮기면 대포는 따라가지 않는다 — 끄고 다시 켠다.
+
 #### StorageGauge · MiniMap
 
 [UI/StorageGauge.cs](../Scripts/UI/StorageGauge.cs) · [UI/MiniMap.cs](../Scripts/UI/MiniMap.cs)
@@ -3599,9 +3608,9 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 [Debugging/FullMapFinalForm.cs](../Scripts/Debugging/FullMapFinalForm.cs)
 
 - **역할**: 전체 맵(`NewGame`)의 [최종 형태] 자리 표와 만들기.
-- **동작**: `Build()` = 기차 · 냉동 · 온실 `LockedLandmark.DebugMax`(열고 최대 강화, 발판 지움) → 하차 6 · 상차 8 → 큰 레일 고리로 바꾸고 새 고리에서 떨어진 역은 치움 → 역 8 · 적재함 → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다.
+- **동작**: `Build()` = 기차 · 냉동 · 온실 `LockedLandmark.DebugMax`(열고 최대 강화, 발판 지움) → 하차 6 · 상차 8 → 큰 레일 고리로 바꾸고 새 고리에서 떨어진 역은 치움 → 역 8 · 적재함 → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다. 알바 앞에 `CenterOffice`가 사장실을 가운데 구역과 맞바꾸고 분류기 · 저금통을 옮긴 뒤 소품을 놓고 `CannonShow.Begin` (2026-12-23).
 - **연결**: `DebugMenu.FinalForm`이 `FullMap.Instance`가 있을 때 땅을 끝까지 넓힌 뒤 부르고, 끝나면 선반을 최대 단계로(`RaiseShelves`).
-- **주의**: 처음 자리의 랜드마크 · 사무실 기준이다. 옮겨 놓았으면 겹치는 것이 빠질 수 있다. 분류기 역 (73, −54)은 기본 고리와 함께 쓰는 역이라 빼면 레일을 못 바꾼다.
+- **주의**: 처음 자리의 랜드마크 · 사무실 기준이다. 옮겨 놓았으면 겹치는 것이 빠질 수 있다. 새 역을 먼저 놓고 옛 역을 치운다 — 옛 역의 상자를 넘겨받아야 한다.
 
 #### DebugMenu
 

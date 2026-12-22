@@ -210,6 +210,13 @@ namespace APC.Debugging
             DrawUnlock(gm);
             Header("Final");
             if (GUILayout.Button("Final form (all max)", buttonStyle)) StartCoroutine(FinalForm(gm));
+            if (CannonShow.Instance == null || !GUILayout.Button(CannonShow.Instance.Running ? "Cannon show: ON" : "Cannon show: OFF", buttonStyle)) return;
+            if (CannonShow.Instance.Running) CannonShow.Instance.End();
+            else
+            {
+                CannonShow.Instance.Begin();
+                SiteGrid.Instance.NotifyMoved();
+            }
         }
 
         /// <summary>넘침 · 수리 (2026-12-10): 플레이어에게 가장 가까운 팔레트 · 선반을 채우거나(경고 → 5초 뒤) 바로 무너뜨림, 고장 전부 고침.</summary>
