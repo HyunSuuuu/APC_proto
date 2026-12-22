@@ -81,7 +81,7 @@ namespace APC.Site
 
         // ── 켜고 끄기 ─────────────────────────────────────────
 
-        /// <summary>대포 · 새 건물 · 색 길 · 알바를 만든다. 부른 뒤 `SiteGrid.NotifyMoved`로 길찾기를 다시 굽는다.</summary>
+        /// <summary>대포 · 새 건물 · 알바를 만든다. 부른 뒤 `SiteGrid.NotifyMoved`로 길찾기를 다시 굽는다.</summary>
         public void Begin()
         {
             if (Running) return;
@@ -95,7 +95,6 @@ namespace APC.Site
             var tower = Instantiate(cannon, office.position + cannonOffset, Quaternion.identity, root).transform;
             barrel = FindDeep(tower, "Barrel");
             muzzle = FindDeep(tower, "Muzzle");
-            BuildRoads();
             excitedUntil = new float[zones.Length];
             BuildCanvas();
 
@@ -140,65 +139,6 @@ namespace APC.Site
             foreach (var t in from.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
             return null;
         }
-
-        /// <summary>사장실에서 구역마다 뻗는 길과 둥근 바닥. 메시 하나.</summary>
-        void BuildRoads()
-        {
-            var verts = new List<Vector3>();
-            var colors = new List<Color>();
-            var tris = new List<int>();
-            foreach (var zone in zones)
-            {
-                var to = zone.at - office.position;
-                to.y = 0f;
-                to.Normalize();
-                var side = Vector3.Cross(Vector3.up, to);
-                var start = office.position + to * (6f / Mathf.Max(Mathf.Abs(to.x), Mathf.Abs(to.z))); // 사장실 벽 밖에서 시작
-                Strip(start, zone.at, side * 2.1f, new Color(1f, 1f, 1f, 0.85f), 0.06f);
-                Strip(start, zone.at, side * 1.6f, WithAlpha(zone.color, 0.9f), 0.065f);
-                const int Sides = 40;
-                Disc(zone.at, 9.4f, Sides, new Color(1f, 1f, 1f, 0.85f), 0.07f);
-                Disc(zone.at, 8.9f, Sides, WithAlpha(zone.color, 0.9f), 0.075f);
-            }
-            var mesh = new Mesh { name = "CannonRoads" };
-            mesh.SetVertices(verts);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(tris, 0);
-            var go = new GameObject("Roads", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetParent(root, false);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = GameManager.Instance.Database.Logistics.BeltOverlayMaterial;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.sortingOrder = -2; // 적재함 바닥 표시(FloorMarks −1)보다 아래
-
-            void Strip(Vector3 a, Vector3 b, Vector3 half, Color color, float y)
-            {
-                var i = verts.Count;
-                foreach (var p in new[] { a - half, b - half, b + half, a + half })
-                {
-                    verts.Add(new Vector3(p.x, y, p.z));
-                    colors.Add(color);
-                }
-                tris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
-            }
-
-            void Disc(Vector3 c, float radius, int sides, Color color, float y)
-            {
-                var i = verts.Count;
-                verts.Add(new Vector3(c.x, y, c.z));
-                colors.Add(color);
-                for (var k = 0; k <= sides; k++)
-                {
-                    var a = k * Mathf.PI * 2f / sides;
-                    verts.Add(new Vector3(c.x + Mathf.Sin(a) * radius, y, c.z + Mathf.Cos(a) * radius));
-                    colors.Add(color);
-                    if (k > 0) tris.AddRange(new[] { i, i + k, i + k + 1 });
-                }
-            }
-        }
-
-        static Color WithAlpha(Color c, float a) => new(c.r, c.g, c.b, a);
 
         // ── 매 프레임 ─────────────────────────────────────────
 

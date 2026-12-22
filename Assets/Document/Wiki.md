@@ -3587,7 +3587,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Site/CannonShow.cs](../Scripts/Site/CannonShow.cs) · [Staff/CannonCrew.cs](../Scripts/Staff/CannonCrew.cs)
 
-- **역할**: 사장실 대포가 알바를 구역으로 쏘는 발표용 시안. `CannonShow` = 대포 · 구역 건물 · 색 길 · 말풍선 / 이름표 · 누르기, `CannonCrew` = 알바 한 명(날기 → 일 → 딴짓 → 걸어서 복귀).
+- **역할**: 사장실 대포가 알바를 구역으로 쏘는 발표용 시안. `CannonShow` = 대포 · 구역 건물 · 말풍선 / 이름표 · 누르기, `CannonCrew` = 알바 한 명(날기 → 일 → 딴짓 → 걸어서 복귀).
 - **동작**: 구역 표(이름 · 색 · 자리 · 건물 · 인원 · 딴짓)는 `NewGame`의 `FullMap` 오브젝트에 있다. 자동 발사는 0.6초마다, 딴짓 알바가 대포에 있으면 조준을 기다린다. 알바는 `StationCrew` 프리팹의 모습만 쓰고 그 스크립트는 끈다.
 - **연결**: `FullMapFinalForm.Build`가 `Begin`, 디버그 메뉴 Site가 `Begin` / `End`. 누른 손가락은 `StaffDragger.ClaimsPointer`를 거쳐 조이스틱 · 카메라 · 알바 끌기가 건너뛴다. 기관차는 `TrainService.EngineNear`, 앉는 자세는 `CharacterAnimator.UseSitting`.
 - **주의**: 고용 명단 · 일급 · 상자 흐름과 무관하다. 만든 것은 `Site` 아래에 두어야 길찾기가 건물을 피한다. 사장실을 옮기면 대포는 따라가지 않는다 — 끄고 다시 켠다.
