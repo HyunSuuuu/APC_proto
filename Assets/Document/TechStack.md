@@ -148,7 +148,7 @@ GDD상 팝업이 열리면 게임이 멈추고 하루 타이머도 멈춘다.
 - **어셈블리 정의는 `APC.Navigation` 하나** (`Assets/Scripts/Navigation/`, 2026-11-24): 길찾기 코어를 게임 코드와 떼어 알파로 옮기기 위함. 이 폴더 코드는 `APC.*` 게임 코드를 참조하지 않는다 (UnityEngine만). 나머지는 그대로 Assembly-CSharp. 테스트 프레임워크 대신 `NavSelfTest.Run()` 자기 검사.
 - Player Settings **Frame Timing Stats 켬** (2026-11-26): 성능 패널이 기기 GPU 시간을 `FrameTimingManager`로 읽는다. 기기 측정 APK는 Development 빌드(GC 할당 수치가 그때만 나옴).
 - 성능 측정은 **Deep Profile을 끄고** 한다 (켜면 C# 코드만 약 100배 느려짐). 메뉴 `APC > Test > Nav Benchmark`는 알아서 끄고 되돌린다.
-- **자주 도는 코드의 GC 규칙** (2026-11-26, 알바 판단 · 매 프레임): ① 목록은 `IReadOnlyList<T>`가 아니라 `List<T>` 그대로 내준다(읽기만, 주석으로 표시) — 인터페이스로 `foreach`하면 열거자가 박싱돼 40B씩 쌓인다. 남의 `IReadOnlyList`는 인덱스로 돈다. ② 바깥 변수를 잡는 람다를 판단마다 만들지 않는다(필드에 값을 두고 switch). ③ 결과용 `Dictionary` · `List`는 호출자가 넘겨 재사용(`Clear` 후 채움). ④ 반복될 수 있는 경고 로그는 `[Conditional("UNITY_EDITOR")]` 함수로 감싼다 — 빌드는 Stack Trace가 `ScriptOnly`라 한 줄마다 스택 수집 + logcat.
+- **자주 도는 코드의 GC 규칙** (2026-11-26, 알바 판단 · 매 프레임): ① 목록은 `IReadOnlyList<T>`가 아니라 `List<T>` 그대로 내준다(읽기만, 주석으로 표시) — 인터페이스로 `foreach`하면 열거자가 박싱돼 40B씩 쌓인다. 남의 `IReadOnlyList`는 인덱스로 돈다. ② 바깥 변수를 잡는 람다를 판단마다 만들지 않는다(필드에 값을 두고 switch). ③ 결과용 `Dictionary` · `List`는 호출자가 넘겨 재사용(`Clear` 후 채움). ④ 반복될 수 있는 경고 로그는 `[Conditional("UNITY_EDITOR")]` 함수로 감싼다 — 빌드는 Stack Trace가 `ScriptOnly`라 한 줄마다 스택 수집 + logcat. ⑤ `Dictionary` 키 튜플에 enum을 그대로 넣지 않는다 — 해시할 때마다 박싱되므로 `(int)`로 (2026-12-22).
 
 ### 5.5 입력
 

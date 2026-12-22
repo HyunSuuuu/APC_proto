@@ -184,6 +184,21 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 
 - **6차 — 캡슐 뚜껑 · 외곽선 (2026-12-18, 브랜치 `TA`)**: 에디터 Play · `Mobile_RPAsset` · NewGame 사장실, 시간 멈춤, 뚜껑 240개(시험용 복제라 캡슐 하나에 둘). 뚜껑 따로 → `InstancedLid`: Batches 359 → 121 · SetPass 69 → 58. 외곽선 켬 → 끔: Batches 196 → 121 · 삼각형 16.5만 → 12.9만. 대신 내부 구분선 때문에 소품 정점이 약 1.5배. GPU 시간은 기기에서 아직.
 
+- **7차 — 전체 맵 (2026-12-22, M59-10, 브랜치 `TA`)**: 에디터 Play · `Mobile_RPAsset` · NewGame [최종 형태](10 × 10 · 적재함 85 · 기차 4대). `Game`에는 GC · 매 프레임 계산만 적용되고 그리기 순서 · 외곽선 끄기는 `FullMap`이 있을 때만.
+
+| 무엇 | 전 | 후 |
+|---|---|---|
+| 줌아웃, 시간 멈춘 같은 화면 (알바 70): Batches / SetPass | 408 / 110 | **356 / 61** — 적재함 바닥 표시(`FloorMarks`)와 알바 먼지가 거리순으로 번갈아 그려지던 것 → 표시를 `sortingOrder −1` |
+| 줌아웃, 움직이는 중 (알바 70, 잰 때가 달라 참고만) | 632 / 166 · 6.91ms | 572 / 81 · 6.06ms |
+| `TrainService.Update` GC | 3,252B/프레임 | 116B (상자를 실을 때만) |
+| `RailStation.Update` GC | 1,041B/프레임 | 554B (상자를 옮길 때만, 150프레임 중 12) |
+| `Shelf.LateUpdate` | 0.39ms | 0.24ms (카메라 축을 프레임에 한 번만 읽음) |
+| `Billboard.LateUpdate` (줌아웃) | 0.30ms | 상위 12개 밖 (숨긴 글자는 건너뜀) |
+
+  - 알바 100명: 줌아웃 624 / 94 · 6.92ms · GPU 1.81ms, 따라가기 131 / 36 · 7.36ms.
+  - 손그림 외곽선 켬 · 끔은 에디터 GPU로는 차이가 재지지 않는다(약 1ms, 오차 안) → 기기에서 비교(M59-11).
+  - 남은 큰 몫: 알바 스킨 70명 = 약 82 Batches, 적재함 모델 = 정점 54만 중 19만. 남은 GC 약 2KB/프레임(알바 100명)은 상자를 옮길 때 DOTween 연출.
+
 ### 1.2c 렌더링 — 아직 안 한 것 (효과 큰 순)
 
 1. ~~알바 링 · 블롭 그림자 · 먼지 합치기~~ 링 · 블롭은 2차 D3(`DecalBatch`)로 끝 (2026-12-05). 먼지 파티클은 아직 — 측정 뒤 결정.
@@ -222,6 +237,8 @@ RenderingTest(Static 뺌, `Floor.fbx` Read/Write 켬), 같은 세이브 · 최�
 2. 바깥 변수를 잡는 **람다를 판단마다 만들지 않는다** → 필드 + switch (예: 예약 `StaffWorker.Reservation`). 캡처 없는 람다는 캐시돼 괜찮음.
 3. 결과용 `Dictionary` · `List`는 **호출자가 넘겨 재사용**(`Clear` 후 채움). 예: `PlanForShelves(max, plan)`.
 4. 반복될 수 있는 경고 로그는 **`[Conditional("UNITY_EDITOR")]`** 함수로 감싼다(빌드 Stack Trace가 ScriptOnly라 한 줄마다 스택 수집 + logcat).
+
+5. `Dictionary` 키 **튜플에 enum을 넣지 않는다** — 해시할 때마다 박싱된다. `(int)`로 바꿔 넣는다 (`RailStation.Routes · Transit`, `CarriedIndex.ByItem`, 2026-12-22).
 
 ### 1.5 풀링 · 생성 비용
 

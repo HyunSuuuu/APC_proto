@@ -12,7 +12,7 @@ namespace APC.Logistics
     /// </summary>
     public static class CarriedIndex
     {
-        static readonly Dictionary<(ItemDefinition, CargoOrigin), int> ByItem = new();
+        static readonly Dictionary<(ItemDefinition, int origin), int> ByItem = new(); // 출처는 int로 — 튜플 안 enum은 해시할 때마다 박싱된다
         static readonly Dictionary<SharedStorage, int> TruckCargoByHome = new();
         static int unsorted;
         static int builtVersion = -1;
@@ -24,7 +24,7 @@ namespace APC.Logistics
         public static int Count(ItemDefinition item, CargoOrigin origin)
         {
             Refresh();
-            return ByItem.TryGetValue((item, origin), out var n) ? n : 0;
+            return ByItem.TryGetValue((item, (int)origin), out var n) ? n : 0;
         }
 
         /// <summary>그 출처 전부 (품목 상관없이) — 냉동 · 온실 창고로 가는 상자.</summary>
@@ -32,7 +32,7 @@ namespace APC.Logistics
         {
             Refresh();
             var n = 0;
-            foreach (var pair in ByItem) if (pair.Key.Item2 == origin) n += pair.Value;
+            foreach (var pair in ByItem) if (pair.Key.origin == (int)origin) n += pair.Value;
             return n;
         }
 
@@ -95,7 +95,7 @@ namespace APC.Logistics
                 {
                     var cargo = items[j];
                     if (cargo == null) continue;
-                    var key = (cargo.Item, cargo.Origin);
+                    var key = (cargo.Item, (int)cargo.Origin);
                     ByItem[key] = ByItem.TryGetValue(key, out var n) ? n + 1 : 1;
                     if (cargo.Unsorted && cargo.Origin == CargoOrigin.Unscanned) unsorted++; // 트럭 → 하차 팔레트로 가는 상자는 분류 자리를 안 차지 (M58)
                     if (cargo.Origin == CargoOrigin.Truck && cargo.Home != null) TruckCargoByHome[cargo.Home] = TruckCargoByHome.TryGetValue(cargo.Home, out var h) ? h + 1 : 1;

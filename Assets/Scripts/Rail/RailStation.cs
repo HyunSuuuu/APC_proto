@@ -23,8 +23,8 @@ namespace APC.Rail
         static readonly Vector2 HalfSize = new(2f, 1f);
 
         static readonly List<RailStation> Registered = new();
-        static readonly Dictionary<(ItemDefinition, CargoOrigin), (RailStation station, float until)> Routes = new();
-        static readonly Dictionary<(ItemDefinition, CargoOrigin), int> Transit = new();
+        static readonly Dictionary<(ItemDefinition, int origin), (RailStation station, float until)> Routes = new(); // 출처는 int로 — 튜플 안 enum은 해시할 때마다 박싱된다
+        static readonly Dictionary<(ItemDefinition, int origin), int> Transit = new();
         static readonly List<RailStation> Attached = new();
         static readonly List<Vector3> Points = new();
         static readonly List<Vector3> Targets = new();
@@ -91,11 +91,14 @@ namespace APC.Rail
             Exchange();
         }
 
+        /// <summary>지금 레일에 닿아 있는가.</summary>
+        internal bool Beside(RailTrack track) => track.Covers(Body, RailReach);
+
         void Locate(RailTrack track)
         {
             placedOn = track.Loop;
             placedAt = transform.position;
-            OnRail = track.Covers(Body, RailReach);
+            OnRail = Beside(track);
             At = track.Loop.Nearest(placedAt);
             Routes.Clear();
         }
@@ -114,7 +117,7 @@ namespace APC.Rail
         /// <summary>그 상자를 내릴 역 = 받을 곳(분류기 · 빈 적재함 · 그 색 트럭)과 가장 가까운 역. 받을 곳이 없으면 null.</summary>
         public static RailStation DestinationOf(ItemDefinition item, CargoOrigin origin)
         {
-            var key = (origin is CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green ? null : item, origin);
+            var key = (origin is CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green ? null : item, (int)origin);
             if (Routes.TryGetValue(key, out var route) && Time.time < route.until) return route.station;
             Attached.Clear();
             Points.Clear();
@@ -167,7 +170,7 @@ namespace APC.Rail
         public static int InTransit(ItemDefinition item, CargoOrigin origin)
         {
             CountTransit();
-            return Transit.TryGetValue((item, origin), out var n) ? n : 0;
+            return Transit.TryGetValue((item, (int)origin), out var n) ? n : 0;
         }
 
         /// <summary>그 출처 전부 (품목 상관없이).</summary>
@@ -175,7 +178,7 @@ namespace APC.Rail
         {
             CountTransit();
             var n = 0;
-            foreach (var pair in Transit) if (pair.Key.Item2 == origin) n += pair.Value;
+            foreach (var pair in Transit) if (pair.Key.origin == (int)origin) n += pair.Value;
             return n;
         }
 
@@ -196,7 +199,7 @@ namespace APC.Rail
         static readonly System.Action<Cargo> CountOne = cargo =>
         {
             if (cargo.Origin == CargoOrigin.Unscanned) unsortedInTransit++;
-            var key = (cargo.Item, cargo.Origin);
+            var key = (cargo.Item, (int)cargo.Origin);
             Transit[key] = Transit.TryGetValue(key, out var n) ? n + 1 : 1;
         };
 

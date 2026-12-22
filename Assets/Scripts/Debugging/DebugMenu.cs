@@ -473,6 +473,12 @@ namespace APC.Debugging
             var expansion = SiteExpansion.Instance;
             if (grid == null || expansion == null) yield break;
             while (!expansion.IsMaxStage) expansion.Expand();
+            if (FullMap.Instance != null)
+            {
+                yield return FullMapFinalForm.Build(); // 자리 · 알바 규칙이 달라 따로 (M59)
+                RaiseShelves(gm);
+                yield break;
+            }
             foreach (var zone in expansion.Catalog)
             {
                 if (!grid.IsUnlocked(zone.id)) grid.Unlock(zone.id);
@@ -517,13 +523,20 @@ namespace APC.Debugging
             grid.NotifyMoved(); // 벽 · 배경 · 알바 길찾기 다시 (세이브 불러오기와 같음)
 
             yield return null; // 새 선반은 Start에서 1단계 용량으로 잡힌다
+            var (shelves, maxStage) = RaiseShelves(gm);
+            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음(엑셀 자리 {exact}) · 분류 작업대 {linked.stations}개(벨트 {linked.belts}줄) · 선반 {shelves}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
+        }
+
+        /// <summary>놓인 선반을 모두 최대 단계로. 새 선반은 Start에서 1단계로 잡히므로 놓은 다음 프레임에 부른다.</summary>
+        static (int shelves, int stage) RaiseShelves(GameManager gm)
+        {
             var maxStage = gm.Database.Economy.ShelfStageCosts.Length + 1;
             var shelves = FindObjectsByType<APC.Logistics.Shelf>(FindObjectsSortMode.None);
             foreach (var shelf in shelves)
             {
                 while (shelf.Stage < maxStage) APC.Logistics.Warehouse.Instance.RaiseShelfStage(shelf);
             }
-            Debug.Log($"[DebugMenu] 최종 형태: Lv.{level.Level.CurrentValue} · {expansion.Stage.CurrentValue}장 · 오브젝트 {placed}개 놓음(엑셀 자리 {exact}) · 분류 작업대 {linked.stations}개(벨트 {linked.belts}줄) · 선반 {shelves.Length}개 {maxStage}단계 · 지게차 {expansion.Forklifts}대 · 알바 {(staff != null ? staff.Workers.Count : 0)}명 · D 열림 {APC.Logistics.Warehouse.LargeOpen}");
+            return (shelves.Length, maxStage);
         }
 
         // [최종 형태] 엑셀 자리 표(FinalFormLayout)에 없는 것 — 지게차 4 `임시`, 분류 작업대 9 = 엑셀 Lv.15 수(하차 팔레트 옆, PlaceSortStations)

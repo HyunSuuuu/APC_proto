@@ -56,6 +56,17 @@ namespace APC.Site
             FacilityPop.Play(pad.transform);
         }
 
+        /// <summary>디버그 [최종 형태]: 돈 없이 열고 끝까지 강화한다. 발판은 남기지 않는다.</summary>
+        internal void DebugMax()
+        {
+            Unlock();
+            StopAllCoroutines(); // 나올 차례를 기다리던 발판
+            foreach (var pad in GetComponentsInChildren<Interaction.PurchasePad>()) Destroy(pad.gameObject);
+            Maxed();
+        }
+
+        protected virtual void Maxed() { }
+
         internal void Unlock()
         {
             if (Unlocked) return;

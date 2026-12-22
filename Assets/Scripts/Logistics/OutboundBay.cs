@@ -35,7 +35,7 @@ namespace APC.Logistics
         public static int ShippedCount { get; private set; }
 
         /// <summary>켜진 상차 칸 전부 (남은 시간 보너스 판단, M17-3).</summary>
-        public static IReadOnlyList<OutboundBay> All => Registered;
+        public static List<OutboundBay> All => Registered; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지
 
         /// <summary>주차 위치 · 방향 (앞 = 바깥쪽). 밤 문 빛(DayLighting)이 문 자리를 잰다.</summary>
         public Transform ParkPoint => parkPoint;

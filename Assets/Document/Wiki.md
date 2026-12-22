@@ -3559,6 +3559,15 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 
+#### FullMapFinalForm (2026-12-22)
+
+[Debugging/FullMapFinalForm.cs](../Scripts/Debugging/FullMapFinalForm.cs)
+
+- **역할**: 전체 맵(`NewGame`)의 [최종 형태] 자리 표와 만들기.
+- **동작**: `Build()` = 기차 · 냉동 · 온실 `LockedLandmark.DebugMax`(열고 최대 강화, 발판 지움) → 하차 6 · 상차 8 → 큰 레일 고리로 바꾸고 새 고리에서 떨어진 역은 치움 → 역 8 · 적재함 → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다.
+- **연결**: `DebugMenu.FinalForm`이 `FullMap.Instance`가 있을 때 땅을 끝까지 넓힌 뒤 부르고, 끝나면 선반을 최대 단계로(`RaiseShelves`).
+- **주의**: 처음 자리의 랜드마크 · 사무실 기준이다. 옮겨 놓았으면 겹치는 것이 빠질 수 있다. 분류기 역 (73, −54)은 기본 고리와 함께 쓰는 역이라 빼면 레일을 못 바꾼다.
+
 #### DebugMenu
 
 - **M58 (2026-12-21)**: [최종 형태]는 놓기 전에 구역 팝 연출을 끝낸다(안 그러면 자리가 틀어짐). 엑셀 하차장 4m 줄은 벽에 맞춰 12m로 읽는다.

@@ -90,6 +90,7 @@ namespace APC.Visuals
         {
             LastScanMs = MaxScanMs = ScanCount = SwappedCount = 0;
             TotalScanMs = 0;
+            axesFrame = -1;
         }
 
         /// <summary>지금 켜진 컷아웃 (플레이어). 없으면 null.</summary>
@@ -138,9 +139,16 @@ namespace APC.Visuals
         public static bool Covers(Bounds bounds)
         {
             var active = Active;
-            var cam = Camera.main;
-            if (active == null || cam == null) return false;
-            Vector3 right = cam.transform.right, up = cam.transform.up, away = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+            if (active == null) return false;
+            if (axesFrame != Time.frameCount) // 선반마다 카메라를 다시 읽지 않게
+            {
+                var cam = Camera.main;
+                if (cam == null) return false;
+                axesFrame = Time.frameCount;
+                right = cam.transform.right;
+                up = cam.transform.up;
+                away = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+            }
             if (away.sqrMagnitude < 0.05f) return false; // 배치 화면처럼 위에서 내려다봄 — 선반이 서 있는 사람을 안 가린다
             for (var i = 0; i < active.targets; i++)
             {
@@ -152,6 +160,9 @@ namespace APC.Visuals
             }
             return false;
         }
+
+        static int axesFrame = -1;
+        static Vector3 right, up, away;
 
         static float Reach(Bounds b, Vector3 axis) => b.extents.x * Mathf.Abs(axis.x) + b.extents.y * Mathf.Abs(axis.y) + b.extents.z * Mathf.Abs(axis.z);
 

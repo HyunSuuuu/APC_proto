@@ -31,6 +31,9 @@ namespace APC.Rail
             NextSpeed(0);
         }
 
+        protected override void Maxed()
+            => Trains.Configure(1 + Config.TrainPrices.Length, Config.TrainCars + Config.CarPrices.Length, Config.TrainSpeed + Config.SpeedPrices.Length);
+
         void NextCar(int bought)
         {
             if (bought >= Config.CarPrices.Length) return;

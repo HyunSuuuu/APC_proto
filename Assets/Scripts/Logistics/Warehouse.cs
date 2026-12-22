@@ -14,7 +14,7 @@ namespace APC.Logistics
 
         readonly List<Shelf> shelves = new();
 
-        public IReadOnlyList<Shelf> Shelves => shelves;
+        public List<Shelf> Shelves => shelves; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
