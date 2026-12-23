@@ -17,7 +17,7 @@ namespace APC.Staff
         enum State { Inside, Hop, Work, Seek, Slack, Return }
 
         const float Speed = 5f;
-        const float WorkRadius = 6.5f;    // 구역 가운데에서 일하는 자리까지
+        internal const float WorkRadius = 4.6f;    // 구역 가운데에서 일하는 자리까지
         const float SlackSeconds = 30f;   // 그냥 두면 이만큼 놀다가 돌아간다 `임시`
         const float SlackChance = 0.8f;   // `임시`
 
@@ -63,14 +63,28 @@ namespace APC.Staff
             var pick = Random.Range(0, looks.Length);
             for (var i = 0; i < looks.Length; i++) looks[i].gameObject.SetActive(i == pick);
             transform.Find("Flag").gameObject.SetActive(false);
-            trail = gameObject.AddComponent<TrailRenderer>();
+            trail = AddTrail(gameObject);
+            GoInside();
+        }
+
+        internal static TrailRenderer AddTrail(GameObject to)
+        {
+            var trail = to.AddComponent<TrailRenderer>();
             trail.sharedMaterial = Core.GameManager.Instance.Database.Logistics.BeltOverlayMaterial;
             trail.time = 0.9f;
             trail.widthCurve = AnimationCurve.Linear(0f, 1.3f, 1f, 0f);
             trail.minVertexDistance = 0.5f;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             trail.emitting = false;
-            GoInside();
+            return trail;
+        }
+
+        internal static void StartTrail(TrailRenderer trail, Color color)
+        {
+            trail.Clear();
+            trail.startColor = color;
+            trail.endColor = new Color(color.r, color.g, color.b, 0f);
+            trail.emitting = true;
         }
 
         void OnDestroy() => walker?.Release();
@@ -98,11 +112,7 @@ namespace APC.Staff
                 NextSpot();
             });
             time = -delay;
-            trail.Clear();
-            var color = show.Zones[zone].color;
-            trail.startColor = color;
-            trail.endColor = new Color(color.r, color.g, color.b, 0f);
-            trail.emitting = true;
+            StartTrail(trail, show.Zones[zone].color);
         }
 
         /// <summary>딴짓하다 들켰다 — 대포로.</summary>

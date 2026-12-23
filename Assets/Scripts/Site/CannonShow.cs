@@ -61,6 +61,7 @@ namespace APC.Site
         float[] excitedUntil;
         Transform root, office, barrel, muzzle, chair;
         CannonCrew sitter;
+        CannonRide ride;
         Canvas canvas;
         float nextShot, aimUntil;
         int claimed = NoPointer;
@@ -68,6 +69,8 @@ namespace APC.Site
         public bool Running => root != null;
         public int Slackers => slackers.Count;
         public int Loaded => loaded.Count;
+        /// <summary>대포 안에 구역을 고를 사람이 있다 (잡힌 알바 · 플레이어).</summary>
+        bool Aiming => loaded.Count > 0 || ride.Inside;
         public Zone[] Zones => zones;
         public Vector3 Muzzle => muzzle.position;
         public Transform Chair => chair;
@@ -97,6 +100,9 @@ namespace APC.Site
             muzzle = FindDeep(tower, "Muzzle");
             excitedUntil = new float[zones.Length];
             BuildCanvas();
+            ride = new GameObject("PlayerRide").AddComponent<CannonRide>();
+            ride.transform.SetParent(root, false);
+            ride.Setup(this, tower.position, canvas.transform);
 
             var most = 0;
             foreach (var zone in zones)
@@ -160,7 +166,7 @@ namespace APC.Site
 
         void Shoot()
         {
-            if (loaded.Count > 0)
+            if (Aiming)
             {
                 if (Time.time >= aimUntil) FireAt(Random.Range(0, zones.Length));
                 return;
@@ -172,11 +178,12 @@ namespace APC.Site
             crew.Launch(crew.Zone, 0f, false);
         }
 
-        /// <summary>잡아 둔 알바를 모두 그 구역으로 쏜다.</summary>
+        /// <summary>대포 안의 플레이어 · 잡아 둔 알바를 모두 그 구역으로 쏜다.</summary>
         public void FireAt(int zone)
         {
-            if (loaded.Count == 0) return;
+            if (!Aiming) return;
             Aim(zones[zone].at);
+            if (ride.Inside) ride.Launch(zone);
             for (var i = 0; i < loaded.Count; i++) loaded[i].Launch(zone, i * 0.12f, true);
             loaded.Clear();
             nextShot = Time.time + 1.5f;
@@ -203,6 +210,13 @@ namespace APC.Site
         internal void Load(CannonCrew crew)
         {
             loaded.Add(crew);
+            StartAiming();
+        }
+
+        internal void PlayerLoaded() => StartAiming();
+
+        void StartAiming()
+        {
             aimUntil = Time.time + AimSeconds;
             foreach (var tag in tags) tag.gameObject.SetActive(true);
         }
@@ -303,8 +317,9 @@ namespace APC.Site
                 rect.localScale = Vector3.one * unit;
                 rect.position = (Vector2)camera.WorldToScreenPoint(who.transform.position + Vector3.up) + new Vector2(0f, BubbleLift + Mathf.Sin(Time.unscaledTime * 5f) * 5f * unit);
             }
-            if (loaded.Count == 0) return;
-            var margin = new Vector2(120f, 60f) * unit;
+            ride.PlaceButton();
+            if (!Aiming) return;
+            var margin = new Vector2(120f, 240f) * unit; // 위 돈 · 시계, 아래 단추 줄을 피한다
             for (var i = 0; i < tags.Count; i++) // 화면 밖 구역은 가장자리에 붙는다 — 어느 쪽인지 보이게
             {
                 var p = (Vector2)camera.WorldToScreenPoint(zones[i].at + Vector3.up * 7f);

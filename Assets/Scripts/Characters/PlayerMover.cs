@@ -52,6 +52,8 @@ namespace APC.Characters
             upgrades = GameManager.Instance.Upgrades;
         }
 
+        void OnDisable() => MoveAmount = 0f; // 대포를 타는 동안(CannonRide) 뛰는 자세가 남지 않게
+
         void Update()
         {
             var deltaTime = Time.deltaTime;

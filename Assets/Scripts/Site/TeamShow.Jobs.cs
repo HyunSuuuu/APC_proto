@@ -10,9 +10,9 @@ namespace APC.Site
     /// </summary>
     public sealed partial class TeamShow
     {
-        const float BuildingReach = 6f; // 건물 가운데에서 서는 자리까지
+        const float BuildingReach = 3.5f; // 건물 가운데에서 서는 자리까지
         const float ObjectReach = 2f;
-        const float Haul = 20f;         // 나르는 거리는 이쯤 `임시`
+        const float Haul = 14f;         // 나르는 거리는 이쯤 `임시`
 
         readonly List<Vector3> docks = new(), shelves = new(), repairs = new();
 
@@ -25,7 +25,9 @@ namespace APC.Site
             if (shelves.Count == 0) return Stand(Pick(docks, at), ObjectReach, at, BuildingReach); // 분류기 · 기차역
             if (docks.Count == 0 || Random.value < 0.5f) return Stand(at, BuildingReach, Pick(shelves, at), ObjectReach);
             var dock = docks[Random.Range(0, docks.Count)];
-            return Stand(Pick(shelves, dock), ObjectReach, dock, ObjectReach);
+            var shelf = Pick(shelves, dock);
+            if ((shelf - dock).sqrMagnitude < 8f * 8f) return Stand(at, BuildingReach, dock, ObjectReach); // 바로 앞이면 제자리로 보인다 — 창고에서 싣는다
+            return Stand(shelf, ObjectReach, dock, ObjectReach);
         }
 
         /// <summary>물건은 옮길 수 있어 고를 때마다 다시 찾는다 (조마다 25초에 한 번).</summary>
@@ -46,6 +48,8 @@ namespace APC.Site
             if (docks.Count > 0 || !stores) return;
             foreach (var station in RailStation.All) // 기차역 구역에는 하차장이 없다 — 가까운 레일 역에서 가져온다
                 if ((station.transform.position - zones[zone].at).sqrMagnitude < 45f * 45f) docks.Add(station.transform.position);
+            if (docks.Count > 0 || shelves.Count > 0) return;
+            foreach (var placed in PlacedObject.All) if (placed.Id == "Unload") docks.Add(placed.transform.position); // 역도 없으면 하차장에서
         }
 
         static Vector3 Pick(List<Vector3> places, Vector3 near)

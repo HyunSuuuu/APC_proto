@@ -73,7 +73,7 @@ namespace APC.Staff
             _ => Spot + (Crew.Count == 1 ? Vector3.zero : FanSectors.Direction(i * Mathf.PI * 2f / Crew.Count + step) * 1.6f),
         };
 
-        Vector3 Ring(float angle) => show.Zones[Zone].at + FanSectors.Direction(angle) * 6.8f;
+        Vector3 Ring(float angle) => show.Zones[Zone].at + FanSectors.Direction(angle) * 4.6f;
 
         void Next()
         {

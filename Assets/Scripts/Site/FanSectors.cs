@@ -9,7 +9,7 @@ namespace APC.Site
     /// </summary>
     public sealed class FanSectors
     {
-        public static readonly Rect Site = Rect.MinMaxRect(6f, -114f, 126f, 6f); // 10 × 10 부지 (x, z)
+        public static readonly Rect Site = Rect.MinMaxRect(42f, -78f, 78f, -30f); // [최종 형태] 3 × 4 부지 (x, z)
         const float Turn = Mathf.PI * 2f;
 
         readonly Vector2 center;

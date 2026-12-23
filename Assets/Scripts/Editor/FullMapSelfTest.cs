@@ -41,7 +41,7 @@ namespace APC.EditorTools
         /// <summary>부채꼴 구역 (`FanSectors`): 구역마다 건물과 고른 자리가 제 구역 · 부지 안에 있다.</summary>
         static void CheckFan()
         {
-            var at = new[] { new Vector3(64f, 0f, -28f), new Vector3(96f, 0f, -24f), new Vector3(100f, 0f, -50f), new Vector3(96f, 0f, -84f), new Vector3(36f, 0f, -84f), new Vector3(36f, 0f, -54f), new Vector3(36f, 0f, -24f) };
+            var at = new[] { new Vector3(48f, 0f, -48f), new Vector3(72f, 0f, -48f), new Vector3(72f, 0f, -39f), new Vector3(72f, 0f, -60f), new Vector3(48f, 0f, -60f), new Vector3(60f, 0f, -57f), new Vector3(48f, 0f, -39f) };
             var fan = new Site.FanSectors(new Vector3(60f, 0f, -48f), at);
             var sum = 0f;
             for (var i = 0; i < at.Length; i++)
@@ -51,7 +51,7 @@ namespace APC.EditorTools
                 for (var u = 0f; u <= 1f; u += 0.25f)
                     for (var v = 0f; v <= 1f; v += 0.5f)
                     {
-                        var spot = fan.Spot(i, u, v, 12f, 9f);
+                        var spot = fan.Spot(i, u, v, 8.5f, 3f);
                         Check(fan.ZoneAt(spot) == i && Site.FanSectors.Site.Contains(new Vector2(spot.x, spot.z)), $"구역 {i}의 자리 {spot}가 제 부채꼴 · 부지 안");
                     }
             }

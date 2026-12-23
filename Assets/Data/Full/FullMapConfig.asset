@@ -20,6 +20,7 @@ MonoBehaviour:
   railCurve: {fileID: 6803478247019964496, guid: 5f69371e16bbc9e4bb3a44f90f949c13, type: 3}
   trainEngine: {fileID: 6143635085672403628, guid: af5ba1b19de5f794b912773533819e2f, type: 3}
   trainCar: {fileID: 5144518527327318482, guid: e5e30f16dca71e74fb43ff552d493cb1, type: 3}
+  shelfLandmark: {fileID: 4495187942710891318, guid: 658458984024e2647b49f61a2f801aeb, type: 3}
   trainUnlockPrice: 2000
   trainCars: 4
   trainSpeed: 8

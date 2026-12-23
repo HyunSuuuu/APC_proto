@@ -72,6 +72,7 @@ namespace APC.Site
         readonly Dictionary<TeamCrew, RectTransform> tags = new(); // `쉴래요` · `매니저`
         readonly Stack<RectTransform> spareTags = new();
         RectTransform[] labels, chips;
+        Vector2[] labelAt;
         TextMeshProUGUI[] states;
         RectTransform[] paceButtons;
         RectTransform panel;
@@ -123,6 +124,7 @@ namespace APC.Site
         System.Collections.IEnumerator BeginSoon()
         {
             yield return new WaitForSeconds(1.5f); // 길찾기를 다시 구운 뒤
+            MeasureZones();
             SetPace(startPace);
             Cameras.CameraRig.Instance.LookAt(office.position, float.MaxValue); // 사장 시점 — 사방으로 뻗는 모습이 한눈에
         }
@@ -175,6 +177,7 @@ namespace APC.Site
             if (!Running) return;
             canvas.enabled = !GameManager.Instance.IsGameplayInputBlocked && Camera.main != null;
             if (Day == 0 || Time.deltaTime <= 0f) return;
+            if (canvas.enabled) ReadTap();
             var now = Time.time;
             for (var i = teams.Count - 1; i >= 0; i--)
             {
@@ -375,7 +378,7 @@ namespace APC.Site
             var spot = zones[zone].at;
             for (var i = 0; i < 12; i++)
             {
-                spot = fan.Spot(zone, Random.value, Random.value, 12f, 9f);
+                spot = fan.Spot(zone, Random.value, Random.value, 8.5f, 3f);
                 if (nav == null || nav.TrySnap(spot, out var snapped) && (snapped - spot).sqrMagnitude < 1f && !Rail.RailTrack.OnTrack(snapped)) return spot;
             }
             return spot;
@@ -389,7 +392,7 @@ namespace APC.Site
             foreach (var team in teams)
             {
                 if (team.Zone != zone || team.Job == Duty.Manager || team.Leaving) continue;
-                found = team.Spot + Vector3.back * (zones[zone].kind is ZoneKind.Lesson or ZoneKind.Rest ? 9f : 2.8f);
+                found = team.Spot + Vector3.back * (zones[zone].kind is ZoneKind.Lesson or ZoneKind.Rest ? 5.5f : 2.8f);
                 if (skip-- <= 0) break;
             }
             return found ?? RandomSpot(zone);
@@ -424,6 +427,7 @@ namespace APC.Site
         {
             canvas = ShowLabel.NewCanvas(root);
             labels = new RectTransform[zones.Length];
+            labelAt = new Vector2[zones.Length];
             chips = new RectTransform[zones.Length];
             states = new TextMeshProUGUI[zones.Length];
             for (var i = 0; i < zones.Length; i++)
@@ -475,22 +479,26 @@ namespace APC.Site
             var unit = ShowLabel.Unit;
             foreach (var pair in tags)
             {
+                pair.Value.gameObject.SetActive(Opened >= 0);
                 pair.Value.localScale = Vector3.one * unit;
                 pair.Value.position = (Vector2)camera.WorldToScreenPoint(pair.Key.transform.position + Vector3.up) + new Vector2(0f, 46f * unit);
             }
+            panel.gameObject.SetActive(Opened >= 0 || Time.time < sayUntil); // 급한 일 결과는 잠깐 알린다
+            foreach (var button in paceButtons) button.gameObject.SetActive(Opened >= 0);
             panel.localScale = Vector3.one * unit;
             panel.position = new Vector2(Screen.width * 0.5f, 165f * unit);
             var low = new Vector2(110f * unit, 420f * unit); // 아래 단추 줄 위
             var high = new Vector2(Screen.width - 110f * unit, Screen.height - 230f * unit); // 위쪽 돈 · 시계 아래
-            var far = Cameras.CameraRig.Instance.ZoomedOut.CurrentValue;
-            for (var i = 0; i < labels.Length; i++) // 화면 밖 구역은 가장자리에 붙는다 — 어느 쪽인지 보이고 바로 보낼 수 있게
+            for (var i = 0; i < labels.Length; i++) // 급한 구역이 화면 밖이면 가장자리에 붙는다 — 어느 쪽인지 보이고 바로 보낼 수 있게
             {
-                var p = (Vector2)camera.WorldToScreenPoint(zones[i].at + Vector3.up * 7f) + new Vector2(0f, 60f * unit);
-                var shown = far || i == UrgentZone || p.x > 0f && p.x < Screen.width && p.y > low.y && p.y < Screen.height; // 가까이 볼 때는 보이는 구역만
+                var p = (Vector2)camera.WorldToScreenPoint(zones[i].at + Vector3.up * heights[i]) + new Vector2(0f, 60f * unit);
+                var shown = i == UrgentZone || i == Opened;
                 if (labels[i].gameObject.activeSelf != shown) labels[i].gameObject.SetActive(shown);
-                labels[i].position = new Vector2(Mathf.Clamp(p.x, low.x, high.x), Mathf.Clamp(p.y, low.y, high.y));
+                if (chips[i] != null) chips[i].gameObject.SetActive(i == Opened);
+                labelAt[i] = new Vector2(Mathf.Clamp(p.x, low.x, high.x), Mathf.Clamp(p.y, low.y, high.y));
                 labels[i].localScale = Vector3.one * unit;
             }
+            SpreadLabels(unit, low, high);
             if (Time.unscaledTime >= nextText)
             {
                 nextText = Time.unscaledTime + 0.25f;
@@ -498,6 +506,30 @@ namespace APC.Site
             }
             PulseUrgent(unit);
             PlaceChooser(unit);
+        }
+
+        /// <summary>겹친 이름표(아래 매니저 단추까지)를 덜 겹친 쪽으로 서로 밀어낸다 — 3 × 4 부지는 구역이 가까워 그대로 두면 단추가 가려진다.</summary>
+        void SpreadLabels(float unit, Vector2 low, Vector2 high)
+        {
+            var size = new Vector2(204f, 138f) * unit;
+            for (var pass = 0; pass < 24; pass++)
+            {
+                var moved = false;
+                for (var i = 0; i < labels.Length; i++)
+                    for (var j = i + 1; j < labels.Length; j++)
+                    {
+                        if (!labels[i].gameObject.activeSelf || !labels[j].gameObject.activeSelf) continue;
+                        var d = labelAt[j] - labelAt[i];
+                        var over = size - new Vector2(Mathf.Abs(d.x), Mathf.Abs(d.y));
+                        if (over.x <= 0.5f || over.y <= 0.5f) continue;
+                        moved = true;
+                        var push = over.x < over.y ? new Vector2(d.x < 0f ? -over.x : over.x, 0f) : new Vector2(0f, d.y < 0f ? -over.y : over.y);
+                        labelAt[i] = Vector2.Max(low, Vector2.Min(high, labelAt[i] - push * 0.5f));
+                        labelAt[j] = Vector2.Max(low, Vector2.Min(high, labelAt[j] + push * 0.5f));
+                    }
+                if (!moved) break;
+            }
+            for (var i = 0; i < labels.Length; i++) labels[i].position = labelAt[i];
         }
 
         void WriteTexts()

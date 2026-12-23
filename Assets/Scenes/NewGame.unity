@@ -38503,46 +38503,46 @@ MonoBehaviour:
   zones:
   - name: "\uBD84\uB958\uAE30"
     color: {r: 1, g: 0.78, b: 0.35, a: 1}
-    at: {x: 64, y: 0, z: -28}
+    at: {x: 48, y: 0, z: -48}
     building: {fileID: 0}
     crew: 6
-    mischief: 1
+    mischief: 2
   - name: "\uAE30\uCC28\uC5ED"
     color: {r: 0.95, g: 0.5, b: 0.45, a: 1}
-    at: {x: 96, y: 0, z: -24}
+    at: {x: 72, y: 0, z: -48}
     building: {fileID: 0}
     crew: 6
     mischief: 3
   - name: "\uD734\uC2DD \uACF5\uAC04"
     color: {r: 0.98, g: 0.65, b: 0.8, a: 1}
-    at: {x: 100, y: 0, z: -50}
+    at: {x: 72, y: 0, z: -39}
     building: {fileID: 5480974789572219667, guid: 9ab1f076adae6be49a4987d9548c67d6, type: 3}
     crew: 6
     mischief: 3
   - name: "\uBCF4\uC628 \uCC3D\uACE0"
     color: {r: 1, g: 0.62, b: 0.35, a: 1}
-    at: {x: 96, y: 0, z: -84}
+    at: {x: 72, y: 0, z: -60}
     building: {fileID: 0}
     crew: 6
     mischief: 2
   - name: "\uB0C9\uB3D9 \uCC3D\uACE0"
     color: {r: 0.5, g: 0.78, b: 0.98, a: 1}
-    at: {x: 36, y: 0, z: -84}
+    at: {x: 48, y: 0, z: -60}
     building: {fileID: 0}
     crew: 6
-    mischief: 1
+    mischief: 2
   - name: "\uC124\uBE44"
     color: {r: 0.68, g: 0.6, b: 0.92, a: 1}
-    at: {x: 36, y: 0, z: -54}
+    at: {x: 60, y: 0, z: -57}
     building: {fileID: 7737892840606364802, guid: 7c9c575539c252947872608224a790f5, type: 3}
     crew: 6
     mischief: 2
   - name: "\uAD50\uC721"
     color: {r: 0.55, g: 0.82, b: 0.52, a: 1}
-    at: {x: 36, y: 0, z: -24}
+    at: {x: 48, y: 0, z: -39}
     building: {fileID: 8065702630780990219, guid: 768fc74dbcb32bd4fb67a9918cdae78b, type: 3}
     crew: 4
-    mischief: 1
+    mischief: 3
   cannon: {fileID: 354959578759273398, guid: a637829d7fa6cf347939522198a1a97c, type: 3}
   cannonOffset: {x: -4.3, y: 0, z: 4.3}
 --- !u!1 &566535469

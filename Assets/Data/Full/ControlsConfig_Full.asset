@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ControlsConfig_Full
   m_EditorClassIdentifier: Assembly-CSharp::APC.Data.ControlsConfig
   joystickRadius: 80
+  viewSource: {fileID: 11400000, guid: d33173b5cdd09164c8d776a7ae1ee5f0, type: 2}
   pitch: 45
   yaw: -45
   focusHeight: 2

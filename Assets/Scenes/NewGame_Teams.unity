@@ -38504,7 +38504,7 @@ MonoBehaviour:
   - name: "\uBD84\uB958\uAE30"
     kind: 0
     color: {r: 1, g: 0.78, b: 0.35, a: 1}
-    at: {x: 64, y: 0, z: -28}
+    at: {x: 48, y: 0, z: -48}
     task: "\uC0C1\uC790 \uBD84\uB958"
     building: {fileID: 0}
     box: {fileID: 5352223157800867904, guid: 643056610bb8fc84bb4f09895854bade, type: 3}
@@ -38512,7 +38512,7 @@ MonoBehaviour:
   - name: "\uAE30\uCC28\uC5ED"
     kind: 0
     color: {r: 0.95, g: 0.5, b: 0.45, a: 1}
-    at: {x: 96, y: 0, z: -24}
+    at: {x: 72, y: 0, z: -48}
     task: "\uC9D0 \uC62E\uAE30\uAE30"
     building: {fileID: 0}
     box: {fileID: 5352223157800867904, guid: 643056610bb8fc84bb4f09895854bade, type: 3}
@@ -38520,14 +38520,14 @@ MonoBehaviour:
   - name: "\uD734\uC2DD \uACF5\uAC04"
     kind: 2
     color: {r: 0.98, g: 0.65, b: 0.8, a: 1}
-    at: {x: 100, y: 0, z: -50}
+    at: {x: 72, y: 0, z: -39}
     building: {fileID: 5480974789572219667, guid: 9ab1f076adae6be49a4987d9548c67d6, type: 3}
     box: {fileID: 0}
     cart: {fileID: 0}
   - name: "\uBCF4\uC628 \uCC3D\uACE0"
     kind: 0
     color: {r: 1, g: 0.62, b: 0.35, a: 1}
-    at: {x: 96, y: 0, z: -84}
+    at: {x: 72, y: 0, z: -60}
     task: "\uB123\uACE0 \uC2E3\uAE30"
     building: {fileID: 0}
     box: {fileID: 7564816704046618752, guid: 80cab5a8c2d7afc438701c6629cc779a, type: 3}
@@ -38535,7 +38535,7 @@ MonoBehaviour:
   - name: "\uB0C9\uB3D9 \uCC3D\uACE0"
     kind: 0
     color: {r: 0.5, g: 0.78, b: 0.98, a: 1}
-    at: {x: 36, y: 0, z: -84}
+    at: {x: 48, y: 0, z: -60}
     task: "\uB123\uACE0 \uC2E3\uAE30"
     building: {fileID: 0}
     box: {fileID: 3724412990121253789, guid: 63c3a42b37982fc4e8d8bfa4afdaff78, type: 3}
@@ -38543,7 +38543,7 @@ MonoBehaviour:
   - name: "\uC124\uBE44"
     kind: 3
     color: {r: 0.68, g: 0.6, b: 0.92, a: 1}
-    at: {x: 36, y: 0, z: -54}
+    at: {x: 60, y: 0, z: -57}
     task: "\uC810\uAC80 \xB7 \uC218\uB9AC"
     building: {fileID: 7737892840606364802, guid: 7c9c575539c252947872608224a790f5, type: 3}
     box: {fileID: 5352223157800867904, guid: 643056610bb8fc84bb4f09895854bade, type: 3}
@@ -38551,7 +38551,7 @@ MonoBehaviour:
   - name: "\uAD50\uC721"
     kind: 1
     color: {r: 0.55, g: 0.82, b: 0.52, a: 1}
-    at: {x: 36, y: 0, z: -24}
+    at: {x: 48, y: 0, z: -39}
     building: {fileID: 8065702630780990219, guid: 768fc74dbcb32bd4fb67a9918cdae78b, type: 3}
     box: {fileID: 5352223157800867904, guid: 643056610bb8fc84bb4f09895854bade, type: 3}
     cart: {fileID: 0}
