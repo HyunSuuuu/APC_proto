@@ -277,7 +277,6 @@ namespace APC.Logistics
                     Visuals.PropPalette.Apply(r, modelMaterial, Core.GameManager.Instance.Database.Logistics.LegacyPropMaterial); // 옛 모델(반품 · 미분류 상자)은 옛 팔레트 (M22)
                     // shortcut: 모델 캐시가 프리팹 키라, 한 프리팹을 두 품목이 다른 재질로 쓰면 먼저 만든 재질로 보임 — 그런 품목이 생기면 키에 재질도 넣기
                     if (Item != null && Item.BoxMaterial != null) r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, _ => Item.BoxMaterial); // 노랑 = 보라 모델 + 노랑 팔레트 (M50-1)
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 상자가 많다
                 }
                 // Visual 기준 경계 — 메시 꼭짓점 8개를 Visual 로컬로 (화물이 날아가는 중 · 회전된 곳이어도 같음)
                 var bounds = new Bounds();

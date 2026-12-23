@@ -152,6 +152,7 @@ namespace APC.Site
             {
                 var piece = Object.Instantiate(i == 0 ? config.TrainEngine : config.TrainCar, train);
                 piece.transform.localPosition = new Vector3(0f, 0f, -i * step);
+                Rail.TrainService.AttachShadow(piece);
                 foreach (var renderer in piece.GetComponentsInChildren<Renderer>())
                 {
                     if (!renderer.sharedMaterial.name.StartsWith("M_Train_Red")) continue;

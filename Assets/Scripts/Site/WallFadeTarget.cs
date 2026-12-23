@@ -20,7 +20,11 @@ namespace APC.Site
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Registered.Clear();
 
-        void OnEnable() => Registered.Add(this);
+        void OnEnable()
+        {
+            Registered.Add(this);
+            foreach (var r in Renderers) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // 벽처럼 그림자 없음 (SiteWalls.NoShadow)
+        }
 
         void OnDisable() => Registered.Remove(this);
     }

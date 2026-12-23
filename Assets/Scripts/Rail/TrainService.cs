@@ -136,11 +136,19 @@ namespace APC.Rail
 
         Transform Take(Stack<Transform> spare, GameObject prefab)
         {
-            if (spare.Count == 0) return Instantiate(prefab, transform).transform;
+            if (spare.Count == 0)
+            {
+                var made = Instantiate(prefab, transform);
+                AttachShadow(made);
+                return made.transform;
+            }
             var t = spare.Pop();
             t.gameObject.SetActive(true);
             return t;
         }
+
+        /// <summary>저사양 등급용 블롭 (보통 등급은 실시간 그림자).</summary>
+        public static void AttachShadow(GameObject vehicle) => Visuals.BlobShadow.Attach(vehicle, "BlobShadow", new Vector2(2.3f, 2.8f), Vector3.zero);
 
         static void Keep(Stack<Transform> spare, Transform t)
         {

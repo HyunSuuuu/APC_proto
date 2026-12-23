@@ -20,7 +20,7 @@ MonoBehaviour:
   followDamping: 0.43
   orthographic: 1
   fieldOfView: 60
-  defaultDistance: 14
+  defaultDistance: 16
   minDistance: 5
   maxDistance: 60
   scrollZoomStep: 2

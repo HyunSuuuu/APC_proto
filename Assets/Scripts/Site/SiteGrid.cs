@@ -53,7 +53,7 @@ namespace APC.Site
             }
             Instance = this;
             layout = GameManager.Instance.Database.Site;
-            gameObject.AddComponent<Visuals.BakedShadows>(); // 메인 라이트 그림자 대신 부지가 바뀔 때만 굽는 그림자 (2026-11-27)
+            gameObject.AddComponent<Visuals.SunShadows>(); // 실시간 바닥 그림자 (2026-12-24, 옛: 구운 그림자)
 
             foreach (var entry in entries)
             {
