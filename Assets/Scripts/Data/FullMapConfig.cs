@@ -88,6 +88,10 @@ namespace APC.Data
         public int UntrainedCarry => untrainedCarry;
         public float RestSpeed => restSpeed;
         public float WorkshopSpeed => workshopSpeed;
+        [SerializeField, Tooltip("성 맵: 분류기 속도 배율 — 부품 0 · 1 · 2 · 3개 (`LandmarkSorter.perSecond`에 곱함)")] float[] sorterSteps = { 0.15f, 0.35f, 0.85f, 2f };
+        [SerializeField, Tooltip("기차 부품 1개마다 속도 (m/s)")] float trainSpeedStep = 1f;
+        public float[] SorterSteps => sorterSteps;
+        public float TrainSpeedStep => trainSpeedStep;
         public int[] TrainPrices => trainPrices;
         public int[] SpeedPrices => speedPrices;
         public Vector2Int[] DefaultRail => defaultRail;

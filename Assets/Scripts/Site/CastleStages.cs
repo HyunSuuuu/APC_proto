@@ -155,6 +155,7 @@ namespace APC.Site
                 Remove(placed.gameObject);
             }
             CastleDecor.Frames(stage);
+            if (CannonShow.Instance != null) CannonShow.Instance.Follow();
             WallDoor.MarkDirty();
             grid.NotifyMoved(); // 벽 · 배경 · 길찾기 다시
         }

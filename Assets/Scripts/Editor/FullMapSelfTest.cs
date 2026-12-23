@@ -29,6 +29,7 @@ namespace APC.EditorTools
             Check(config.StaffBranch(StaffRole.Sort, 9) == CargoBranch.Main && config.StaffBranch(StaffRole.Sort, 10) == CargoBranch.Cold && config.StaffBranch(StaffRole.Pick, 20) == CargoBranch.Green, "메인 → 냉동 → 온실 차례로 채움");
             Check(config.StaffBranch(StaffRole.Unload, 15) == CargoBranch.Main, "하차는 늘 메인");
             Check(Orders.Order.Bonus(10, 0.5f) == 5 && Orders.Order.Bonus(10, 0f) == 0, "창고 상자 값 1.5배");
+            for (var i = 1; i < config.SorterSteps.Length; i++) Check(config.SorterSteps[i] >= config.SorterSteps[i - 1] * 1.6f, $"분류기 부품 {i}개: 눈에 띄게(1.6배 이상) 빨라짐");
             var zone = new Rect(60f, -66f, 12f, 12f);
             Check(FullMapConfig.StraddlesZone(new Rect(66f, -60f, 12f, 12f), zone), "구역에 걸친 랜드마크는 사무실을 막음");
             Check(!FullMapConfig.StraddlesZone(new Rect(62f, -64f, 2f, 2f), zone), "구역 안 오브젝트는 함께 옮겨짐");
@@ -74,6 +75,10 @@ namespace APC.EditorTools
                     taken.Add((Site.CastleStages.Rooms[room], new Rect(cell.x * 12f - 6f, -(cell.y - 1) * 12f - 6f, 12f, 12f)));
                 }
                 var spots = Site.CastleStages.Spots(stage);
+                var castle = spots.Find(s => s.Id == Site.CastleStages.Castle).At;
+                taken.Add(("대포", new Rect(castle.x - 4.2f - 1.5f, castle.z + 4.2f - 1.5f, 3f, 3f))); // `CannonShow.cannonOffset` 기본값. 성과는 여유 자리(14m) 안에서 일부러 붙인다 — 성 몸통은 지름 6.2m까지
+                var outside = Site.CannonShow.OutsideOf(land, castle + new Vector3(-4.2f, 0f, 4.2f));
+                Check(!land.Contains(new Vector2(outside.x, outside.z)), $"{stage}단계 퇴근이 담장 밖에 떨어짐");
                 if (stage == Site.CastleStages.Count)
                 {
                     spots.AddRange(Site.CastleStages.Stations);
@@ -95,7 +100,7 @@ namespace APC.EditorTools
                     var inner = new Rect(rect.min + Vector2.one * 0.05f, rect.size - Vector2.one * 0.1f); // 맞닿는 것은 괜찮다
                     Check(land.Contains(inner.min) && land.Contains(inner.max), $"{stage}단계 {spot.Id} ({spot.X}, {spot.Z})가 땅 안");
                     foreach (var other in taken)
-                        Check(!other.rect.Overlaps(inner) || other.name.StartsWith("레일") && System.Array.IndexOf(Site.CastleStages.Stations, spot) >= 0, $"{stage}단계 {spot.Id} ({spot.X}, {spot.Z})와 {other.name}이 안 겹침");
+                        Check(!other.rect.Overlaps(inner) || other.name == "대포" && spot.Id == Site.CastleStages.Castle || other.name.StartsWith("레일") && System.Array.IndexOf(Site.CastleStages.Stations, spot) >= 0, $"{stage}단계 {spot.Id} ({spot.X}, {spot.Z})와 {other.name}이 안 겹침");
                     taken.Add(($"{spot.Id} ({spot.X}, {spot.Z})", rect));
                 }
             }

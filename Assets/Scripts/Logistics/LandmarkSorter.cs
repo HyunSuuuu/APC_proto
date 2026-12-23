@@ -56,6 +56,21 @@ namespace APC.Logistics
 
         float timer;
 
+        void Start()
+        {
+            if (Site.FullMap.Instance == null || !Site.FullMap.Instance.Config.Castle) return;
+            var main = branch == CargoBranch.Main; // 뽑기 기계 유리통 · 앞문 / 창고 지붕 · 앞벽
+            intake.FeedMachine(new Vector3(0f, main ? 7.6f : 3.2f, 0f), main ? Slide : _ => (new Vector3(0f, 0.2f, -2.1f), null));
+            gameObject.AddComponent<SorterMotion>();
+        }
+
+        /// <summary>모델 앞면의 색 미끄럼틀: 왼쪽부터 빨강 · 노랑 · 파랑 · 보라 (보라에는 남은 초록).</summary>
+        static (Vector3 from, Vector3? to) Slide(Data.ItemDefinition item)
+        {
+            var x = item.Id switch { "A" => -1.05f, "D" => -0.35f, "C" => 0.35f, _ => 1.05f };
+            return (new Vector3(x, 1.5f, -1.4f), new Vector3(x, 0.2f, -1.9f));
+        }
+
         void OnEnable() => Registered.Add(this);
 
         void OnDisable() => Registered.Remove(this);

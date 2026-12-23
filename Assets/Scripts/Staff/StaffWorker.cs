@@ -400,6 +400,7 @@ namespace APC.Staff
         void OnEnable()
         {
             AllWorkers.Add(this);
+            if (Flying) return; // 내릴 때 등록 (`Land`)
             var nav = StaffNav.Ensure(); // 첫 알바가 부지 A* 격자를 굽는다
             if (nav != null) crowdId = nav.Register(transform, speed);
         }
@@ -430,27 +431,95 @@ namespace APC.Staff
         /// <param name="costume">true면 models[1..] 중 무작위 코스튬, 아니면 models[0] 물류 유니폼 (GDD 11.1).</param>
         public void Setup(StaffRole role, StaffStats stats, bool costume)
         {
-            if (models != null && models.Length > 0)
-            {
-                var pick = costume && models.Length > 1 ? Random.Range(1, models.Length) : 0;
-                for (var i = 0; i < models.Length; i++) models[i].SetActive(i == pick);
-                Costume = pick > 0;
-                Visuals.SkinnedCombine.Combine(models[pick]); // 스킨 메시 6개 → 재질별 하나 (드로 절반, 2026-11-27)
-            }
+            if (models != null && models.Length > 0) Wear(costume && models.Length > 1 ? Random.Range(1, models.Length) : 0);
             rules = GameManager.Instance.Database.Staff;
             Stats = stats;
             interactor.Accuracy = rules.GetAccuracy(stats.accuracy); // 스캔 오분류 (M25-1). 단계 1 ~ 5 → 80 ~ 100% (M46-9)
-            speed = rules.GetMoveSpeed(stats.moveSpeed) * ZoneBuilding.WalkScale;
+            speed = WalkSpeed;
             interactor.Configure(rules.PickInterval, rules.InteractionDelay);
             thinkTimer = Random.value * ThinkInterval; // 같은 프레임에 고용한 알바가 매번 같은 프레임에 판단하지 않게 (100명 = 90ms 끊김, 2026-11-25)
             for (var p = 1; p <= partRoles.Length; p++) SetRoleForPart(p, role); // 대기(Idle)면 셋 다 비어 보관함 (M37)
             SetRole(role);
         }
 
+        void Wear(int pick)
+        {
+            for (var i = 0; i < models.Length; i++) models[i].SetActive(i == pick);
+            Costume = pick > 0;
+            Visuals.SkinnedCombine.Combine(models[pick]); // 스킨 메시 6개 → 재질별 하나 (드로 절반, 2026-11-27)
+        }
+
+        // ── 대포 출퇴근 (성 맵 `CannonShow`, 2026-12-23) ──
+        const float TempSpeed = 1.5f; // `임시`
+        int tripsLeft; // 체력 = 남은 배달 횟수
+        float WalkSpeed => rules.GetMoveSpeed(Stats.moveSpeed) * ZoneBuilding.WalkScale * (Temp ? TempSpeed : 1f);
+
+        /// <summary>대방출로 온 임시 알바 (`MassLaunch`): 명단 · 정원 · 저장에 없다.</summary>
+        internal bool Temp { get; set; }
+
+        /// <summary>이번 출근에 나른 상자 수 · 처박혔나 · 한마디 했나 (퇴근 말풍선).</summary>
+        internal int Delivered { get; private set; }
+        internal bool Bonked { get; set; }
+        internal bool Spoke { get; set; }
+
+        /// <summary>대포로 나는 중 · 포신 안. 판단 · 길찾기를 멈춘다.</summary>
+        public bool Flying { get; private set; }
+
+        /// <summary>다음 출근에 일당을 내야 한다 (첫 출근은 고용금에 포함).</summary>
+        internal bool ShiftOwed { get; private set; }
+
+        /// <summary>교대 시간이 끝나는 시각.</summary>
+        internal float ReturnAt { get; private set; }
+
+        /// <summary>포구에서 출근한다: 다른 모습으로 켜지고, `Land`까지 난다.</summary>
+        internal void BeginShift(Vector3 muzzle, int trips)
+        {
+            Flying = true; // 켜기 전에 — OnEnable이 공중에서 길찾기에 등록하지 않게
+            tripsLeft = trips;
+            Delivered = 0;
+            Bonked = Spoke = false;
+            transform.position = muzzle;
+            if (ShiftOwed && models != null && models.Length > 1)
+                Wear((System.Array.FindIndex(models, m => m.activeSelf) + Random.Range(1, models.Length)) % models.Length); // 지난번과 다른 모습
+            ShiftOwed = true;
+            SetOffDuty(false);
+        }
+
+        internal void Land(Vector3 ground)
+        {
+            transform.position = ground;
+            Flying = false;
+            if (StaffNav.Ensure() is { } nav) crowdId = nav.Register(transform, speed);
+        }
+
+        void BoardCannon()
+        {
+            leaving = false;
+            State = Phase.Idle;
+            Flying = true;
+            if (OnNav) StaffNav.Shared.Release(crowdId);
+            crowdId = -1;
+            CannonShow.Instance.Board(this);
+        }
+
+        /// <summary>맵에서 사라진다: 해고면 지우고, 퇴근이면 다음 근무까지 꺼 둔다 (M26-2).</summary>
+        internal void Vanish()
+        {
+            Flying = leaving = false;
+            State = Phase.Idle;
+            if (Fired)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            if (CannonShow.Commutes) ReturnAt = Time.time + CannonShow.Instance.ShiftGap;
+            gameObject.SetActive(false);
+        }
+
         /// <summary>휴식 공간 · 교육장을 강화했다 (전체 맵): 이동 속도와 드는 수를 다시.</summary>
         internal void ApplyZoneBoost()
         {
-            speed = rules.GetMoveSpeed(Stats.moveSpeed) * ZoneBuilding.WalkScale;
+            speed = WalkSpeed;
             ApplyRide();
         }
 
@@ -693,7 +762,7 @@ namespace APC.Staff
         /// <summary>끌기 시작: 하던 일을 멈춘다 (예약 풀기). 손에 든 화물은 그대로.</summary>
         public void BeginDrag()
         {
-            if (leaving) return;
+            if (leaving || Flying) return;
             Abort();
             interactor.AllowDrop = interactor.AllowPick = false;
             Dragged = true;
@@ -717,7 +786,7 @@ namespace APC.Staff
             if (!riding && forklift != null && forklift.activeSelf && rules != null) ApplyRide(); // 탄 채 꺼졌다 켜짐 → 내린 모습으로
             UpdateWaitBubble();
             var deltaTime = Time.deltaTime;
-            if (rules == null || deltaTime <= 0f || Dragged) return;
+            if (rules == null || deltaTime <= 0f || Dragged || Flying) return;
 
             thinkTimer -= deltaTime;
             var think = thinkTimer <= 0f && !leaving; // 퇴근 중엔 길만 따라간다 — 판단 예산을 일하는 알바 몫으로 (최적화 2차 4.5)
@@ -748,15 +817,10 @@ namespace APC.Staff
                     break;
                 case Phase.Moving when leaving:
                     // 출구까지 길이 없거나(벽에 갇힘) 너무 오래 걸리면 그 자리에서 사라진다 — 길 없음 → Hold → 다시 Leave를 끝없이 돌았다 (2026-12-02)
-                    var giveUp = pathFailed || !OnNav || Time.time - leaveStartedAt > LeaveGiveUp;
+                    var giveUp = pathFailed || !OnNav || Time.time - leaveStartedAt > (CannonShow.Commutes ? CommuteGiveUp : LeaveGiveUp);
                     if (!giveUp && !Arrived()) break;
-                    if (Fired) Destroy(gameObject);
-                    else
-                    {
-                        leaving = false; // 퇴근 (M26-2): 다음 근무 파트까지 꺼 둔다
-                        State = Phase.Idle;
-                        gameObject.SetActive(false);
-                    }
+                    if (!giveUp && CannonShow.Commutes) BoardCannon();
+                    else Vanish();
                     break;
                 case Phase.Moving when parking:
                     if (think) Think(); // 기다리러 가는 중에도 일이 생기면 바로 간다
@@ -828,7 +892,7 @@ namespace APC.Staff
                     strandedSince = -1f;
                     Go(dropZone, drop: true);
                 }
-                else if ((Fired || OffDuty) && Stranded())
+                else if ((Fired || OffDuty) && !CannonShow.Commutes && Stranded()) // 성 맵은 상자를 버리지 않는다 — 자리가 날 때까지 기다린다
                 {
                     // 퇴근 · 해고인데 받아 줄 곳이 없으면 버리고 간다 — 기다리기만 해서 퇴근을 못 했다 (2026-12-02)
                     Cargo cargo;
@@ -1470,7 +1534,12 @@ namespace APC.Staff
             if (count != lastCount)
             {
                 if (!dropping) ConsumeReservation(lastCount, count);
-                else if (count == 0) AddStress(riding ? rules.StressPerForkliftTrip : rules.StressPerTrip); // 한 번 옮기기 = 다 내려놓음 (M50-7)
+                else Delivered += Mathf.Max(0, lastCount - count);
+                if (dropping && count == 0) // 한 번 옮기기 = 다 내려놓음 (M50-7)
+                {
+                    AddStress(riding ? rules.StressPerForkliftTrip : rules.StressPerTrip);
+                    if (CannonShow.Commutes && --tripsLeft <= 0) SetOffDuty(true); // 체력이 다했다 → 대포로
+                }
                 lastCount = count;
                 idleTime = 0f;
             }
@@ -1501,6 +1570,8 @@ namespace APC.Staff
         /// <summary>해고 후 빈손: 생성 지점(사무실 PC 앞)으로 걸어가 사라진다.</summary>
         float leaveStartedAt;
         const float LeaveGiveUp = 30f; // `임시`
+        const float CommuteGiveUp = 60f; // 10 × 10칸 끝에서 가운데 대포까지 `임시`
+        const float CannonReach = 3.2f;  // 대포 가운데에서 올라타는 자리까지 (m)
 
         void Leave()
         {
@@ -1508,7 +1579,15 @@ namespace APC.Staff
             leaving = true;
             leaveStartedAt = Time.time;
             var spawn = StaffSpawnPoint.Current;
-            SetPath(spawn != null ? spawn.transform.position : transform.position);
+            if (CannonShow.Commutes) // 온 쪽에서 올라탄다 — 한 자리에 몰리지 않게
+            {
+                var foot = CannonShow.Instance.Foot;
+                var side = transform.position - foot;
+                side.y = 0f;
+                SetPath(ShowWalker.Ground(foot + side.normalized * CannonReach));
+                CannonShow.Instance.Talk(this, false);
+            }
+            else SetPath(spawn != null ? spawn.transform.position : transform.position);
             State = Phase.Moving;
         }
 

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace APC.Staff
 {
-    /// <summary>발표용 알바(`CannonCrew` · `TeamCrew`)의 걷기: 길찾기로 걷고, 기차가 오면 레일 앞에서 기다린다.</summary>
+    /// <summary>발표용 알바(`TeamCrew`)의 걷기: 길찾기로 걷고, 기차가 오면 레일 앞에서 기다린다.</summary>
     sealed class ShowWalker
     {
         readonly Transform body;

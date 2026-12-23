@@ -26,7 +26,7 @@ MonoBehaviour:
   slideMaterial: {fileID: 2100000, guid: 6e1ab5c3d8e3bef4f9ea4bcbb936219a, type: 2}
   trainUnlockPrice: 2000
   trainCars: 4
-  trainSpeed: 8
+  trainSpeed: 5
   stationWait: 12
   stationCrew: {fileID: 3900006928470608752, guid: 15cfdb93b69cda448b285f075296189f, type: 3}
   crewPerStation: 3
@@ -56,6 +56,7 @@ MonoBehaviour:
   untrainedCarry: 2
   restSpeed: 0.15
   workshopSpeed: 0.25
+  trainSpeedStep: 2
   coldPrice: 6000
   greenPrice: 12000
   annexShare: 0.2

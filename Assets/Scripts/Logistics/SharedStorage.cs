@@ -141,7 +141,7 @@ namespace APC.Logistics
         }
 
         // 층 높이 · 옆 간격 모두 상자 크기 배율만큼
-        Vector3 LayoutSlot(int index) => layout.GetLocalPosition(index) * Cargo.SizeScale;
+        Vector3 LayoutSlot(int index) => mouth != null ? pileRoot.InverseTransformPoint(transform.parent.TransformPoint(mouth.Value)) : layout.GetLocalPosition(index) * Cargo.SizeScale;
 
         /// <summary>상자 크기 배율이 바뀜 (CargoPool). 구덩이는 자리를 다시 정한다.</summary>
         internal void Relayout()
@@ -318,9 +318,25 @@ namespace APC.Logistics
             if (!broken) countLabel.text = $"{count.Value}/{capacity}";
         }
 
-        void Put(Cargo cargo)
+        // ── 기계에 넣기 (성 맵 분류기, 2026-12-24 사용자): 바닥에 쌓지 않고 투입구로, 색이 바뀌면 문으로 ──
+        const float ChewSeconds = 1.2f; // 넣은 뒤 나오기까지 `임시`
+        Vector3? mouth; // 부모(분류기) 로컬
+        System.Func<ItemDefinition, (Vector3 from, Vector3? to)> door;
+
+        /// <summary>이 입구에 놓는 상자는 투입구로 날아 들어가 안 보이고, 분류되면 문에서 튀어나온다.</summary>
+        /// <param name="doorAt">그 상자가 나오는 자리와 미끄러져 내려갈 끝 (없으면 바로 튄다).</param>
+        internal void FeedMachine(Vector3 mouthAt, System.Func<ItemDefinition, (Vector3 from, Vector3? to)> doorAt)
         {
-            pile.Add(cargo);
+            mouth = mouthAt;
+            door = doorAt;
+            pile.Swallow = true;
+        }
+
+        void Put(Cargo cargo, Vector3? slide = null)
+        {
+            if (mouth != null) pile.Add(cargo, 1.5f, 0.6f);
+            else if (slide != null) pile.Add(cargo, 0.8f, 0.35f, slide);
+            else pile.Add(cargo);
             if (IsStation)
             {
                 cargo.RodeTrain = kind == StorageKind.StationOut; // 내린 상자를 다시 태우지 않게
@@ -634,6 +650,7 @@ namespace APC.Logistics
             {
                 var cargo = pile.Items[i];
                 if (!cargo.Unsorted || cargo.Item == null) continue;
+                if (mouth != null && Time.time < cargo.LandedAt + ChewSeconds) continue;
                 if (Relays(cargo))
                 {
                     if (CanRelay(cargo)) return i;
@@ -713,7 +730,8 @@ namespace APC.Logistics
             var cargo = pile.Items[i];
             if (Relays(cargo)) // 창고 상자는 색으로 나누지 않고 창고행 자리로
             {
-                TransferOf(cargo.Branch).Put(Take(i));
+                var relayed = Take(i);
+                TransferOf(relayed.Branch).Put(relayed, Eject(relayed));
                 count.Value = pile.Count;
                 return 1;
             }
@@ -748,6 +766,15 @@ namespace APC.Logistics
             return pile.Items.IndexOf(onBench);
         }
 
+        /// <summary>상자를 기계 문으로 옮기고 미끄럼틀 끝(월드)을 돌려준다. 기계가 아니면 그대로.</summary>
+        Vector3? Eject(Cargo cargo)
+        {
+            if (mouth == null) return null;
+            var (from, to) = door(cargo.Item);
+            cargo.transform.position = transform.parent.TransformPoint(from);
+            return to != null ? transform.parent.TransformPoint(to.Value) : null;
+        }
+
         /// <summary>작업대에서 색이 정해진 상자를 그 색 분류대로 옮긴다 (M24-2). 분류대가 없는 색은 남긴다.</summary>
         void MoveRevealedToSorted()
         {
@@ -757,7 +784,7 @@ namespace APC.Logistics
                 var cargo = pile.Items[i];
                 if (cargo.Unsorted || cargo.State != CargoState.Normal || SortedNear(cargo.Item) is not { } sorted) continue;
                 pile.RemoveAt(i);
-                sorted.Put(cargo);
+                sorted.Put(cargo, Eject(cargo));
             }
             count.Value = pile.Count;
         }
