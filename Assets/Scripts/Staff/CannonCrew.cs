@@ -101,10 +101,10 @@ namespace APC.Staff
         internal void Launch(int zone, float delay, bool big)
         {
             target = zone;
-            tasks = Random.Range(2, 5);
+            tasks = show.PickWorkCount();
             var ground = ShowWalker.Ground(Spot());
             transform.position = show.Muzzle;
-            Hop(ground, big ? 20f : 11f, big ? 2f : 1.5f, big ? 3f : 2f, () =>
+            Hop(ground, show.ArcHeight * (big ? 1.8f : 1f), (big ? 2f : 1.5f) / show.FlySpeed, big ? 3f : 2f, () =>
             {
                 CannonShow.Smoke(ground + Vector3.up * 0.3f, big ? 2.5f : 1f);
                 if (big) show.Excite(target);

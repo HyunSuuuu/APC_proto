@@ -440,11 +440,18 @@ namespace APC.Staff
             rules = GameManager.Instance.Database.Staff;
             Stats = stats;
             interactor.Accuracy = rules.GetAccuracy(stats.accuracy); // 스캔 오분류 (M25-1). 단계 1 ~ 5 → 80 ~ 100% (M46-9)
-            speed = rules.GetMoveSpeed(stats.moveSpeed);
+            speed = rules.GetMoveSpeed(stats.moveSpeed) * ZoneBuilding.WalkScale;
             interactor.Configure(rules.PickInterval, rules.InteractionDelay);
             thinkTimer = Random.value * ThinkInterval; // 같은 프레임에 고용한 알바가 매번 같은 프레임에 판단하지 않게 (100명 = 90ms 끊김, 2026-11-25)
             for (var p = 1; p <= partRoles.Length; p++) SetRoleForPart(p, role); // 대기(Idle)면 셋 다 비어 보관함 (M37)
             SetRole(role);
+        }
+
+        /// <summary>휴식 공간 · 교육장을 강화했다 (전체 맵): 이동 속도와 드는 수를 다시.</summary>
+        internal void ApplyZoneBoost()
+        {
+            speed = rules.GetMoveSpeed(Stats.moveSpeed) * ZoneBuilding.WalkScale;
+            ApplyRide();
         }
 
         /// <summary>직무를 정한다 (고용 때 · 끌어다 놓기로 다시 배치 — M24-5, 엑셀 '배치').</summary>

@@ -27,6 +27,7 @@ namespace APC.Site
             public string name;
             public Color color;
             public Vector3 at;
+            [Tooltip("놓인 건물의 ObjectCatalog id — 있으면 그 자리가 구역 (성 맵)")] public string id;
             [Tooltip("새로 세울 건물 (이미 있는 랜드마크면 비움)")] public GameObject building;
             public int crew;
             public Mischief mischief;
@@ -36,7 +37,17 @@ namespace APC.Site
         [SerializeField, Tooltip("대포: 자식 `Barrel`(돌아가는 포신, +z가 앞) · 그 아래 `Muzzle`(포구)")] GameObject cannon;
         [SerializeField, Tooltip("사장실 가운데에서 대포까지")] Vector3 cannonOffset = new(-4.3f, 0f, 4.3f);
 
-        const float ShotInterval = 0.6f;   // `임시`
+        [Header("대포 조절 (Play 중에 바꿔도 바로 적용)")]
+        [SerializeField, Range(3f, 20f), Tooltip("대포 기둥 높이 (m)")] float cannonHeight = 7.8f;
+        [SerializeField, Range(0f, 40f), Tooltip("알바가 날아가는 포물선 높이 (m). 딴짓하다 잡힌 알바 · 플레이어는 1.8배")] float arcHeight = 11f;
+        [SerializeField, Range(0.2f, 5f), Tooltip("날아가는 속도 배율. 1 = 1.5초에 도착, 2 = 두 배 빠르게")] float flySpeed = 1f;
+        [SerializeField, Range(0.1f, 5f), Tooltip("발사 간격 (초). 작을수록 자주 쏜다")] float shotInterval = 0.6f;
+        [SerializeField, Tooltip("알바가 한 번 나가서 일하는 횟수: X = 최소, Y = 최대")] Vector2Int workCount = new(2, 4);
+
+        internal float ArcHeight => arcHeight;
+        internal float FlySpeed => flySpeed;
+        internal int PickWorkCount() => Random.Range(Mathf.Max(1, workCount.x), Mathf.Max(1, workCount.x, workCount.y) + 1);
+
         const float AimSeconds = 8f;       // 구역을 안 고르면 아무 데나 쏜다 `임시`
         const int MaxSlackers = 4;         // `임시`
         const int MaxLoaded = 5;
@@ -59,7 +70,7 @@ namespace APC.Site
         readonly Stack<RectTransform> spareBubbles = new();
         readonly List<RectTransform> tags = new();
         float[] excitedUntil;
-        Transform root, office, barrel, muzzle, chair;
+        Transform root, office, tower, barrel, muzzle, chair;
         CannonCrew sitter;
         CannonRide ride;
         Canvas canvas;
@@ -89,20 +100,26 @@ namespace APC.Site
         {
             if (Running) return;
             foreach (var entry in SiteGrid.Instance.Entries)
-                if (entry.instance != null && entry.instance.gameObject.activeSelf && entry.instance.Kind != SiteModule.ModuleKind.Empty) office = entry.instance.transform;
+                if (entry.instance != null && entry.instance.gameObject.activeSelf && (FullMap.Instance.Config.Castle ? entry.id == CastleStages.Rooms[0] : entry.instance.Kind != SiteModule.ModuleKind.Empty)) office = entry.instance.transform;
             foreach (var placed in office.GetComponentsInChildren<PlacedObject>())
                 if (placed.Id == "BossComputer") chair = FindDeep(placed.transform, "Offiice_Chair"); // 모델 이름이 원래 이렇다
 
             root = new GameObject("CannonShow").transform;
             root.SetParent(SiteGrid.Instance.transform, false); // 길찾기는 Site 아래 충돌체만 장애물로 읽는다
-            var tower = Instantiate(cannon, office.position + cannonOffset, Quaternion.identity, root).transform;
+            tower = Instantiate(cannon, office.position + cannonOffset, Quaternion.identity, root).transform;
             barrel = FindDeep(tower, "Barrel");
             muzzle = FindDeep(tower, "Muzzle");
+            parts.Clear();
+            foreach (Transform part in FindDeep(tower, "Art")) parts.Add((part, part.localPosition.y, part.localScale.y));
+            FitHeight();
             excitedUntil = new float[zones.Length];
             BuildCanvas();
             ride = new GameObject("PlayerRide").AddComponent<CannonRide>();
             ride.transform.SetParent(root, false);
             ride.Setup(this, tower.position, canvas.transform);
+
+            for (var i = 0; i < zones.Length; i++)
+                foreach (var placed in PlacedObject.All) if (placed.Id == zones[i].id) zones[i].at = placed.transform.position;
 
             var most = 0;
             foreach (var zone in zones)
@@ -121,6 +138,25 @@ namespace APC.Site
                     crews.Add(crew);
                 }
             nextShot = Time.time + 1.5f; // 길찾기를 다시 구운 뒤
+        }
+
+        readonly List<(Transform part, float y, float scale)> parts = new(); // 프리팹에서의 높이
+
+        /// <summary>기둥만 늘이고 띠는 비율대로, 갑판 · 포신은 기둥 꼭대기에 얹는다.</summary>
+        void FitHeight()
+        {
+            const float pillar = 5.2f; // 프리팹 기둥 높이 (로컬)
+            var now = cannonHeight / tower.localScale.y;
+            foreach (var (part, y, scale) in parts)
+            {
+                part.localPosition = new Vector3(part.localPosition.x, y < pillar ? y * now / pillar : y + now - pillar, part.localPosition.z);
+                if (part.name == "Tower") part.localScale = new Vector3(part.localScale.x, scale * now / pillar, part.localScale.z);
+            }
+        }
+
+        void OnValidate()
+        {
+            if (Application.isPlaying && Running) FitHeight();
         }
 
         public void End()
@@ -172,7 +208,7 @@ namespace APC.Site
                 return;
             }
             if (waiting.Count == 0 || Time.time < nextShot) return;
-            nextShot = Time.time + ShotInterval;
+            nextShot = Time.time + shotInterval;
             var crew = waiting.Dequeue();
             Aim(zones[crew.Zone].at);
             crew.Launch(crew.Zone, 0f, false);

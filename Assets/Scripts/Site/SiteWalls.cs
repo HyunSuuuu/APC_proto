@@ -434,6 +434,11 @@ namespace APC.Site
             var shift = Vector3.zero; // 방이 옮겨 가는 쪽 (walls 로컬). 마주 보는 두 변이 다 바깥 벽이면 그 축은 그대로 — 1칸 폭 부지는 없음
             foreach (var (side, local) in OfficeSides)
                 if (outer.Contains(side) && !outer.Contains(OppositeSide(side))) shift += local * OfficeShift;
+            if (FitsCell) // 옮기는 대신 방을 칸에 꼭 맞게 늘린다 — 나란한 방 사이에 틈이 없게
+            {
+                shift = Vector3.zero;
+                walls.localScale = new Vector3(CellFit, 1f, CellFit);
+            }
             // 방 안 오브젝트도 같이 옮겨 8 × 8 배치 그대로 (2026-12-09 사용자) — 세이브는 Content 기준이라 옮기기 전 자리로 남는다
             var content = module.transform.Find("Content");
             // 회전만으로 옮긴다 — 배치 팝(FacilityPop) 동안 모듈 크기가 0이라 TransformVector로 바꾸면 0 · NaN이 돼 바닥 · 오브젝트가 화면 회전(다시 세우기) 전까지 틀렸다 (2026-12-11 사용자)
@@ -482,6 +487,9 @@ namespace APC.Site
         static Vector2Int SideNeighbor(SiteGrid grid, Vector2Int cell, Vector3 direction)
             => grid.WorldToCell(grid.CellCenter(cell) + direction * GameManager.Instance.Database.Site.CellSize);
 
+        const float CellFit = 1.28f; // 방 벽 바깥 면 4.65m → 칸 경계 6m
+        const float CapEnd = 5.8f;   // 늘림 조각이 닿는 바깥 벽 자리 (m)
+        static bool FitsCell => FullMap.Instance != null && FullMap.Instance.Config.Castle;
         const float OfficeShift = 1f; // 바닥 타일 한 줄 (m) — 방이 바깥 벽까지 늘어나며 더 보이는 줄 수 (벽 안쪽 면 4.3 → 바깥 벽 안쪽 면 5.65m)
         readonly Dictionary<Transform, (Vector3 position, Vector3 scale)> officeBase = new(); // 옮기기 전 자리 — ShowOfficeWalls가 컷이 바뀔 때마다 불려 누적되지 않게
 
@@ -501,7 +509,7 @@ namespace APC.Site
             {
                 var toward = OfficeSides[System.Array.FindIndex(OfficeSides, s => s.side == t.name[i + 6])].local; // 바깥 벽 쪽
                 var axis = Mathf.Abs(toward.x) > 0.5f ? 0 : 2;
-                var move = shift[axis] * toward[axis]; // 바깥 벽 쪽으로 옮긴 길이 (0이면 그대로)
+                var move = FitsCell ? CapEnd * (1f - 1f / CellFit) : shift[axis] * toward[axis]; // 줄일 길이 = 바깥 벽 쪽으로 옮긴 길이 (0이면 그대로)
                 if (move > 0.001f && TryExtent(t, start, axis, out var min, out var max) && max - min > move)
                 {
                     var near = (toward[axis] > 0f ? min : max) + shift[axis]; // 방 쪽 끝 (옮긴 뒤)

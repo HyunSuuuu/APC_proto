@@ -35,6 +35,7 @@ namespace APC.EditorTools
             Check(!FullMapConfig.StraddlesZone(new Rect(72f, -60f, 4f, 4f), zone), "맞닿기만 한 것은 안 막음");
             Object.DestroyImmediate(config);
             CheckFan();
+            CheckCastle();
             if (failed == 0) Debug.Log("[전체 맵] 자가 점검 통과");
         }
 
@@ -56,6 +57,48 @@ namespace APC.EditorTools
                     }
             }
             Check(Mathf.Abs(sum - Mathf.PI * 2f) < 0.001f, "부채꼴을 모두 더하면 한 바퀴");
+        }
+
+        /// <summary>성 단계 배치표(`CastleStages`): 카탈로그에 있고, 땅 안이고, 서로 · 사장실 · 레일과 안 겹친다.</summary>
+        static void CheckCastle()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<ObjectCatalog>("Assets/Data/Castle/ObjectCatalog_Castle.asset");
+            for (var stage = 1; stage <= Site.CastleStages.Count; stage++)
+            {
+                var cells = Site.CastleStages.Cells(stage);
+                var land = Rect.MinMaxRect(cells.xMin * 12f - 6f, -(cells.yMax - 2) * 12f - 6f, (cells.xMax - 1) * 12f + 6f, -(cells.yMin - 1) * 12f + 6f);
+                var taken = new System.Collections.Generic.List<(string name, Rect rect)>();
+                for (var room = 0; room < stage; room++)
+                {
+                    var cell = Site.CastleStages.RoomCell(stage, room);
+                    taken.Add((Site.CastleStages.Rooms[room], new Rect(cell.x * 12f - 6f, -(cell.y - 1) * 12f - 6f, 12f, 12f)));
+                }
+                var spots = Site.CastleStages.Spots(stage);
+                if (stage == Site.CastleStages.Count)
+                {
+                    spots.AddRange(Site.CastleStages.Stations);
+                    var rail = Site.CastleStages.Rail;
+                    for (var i = 0; i < rail.Length; i++)
+                    {
+                        Vector2 from = rail[i], to = rail[(i + 1) % rail.Length];
+                        taken.Add(($"레일 {i}", Rect.MinMaxRect(Mathf.Min(from.x, to.x) - 0.5f, Mathf.Min(from.y, to.y) - 0.5f, Mathf.Max(from.x, to.x) + 0.5f, Mathf.Max(from.y, to.y) + 0.5f)));
+                    }
+                }
+                foreach (var spot in spots)
+                {
+                    var def = catalog.Get(spot.Id);
+                    Check(def != null, $"{stage}단계 {spot.Id}가 카탈로그에 있음");
+                    if (def == null) continue;
+                    var size = new Vector2(def.size.x, def.size.y) * ObjectDefinition.Cell;
+                    if (Mathf.Abs(Mathf.Sin(spot.Yaw * Mathf.Deg2Rad)) > 0.5f) size = new Vector2(size.y, size.x);
+                    var rect = new Rect(new Vector2(spot.X, spot.Z) - size * 0.5f, size);
+                    var inner = new Rect(rect.min + Vector2.one * 0.05f, rect.size - Vector2.one * 0.1f); // 맞닿는 것은 괜찮다
+                    Check(land.Contains(inner.min) && land.Contains(inner.max), $"{stage}단계 {spot.Id} ({spot.X}, {spot.Z})가 땅 안");
+                    foreach (var other in taken)
+                        Check(!other.rect.Overlaps(inner) || other.name.StartsWith("레일") && System.Array.IndexOf(Site.CastleStages.Stations, spot) >= 0, $"{stage}단계 {spot.Id} ({spot.X}, {spot.Z})와 {other.name}이 안 겹침");
+                    taken.Add(($"{spot.Id} ({spot.X}, {spot.Z})", rect));
+                }
+            }
         }
 
         static void Check(bool ok, string what)

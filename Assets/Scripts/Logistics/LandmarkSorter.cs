@@ -52,7 +52,7 @@ namespace APC.Logistics
 
         /// <summary>색별 자리 · 창고행 자리 (역이 자동으로 싣는다). 창고행 자리는 창고가 열릴 때 켜진다.</summary>
         public SharedStorage[] Lines => lines ??= System.Array.FindAll(GetComponentsInChildren<SharedStorage>(true), s => s.Kind is StorageKind.Sorted or StorageKind.Transfer);
-        public float PerSecond => perSecond[Mathf.Min(Core.GameManager.Instance.Upgrades.UnloadStage, perSecond.Length) - 1];
+        public float PerSecond => perSecond[Mathf.Min(Core.GameManager.Instance.Upgrades.UnloadStage, perSecond.Length) - 1] * Site.ZoneBuilding.SorterScale;
 
         float timer;
 

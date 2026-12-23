@@ -12,6 +12,9 @@ namespace APC.Data
         /// <summary>전체 맵의 레벨 (해금은 땅 단계와 돈으로만 — 옛 15레벨 것이 모두 열린 상태).</summary>
         public const int Level = 15;
 
+        [SerializeField, Tooltip("성이 땅을 키우는 맵 (NewGame, 2026-12-23): 3 × 4 → 6 × 6 → 10 × 10, 단계마다 정해진 배치(`CastleStages`). 끄면 옛 6 × 6 시작 (NewGame_Teams)")] bool castle;
+        public bool Castle => castle;
+
         [SerializeField, Tooltip("하차 최대 개수 (땅 단계마다)")] int[] unloadCaps = { 2, 4, 6 };
         [SerializeField, Tooltip("상차 최대 개수 — 4색 합 (땅 단계마다)")] int[] loadCaps = { 4, 6, 8 };
 
@@ -34,6 +37,11 @@ namespace APC.Data
         [SerializeField, Tooltip("[최종 형태] 적재함 가운데 랜드마크 (모습과 충돌체만): 원점 = 가운데 바닥")] GameObject shelfLandmark;
 
         public GameObject ShelfLandmark => shelfLandmark;
+
+        [SerializeField, Tooltip("성 팔레트 재질 (구역 테두리 띠도 이 색을 쓴다)")] Material paletteMaterial;
+        [SerializeField, Tooltip("하차 · 상차 미끄럼틀 `임시`")] Material slideMaterial;
+        public Material PaletteMaterial => paletteMaterial;
+        public Material SlideMaterial => slideMaterial;
 
         /// <summary>기차가 열릴 때 놓이는 역 자리.</summary>
         [System.Serializable]
@@ -66,9 +74,20 @@ namespace APC.Data
         public GameObject StationCrew => stationCrew;
         public int CrewPerStation => crewPerStation;
         public int CrewAtSorter => crewAtSorter;
-        public int StaffCarry => staffCarry;
+        /// <summary>알바가 한 번에 드는 수. 성 맵은 교육장 단계만큼 는다.</summary>
+        public int StaffCarry => castle ? Mathf.Min(staffCarry, untrainedCarry + Site.ZoneBuilding.Level(Site.ZoneBuilding.Kind.Training)) : staffCarry;
         public int StationCapacity => stationCapacity;
         public int[] CarPrices => carPrices;
+
+        [Header("휴식 공간 · 알바 교육장 · 설비 수리소 `임시`")]
+        [SerializeField, Tooltip("건물 강화 값 (단계마다)")] int[] zonePrices = { 400, 900, 1800 };
+        [SerializeField, Min(1), Tooltip("교육 전 알바가 한 번에 드는 수 (교육 1단계마다 +1)")] int untrainedCarry = 2;
+        [SerializeField, Tooltip("휴식 1단계마다 알바 이동 속도")] float restSpeed = 0.15f;
+        [SerializeField, Tooltip("수리 1단계마다 분류 속도")] float workshopSpeed = 0.25f;
+        public int[] ZonePrices => zonePrices;
+        public int UntrainedCarry => untrainedCarry;
+        public float RestSpeed => restSpeed;
+        public float WorkshopSpeed => workshopSpeed;
         public int[] TrainPrices => trainPrices;
         public int[] SpeedPrices => speedPrices;
         public Vector2Int[] DefaultRail => defaultRail;
@@ -108,10 +127,10 @@ namespace APC.Data
             => body.xMin < zone.xMax - 0.01f && body.xMax > zone.xMin + 0.01f && body.yMin < zone.yMax - 0.01f && body.yMax > zone.yMin + 0.01f
                && (body.xMin < zone.xMin - 0.01f || body.xMax > zone.xMax + 0.01f || body.yMin < zone.yMin - 0.01f || body.yMax > zone.yMax + 0.01f);
 
-        /// <summary>그 벽에 붙는 것의 최대 개수 (북 = 하차, 남 = 상차).</summary>
+        /// <summary>그 벽에 붙는 것의 최대 개수 (북 · 서 = 하차, 남 · 동 = 상차).</summary>
         public int DockCap(WallMount mount, int stage)
         {
-            var caps = mount == WallMount.North ? unloadCaps : loadCaps;
+            var caps = mount is WallMount.North or WallMount.Left ? unloadCaps : loadCaps;
             return caps[Mathf.Clamp(stage - 1, 0, caps.Length - 1)];
         }
 

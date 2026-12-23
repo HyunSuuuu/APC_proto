@@ -155,6 +155,7 @@ Editor ─→ 전부   (런타임 코드는 Editor를 참조하지 않는다)
 
 **씬 구성** (`Assets/Scenes/Game.unity`)
 
+- **`NewGame.unity` 지금 구성** (2026-12-23, CL M59): 장난감 성 맵. `GameDatabase_Castle` · `FullMapConfig_Castle`(`castle` 켬)을 쓰고, 1단계 땅과 건물은 `CastleSiteBaker`로 구워 둔다. 세이브는 쓰지 않는다.
 - **`NewGame_Teams.unity`** (2026-12-23, CL M59): `NewGame` 복사에서 `CannonShow`를 `TeamShow`로 바꾼 발표용 씬. 빌드 목록에는 없음.
 - **`NewGame.unity`** (2026-12-17, CL M57): 캡슐토이 프로토타입 씬 = `Game.unity` 복사 + 루트에 `05_Capybara` · `14_Great_White_Shark` · `PlayableClawMachine` · `Capsule`(사용자가 놓음). 데이터 · 프리팹은 Game과 같이 쓴다. `PlayableClawMachine`의 `ClawKick` · `ClawInput`(옛 `UnityEngine.Input`)이 Play 에러 → 에디터 Error Pause면 1프레임에서 멈춤(M57-7에서 끔)
   - **M57 구성 (2026-12-17)**: `GameManager.database` = `GameDatabase_Capsule`(복사본 — `site`만 `SiteLayout_Capsule`, 회사 · 카탈로그 · 설정은 같은 에셋). 사장실 = `Module_BossRoom` 1칸 r2c1(12, −12), 맨 위 행 r1c1 ~ 3 = 빈 칸(2층), 넓히기 = 오른쪽 열 → 아래 줄 → 왼쪽 열 … (열 −2 ~ 7). `Site/Upper` = 2층 바닥판(연출만) · 남쪽 난간(충돌체 = 길 막음) · 사무실 옆 계단 틈. `Site/Landmark` = `BallPool`(Scan 더미, 작업대 없음) · `PlayableClawMachine`(`ClawInput` · `ClawKick` 끔) · 미끄럼틀(기본 큐브) · `OpenZone`(= `SortStation` 인스턴스, `PlacedObject` 뺌) + `LandmarkFeeder`. 재질 `Art/Materials/Landmark/*` = `APC/MatCapToon`. `GameSave` 불러오기 · 저장 끔(새 게임으로 시작, Game 세이브 안 덮음)
@@ -981,6 +982,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 바닥 사각 표시(옅은 칠 + 진한 테두리) 메시 하나. 선반 상호작용 자리 · 알바를 끄는 동안 놓을 자리.
 - **동작**: `Create(부모)` → `Clear` · `Add(Rect, 색, 칠 진하기)` · `Apply`. 사각형은 부모 로컬 XZ, 높이 0.06m. 재질 = `LogisticsConfig.BeltOverlayMaterial`(정점 색).
 - **연결**: `ShelfZone`(한 번 그림), `StaffDragger`(끄는 동안 매 프레임).
+- **성 맵** (2026-12-23): 상호작용 존의 표시는 청록이고 플레이어가 6m 안일 때만 보인다(`nearOnly`).
 
 #### InteractionZone (추상)
 
@@ -2321,6 +2323,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **2026-12-16**: `Floor_store` 타일마다 네 변 안쪽에 반 굵기 띠를 모아 `FloorLines` 메시 하나(모듈 아래, 그림자 · 외곽선 없음, 색 = 체크 칸 × 0.72 `임시`) — 칸 구분 선.
 [Site/FloorChecker.cs](../Scripts/Site/FloorChecker.cs)
 
+- **바뀜 (2026-12-23 사용자)**: 타일이 이미 합쳐진 방(사무실 · 인사 담당실)에도 퍼즐 바닥을 깐다.
 - **바뀜 (2026-12-22 사용자)**: 전체 맵(`NewGame`)은 `puzzle` · `puzzleFar`가 들어 있어 `LayPuzzle`이 구역의 1m 타일 144장을 끄고 퍼즐 바닥 메시 하나를 놓는다(`Fit`이 구역 자리에 맞는 16개 중 하나를 고름, 구역을 옮기면 다시)(사장실은 `RoomFloor`를 숨김). 구역이 `Floor_store`로 꽉 차 있지 않으면 옛 방식. `LateUpdate`가 화면 1픽셀이 퍼즐 크기의 1%(`FarPixel` `임시`, 지금 8cm)보다 크면 정점 4개짜리로 바꾼다 — 줌아웃 신호(`ZoomedOut`)와 별개. 구역을 돌려도 퍼즐 바닥은 월드 방향 그대로(`SiteGrid.OnMoved`) — 무늬가 이웃과 어긋나지 않게. `Game`은 비어 있어 그대로.
 - **바뀜 (2026-12-21 사용자)**: 체크무늬를 뺐다 — 타일 면은 모두 `Floor_store` 하나, 칸 구분 선만 긋는다(`store2Material`은 선 색 바탕으로만 씀). 사무실 둘레 · 방 바닥이 더 밝던 것은 `RoomFloor` 메시의 uv1이 구분선 값으로 읽힌 탓이라 uv1을 뺐다(`OfficeWalls.BuildRoomFloor`). 아래는 옛 동작.
 - **역할**: 사무실 밖 모듈 바닥을 체크무늬로 — 4줄마다 3줄은 `Floor_store` / `Floor_store2`(`M_P4_Bright`, 팔레트 명도 ×1.2 · 채도 그대로 — 12-15 채도 ×2에서 바뀜) 번갈아, 1줄은 `Floor_store`만. `Game.unity`의 `Site`에 붙어 있다 (12-15 `Game_duple` 실험 씬을 Game에 합치고 Game_duple 삭제).
@@ -2585,6 +2588,8 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 
 #### LevelView
+
+- **성 맵** (2026-12-23): 레벨 대신 `성 N단계`와 다음 성까지 넣은 돈을 보인다.
 
 [UI/LevelView.cs](../Scripts/UI/LevelView.cs)
 
@@ -3077,6 +3082,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: 처음 `Show` 때 오버레이 캔버스(정렬 450)를 코드로 만든다. 화면 아래 가운데, 폭 세로 1000 · 가로 1240 `임시`, 기준 해상도는 화면 방향마다(세로 1080 × 1920 · 가로 1920 × 1080, `Layout`). 게임은 안 멈추고 글은 값이 바뀔 때만 갱신. 게이지 = `HUD_Capsule` Sliced의 폭만 바꿈(양 끝 반원 유지), 트윈 = `DOVirtual.Float` + `OutQuintBound`(가득이면 `OutQuint`) — DOTween 무료 기능만.
 - **연결**: 사진 = [UI/StaffPortrait.cs](../Scripts/UI/StaffPortrait.cs) `Capture` — `StaffWorker.Model`을 y −500에 복제해 정면 상반신을 `RenderTexture`에 한 장 찍고 지움(열 때마다).
 - **주의**: 바닥 탭(`PointerInput` Began) · ✕ · 팝업(`IsGameplayInputBlocked`) · 해고 · 퇴근이면 닫힘. 명찰은 레이캐스트를 받아 그 위 탭은 닫지 않고 게임으로도 안 간다 (2026-12-16 바뀜).
+
+#### HeadcountPanel (2026-12-23)
+
+[UI/HeadcountPanel.cs](../Scripts/UI/HeadcountPanel.cs)
+
+- **역할**: 성 맵 인사 책상의 `알바 수` 화면. 직무별 수를 누르거나 입력하고 [적용]하면 한 번에 고용 · 해고.
+- **동작**: `Replace`가 배치 페이지의 옛 내용을 끄고 같은 자리에 가로 · 세로 크기에 맞춰 코드로 짓는다. 돈이 모자라면 [적용]이 꺼진다.
+- **연결**: `ContractPopup.ShowView`(성 맵일 때) → `StaffService.SetHeadcount` · `BulkHireCost`.
 
 #### RosterPanel
 
@@ -3584,12 +3597,28 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **동작**: `RailTrack.Near`(레일 둘레 0.5m 칸 → 레일 거리)로 `TrainService.KeepClear`가 매 프레임 알바를 레일 앞에서 멈추거나(`StaffWorker.WaitForTrain`) 옆으로 비키게(`StaffNav.Nudge`) 하고, 기차도 앞의 알바를 기다린다. 대기 · 작업 자리는 `RailTrack.OnTrack`이면 뺀다.
 - **주의**: 플레이어는 대상이 아님. 기다리다 6초가 지나면 지나가므로 드물게 겹칠 수 있다.
 
+#### CastleStages · CastleView · CastleDecor (2026-12-23)
+
+[Site/CastleStages.cs](../Scripts/Site/CastleStages.cs) · [Site/CastleView.cs](../Scripts/Site/CastleView.cs) · [Site/CastleDecor.cs](../Scripts/Site/CastleDecor.cs)
+
+- **역할**: 장난감 성 맵(`NewGame`). `CastleStages` = 단계별 땅 · 방 · 건물 · 레일 자리 표, `CastleView` = 성 모델 3개 바꾸기, `CastleDecor` = 구역 테두리 · 미끄럼틀 · 보라 기차(장식).
+- **동작**: `Arrange(stage)`가 방을 구석으로 옮기고 → 있던 것은 표의 자리로, 없는 것은 새로, 남는 것은 보관함으로 → 벽 · 길찾기를 다시 한다. `LayRail()`은 기차를 열 때 역 6곳과 고리를 놓는다.
+- **연결**: `FullMapConfig.Castle`이 켜져 있을 때 `SiteExpansion.Expand` · `FullMapStart` · `TrainLandmark` · `FullMapFinalForm.BuildCastle`이 부른다. 에디터에서는 [Editor/CastleBuilder.cs](../Scripts/Editor/CastleBuilder.cs)(모델) · [Editor/CastleSiteBaker.cs](../Scripts/Editor/CastleSiteBaker.cs)(1단계 굽기).
+- **주의**: 표를 고치면 다시 굽고 `APC/Test/전체 맵 자가 점검`으로 겹침을 본다. 고용한 알바는 성 프리팹의 `StaffSpawn`에서 나온다(1단계에는 사무실이 없다).
+
+#### ZoneBuilding (2026-12-23)
+
+[Site/ZoneBuilding.cs](../Scripts/Site/ZoneBuilding.cs)
+
+- **역할**: 성 맵의 휴식 · 교육 · 설비 건물. 앞 발판에 돈을 내면 3단계까지 강화된다.
+- **연결**: `WalkScale` → `StaffWorker`, `SorterScale` → `LandmarkSorter`, 교육 단계 → `FullMapConfig.StaffCarry`. 값은 `FullMapConfig_Castle`.
+
 #### CannonShow · CannonCrew (2026-12-23)
 
 [Site/CannonShow.cs](../Scripts/Site/CannonShow.cs) · [Staff/CannonCrew.cs](../Scripts/Staff/CannonCrew.cs) · [Site/CannonRide.cs](../Scripts/Site/CannonRide.cs)
 
 - **역할**: 사장실 대포가 알바를 구역으로 쏘는 발표용 시안. `CannonShow` = 대포 · 구역 건물 · 말풍선 / 이름표 · 누르기, `CannonCrew` = 알바 한 명(날기 → 일 → 딴짓 → 걸어서 복귀).
-- **동작**: 구역 표(이름 · 색 · 자리 · 건물 · 인원 · 딴짓)는 `NewGame`의 `FullMap` 오브젝트에 있다. 자동 발사는 0.6초마다, 딴짓 알바가 대포에 있으면 조준을 기다린다. 알바는 `StationCrew` 프리팹의 모습만 쓰고 그 스크립트는 끈다.
+- **동작**: 구역 표(이름 · 색 · 자리 · 건물 · 인원 · 딴짓)는 `NewGame`의 `FullMap` 오브젝트에 있다. 대포 높이 · 포물선 높이 · 속도 · 발사 간격 · 일 횟수는 `CannonShow` Inspector 값이고 Play 중에도 바로 먹는다(`FitHeight`가 기둥만 늘이고 포신을 얹음). 자동 발사는 기본 0.6초마다, 딴짓 알바가 대포에 있으면 조준을 기다린다. 알바는 `StationCrew` 프리팹의 모습만 쓰고 그 스크립트는 끈다.
 - **연결**: `FullMapFinalForm.Build`가 `Begin`, 디버그 메뉴 Site가 `Begin` / `End`. 누른 손가락은 `StaffDragger.ClaimsPointer`를 거쳐 조이스틱 · 카메라 · 알바 끌기가 건너뛴다. 기관차는 `TrainService.EngineNear`, 앉는 자세는 `CharacterAnimator.UseSitting`. 플레이어 탑승은 `CannonRide`(2026-12-23) — 타는 동안 `PlayerMover` · `CharacterController` · `Interactor`를 끄고 `CameraRig.Riding`으로 물러나 따라간다. 구역 고르기 · 8초 발사는 잡힌 알바와 같은 `FireAt`.
 - **주의**: 고용 명단 · 일급 · 상자 흐름과 무관하다. 만든 것은 `Site` 아래에 두어야 길찾기가 건물을 피한다. 사장실을 옮기면 대포는 따라가지 않는다 — 끄고 다시 켠다.
 
@@ -3624,7 +3653,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Debugging/FullMapFinalForm.cs](../Scripts/Debugging/FullMapFinalForm.cs)
 
-- **역할**: 전체 맵(`NewGame`)의 [최종 형태] 자리 표와 만들기.
+- **역할**: 전체 맵의 [최종 형태] 자리 표와 만들기. 성 맵(`NewGame`)은 `BuildCastle` — 배치는 `CastleStages`가 끝냈으므로 기차 · 창고 · 건물을 열고 알바만 채운다. 아래는 `NewGame_Teams`.
 - **동작** (2026-12-23 3 × 4로 바뀜): `Build()` = 랜드마크 `LockedLandmark.DebugMax` → 알바 내보냄 → `RailTrack.Clear`(레일 · 기차 없앰) → `CenterOffice`(사장실을 가운데로) → `Arrange`(놓인 것은 자리 표 `Landmarks` · `Objects`로 옮기고 남는 것은 보관함) → `SiteGrid.DebugCrop`(열 4 ~ 6 · 행 4 ~ 7만 남김) → 모자란 것을 새로 놓음 → `PlaceShelfLandmark`(적재함 상자 탑, `FullMapConfig.ShelfLandmark` — 카탈로그 밖 꾸밈이라 상점 · 저장에 없음) → `CannonShow.Begin` 또는 `TeamShow.Begin` → 알바를 `StaffService.SlotCount`까지. 못 놓은 것은 로그 `못 놓음`에 남긴다.
 - **연결**: `DebugMenu.FinalForm`이 `FullMap.Instance`가 있을 때 땅을 끝까지 넓힌 뒤 부르고, 끝나면 선반을 최대 단계로(`RaiseShelves`).
 - **주의**: 땅 단계는 최대로 둔 채 자르므로 이 뒤로는 확장이 없다. `SiteBackground`는 `SiteGrid.Crop`이 있으면 그 크기로 둘레를 깐다. 상 · 하차는 7.5m, 적재함은 6 × 4m보다 좁으면 안 놓인다. 부지를 바꾸면 `FanSectors.Site`와 두 씬의 구역 좌표도 같이 고친다.

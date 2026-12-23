@@ -16,6 +16,18 @@ namespace APC.Interaction
         readonly List<Color> colors = new();
         readonly List<int> tris = new();
         Mesh mesh;
+        Renderer view;
+        bool nearOnly; // 성 맵: 자리 표시는 플레이어가 가까울 때만 — 선반 36개에 늘 떠 있으면 바닥이 어지럽다 (2026-12-23)
+        static Transform player;
+        const float NearDistance = 6f; // `임시`
+        static readonly Color NearColor = new Color32(40, 128, 130, 255); // 흰 바닥에서 보이게
+
+        void Update()
+        {
+            if (!nearOnly) return;
+            if (player == null) player = FindFirstObjectByType<Characters.PlayerMover>().transform;
+            view.enabled = (player.position - transform.position).sqrMagnitude < NearDistance * NearDistance;
+        }
 
         public static FloorMarks Create(Transform parent)
         {
@@ -30,6 +42,8 @@ namespace APC.Interaction
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             if (Site.FullMap.Instance != null) renderer.sortingOrder = -1; // 바닥에 붙어 늘 맨 아래 — 알바 먼지와 거리순으로 번갈아 그려져 SetPass가 두 배가 되던 것
+            marks.view = renderer;
+            marks.nearOnly = Site.FullMap.Instance != null && Site.FullMap.Instance.Config.Castle && parent.GetComponent<InteractionZone>() != null;
             return marks;
         }
 
@@ -46,6 +60,7 @@ namespace APC.Interaction
         public void Add(Rect rect, Color color, float fillAlpha)
         {
             const float b = Border;
+            if (nearOnly) (color, fillAlpha) = (NearColor, 0.12f);
             var fill = new Color(color.r, color.g, color.b, fillAlpha);
             Quad(rect.xMin + b, rect.yMin + b, rect.xMax - b, rect.yMax - b, fill);
             Quad(rect.xMin, rect.yMin, rect.xMax, rect.yMin + b, color);

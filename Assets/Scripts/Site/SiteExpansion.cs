@@ -155,7 +155,8 @@ namespace APC.Site
             titleStage = stage.Value;
             titleReady = ready;
             var next = NextStage;
-            pad.Retitle(ready ? $"{stage.Value + 1}장 확장" : $"{stage.Value + 1}장 확장\n<size=70%>누적 ₩{earned:N0} / ₩{next.earnedRequired:N0}</size>");
+            if (FullMap.Instance != null && FullMap.Instance.Config.Castle) pad.Retitle($"성 키우기\n<size=70%>땅 {next.size.x} × {next.size.y}</size>");
+            else pad.Retitle(ready ? $"{stage.Value + 1}장 확장" : $"{stage.Value + 1}장 확장\n<size=70%>누적 ₩{earned:N0} / ₩{next.earnedRequired:N0}</size>");
         }
 
         int titleEarned = -1, titleStage = -1;
@@ -210,6 +211,7 @@ namespace APC.Site
                 if (placement.stage == stage.Value) grid.Unlock(placement.id);
             }
             ShiftEdgeLots(before, after);
+            if (FullMap.Instance != null && FullMap.Instance.Config.Castle) CastleStages.Arrange(stage.Value);
             var background = GetComponent<SiteBackground>();
             if (background != null) background.RequestRebuild(); // 프레임 끝에 한 번 (불러오기는 Expand를 여러 번 연달아 부른다)
             SpawnPad();

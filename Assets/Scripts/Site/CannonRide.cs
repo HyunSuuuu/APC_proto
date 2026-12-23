@@ -59,7 +59,7 @@ namespace APC.Site
         {
             zone = target;
             var away = Random.insideUnitCircle.normalized * CannonCrew.WorkRadius;
-            Hop(State.Fly, show.Muzzle, ShowWalker.Ground(show.Zones[target].at + new Vector3(away.x, 0f, away.y)), 20f, 2f);
+            Hop(State.Fly, show.Muzzle, ShowWalker.Ground(show.Zones[target].at + new Vector3(away.x, 0f, away.y)), show.ArcHeight * 1.8f, 2f / show.FlySpeed);
             transform.position = from;
             CannonCrew.StartTrail(trail, show.Zones[target].color);
         }

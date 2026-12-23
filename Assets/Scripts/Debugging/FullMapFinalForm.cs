@@ -40,6 +40,11 @@ namespace APC.Debugging
 
         public static IEnumerator Build()
         {
+            if (FullMap.Instance.Config.Castle)
+            {
+                yield return BuildCastle();
+                yield break;
+            }
             var grid = SiteGrid.Instance;
             foreach (var entry in grid.Entries) if (entry.instance != null) entry.instance.transform.DOKill(true); // 커지는 연출 중에 놓으면 자리가 틀어진다
             yield return null; // 벽을 따라간 상하차가 자리 잡은 뒤
@@ -66,6 +71,23 @@ namespace APC.Debugging
 
             yield return null; // 새 선반은 Start에서 1단계 용량으로 잡힌다
             Debug.Log($"[전체 맵] 최종 형태 3 × 4: 하차 {PlacedObject.CountPlaced("Unload")} · 상차 {Logistics.OutboundBay.All.Count} · 적재함 {Object.FindObjectsByType<Logistics.Shelf>(FindObjectsSortMode.None).Length} · 역 {RailStation.All.Count} · 알바 {staff.Workers.Count}명 · 못 놓음 {missed.Count}: {string.Join(", ", missed)}");
+        }
+
+        /// <summary>성 맵: 배치는 성이 자랄 때 이미 끝났다(`CastleStages`) — 돈으로 여는 것만 모두 열고 알바를 채운다.</summary>
+        static IEnumerator BuildCastle()
+        {
+            yield return null;
+            yield return null; // 새 랜드마크의 Start 뒤
+            foreach (var landmark in Object.FindObjectsByType<TrainLandmark>(FindObjectsSortMode.None)) landmark.DebugMax();
+            foreach (var landmark in Object.FindObjectsByType<AnnexLandmark>(FindObjectsSortMode.None)) landmark.DebugMax();
+            foreach (var building in Object.FindObjectsByType<ZoneBuilding>(FindObjectsSortMode.None)) building.DebugMax();
+            if (CannonShow.Instance != null) CannonShow.Instance.Begin();
+            SiteGrid.Instance.NotifyMoved();
+            var staff = StaffService.Instance;
+            foreach (var role in new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick })
+                for (var i = StaffService.SlotCount(role) - staff.CountRole(role); i > 0; i--) staff.Spawn(role);
+            yield return null;
+            Debug.Log($"[성 단계] 최종 형태 10 × 10: 하차 {PlacedObject.CountPlaced("Unload")} · 상차 {Logistics.OutboundBay.All.Count} · 적재함 {Object.FindObjectsByType<Logistics.Shelf>(FindObjectsSortMode.None).Length} · 역 {RailStation.All.Count} · 알바 {staff.Workers.Count}명");
         }
 
         /// <summary>사장실을 부지 가운데 구역으로 (거기 있던 구역과 맞바꿈).</summary>

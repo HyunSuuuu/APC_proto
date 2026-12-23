@@ -609,6 +609,25 @@ namespace APC.Staff
             return true;
         }
 
+        static readonly StaffStats BulkStats = new(3, 3, 3, 3); // 한 번에 뽑는 알바는 모두 보통 `임시`
+
+        /// <summary>한 번에 고용할 때 한 명 값 (알바 수 화면, 2026-12-23).</summary>
+        public int BulkHireCost => GameManager.Instance.Database.Staff.GetHireCost(BulkStats.Total);
+
+        /// <summary>그 직무 알바 수를 count로 맞춘다: 모자라면 고용(자리 · 돈이 되는 만큼), 넘치면 늦게 온 알바부터 해고.</summary>
+        public void SetHeadcount(StaffRole role, int count)
+        {
+            count = Mathf.Clamp(count, 0, SlotCount(role));
+            for (var i = CountRole(role); i < count; i++)
+            {
+                if (HireFull || GameManager.Instance.Wallet.Cash.CurrentValue < BulkHireCost) return;
+                if (Spawn(role, BulkStats, GameManager.Instance.Database.Staff.RollCostume()) == null) return;
+                GameManager.Instance.Wallet.TrySpend(BulkHireCost);
+            }
+            for (var i = workers.Count - 1; i >= 0 && CountRole(role) > count; i--)
+                if (workers[i].Role == role) Fire(workers[i]);
+        }
+
         /// <summary>해고할 수 있다 = 밀린 일급을 낼 재화가 있다 (M50-12, 해고 버튼 회색).</summary>
         public bool CanFire(StaffWorker worker)
             => worker != null && (worker.UnpaidWage <= 0 || GameManager.Instance.Wallet.Cash.CurrentValue >= worker.UnpaidWage);

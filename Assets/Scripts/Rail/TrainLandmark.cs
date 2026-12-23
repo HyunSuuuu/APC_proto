@@ -19,8 +19,8 @@ namespace APC.Rail
         protected override void Opened()
         {
             Trains.Configure(1, Config.TrainCars, Config.TrainSpeed);
-            var laid = RailTrack.Instance.Set(Config.DefaultRail, out _);
-            foreach (var spot in Config.DefaultStations)
+            var laid = Config.Castle ? CastleStages.LayRail() : RailTrack.Instance.Set(Config.DefaultRail, out _);
+            if (!Config.Castle) foreach (var spot in Config.DefaultStations)
             {
                 if (!laid || ObjectPlacer.DebugPlaceAt(ObjectPlacer.StationId, spot.at, spot.yaw) == null) GameManager.Instance.Objects.Add(ObjectPlacer.StationId);
             }
