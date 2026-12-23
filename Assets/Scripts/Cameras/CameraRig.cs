@@ -48,6 +48,7 @@ namespace APC.Cameras
         Vector3 focus;
         Vector3 focusVelocity;
         float distance;
+        float shownDefault; // 지난 프레임의 기본 거리 — 자유 모드에서도 인스펙터로 고친 값이 바로 보이게
         Tween returnTween;
         bool spotlight; // 튜토리얼 강조 중: 플레이어를 따라가지 않는다
         bool topDown;   // 벨트 설치 상태 (GDD 7.10): 따라가지 않고 바깥(BeltPlacer)이 이동 · 줌
@@ -62,6 +63,13 @@ namespace APC.Cameras
         Quaternion sunBase;
         static readonly int ShadeDirId = Shader.PropertyToID("_APC_ShadeDir");
         static readonly int LightColorId = Shader.PropertyToID("_APC_LightColor");
+
+        const float RideZoom = 1.9f;    // 대포를 타면 이만큼 물러난다 `임시`
+        const float RideDamping = 0.08f; // 빠르게 나는 플레이어를 놓치지 않게 `임시`
+        float rideZoom = 1f;
+
+        /// <summary>플레이어가 대포를 타는 중 (`CannonRide`).</summary>
+        public bool Riding { get; set; }
 
         const float RotateDuration = 0.3f; // `임시` (GDD 3.2)
 
@@ -128,7 +136,7 @@ namespace APC.Cameras
             if (!Application.isPlaying) return;
             if (light != null) light.enabled = false; // 어떤 셰이더도 안 읽는다 — 켜 두면 URP 메인 빛 설정 · 컬링만 남음 (씬 파일은 그대로, BakedShadows는 방향만 읽음)
             config = GameManager.Instance.Database.Controls;
-            distance = config.DefaultDistance;
+            distance = shownDefault = config.DefaultDistance;
             focus = target != null ? target.position : Vector3.zero;
             Quarter.Value = 0; // 세이브에 안 남김 `임시` — 씬을 다시 열면 처음 방향
             ApplyCamera();
@@ -189,6 +197,8 @@ namespace APC.Cameras
                 return;
             }
             if (config == null) return;
+            if (shownDefault != config.DefaultDistance && mode.Value == CameraMode.Free) distance = config.ClampDistance(config.DefaultDistance);
+            shownDefault = config.DefaultDistance;
 
             if (mode.Value == CameraMode.Free)
             {
@@ -199,8 +209,9 @@ namespace APC.Cameras
             }
             else if (returnTween == null && !spotlight && !topDown && !dragPan)
             {
-                distance = config.DefaultDistance;
-                if (Followed != null) focus = Vector3.SmoothDamp(focus, Followed.position, ref focusVelocity, config.FollowDamping);
+                rideZoom = Mathf.MoveTowards(rideZoom, Riding ? RideZoom : 1f, Time.unscaledDeltaTime * 2f);
+                distance = config.DefaultDistance * rideZoom;
+                if (Followed != null) focus = Vector3.SmoothDamp(focus, Followed.position, ref focusVelocity, Riding ? RideDamping : config.FollowDamping);
             }
 
             ApplyCamera();
@@ -229,8 +240,7 @@ namespace APC.Cameras
                 EnterFree();
                 return;
             }
-            watched = null; // 버튼 = '내 캐릭터로'
-            ReturnToFollow();
+            FollowPlayer(); // 버튼 = '내 캐릭터로'
         }
 
         void EnterFree()
@@ -259,13 +269,19 @@ namespace APC.Cameras
             focusVelocity = Vector3.zero;
         }
 
-        /// <summary>Toast를 누르면 그곳으로 (M50-15): 자유 모드로 바꿔 초점만 옮긴다 — HUD 버튼이 '내 캐릭터로'가 된다.</summary>
-        public void LookAt(Vector3 point)
+        /// <summary>Toast를 누르면 그곳으로 (M50-15): 자유 모드로 바꿔 초점만 옮긴다 — HUD 버튼이 '내 캐릭터로'가 된다. zoomTo가 있으면 그 거리까지 당기거나 물러난다.</summary>
+        public void LookAt(Vector3 point, float zoomTo = 0f)
         {
             if (spotlight || topDown) return;
             EnterFree();
             var startFocus = focus;
-            returnTween = DOVirtual.Float(0f, 1f, config.ReturnDuration, t => focus = Vector3.Lerp(startFocus, point, t))
+            var startDistance = distance;
+            var goal = zoomTo > 0f ? config.ClampDistance(zoomTo) : startDistance;
+            returnTween = DOVirtual.Float(0f, 1f, config.ReturnDuration, t =>
+                {
+                    focus = Vector3.Lerp(startFocus, point, t);
+                    if (zoomTo > 0f) distance = Mathf.Lerp(startDistance, goal, t);
+                })
                 .SetEase(Ease.OutCubic)
                 .SetUpdate(true)
                 .SetLink(gameObject)
@@ -273,6 +289,12 @@ namespace APC.Cameras
         }
 
         /// <summary>플레이어 위치 · 기본 거리로 부드럽게 돌아온다 (0.4초).</summary>
+        public void FollowPlayer()
+        {
+            watched = null;
+            ReturnToFollow();
+        }
+
         void ReturnToFollow()
         {
             returnTween?.Kill(); // LookAt 이동 중이면 멈춤

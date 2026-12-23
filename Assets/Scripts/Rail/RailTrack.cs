@@ -54,6 +54,18 @@ namespace APC.Rail
             return true;
         }
 
+        /// <summary>디버그: 레일을 걷는다. 달리던 기차도 사라진다.</summary>
+        internal void Clear()
+        {
+            if (Loop == null) return;
+            Changing?.Invoke();
+            Loop = null;
+            samples.Clear();
+            near.Clear();
+            Destroy(view);
+            Changed?.Invoke();
+        }
+
         /// <summary>고리를 0.25m마다 찍은 점.</summary>
         internal static List<Vector3> Points(RailLoop loop)
         {

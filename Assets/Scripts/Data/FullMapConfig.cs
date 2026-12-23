@@ -31,6 +31,10 @@ namespace APC.Data
         public GameObject TrainEngine => trainEngine;
         public GameObject TrainCar => trainCar;
 
+        [SerializeField, Tooltip("[최종 형태] 적재함 가운데 랜드마크 (모습과 충돌체만): 원점 = 가운데 바닥")] GameObject shelfLandmark;
+
+        public GameObject ShelfLandmark => shelfLandmark;
+
         /// <summary>기차가 열릴 때 놓이는 역 자리.</summary>
         [System.Serializable]
         public struct StationSpot

@@ -43,7 +43,7 @@ namespace APC.Controls
         TMPro.TextMeshProUGUI roleLabel; // 끄는 동안 작업 존 위면 머리 위에 바뀔 직무 이름 (2026-12-05)
 
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
-        public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
+        public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id || Site.CannonShow.Claims(id);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => instance = null;
@@ -284,7 +284,7 @@ namespace APC.Controls
             var camera = Camera.main;
             foreach (var pointer in PointerInput.Active)
             {
-                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position)) continue;
+                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position) || Site.CannonShow.Claims(pointer.Id)) continue;
                 StaffWorker best = null;
                 var bestDistance = PickRadiusPx;
                 foreach (var worker in staff.Workers)
