@@ -73,7 +73,6 @@ namespace APC.UI
             if (points.Count == 0) return;
             StaffNav.NotifyObstacleChanged(points, 3f);
             foreach (var worker in StaffWorker.All) worker.Replan();
-            Reshadow();
         }
 
         /// <summary>
@@ -117,7 +116,6 @@ namespace APC.UI
             if (points.Count == 0) return;
             StaffNav.NotifyObstacleChanged(points, 3f);
             foreach (var worker in StaffWorker.All) worker.Replan();
-            Reshadow();
         }
 
         /// <summary>벽과 겹치면 안쪽 격자로 옮긴다. 옮겼으면 true. 모듈 밖으로 나가게 되면 그 자리에서 멈춘다.</summary>

@@ -70,7 +70,6 @@ namespace APC.UI
             if (StaffService.Instance != null) StaffService.Instance.MarkSlotsDirty(); // 선반 수 = 보관 자리 수 (M53-5)
             if (SiteExpansion.Instance != null) SiteExpansion.Instance.MovePadToPiggy();
             reachableBefore = ReachableZones();
-            Reshadow();
             Hint("적용했어요");
             GameSave.PlacementSaved("object");
             return true;
@@ -102,7 +101,6 @@ namespace APC.UI
             blockedRects.Clear();
             Select(null);
             WallDoor.MarkDirty(); // 되돌린 벽 문 자리 (M53-7)
-            Reshadow();
         }
 
         /// <summary>시작할 때 닿던 존 · 오브젝트의 존 중 지금 못 가는 것이 있나. blocked = 첫 존 (카메라), 전부는 blockedRects (빨갛게).</summary>
@@ -183,7 +181,6 @@ namespace APC.UI
                     }
                 }
             }
-            Reshadow();
             return placed;
         }
 

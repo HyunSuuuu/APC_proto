@@ -13,7 +13,7 @@ namespace APC.Debugging
 {
     /// <summary>
     /// 전체 맵(NewGame) [최종 형태] — `DebugMenu`가 끝 단계까지 넓힌 뒤 부른다: 기차 · 냉동 · 온실 열고 최대 강화 → 레일 · 역을 걷고 부지를 3 × 4칸(36 × 48m)으로 자름 (2026-12-23 사용자)
-    /// → 이미 있는 것은 정해진 자리로 옮기고 모자란 것은 새로 놓음 → 알바를 직무별 최대로 → 알바 발사대(`CannonShow`) · 조별 출동(`TeamShow`). 자리가 없는 것은 보관함으로.
+    /// → 이미 있는 것은 정해진 자리로 옮기고 모자란 것은 새로 놓음 → 알바를 직무별 최대로 → 조별 출동(`TeamShow`). 자리가 없는 것은 보관함으로.
     /// </summary>
     static class FullMapFinalForm
     {
@@ -40,6 +40,11 @@ namespace APC.Debugging
 
         public static IEnumerator Build()
         {
+            if (FullMap.Instance.Config.Castle)
+            {
+                yield return BuildCastle();
+                yield break;
+            }
             var grid = SiteGrid.Instance;
             foreach (var entry in grid.Entries) if (entry.instance != null) entry.instance.transform.DOKill(true); // 커지는 연출 중에 놓으면 자리가 틀어진다
             yield return null; // 벽을 따라간 상하차가 자리 잡은 뒤
@@ -57,7 +62,6 @@ namespace APC.Debugging
                 if (ObjectPlacer.DebugPlaceAt(id, new Vector3(x, 0f, z), yaw) != null) missed.Remove((id, x, z, yaw));
             PlaceShelfLandmark();
             MovePlayer();
-            if (CannonShow.Instance != null) CannonShow.Instance.Begin();
             if (TeamShow.Instance != null) TeamShow.Instance.Begin(); // `NewGame_Teams` 씬
             grid.NotifyMoved(); // 벽 · 배경 · 길찾기 다시
 
@@ -66,6 +70,22 @@ namespace APC.Debugging
 
             yield return null; // 새 선반은 Start에서 1단계 용량으로 잡힌다
             Debug.Log($"[전체 맵] 최종 형태 3 × 4: 하차 {PlacedObject.CountPlaced("Unload")} · 상차 {Logistics.OutboundBay.All.Count} · 적재함 {Object.FindObjectsByType<Logistics.Shelf>(FindObjectsSortMode.None).Length} · 역 {RailStation.All.Count} · 알바 {staff.Workers.Count}명 · 못 놓음 {missed.Count}: {string.Join(", ", missed)}");
+        }
+
+        /// <summary>성 맵: 배치는 성이 자랄 때 이미 끝났다(`CastleStages`) — 돈으로 여는 것만 모두 열고 알바를 채운다.</summary>
+        static IEnumerator BuildCastle()
+        {
+            yield return null;
+            yield return null; // 새 랜드마크의 Start 뒤
+            foreach (var landmark in Object.FindObjectsByType<TrainLandmark>(FindObjectsSortMode.None)) landmark.DebugMax();
+            foreach (var landmark in Object.FindObjectsByType<AnnexLandmark>(FindObjectsSortMode.None)) landmark.DebugMax();
+            foreach (var building in Object.FindObjectsByType<ZoneBuilding>(FindObjectsSortMode.None)) building.DebugMax();
+            SiteGrid.Instance.NotifyMoved();
+            var staff = StaffService.Instance;
+            foreach (var role in new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick })
+                for (var i = StaffService.SlotCount(role) - staff.CountRole(role); i > 0; i--) staff.Spawn(role);
+            yield return null;
+            Debug.Log($"[성 단계] 최종 형태 10 × 10: 하차 {PlacedObject.CountPlaced("Unload")} · 상차 {Logistics.OutboundBay.All.Count} · 적재함 {Object.FindObjectsByType<Logistics.Shelf>(FindObjectsSortMode.None).Length} · 역 {RailStation.All.Count} · 알바 {staff.Workers.Count}명");
         }
 
         /// <summary>사장실을 부지 가운데 구역으로 (거기 있던 구역과 맞바꿈).</summary>
@@ -103,7 +123,6 @@ namespace APC.Debugging
             }
             foreach (var placed in left)
             {
-                if (placed.TryGetComponent<RailStation>(out var station)) station.HandOver();
                 Core.GameManager.Instance.Objects?.Add(placed.Id, placed.Stage);
                 placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                 Object.Destroy(placed.gameObject);

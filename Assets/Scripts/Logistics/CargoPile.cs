@@ -47,21 +47,27 @@ namespace APC.Logistics
         const float RollMin = 0.25f; // 굴러 내려오는 거리 (m) — 이 사이에서 무작위, 가운데 칸은 더 짧게 `임시`
         const float RollMax = 1.3f;
         const float RollSlope = 0.55f; // 떨어지는 곳 높이 = 굴러갈 거리 × 이 값 (더미 비탈) `임시`
+        const float SlideSeconds = 0.3f;
         const float RollStartSpeed = 6f; // 굴러가기 시작 속도 (m/초) — OutQuint는 처음 속도 = 평균 × 5 `임시`
 
         Quaternion RotationAt(int index) => SlotRotation != null ? SlotRotation(index) : Quaternion.identity;
 
-        bool Hidden(int index) => VisibleMax > 0 && index >= VisibleMax;
+        /// <summary>기계가 삼킨다 (성 맵 분류기): 날아 들어가면 안 보이고, 빠질 때 뒤 화물을 당기지 않는다.</summary>
+        public bool Swallow { get; set; }
+
+        bool Hidden(int index) => Swallow || VisibleMax > 0 && index >= VisibleMax;
 
         static CarryConfig Config => GameManager.Instance.Database.Carry;
 
         public void Add(Cargo cargo) => Add(cargo, Config.JumpPower, Config.FlyDuration);
 
         /// <summary>튀는 높이 · 비행 시간을 직접 정해 쌓는다 (황금 트럭 금 쏟기).</summary>
-        public void Add(Cargo cargo, float jumpPower, float flyDuration)
+        /// <param name="slide">먼저 여기까지 미끄러진 뒤 튄다 (월드, 분류기 미끄럼틀).</param>
+        public void Add(Cargo cargo, float jumpPower, float flyDuration, Vector3? slide = null)
         {
             items.Add(cargo);
-            cargo.RodeTrain = false; // 새 자리에 놓였으면 다음 길은 다시 기차로 (역의 내리는 자리만 SharedStorage가 켠다)
+            cargo.RodeTrain = false; // 새 자리에 놓였으면 다음 길은 다시 기차로
+            cargo.District = 0;
             var config = Config;
             var t = cargo.transform;
             t.DOKill();
@@ -98,14 +104,17 @@ namespace APC.Logistics
                     .OnComplete(() => { if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); });
                 return;
             }
-            cargo.LandedAt = Time.time + flyDuration;
-            t.DOLocalJump(slot, jumpPower, 1, flyDuration)
+            cargo.LandedAt = Time.time + flyDuration + (slide != null ? SlideSeconds : 0f);
+            if (slide != null) t.DOMove(slide.Value, SlideSeconds).SetEase(Ease.InQuad).OnComplete(Jump);
+            else Jump();
+            t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration);
+
+            void Jump() => t.DOLocalJump(slot, jumpPower, 1, flyDuration)
                 .OnComplete(() =>
                 {
                     if (Hidden(items.IndexOf(cargo))) cargo.Visual.gameObject.SetActive(false); // 날아가는 모습은 보이고 앉으면 숨김
                     else cargo.Punch(config.LandPunch, config.LandPunchDuration);
                 });
-            t.DOLocalRotateQuaternion(Quaternion.identity, flyDuration);
         }
 
         /// <summary>칸 자리가 바뀜 (상자 크기 배율, CargoPool) — 모두 새 자리로 바로 옮긴다. 놓인 크기(선반 0.8)는 root 크기 트윈째 끊기므로 scale로 맞춘다.</summary>
@@ -134,6 +143,7 @@ namespace APC.Logistics
             cargo.Visual.localRotation = Quaternion.identity;
             cargo.Visual.gameObject.SetActive(true);
 
+            if (Swallow) return cargo;
             var duration = Config.ReflowDuration;
             if (FillGapFromTop && index < items.Count)
             {

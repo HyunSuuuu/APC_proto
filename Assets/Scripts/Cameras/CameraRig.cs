@@ -60,7 +60,7 @@ namespace APC.Cameras
         float yawOffset; // 시점 회전 (M38-1): 0 → 90 → 180 → 270, 도는 동안은 사이 값
         Tween rotateTween;
         Transform sun;
-        Quaternion sunBase;
+        Quaternion sunBase; // 셰이딩 빛 방향. 방향광 자체는 Play 중 그림자 방향으로 돌린다 (SunShadows)
         static readonly int ShadeDirId = Shader.PropertyToID("_APC_ShadeDir");
         static readonly int LightColorId = Shader.PropertyToID("_APC_LightColor");
 
@@ -84,11 +84,8 @@ namespace APC.Cameras
         /// <summary>카메라 Yaw. 조이스틱 입력을 화면 기준 방향으로 바꿀 때 쓴다.</summary>
         public float Yaw => config != null ? config.Yaw + yawOffset : transform.eulerAngles.y;
 
-        /// <summary>시점 회전 단계 0~3 (시계 방향 90°씩, M38-1). 다 돈 뒤에 바뀐다 — 셰이딩 · 바깥 벽 · 구운 그림자가 따라 바뀐다.</summary>
+        /// <summary>시점 회전 단계 0~3 (시계 방향 90°씩, M38-1). 다 돈 뒤에 바뀐다 — 셰이딩 · 바깥 벽이 따라 바뀐다.</summary>
         public static ReactiveProperty<int> Quarter { get; } = new(0);
-
-        /// <summary>시점 회전이 시작될 때 (도착 빛 방향, 도는 시간) — 구운 그림자가 미리 굽고 도는 동안 섞는다 (M41-4).</summary>
-        public static Subject<(Quaternion sun, float seconds)> Turning { get; } = new();
 
         /// <summary>단계만큼 돌린 각도 (도).</summary>
         public static float QuarterYaw => Quarter.Value * 90f;
@@ -134,7 +131,7 @@ namespace APC.Cameras
                 Shader.SetGlobalVector(ShadeDirId, -sun.forward);
             }
             if (!Application.isPlaying) return;
-            if (light != null) light.enabled = false; // 어떤 셰이더도 안 읽는다 — 켜 두면 URP 메인 빛 설정 · 컬링만 남음 (씬 파일은 그대로, BakedShadows는 방향만 읽음)
+            if (sun != null) TurnSun(0f);
             config = GameManager.Instance.Database.Controls;
             distance = shownDefault = config.DefaultDistance;
             focus = target != null ? target.position : Vector3.zero;
@@ -148,13 +145,10 @@ namespace APC.Cameras
             if (config == null || rotateTween != null) return;
             var next = (Quarter.Value + 1) & 3;
             var from = yawOffset;
-            if (sun != null) Turning.OnNext((Quaternion.Euler(0f, from + 90f, 0f) * sunBase, RotateDuration));
             rotateTween = DOVirtual.Float(from, from + 90f, RotateDuration, v =>
                 {
                     yawOffset = v;
-                    if (sun == null) return;
-                    sun.rotation = Quaternion.Euler(0f, v, 0f) * sunBase;
-                    Shader.SetGlobalVector(ShadeDirId, -sun.forward);
+                    if (sun != null) TurnSun(v);
                 })
                 .SetEase(Ease.InOutCubic)
                 .SetUpdate(true)
@@ -166,6 +160,14 @@ namespace APC.Cameras
                     Quarter.Value = next;
                     foreach (var shade in FindObjectsByType<Visuals.PaletteShade>(FindObjectsInactive.Include, FindObjectsSortMode.None)) shade.Apply();
                 });
+        }
+
+        /// <summary>셰이딩 빛과 그림자 빛을 시점과 같이 돌린다.</summary>
+        void TurnSun(float yaw)
+        {
+            var shade = Quaternion.Euler(0f, yaw, 0f) * sunBase;
+            Shader.SetGlobalVector(ShadeDirId, -(shade * Vector3.forward));
+            sun.rotation = Visuals.SunShadows.Rotation(shade);
         }
 
         void OnDestroy()

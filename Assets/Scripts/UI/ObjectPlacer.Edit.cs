@@ -169,12 +169,6 @@ namespace APC.UI
 
         void Select(PlacedObject obj)
         {
-            // 고른(옮기는) 오브젝트는 그림자를 빼고 굽는다 — 바닥에 남은 그림자를 바로 지우고, 놓고 고르기를 풀면 다시 그린다 (2026-12-01)
-            if (obj != selected)
-            {
-                Visuals.BakedShadows.Excluded = obj != null ? obj.transform : null;
-                Reshadow();
-            }
             selected = obj;
             if (selectPanel == null) return;
             selectPanel.SetActive(obj != null);
@@ -383,14 +377,10 @@ namespace APC.UI
             if (selected == null) return;
             var definition = Catalog.Get(selected.Id);
             if (definition == null || definition.required) return;
-            if (selected.TryGetComponent<Rail.RailStation>(out var station))
+            if (selected.TryGetComponent<Rail.RailStation>(out _) && Rail.RailStation.All.Count <= 1)
             {
-                if (Rail.RailStation.All.Count <= 1)
-                {
-                    Hint("마지막 역은 뺄 수 없어요", true);
-                    return;
-                }
-                station.HandOver();
+                Hint("마지막 역은 뺄 수 없어요", true);
+                return;
             }
             Remember(selected);
             var boxes = (selected.TryGetComponent<Shelf>(out var shelf) ? shelf.Count.CurrentValue : 0)
@@ -412,13 +402,6 @@ namespace APC.UI
             // [빼기]는 바로 확인 (2026-12-15 — [적용] 버튼이 없어짐). 원래 있던 것은 올라간 상자가 사라진다
             if (HasChanges) Apply();
             Hint(boxes > 0 ? $"보관함에 넣었어요 — 올라간 상자 {boxes}개는 사라졌어요" : "보관함에 넣었어요");
-        }
-
-        /// <summary>구운 그림자를 다음 프레임에 한 번 다시 굽는다 (고르기 바뀜 · 되돌림 · 적용, 2026-12-01). 고른 오브젝트는 `BakedShadows.Excluded`로 빠진다.</summary>
-        static void Reshadow()
-        {
-            var grid = SiteGrid.Instance;
-            if (grid != null && grid.TryGetComponent<Visuals.BakedShadows>(out var shadows)) shadows.BakeNextFrame();
         }
 
         // ── 칸 · 판정 ─────────────────────────────────────────

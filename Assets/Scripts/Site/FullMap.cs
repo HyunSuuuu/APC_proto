@@ -24,18 +24,14 @@ namespace APC.Site
         void Start() => UI.MiniMap.Create();
 
         const int LightRenderer = 1; // Mobile · PC_RPAsset 렌더러 목록의 `*_Renderer_Light` (손그림 외곽선 `SketchOutline` 없음)
-        UniversalAdditionalCameraData cameraData;
         bool lightOn;
 
-        /// <summary>저사양에서만 손그림 외곽선을 끈다 — 화면 해상도 깊이를 한 번 더 만들어 비싸다. 줌아웃은 유지 (2026-12-22 사용자).</summary>
+        /// <summary>손그림 외곽선을 늘 끈다 — 외곽선 없는 `APC/SoftTone`이 기준 모습 (2026-12-23 사용자, 옛: 저사양에서만).</summary>
         void LateUpdate()
         {
-            if (Cameras.CameraRig.Instance == null) return;
-            var want = Visuals.GraphicsTier.Low;
-            if (want == lightOn) return;
-            lightOn = want;
-            if (cameraData == null) cameraData = Camera.main.GetUniversalAdditionalCameraData();
-            cameraData.SetRenderer(lightOn ? LightRenderer : 0);
+            if (lightOn || Cameras.CameraRig.Instance == null) return;
+            lightOn = true;
+            Camera.main.GetUniversalAdditionalCameraData().SetRenderer(LightRenderer);
         }
 
         void OnDestroy()

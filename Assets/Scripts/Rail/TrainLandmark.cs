@@ -19,8 +19,8 @@ namespace APC.Rail
         protected override void Opened()
         {
             Trains.Configure(1, Config.TrainCars, Config.TrainSpeed);
-            var laid = RailTrack.Instance.Set(Config.DefaultRail, out _);
-            foreach (var spot in Config.DefaultStations)
+            var laid = Config.Castle ? CastleStages.LayRail() : RailTrack.Instance.Set(Config.DefaultRail, out _);
+            if (!Config.Castle) foreach (var spot in Config.DefaultStations)
             {
                 if (!laid || ObjectPlacer.DebugPlaceAt(ObjectPlacer.StationId, spot.at, spot.yaw) == null) GameManager.Instance.Objects.Add(ObjectPlacer.StationId);
             }
@@ -32,7 +32,10 @@ namespace APC.Rail
         }
 
         protected override void Maxed()
-            => Trains.Configure(1 + Config.TrainPrices.Length, Config.TrainCars + Config.CarPrices.Length, Config.TrainSpeed + Config.SpeedPrices.Length);
+        {
+            Trains.Configure(1 + Config.TrainPrices.Length, Config.TrainCars + Config.CarPrices.Length, Config.TrainSpeed + Config.SpeedPrices.Length * Config.TrainSpeedStep);
+            if (Config.Castle) Trains.AddPart(Config.SpeedPrices.Length);
+        }
 
         void NextCar(int bought)
         {
@@ -54,9 +57,29 @@ namespace APC.Rail
             });
         }
 
+        /// <summary>기차 부품을 끼울 역 = 분류기에서 가장 가까운 역.</summary>
+        static UnityEngine.Transform PartStation()
+        {
+            UnityEngine.Transform best = null;
+            var sorter = Logistics.LandmarkSorter.Of(Logistics.CargoBranch.Main).transform.position;
+            foreach (var station in RailStation.All)
+                if (best == null || (station.transform.position - sorter).sqrMagnitude < (best.position - sorter).sqrMagnitude) best = station.transform;
+            return best;
+        }
+
         void NextSpeed(int bought)
         {
             if (bought >= Config.SpeedPrices.Length) return;
+            if (Config.Castle) // 부품을 사서 역에 끼운다 (2026-12-24 사용자)
+            {
+                SpawnPad(2, "기차 부품", Config.SpeedPrices[bought], () => MachinePart.Spawn(transform.TransformPoint(padSpots[2] + UnityEngine.Vector3.back * 2.5f), bought + 1, PartStation, () =>
+                {
+                    Trains.Configure(Trains.Owned, Trains.Cars, Trains.Speed + Config.TrainSpeedStep);
+                    Trains.AddPart(bought + 1);
+                    NextSpeed(bought + 1);
+                }));
+                return;
+            }
             SpawnPad(2, $"속도 +1 ({Trains.Speed:0} → {Trains.Speed + 1f:0})", Config.SpeedPrices[bought], () =>
             {
                 Trains.Configure(Trains.Owned, Trains.Cars, Trains.Speed + 1f);

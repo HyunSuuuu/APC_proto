@@ -34,16 +34,19 @@ namespace APC.Site
             tutorial.SkipGuides();
             StartSequence.ReleaseTutorial(); // 트럭 · 파트 시계 시작
 
-            foreach (var p in placements)
+            if (FullMap.Instance.Config.Castle) CastleStages.Arrange(1); // 씬에 이미 놓인 것은 자리만 맞춘다
+            else foreach (var p in placements)
             {
                 if (UI.ObjectPlacer.DebugPlaceAt(p.id, p.at, p.yaw) == null) Debug.LogError($"[전체 맵] 시작 세트를 못 놓음: {p.id} {p.at}");
             }
+            if (CannonShow.Instance != null) CannonShow.Instance.Begin();
             SiteGrid.Instance.NotifyMoved(); // 벽 · 길찾기 다시
+            if (FullMap.Instance.Config.Castle) ZoneBuilding.DropSorterPart(new Vector3(60f, 0f, -44f)); // 첫 톱니바퀴는 공짜
 
             var player = FindFirstObjectByType<Characters.PlayerMover>();
             var controller = player.GetComponent<CharacterController>();
             controller.enabled = false; // 켜 두면 위치를 직접 못 바꾼다
-            player.transform.position = playerStart;
+            player.transform.position = FullMap.Instance.Config.Castle ? CastleStages.PlayerStart : playerStart;
             controller.enabled = true;
         }
     }
