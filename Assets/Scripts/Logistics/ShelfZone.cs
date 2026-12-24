@@ -43,7 +43,8 @@ namespace APC.Logistics
                    || (cargo.Origin == CargoOrigin.Shelf && Site.CannonShow.Commutes && OrderService.Instance.GetDockedRemaining(cargo.Item) == 0) // 큰 주문이 시간이 다 돼 떠났다 (성 맵)
                    || (cargo.Origin == CargoOrigin.Unscanned && Site.FullMap.Instance == null && (!who.RestrictToTarget || !SharedStorage.HasSortTable))) // 플레이어는 분류를 건너뛰고 하차 상자를 바로 (M45-2), 분류 테이블이 없으면 알바도 (M45-3)
                && cargo.State == CargoState.Normal
-               && shelf.HasSpace;
+               && shelf.HasSpace
+               && (!who.RestrictToTarget || Rail.RailStation.InDistrict(cargo, shelf.transform.position, true));
 
         protected override void Receive(Cargo cargo, Interactor who)
         {

@@ -377,14 +377,10 @@ namespace APC.UI
             if (selected == null) return;
             var definition = Catalog.Get(selected.Id);
             if (definition == null || definition.required) return;
-            if (selected.TryGetComponent<Rail.RailStation>(out var station))
+            if (selected.TryGetComponent<Rail.RailStation>(out _) && Rail.RailStation.All.Count <= 1)
             {
-                if (Rail.RailStation.All.Count <= 1)
-                {
-                    Hint("마지막 역은 뺄 수 없어요", true);
-                    return;
-                }
-                station.HandOver();
+                Hint("마지막 역은 뺄 수 없어요", true);
+                return;
             }
             Remember(selected);
             var boxes = (selected.TryGetComponent<Shelf>(out var shelf) ? shelf.Count.CurrentValue : 0)

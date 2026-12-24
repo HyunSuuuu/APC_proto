@@ -26,11 +26,7 @@ namespace APC.Logistics
         /// <summary>옛 상차 구역 중간 공간 (M24-3) — 2026-12-11 삭제(상차 모듈 팔레트 없앰, 선반 → 트럭 바로). 프리팹 번호를 지키려고 남김.</summary>
         Loading = 8,
 
-        /// <summary>역의 싣는 자리 (전체 맵): 다른 역에 내릴 상자를 받는다 (`RailStation`).</summary>
-        StationIn = 9,
-
-        /// <summary>역의 내리는 자리 (전체 맵): 기차가 내린 상자를 사람이 집는다.</summary>
-        StationOut = 10,
+        // 9 · 10 = 옛 역의 싣는 자리 · 내리는 자리 (2026-12-24 삭제 — 기차에 손으로 싣고 내림)
 
         /// <summary>메인 분류기 옆 냉동 · 온실 창고행 자리 (전체 맵): 분류 전 상자가 창고로 옮겨지길 기다린다.</summary>
         Transfer = 11,
@@ -113,8 +109,6 @@ namespace APC.Logistics
 
         internal UI.StorageGauge.Icon GaugeIcon => kind switch
         {
-            StorageKind.StationIn => UI.StorageGauge.Icon.Up,
-            StorageKind.StationOut => UI.StorageGauge.Icon.Down,
             StorageKind.Transfer => branch == CargoBranch.Cold ? UI.StorageGauge.Icon.Cold : UI.StorageGauge.Icon.Green,
             _ => UI.StorageGauge.Icon.Box,
         };
@@ -337,19 +331,10 @@ namespace APC.Logistics
             if (mouth != null) pile.Add(cargo, 1.5f, 0.6f);
             else if (slide != null) pile.Add(cargo, 0.8f, 0.35f, slide);
             else pile.Add(cargo);
-            if (IsStation)
-            {
-                cargo.RodeTrain = kind == StorageKind.StationOut; // 내린 상자를 다시 태우지 않게
-                RailStation.MarkTransit();
-            }
             count.Value = pile.Count;
         }
 
-        Cargo Take(int index)
-        {
-            if (IsStation) RailStation.MarkTransit();
-            return pile.RemoveAt(index);
-        }
+        Cargo Take(int index) => pile.RemoveAt(index);
 
         // 쌓이는 자리 (첫 두 층, 실행 중엔 용량만큼)
         void OnDrawGizmos()
@@ -388,7 +373,6 @@ namespace APC.Logistics
             {
                 StorageKind.Scan => config.ScanPalletCapacity,
                 StorageKind.Sorted or StorageKind.Transfer => config.SortPalletCapacity,
-                StorageKind.StationIn or StorageKind.StationOut => Site.FullMap.Instance.Config.StationCapacity,
                 _ => config.SharedStorageCapacity,
             };
             if (kind == StorageKind.Scan) pile.VisibleMax = config.ScanTableVisibleMax; // 한 줄 탑이 너무 높아지지 않게 (2026-12-13 사용자)
@@ -413,7 +397,6 @@ namespace APC.Logistics
             return kind switch
             {
                 StorageKind.Pallet => cargo.Origin == CargoOrigin.Truck && (cargo.Home == this || cargo.Home == null), // 들고 있는 동안 그 하차장을 치웠으면(null) 아무 팔레트나 (M58)
-                StorageKind.StationIn => Station.Boards(cargo),
                 StorageKind.Scan => cargo.Origin == IntakeOrigin, // 미분류 · 벨트 스캔 구역에서 색이 정해진 상자 (M20-5)
                 _ => false,
             };
@@ -517,7 +500,7 @@ namespace APC.Logistics
             return cargo;
         }
 
-        CargoOrigin OriginOnTake(Cargo cargo) => IsStation ? cargo.Origin : cargo.Unsorted ? kind == StorageKind.Transfer ? IntakeOrigin : CargoOrigin.Unscanned : CargoOrigin.Storage;
+        CargoOrigin OriginOnTake(Cargo cargo) => cargo.Unsorted ? kind == StorageKind.Transfer ? IntakeOrigin : CargoOrigin.Unscanned : CargoOrigin.Storage;
 
         /// <summary>TakeForShelves로 꺼낼 화물이 있는가 (꺼내지 않음, 분류 알바용).</summary>
         public bool HasCargoForShelves(APC.Interaction.Interactor who = null, APC.Interaction.InteractionZone at = null) => FindForShelves(who, at) >= 0;
@@ -530,7 +513,6 @@ namespace APC.Logistics
         {
             plan.Clear();
             FillSkip(null, null);
-            if (IsStation) return PlanInStation(max, plan);
             if (kind == StorageKind.Transfer) return Mathf.Clamp(AnnexRoom(IntakeOrigin), 0, Mathf.Min(max, pile.Count)); // 적재함 자리를 안 쓰니 예약 없이 수만
             var total = 0;
             for (var i = pile.Count - 1; i >= 0 && total < max; i--)
@@ -548,7 +530,6 @@ namespace APC.Logistics
 
         int FindForShelves(APC.Interaction.Interactor who, APC.Interaction.InteractionZone at)
         {
-            if (IsStation) return FindInStation(who, at);
             FillSkip(who, at);
             var flying = -1; // 아직 날아오는 중인 상자는 쌓인 상자가 없을 때만 — 하차 트럭이 방금 쏟은 상자가 먼저 집혔다 (2026-12-02)
             for (var i = pile.Count - 1; i >= 0; i--)
@@ -633,13 +614,24 @@ namespace APC.Logistics
         {
             for (var i = pile.Count - 1; i >= 0; i--)
             {
-                var item = pile.Items[i].Item;
+                var item = OutputOf(pile.Items[i]);
                 if (item != null && !Relays(pile.Items[i]) && SortedFree(item, this) <= 0) return item;
             }
             return null;
         }
 
         static readonly Dictionary<ItemDefinition, int> SortRoom = new();
+
+        /// <summary>이 분류기에서 나올 때의 종류 — 성 맵의 냉동 · 온실 창고는 색과 상관없이 한 가지.</summary>
+        ItemDefinition OutputOf(Cargo cargo)
+            => Site.FullMap.Instance != null && Site.FullMap.Instance.Config.AnnexItem(branch) is { } made ? made : cargo.Item;
+
+        /// <summary>받는 품목을 바꾸고 용량을 scale배로 (성 맵 창고: 색 자리 넷 → 하나).</summary>
+        internal void Repurpose(ItemDefinition to, int scale)
+        {
+            item = to;
+            capacity = GameManager.Instance.Database.Logistics.SortPalletCapacity * scale;
+        }
 
         /// <summary>다음에 분류할 상자 = 나중에 온 것부터(후입선출 — 하차 칸과 같음, 2026-12-10 사용자), 제 색 `ScanRoom` ≥ 1인 분류 전 상자 (M45-2). 없으면 −1.</summary>
         int NextSortable()
@@ -656,7 +648,8 @@ namespace APC.Logistics
                     if (CanRelay(cargo)) return i;
                     continue;
                 }
-                if (!SortRoom.TryGetValue(cargo.Item, out var room)) SortRoom[cargo.Item] = room = ScanRoom(cargo.Item, this);
+                var item = OutputOf(cargo);
+                if (!SortRoom.TryGetValue(item, out var room)) SortRoom[item] = room = ScanRoom(item, this);
                 if (room <= 0) continue;
                 if (Time.time >= cargo.LandedAt) return i;
                 if (flying < 0) flying = i;
@@ -689,7 +682,7 @@ namespace APC.Logistics
             var largeOpen = Warehouse.LargeOpen;
             foreach (var company in GameManager.Instance.Database.Companies)
             {
-                if (company == null || (company.IsLarge && !largeOpen) || company.Items.Count == 0) continue;
+                if (company == null || (company.IsLarge && !largeOpen) || company.Items.Count == 0 || company.Weight <= 0) continue; // 무게 0 = 창고에서만 나오는 상자
                 if (warehouse.HasShelf(company.Items[0])) into.Add(company);
             }
         }
@@ -735,8 +728,9 @@ namespace APC.Logistics
                 count.Value = pile.Count;
                 return 1;
             }
-            cargo.Premium = branch != CargoBranch.Main;
-            cargo.Reveal(cargo.Item, CargoState.Normal, 0f);
+            var output = OutputOf(cargo);
+            cargo.Premium = branch != CargoBranch.Main && output == cargo.Item; // 전용 상자는 값에 이미 들어 있다
+            cargo.Reveal(output, CargoState.Normal, 0f);
             MoveRevealedToSorted();
             return 1;
         }

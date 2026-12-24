@@ -77,7 +77,7 @@ namespace APC.Orders
         /// <summary>빈 상차 칸이 매 프레임 묻는다: 큰 주문이 맡은 칸이면 true — 평소 트럭을 받지 않는다. 자리를 찾는 중이면 이 칸을 맡는다.</summary>
         public bool Holds(OutboundBay asking)
         {
-            if (State == Phase.Seek && asking.Company != null && Warehouse.Instance.HasShelf(asking.Company.Items[0]))
+            if (State == Phase.Seek && asking.Company != null && Warehouse.Instance.GetShelfCount(asking.Company.Items[0]) > 0) // 재고가 있어야 — 안 연 창고 상자는 채울 수 없다
             {
                 bay = asking;
                 quantity = OrderService.BigQuantity(bay.Company);

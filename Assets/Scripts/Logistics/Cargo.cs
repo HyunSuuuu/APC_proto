@@ -87,8 +87,11 @@ namespace APC.Logistics
         /// <summary>냉동 · 온실 창고를 거쳤다 — 상차 때 값을 더 받는다 (`FullMapConfig.AnnexBonus`).</summary>
         public bool Premium { get; set; }
 
-        /// <summary>방금 기차에서 내린 상자 — 다음 자리에 놓일 때까지 역의 싣는 자리가 받지 않는다 (전체 맵).</summary>
+        /// <summary>방금 기차에서 내린 상자 — 다음 자리에 놓일 때까지 다시 태우지 않는다 (전체 맵).</summary>
         public bool RodeTrain { get; set; }
+
+        /// <summary>기차에 실을 때 정한 내릴 구역 (`RailStation.District`, 0 = 없음). 놓이면 지운다.</summary>
+        public int District { get; set; }
 
         /// <summary>더미 · 선반에 착지하는 게임 시각 (CargoPile.Add). 벨트는 착지 후 잠깐 지난 상자만 가져간다 (GDD 7.10).</summary>
         public float LandedAt { get; set; }
@@ -215,6 +218,7 @@ namespace APC.Logistics
             TakenFrom = null;
             Unsorted = false;
             RodeTrain = false;
+            District = 0;
             Branch = CargoBranch.Main;
             Premium = false;
             revealTween?.Kill();

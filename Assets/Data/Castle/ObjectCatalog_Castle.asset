@@ -165,6 +165,44 @@ MonoBehaviour:
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
     prefab: {fileID: 4326884215705836121, guid: 1ec49889cf714c8478ae7399bb1f5bc4, type: 3}
     icon: {fileID: 3511830736129060692, guid: 3913df6207dd4ed4baacd0e09fda38d6, type: 3}
+  - id: ShelfWarm
+    displayName: "\uC628\uC2E4 \uC120\uBC18"
+    kind: 0
+    size: {x: 6, y: 4}
+    zones: 8
+    mount: 0
+    required: 0
+    price: 50
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: Shelf
+    startCount: 0
+    capacity: 6
+    company: {fileID: 11400000, guid: 09009017a9468e14bb45d2ee07e2cbc5, type: 2}
+    prefab: {fileID: 6561013654764726011, guid: 1217886c3f2d4aa45abf5a36653078fd, type: 3}
+    icon: {fileID: 3511830736129060692, guid: 3913df6207dd4ed4baacd0e09fda38d6, type: 3}
+  - id: ShelfCold
+    displayName: "\uB0C9\uB3D9 \uC120\uBC18"
+    kind: 0
+    size: {x: 6, y: 4}
+    zones: 8
+    mount: 0
+    required: 0
+    price: 50
+    priceRate: 1.015
+    priceGroup: 
+    unlockLevel: 1
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: Shelf
+    startCount: 0
+    capacity: 6
+    company: {fileID: 11400000, guid: 76cf5c4838cc42e44b8a0e3323719bef, type: 2}
+    prefab: {fileID: 5932844148840813521, guid: ec9ff971f0c2e2046b2f68424e98f44e, type: 3}
+    icon: {fileID: 3511830736129060692, guid: 3913df6207dd4ed4baacd0e09fda38d6, type: 3}
   - id: ShelfPurple
     displayName: "\uB178\uB791 \uC120\uBC18 (\uAC00\uAD6C)"
     kind: 0
@@ -639,6 +677,44 @@ MonoBehaviour:
     capacity: 0
     company: {fileID: 11400000, guid: 3c0e5a1b7d2f4e6a9b8c1d2e3f4a5b6c, type: 2}
     prefab: {fileID: 2427868892604878643, guid: a62c2ad731deb9c47b3b397c7cc5a8d2, type: 3}
+    icon: {fileID: 0}
+  - id: LoadWarm
+    displayName: "\uC0C1\uCC28 \uC628\uC2E4"
+    kind: 0
+    size: {x: 8, y: 12}
+    zones: 128
+    mount: 2
+    required: 0
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
+    unlockLevel: 1
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: Load
+    startCount: 0
+    capacity: 0
+    company: {fileID: 11400000, guid: 09009017a9468e14bb45d2ee07e2cbc5, type: 2}
+    prefab: {fileID: 3240971149770262873, guid: 10b4b4c9fb6023540873a27e2aae7c2d, type: 3}
+    icon: {fileID: 0}
+  - id: LoadCold
+    displayName: "\uC0C1\uCC28 \uB0C9\uB3D9"
+    kind: 0
+    size: {x: 8, y: 12}
+    zones: 128
+    mount: 2
+    required: 0
+    price: 300
+    priceRate: 1.35
+    priceGroup: Load
+    unlockLevel: 1
+    maxCount: 100
+    maxPerLevel: 
+    limitGroup: Load
+    startCount: 0
+    capacity: 0
+    company: {fileID: 11400000, guid: 76cf5c4838cc42e44b8a0e3323719bef, type: 2}
+    prefab: {fileID: 4443902657726948507, guid: 1fa5b963a3165e14c86053436d67ecc4, type: 3}
     icon: {fileID: 0}
   - id: LoadPurple
     displayName: "\uC0C1\uCC28 \uB178\uB791"

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using APC.Core;
 using APC.Data;
 using APC.Logistics;
+using APC.Rail;
 using APC.Staff;
 using APC.UI;
 using DG.Tweening;
@@ -262,7 +263,7 @@ namespace APC.Site
         {
             if (worker.Spoke || Random.value >= talkChance) return;
             var lines = worker.Temp ? tempLines : worker.Fired ? firedLines : worker.Bonked ? bonkedLines
-                : shot ? shotLines : StaffService.Instance.BranchOf(worker) == CargoBranch.Cold ? coldLines : leaveLines;
+                : shot ? shotLines : worker.WorkZone == WorkZone.Cold ? coldLines : leaveLines;
             if (lines.Length == 0) return;
             worker.Spoke = SpeechBubble.Say(worker.transform, lines[Random.Range(0, lines.Length)].Replace("{n}", worker.Delivered.ToString()), root);
         }
@@ -273,19 +274,21 @@ namespace APC.Site
         void Launch(StaffWorker worker, Vector3 goal, System.Action then, Landing how = Landing.Normal)
             => StaffFlight.Of(worker).Fly(goal, arcHeight, 1.5f / flySpeed, 2f, GameManager.Instance.Database.Staff.GetRoleColor(worker.Role), then, how);
 
-        /// <summary>직무의 일터: 하차 = 하차장, 보관 = 분류기, 상차 = 적재함. 냉동 · 보온 담당은 그 창고.</summary>
+        /// <summary>직무의 일터: 하차 = 하차장, 보관 = 맡은 구역(분류기 · 창고 · 그쪽 적재함), 상차 = 적재함.</summary>
         Vector3 LandingFor(StaffWorker worker)
         {
-            var id = StaffService.Instance.BranchOf(worker) switch
+            var zone = worker.WorkZone;
+            var id = zone switch
             {
-                CargoBranch.Cold => CastleStages.Cold,
-                CargoBranch.Green => CastleStages.Warm,
+                WorkZone.Cold => CastleStages.Cold,
+                WorkZone.Warm => CastleStages.Warm,
+                WorkZone.Middle or WorkZone.Lower => "Shelf",
                 _ => worker.Role switch { StaffRole.Unload => "Unload", StaffRole.Sort => CastleStages.Sorter, _ => "Shelf" },
             };
             var at = castle;
             var seen = 0;
             foreach (var placed in PlacedObject.All) // 같은 것이 여럿이면 고르게 하나
-                if (placed.Id.StartsWith(id) && Random.Range(0, ++seen) == 0) at = placed.transform.position;
+                if (placed.Id.StartsWith(id) && (zone is not (WorkZone.Middle or WorkZone.Lower) || RailStation.DistrictAt(placed.transform.position, true) == (int)zone) && Random.Range(0, ++seen) == 0) at = placed.transform.position;
             var inward = (castle - at).normalized * LandRadius; // 벽 밖에 떨어지지 않게 성 쪽으로
             var spread = Random.insideUnitCircle * 1.5f;
             return ShowWalker.Ground(at + inward + new Vector3(spread.x, 0f, spread.y));

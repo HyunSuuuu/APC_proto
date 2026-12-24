@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using APC.Data;
+using APC.Interaction;
 using APC.Logistics;
 using APC.Site;
 using UnityEngine;
@@ -7,36 +8,30 @@ using UnityEngine;
 namespace APC.Rail
 {
     /// <summary>
-    /// 역 (전체 맵, Full_설계 3.2): 레일 옆 1m 안에 놓는 승강장. 싣는 자리(`boarding`)와 내리는 자리(`arrivals`)가 있다.
-    /// 싣고 내리기와 3m 안 분류기로 옮기기는 역에 딸린 역원(`StationCrew`)이 손으로 한다 (2026-12-22, 옛: 자동).
-    /// 레일을 바꿔 1m 밖이 되면 쉬는 역 — 남은 상자는 내리는 자리로 옮겨 사람이 나른다.
+    /// 역 (전체 맵, Full_설계 3.2): 레일 옆 1m 안에 놓는 승강장. 상자는 쌓아 두지 않는다 — 사람이 든 채 기다렸다가 서 있는 기차에 싣고 내린다(`PlatformZone`).
+    /// 상자가 내릴 곳은 역이 아니라 구역(`District`)이다. 성 맵은 `WorkZone`, 그 밖은 역마다 하나. 역원 1명은 깃발만 든다.
     /// </summary>
     public sealed class RailStation : MonoBehaviour
     {
-        [SerializeField, Tooltip("싣는 자리 (StationIn)")] SharedStorage boarding;
-        [SerializeField, Tooltip("내리는 자리 (StationOut)")] SharedStorage arrivals;
+        [SerializeField, Tooltip("사람이 서는 자리 — 레일 반대쪽으로 돌린다")] PlatformZone platform;
 
         /// <summary>레일과 이만큼(m) 안이어야 한다.</summary>
         public const float RailReach = 1f;
-        const float SorterReach = 3f;
-        const float TransferInterval = 0.1f;
-        const float CrewOffset = 1.25f; // 레일 가운데에서 역원이 걷는 줄까지 (m) — 기차와 승강장 사이
-        const float RouteLife = 0.5f; // 목적지를 다시 고르는 간격 — 알바 판단마다 적재함 전부를 훑지 않게
+        const float CrewOffset = 1.25f; // 레일 가운데에서 역원이 서는 줄까지 (m)
+        const float RouteLife = 0.5f; // 내릴 구역을 다시 고르는 간격 — 알바 판단마다 적재함 전부를 훑지 않게
         static readonly Vector2 HalfSize = new(2f, 1f);
 
         static readonly List<RailStation> Registered = new();
-        static readonly Dictionary<(ItemDefinition, int origin), (RailStation station, float until)> Routes = new(); // 출처는 int로 — 튜플 안 enum은 해시할 때마다 박싱된다
-        static readonly Dictionary<(ItemDefinition, int origin), int> Transit = new();
-        static readonly List<RailStation> Attached = new();
-        static readonly List<Vector3> Points = new();
-        static readonly List<Vector3> Targets = new();
+        static readonly Dictionary<BoxKind, (int district, float until)> Routes = new();
+        static readonly Dictionary<(ItemDefinition, int origin), int> Transit = new(); // 출처는 int로 — 튜플 안 enum은 해시할 때마다 박싱된다
+        static readonly List<(int district, int room)> Rooms = new();
         static int unsortedInTransit;
         static bool transitDirty;
+        static int lastNumber;
 
         public static List<RailStation> All => Registered; // 읽기만 한다 — 구체 타입은 foreach 박싱 방지
 
-        public SharedStorage Boarding => boarding;
-        public SharedStorage Arrivals => arrivals;
+        public PlatformZone Platform => platform;
 
         /// <summary>레일에 닿아 기차가 서는 역인가.</summary>
         public bool OnRail { get; private set; }
@@ -44,10 +39,13 @@ namespace APC.Rail
         /// <summary>레일 위 거리 (m).</summary>
         public float At { get; private set; }
 
+        /// <summary>이 역이 맡은 구역 (0 = 아직 자리를 안 잡음).</summary>
+        public int District { get; private set; }
+
         Vector3 placedAt;
         RailLoop placedOn;
-        float nextTransfer;
-        readonly List<StationCrew> crew = new();
+        StationCrew crew;
+        int number;
         float side = 1f; // 레일이 가는 방향의 오른쪽(+1) · 왼쪽(−1)에 역이 있다
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -58,23 +56,29 @@ namespace APC.Rail
             Transit.Clear();
             unsortedInTransit = 0;
             transitDirty = false;
+            lastNumber = 0;
         }
 
         void OnEnable()
         {
+            if (number == 0) number = ++lastNumber;
             Registered.Add(this);
             placedOn = null;
-            MarkTransit();
-            Routes.Clear();
+            Moved();
         }
 
         void OnDisable()
         {
             Registered.Remove(this);
-            MarkTransit();
+            Moved();
+            if (crew != null) Destroy(crew.gameObject);
+            crew = null;
+        }
+
+        static void Moved()
+        {
             Routes.Clear();
-            foreach (var one in crew) if (one != null) Destroy(one.gameObject);
-            crew.Clear();
+            if (TrainService.Instance != null) TrainService.Instance.Rebind();
         }
 
         Rect Body
@@ -91,9 +95,6 @@ namespace APC.Rail
         {
             var track = RailTrack.Instance;
             if (track != null && track.Loop != null && (placedOn != track.Loop || placedAt != transform.position)) Locate(track); // 배치 화면에서 옮기는 중(멈춘 시간)에도
-            if (Time.time < nextTransfer || Time.deltaTime <= 0f) return;
-            nextTransfer = Time.time + TransferInterval;
-            ToArrivals();
         }
 
         /// <summary>지금 레일에 닿아 있는가.</summary>
@@ -105,32 +106,33 @@ namespace APC.Rail
             placedAt = transform.position;
             OnRail = Beside(track);
             At = track.Loop.Nearest(placedAt);
-            Routes.Clear();
+            District = FullMap.Instance.Config.Castle ? (int)CastleStages.StationZones[NearestSpot(placedAt)] : number;
             track.Loop.Sample(At, out var rail, out var rotation);
             side = Vector3.Dot(placedAt - rail, rotation * Vector3.right) >= 0f ? 1f : -1f;
-            // 사람이 서는 쪽(−z)이 레일이면 더미를 반대로 돌린다 — 알바가 레일 위에서 일하지 않게
-            var turn = Quaternion.Euler(0f, transform.InverseTransformPoint(rail).z < -1f ? 180f : 0f, 0f);
-            boarding.transform.parent.localRotation = turn;
-            arrivals.transform.parent.localRotation = turn;
-            if (OnRail && crew.Count == 0)
+            // 사람이 서는 쪽(−z)이 레일이면 반대로 돌린다 — 알바가 레일 위에서 일하지 않게
+            platform.transform.parent.localRotation = Quaternion.Euler(0f, transform.InverseTransformPoint(rail).z < -1f ? 180f : 0f, 0f);
+            Moved();
+            if (OnRail && crew == null)
             {
-                var config = FullMap.Instance.Config;
-                var count = NearSorter() != null ? config.CrewAtSorter : config.CrewPerStation;
-                for (var i = 0; i <= count; i++) // 마지막 한 명 = 감시원
-                {
-                    var one = Instantiate(config.StationCrew, TrainService.Instance.transform).GetComponent<StationCrew>();
-                    crew.Add(one);
-                    one.Setup(this, i, i == count);
-                }
+                crew = Instantiate(FullMap.Instance.Config.StationCrew, TrainService.Instance.transform).GetComponent<StationCrew>();
+                crew.Setup(this);
             }
-            else foreach (var one in crew) one.ToStation();
+            else if (crew != null) crew.ToStation();
+        }
+
+        static int NearestSpot(Vector3 at)
+        {
+            var best = 0;
+            for (var i = 1; i < CastleStages.Stations.Length; i++)
+                if ((CastleStages.Stations[i].At - at).sqrMagnitude < (CastleStages.Stations[best].At - at).sqrMagnitude) best = i;
+            return best;
         }
 
         // ── 역원 자리 ─────────────────────────────────────────
 
         internal bool HasTrack => placedOn != null;
 
-        /// <summary>레일을 따라 along(m, 역 앞 = 0)만큼 간 자리의 레일 가운데 · 역원이 걷는 줄.</summary>
+        /// <summary>레일을 따라 along(m, 역 앞 = 0)만큼 간 자리의 레일 가운데 · 역원이 서는 줄.</summary>
         internal Vector3 RailPoint(float along)
         {
             placedOn.Sample(At + along, out var p, out _);
@@ -143,63 +145,10 @@ namespace APC.Rail
             return p + rotation * Vector3.right * (side * CrewOffset);
         }
 
-        /// <summary>승강장 양 끝 (which = −1 · 1) 바깥 0.6m.</summary>
-        internal Vector3 End(int which) => transform.position + transform.right * (which * (HalfSize.x + 0.6f));
+        /// <summary>승강장 끝 바깥의 레일 거리.</summary>
+        internal float EndAlong => Mathf.Repeat(placedOn.Nearest(transform.position - transform.right * (HalfSize.x + 0.6f)) - At + placedOn.Length * 0.5f, placedOn.Length) - placedOn.Length * 0.5f;
 
-        internal float EndAlong(int which) => AlongOf(End(which));
-        internal float PileAlong(SharedStorage pile) => AlongOf(pile.transform.position);
-        internal int NearestEnd(Vector3 to) => (End(1) - to).sqrMagnitude < (End(-1) - to).sqrMagnitude ? 1 : -1;
-
-        float AlongOf(Vector3 world) => Mathf.Repeat(placedOn.Nearest(world) - At + placedOn.Length * 0.5f, placedOn.Length) - placedOn.Length * 0.5f;
-
-        // ── 역원 일감 ─────────────────────────────────────────
-
-        /// <summary>기차를 위해 일하는 역원이 있는가 (기차가 기다려 준다).</summary>
-        internal bool CrewServing
-        {
-            get
-            {
-                foreach (var one in crew) if (one.ServingTrain) return true;
-                return false;
-            }
-        }
-
-        /// <summary>역원이 기차에 실으려고 든 상자 수.</summary>
-        internal int BeingLoaded
-        {
-            get
-            {
-                var n = 0;
-                foreach (var one in crew) if (one.Loading) n += Mathf.Max(1, one.Held.Count);
-                return n;
-            }
-        }
-
-        /// <summary>내리는 자리에서 그 분류기 입구가 받을 상자 번호. 없으면 −1.</summary>
-        internal int FindFor(SharedStorage intake)
-        {
-            for (var i = arrivals.Items.Count - 1; i >= 0; i--) if (intake.CanAccept(arrivals.Items[i])) return i;
-            return -1;
-        }
-
-        /// <summary>여기서 태울 상자가 있는 분류기 자리 (역원마다 다른 색부터). 없으면 null.</summary>
-        internal SharedStorage LineToBoard(LandmarkSorter sorter, int from)
-        {
-            var lines = sorter.Lines;
-            for (var k = 0; k < lines.Length; k++) if (WouldBoard(lines[(from + k) % lines.Length])) return lines[(from + k) % lines.Length];
-            return null;
-        }
-
-        internal bool WouldBoard(SharedStorage line)
-            => line.isActiveAndEnabled && line.Items.Count > 0 && boarding.HasSpace && DestinationOf(line.Item, line.Kind == StorageKind.Transfer ? line.IntakeOrigin : CargoOrigin.Storage) is { } to && to != this;
-
-        /// <summary>역원이 든 상자 전부 (상자 수 점검).</summary>
-        public static void ForEachHeld(System.Action<Cargo> visit)
-        {
-            foreach (var station in Registered) foreach (var one in station.crew) foreach (var cargo in one.Held) visit(cargo);
-        }
-
-        /// <summary>그 레일을 깔면 서는 역이 하나도 없는가 (실린 상자를 돌려놓을 곳이 없어진다).</summary>
+        /// <summary>그 레일을 깔면 서는 역이 하나도 없는가.</summary>
         public static bool NoneBeside(RailLoop loop)
         {
             if (Registered.Count == 0) return false; // 처음 깔 때
@@ -208,51 +157,178 @@ namespace APC.Rail
             return true;
         }
 
-        // ── 목적지 ───────────────────────────────────────────
+        // ── 내릴 구역 ─────────────────────────────────────────
 
-        /// <summary>그 상자를 내릴 역 = 받을 곳(분류기 · 빈 적재함 · 그 색 트럭)과 가장 가까운 역. 받을 곳이 없으면 null.</summary>
-        public static RailStation DestinationOf(ItemDefinition item, CargoOrigin origin)
+        /// <summary>그 자리가 든 구역 = 레일에 닿은 가장 가까운 역의 구역. 성 맵 적재함은 위 · 아래로 나뉜다.</summary>
+        internal static int DistrictAt(Vector3 at, bool shelf)
         {
-            var key = (origin is CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green ? null : item, (int)origin);
-            if (Routes.TryGetValue(key, out var route) && Time.time < route.until) return route.station;
-            Attached.Clear();
-            Points.Clear();
+            if (shelf && FullMap.Instance.Config.Castle) return (int)(at.z > -55f ? WorkZone.Middle : WorkZone.Lower);
+            RailStation best = null;
             foreach (var station in Registered)
-            {
-                if (!station.OnRail) continue;
-                Attached.Add(station);
-                Points.Add(station.transform.position);
-            }
-            CollectTargets(item, origin);
-            var index = RailRouting.Destination(-1, Points, Targets);
-            var found = index >= 0 ? Attached[index] : null;
-            Routes[key] = (found, Time.time + RouteLife);
-            return found;
+                if (station.OnRail && (best == null || (station.transform.position - at).sqrMagnitude < (best.transform.position - at).sqrMagnitude)) best = station;
+            return best != null ? best.District : 0;
         }
 
-        static void CollectTargets(ItemDefinition item, CargoOrigin origin)
+        /// <summary>그 구역에 서는 역이 있는가.</summary>
+        internal static bool HasStop(int district)
         {
-            Targets.Clear();
-            switch (origin)
+            foreach (var station in Registered) if (station.OnRail && station.District == district) return true;
+            return false;
+        }
+
+        /// <summary>그 종류를 내릴 구역: 받을 곳의 빈자리 − 그리로 정해진 상자(기차 + 손)가 가장 많은 곳. 없으면 0.</summary>
+        public static int DistrictFor(ItemDefinition item, CargoOrigin origin)
+        {
+            CollectRooms(item, origin);
+            var kind = BoxKind.Of(item, origin);
+            for (var i = Rooms.Count - 1; i >= 0; i--)
             {
-                case CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green:
-                    foreach (var sorter in LandmarkSorter.All) if (LandmarkSorter.OriginOf(sorter.Branch) == origin) Targets.Add(sorter.Intake.transform.position);
-                    break;
-                case CargoOrigin.Storage when Warehouse.Instance != null:
-                    foreach (var shelf in Warehouse.Instance.Shelves) if (shelf.Item == item && shelf.HasSpace) Targets.Add(shelf.transform.position);
-                    break;
-                case CargoOrigin.Shelf:
-                    foreach (var bay in OutboundBay.All) if (bay.DockedTruck != null && bay.DockedTruck.Order.GetRemaining(item) > 0) Targets.Add(bay.transform.position);
-                    break;
+                var (district, room) = Rooms[i];
+                if (!HasStop(district)) Rooms.RemoveAt(i);
+                else Rooms[i] = (district, room - BoundTo(district, kind, true));
+            }
+            return TrainRules.PickDistrict(Rooms);
+        }
+
+        /// <summary>기차에서 내리면 정해진 구역에 바로 놓을 자리가 있는가 (알바가 든 채 서 있지 않게).</summary>
+        internal static bool RoomNow(Cargo cargo)
+        {
+            CollectRooms(cargo.Item, cargo.Origin);
+            foreach (var (district, room) in Rooms)
+                if (district == cargo.District) return room > BoundTo(district, BoxKind.Of(cargo.Item, cargo.Origin), false);
+            return false;
+        }
+
+        /// <summary>구역마다 그 종류를 받을 곳의 빈자리 합 → Rooms.</summary>
+        static void CollectRooms(ItemDefinition item, CargoOrigin origin)
+        {
+            Rooms.Clear();
+            if (Registered.Count == 0) return;
+            if (origin is CargoOrigin.Unscanned or CargoOrigin.Cold or CargoOrigin.Green)
+            {
+                foreach (var sorter in LandmarkSorter.All)
+                    if (LandmarkSorter.OriginOf(sorter.Branch) == origin) AddRoom(DistrictAt(sorter.transform.position, false), sorter.Intake.Capacity - sorter.Intake.Items.Count);
+            }
+            else if (origin == CargoOrigin.Storage && Warehouse.Instance != null)
+            {
+                foreach (var shelf in Warehouse.Instance.Shelves) if (shelf.Item == item) AddRoom(DistrictAt(shelf.transform.position, true), shelf.FreeSpace);
             }
         }
 
-        /// <summary>싣는 자리가 받을 상자인가: 방금 내린 것이 아니고, 다른 역에 내릴 상자.</summary>
-        public bool Boards(Cargo cargo) => OnRail && !cargo.RodeTrain && DestinationOf(cargo.Item, cargo.Origin) is { } to && to != this;
+        static void AddRoom(int district, int room)
+        {
+            for (var i = 0; i < Rooms.Count; i++)
+            {
+                if (Rooms[i].district != district) continue;
+                Rooms[i] = (district, Rooms[i].room + room);
+                return;
+            }
+            Rooms.Add((district, room));
+        }
 
-        // ── 역 · 기차에 있는 상자 수 (적재함 · 분류기가 넘치게 보내지 않도록 들고 있는 수처럼 센다) ──
+        /// <summary>그 구역으로 정해진 상자 수 (손, onTrain이면 기차 위도).</summary>
+        static int BoundTo(int district, BoxKind kind, bool onTrain)
+        {
+            var n = onTrain && TrainService.Instance != null ? TrainService.Instance.CountBound(district, kind) : 0;
+            var people = Interactor.All;
+            for (var i = 0; i < people.Count; i++)
+            {
+                if (people[i].Stack == null) continue;
+                foreach (var cargo in people[i].Stack.Items) if (cargo.District == district && BoxKind.Of(cargo.Item, cargo.Origin).Equals(kind)) n++;
+            }
+            return n;
+        }
 
-        internal static void MarkTransit() => transitDirty = true;
+        /// <summary>`DistrictFor`를 잠깐 기억한 값 (알바 판단용).</summary>
+        internal static int RouteOf(Cargo cargo)
+        {
+            var kind = BoxKind.Of(cargo.Item, cargo.Origin);
+            if (Routes.TryGetValue(kind, out var route) && Time.time < route.until) return route.district;
+            var district = DistrictFor(cargo.Item, cargo.Origin);
+            Routes[kind] = (district, Time.time + RouteLife);
+            return district;
+        }
+
+        /// <summary>여기서 기차에 태울 상자인가: 방금 내린 것 · 상차할 것이 아니고, 다른 구역에 내릴 상자.</summary>
+        public bool Boards(Cargo cargo) => OnRail && !cargo.RodeTrain && cargo.Origin != CargoOrigin.Shelf && RouteOf(cargo) is var to && to != 0 && to != District;
+
+        /// <summary>그 상자를 태울 수 있는 가장 가까운 역. 없으면 null (기차가 없는 동안도).</summary>
+        public static RailStation NearestFor(Cargo cargo, Vector3 from)
+        {
+            RailStation best = null;
+            if (TrainService.Instance == null || TrainService.Instance.Running == 0) return null;
+            foreach (var station in Registered)
+                if (station.Boards(cargo) && (best == null || (station.transform.position - from).sqrMagnitude < (best.transform.position - from).sqrMagnitude)) best = station;
+            return best;
+        }
+
+        /// <summary>기차에서 내린 상자를 그 자리에 놓아도 되는가 — 정해진 구역 안의 적재함 · 투입구만.</summary>
+        internal static bool InDistrict(Cargo cargo, Vector3 at, bool shelf) => cargo.District == 0 || cargo.District == DistrictAt(at, shelf);
+
+        /// <summary>이 역 구역의 분류기. 없으면 null.</summary>
+        public LandmarkSorter Sorter
+        {
+            get
+            {
+                foreach (var sorter in LandmarkSorter.All) if (DistrictAt(sorter.transform.position, false) == District) return sorter;
+                return null;
+            }
+        }
+
+        static readonly List<(BoxKind kind, int count)> Waiting = new();
+
+        /// <summary>여기서 태울 상자를 종류별로: 이 구역 분류기의 나오는 자리(받을 자리까지만) + 승강장에서 사람이 든 것. 다음에 부르면 바뀐다.</summary>
+        internal List<(BoxKind kind, int count)> CollectWaiting()
+        {
+            Waiting.Clear();
+            if (Sorter is { } sorter)
+                foreach (var line in sorter.Lines)
+                {
+                    if (!line.isActiveAndEnabled || line.Items.Count == 0) continue;
+                    var item = line.Items[0].Item;
+                    var origin = line.Kind == StorageKind.Transfer ? line.IntakeOrigin : CargoOrigin.Storage;
+                    var to = DistrictFor(item, origin); // Rooms에 구역별 빈자리가 남는다
+                    if (to == 0 || to == District) continue;
+                    var room = 0;
+                    foreach (var one in Rooms) if (one.district != District) room += Mathf.Max(0, one.room);
+                    AddWaiting(BoxKind.Of(item, origin), Mathf.Min(line.Items.Count, room));
+                }
+            var people = platform.Occupants;
+            for (var i = 0; i < people.Count; i++)
+            {
+                var who = people[i];
+                if (who.Stack == null || who.RestrictToTarget && (who.Target != platform || !who.AllowDrop)) continue; // 지나가는 알바의 짐을 기다리면 기차와 알바가 서로를 막는다
+                foreach (var cargo in who.Stack.Items) if (Boards(cargo)) AddWaiting(BoxKind.Of(cargo.Item, cargo.Origin), 1);
+            }
+            return Waiting;
+        }
+
+        static void AddWaiting(BoxKind kind, int count)
+        {
+            for (var i = 0; i < Waiting.Count; i++)
+            {
+                if (!Waiting[i].kind.Equals(kind)) continue;
+                Waiting[i] = (kind, Waiting[i].count + count);
+                return;
+            }
+            Waiting.Add((kind, count));
+        }
+
+        public int WaitingCount()
+        {
+            var n = 0;
+            foreach (var one in CollectWaiting()) n += one.count;
+            return n;
+        }
+
+        // ── 기차에 실린 상자 수 (적재함 · 분류기가 넘치게 보내지 않도록 들고 있는 수처럼 센다) ──
+
+        /// <summary>기차 짐이 바뀌었다 — 수와 내릴 구역을 다시 센다.</summary>
+        internal static void MarkTransit()
+        {
+            transitDirty = true;
+            Routes.Clear();
+        }
 
         public static int UnsortedInTransit
         {
@@ -284,12 +360,6 @@ namespace APC.Rail
             transitDirty = false;
             Transit.Clear();
             unsortedInTransit = 0;
-            foreach (var station in Registered)
-            {
-                foreach (var cargo in station.boarding.Items) CountOne(cargo);
-                foreach (var cargo in station.arrivals.Items) CountOne(cargo);
-            }
-            ForEachHeld(CountOne);
             if (TrainService.Instance != null) TrainService.Instance.ForEachCargo(CountOne);
         }
 
@@ -299,57 +369,5 @@ namespace APC.Rail
             var key = (cargo.Item, (int)cargo.Origin);
             Transit[key] = Transit.TryGetValue(key, out var n) ? n + 1 : 1;
         };
-
-        /// <summary>같은 승강장 안 자리 바꿈만 자동으로 한다.</summary>
-        void ToArrivals()
-        {
-            // 여기서 더 태워 보낼 데가 없는 상자(이 역이 가장 가까워짐 · 레일에서 떨어짐)는 사람이 집게 내리는 자리로
-            if (arrivals.HasSpace)
-            {
-                for (var i = boarding.Items.Count - 1; i >= 0; i--)
-                {
-                    var cargo = boarding.Items[i];
-                    if (OnRail && DestinationOf(cargo.Item, cargo.Origin) != this) continue;
-                    arrivals.Store(boarding.TakeAt(i));
-                    break;
-                }
-            }
-        }
-
-        internal LandmarkSorter NearSorter()
-        {
-            var body = Body;
-            const float reach = LandmarkSorter.HalfSize + SorterReach;
-            foreach (var sorter in LandmarkSorter.All)
-            {
-                var p = sorter.transform.position;
-                if (body.xMin <= p.x + reach && body.xMax >= p.x - reach && body.yMin <= p.z + reach && body.yMax >= p.z - reach) return sorter;
-            }
-            return null;
-        }
-
-        /// <summary>역을 치우기 직전: 쌓인 상자를 가장 가까운 다른 역으로 넘긴다.</summary>
-        public void HandOver()
-        {
-            var to = Nearest(transform.position, this);
-            if (to == null) return;
-            foreach (var one in crew) one.PutBack();
-            while (boarding.Items.Count > 0) to.boarding.Store(boarding.TakeAt(boarding.Items.Count - 1));
-            while (arrivals.Items.Count > 0) to.arrivals.Store(arrivals.TakeAt(arrivals.Items.Count - 1));
-        }
-
-        public static RailStation Nearest(Vector3 from, RailStation except = null)
-        {
-            RailStation best = null;
-            var bestDistance = float.MaxValue;
-            foreach (var station in Registered)
-            {
-                var d = (station.transform.position - from).sqrMagnitude;
-                if (station == except || d >= bestDistance) continue;
-                best = station;
-                bestDistance = d;
-            }
-            return best;
-        }
     }
 }

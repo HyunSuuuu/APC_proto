@@ -147,19 +147,6 @@ namespace APC.Staff
             };
         }
 
-        /// <summary>전체 맵: 이 알바가 맡는 곳 — 같은 직무로 먼저 뽑힌 순서대로 메인 → 냉동 → 온실.</summary>
-        public Logistics.CargoBranch BranchOf(StaffWorker worker)
-        {
-            if (FullMap.Instance == null || worker.Temp) return Logistics.CargoBranch.Main;
-            var rank = 0;
-            foreach (var other in workers)
-            {
-                if (other == worker) break;
-                if (other.Role == worker.Role) rank++;
-            }
-            return FullMap.Instance.Config.StaffBranch(worker.Role, rank);
-        }
-
         static int CountSortBenches()
         {
             var n = 0;
@@ -301,6 +288,7 @@ namespace APC.Staff
         void Update()
         {
             TickArrivals();
+            StaffZones.Tick(workers);
             if (slotsDirty && Time.frameCount > slotsDirtyFrame)
             {
                 slotsDirty = false;

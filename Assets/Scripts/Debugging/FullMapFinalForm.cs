@@ -123,7 +123,6 @@ namespace APC.Debugging
             }
             foreach (var placed in left)
             {
-                if (placed.TryGetComponent<RailStation>(out var station)) station.HandOver();
                 Core.GameManager.Instance.Objects?.Add(placed.Id, placed.Stage);
                 placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                 Object.Destroy(placed.gameObject);

@@ -66,7 +66,8 @@ namespace APC.Logistics
         public void Add(Cargo cargo, float jumpPower, float flyDuration, Vector3? slide = null)
         {
             items.Add(cargo);
-            cargo.RodeTrain = false; // 새 자리에 놓였으면 다음 길은 다시 기차로 (역의 내리는 자리만 SharedStorage가 켠다)
+            cargo.RodeTrain = false; // 새 자리에 놓였으면 다음 길은 다시 기차로
+            cargo.District = 0;
             var config = Config;
             var t = cargo.transform;
             t.DOKill();

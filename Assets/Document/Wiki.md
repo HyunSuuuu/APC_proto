@@ -3577,21 +3577,29 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 [Rail/StationCrew.cs](../Scripts/Rail/StationCrew.cs)
 
-- **역할**: 역에 딸린 역원 · 감시원 (전체 맵). 역원은 기차 짐칸 ↔ 역 더미 ↔ 분류기를 최대 5개씩 나르고, 감시원은 기차가 오면 깃발을 든다.
-- **동작**: `Choose`가 일을 고름(기차 내리기 → 싣기 → 내린 상자를 분류기로 → 색별 자리를 역으로). 기차 쪽에서는 레일을 따라 걷고(`GoAlong`), 밖에서는 승강장 끝을 돌아 길찾기(`Walk`).
-- **연결**: `RailStation.Locate`가 만들고 역이 꺼지면 지움. 짐칸은 `TrainService.Unload` · `Load`. 프리팹 `Prefabs/Full/StationCrew`, 인원은 `FullMapConfig.crewPerStation` · `crewAtSorter`.
-- **주의**: 고용 명단에 없고 일급도 없음. 든 상자는 `RailStation.ForEachHeld`로 센다 — 상자 수를 세는 새 코드는 이것도 더할 것.
+- **역할**: 역마다 1명인 역원 (전체 맵). 기차가 오면 깃발만 든다. 상자는 만지지 않는다 (2026-12-24).
+- **연결**: `RailStation.Locate`가 만들고 역이 꺼지면 지움. 프리팹 `Prefabs/Full/StationCrew`.
+- **주의**: 고용 명단에 없고 일급도 없음.
+
+#### PlatformZone · TrainRules · StaffZones (2026-12-24)
+
+[Rail/PlatformZone.cs](../Scripts/Rail/PlatformZone.cs) · [Rail/TrainRules.cs](../Scripts/Rail/TrainRules.cs) · [Staff/StaffZones.cs](../Scripts/Staff/StaffZones.cs)
+
+- **역할**: `PlatformZone` = 역 승강장(기차가 서 있을 때 알바 · 사장이 짐칸에 바로 싣고 내림), `TrainRules` = 짐칸 · 내릴 구역 · 출발 · 걷기/기차 계산(옛 `RailRouting` 대신), `StaffZones` = 보관 알바 구역 담당제(성 맵 + 기차).
+- **동작**: 실을 때 `RailStation.DistrictFor`가 내릴 구역을 정해 `Cargo.District`에 적고, 놓이면 지운다. `StaffZones.Tick`이 10초마다 구역을 나눈다 — 집기는 자기 구역에서만, 내려놓기는 어디든. 구역마다 2명이 안 되면 `Order`가 할 일 있는 구역을 30초마다 돌린다. 기차를 30초 기다리거나 나오는 자리가 80% 넘게 차면 걸어서 나른다(`StaffWorker.onFoot`).
+- **연결**: 짐칸은 `TrainService.Load` · `Unload`, 돌려놓기는 `SharedStorage.HomeOf`. 물류 측정은 [Editor/CastleFlowProbe.cs](../Scripts/Editor/CastleFlowProbe.cs)(메뉴 `APC/Test/성 물류 측정 (4배속 5분)` · `성 물류 훑어보기 (4배속 1분)` · `성 물류 적은 인원 (…)` 3개).
+- **주의**: 상자 수를 세는 새 코드는 더미 + 선반 + 손 + 기차를 모두 더할 것.
 
 #### 기차와 알바가 부딪히지 않게
 
-- **동작**: `RailTrack.Near`(레일 둘레 0.5m 칸 → 레일 거리)로 `TrainService.KeepClear`가 매 프레임 알바를 레일 앞에서 멈추거나(`StaffWorker.WaitForTrain`) 옆으로 비키게(`StaffNav.Nudge`) 하고, 기차도 앞의 알바를 기다린다. 대기 · 작업 자리는 `RailTrack.OnTrack`이면 뺀다.
+- **동작**: `RailTrack.Near`(레일 둘레 0.5m 칸 → 레일 거리)로 `TrainService.KeepClear`가 매 프레임 알바를 레일 앞에서 멈추거나(`StaffWorker.WaitForTrain`) 옆으로 비키게(`StaffNav.Nudge`) 하고, 기차도 앞의 알바를 기다린다. 역에 **서 있는** 기차가 막으면 기다리지 않고 가까운 끝으로 돌아간다(`TryGoAround` → `StaffWorker.GoAround`, 2026-12-24). 대기 · 작업 자리는 `RailTrack.OnTrack`이면 뺀다.
 - **주의**: 플레이어는 대상이 아님. 기다리다 6초가 지나면 지나가므로 드물게 겹칠 수 있다.
 
 #### CastleStages · CastleView · CastleDecor (2026-12-23)
 
 [Site/CastleStages.cs](../Scripts/Site/CastleStages.cs) · [Site/CastleView.cs](../Scripts/Site/CastleView.cs) · [Site/CastleDecor.cs](../Scripts/Site/CastleDecor.cs)
 
-- **역할**: 장난감 성 맵(`NewGame`). `CastleStages` = 단계별 땅 · 방 · 건물 · 레일 자리 표, `CastleView` = 성 모델 3개 바꾸기, `CastleDecor` = 구역 테두리 · 미끄럼틀 · 보라 기차(장식).
+- **역할**: 장난감 성 맵(`NewGame`). `CastleStages` = 단계별 땅 · 방 · 건물 · 레일 자리 표, `CastleView` = 성 모델 3개 바꾸기, `CastleDecor` = 구역 테두리(장식).
 - **동작**: `Arrange(stage)`가 방을 구석으로 옮기고 → 있던 것은 표의 자리로, 없는 것은 새로, 남는 것은 보관함으로 → 벽 · 길찾기를 다시 한다. `LayRail()`은 기차를 열 때 역 6곳과 고리를 놓는다.
 - **연결**: `FullMapConfig.Castle`이 켜져 있을 때 `SiteExpansion.Expand` · `FullMapStart` · `TrainLandmark` · `FullMapFinalForm.BuildCastle`이 부른다. 에디터에서는 [Editor/CastleBuilder.cs](../Scripts/Editor/CastleBuilder.cs)(모델) · [Editor/CastleSiteBaker.cs](../Scripts/Editor/CastleSiteBaker.cs)(1단계 굽기).
 - **주의**: 표를 고치면 다시 굽고 `APC/Test/전체 맵 자가 점검`으로 겹침을 본다. 고용한 알바는 성 프리팹의 `StaffSpawn`에서 나온다(1단계에는 사무실이 없다).

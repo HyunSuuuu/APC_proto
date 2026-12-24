@@ -62,6 +62,10 @@ namespace APC.Logistics
             var main = branch == CargoBranch.Main; // 뽑기 기계 유리통 · 앞문 / 창고 지붕 · 앞벽
             intake.FeedMachine(new Vector3(0f, main ? 7.6f : 3.2f, 0f), main ? Slide : _ => (new Vector3(0f, 0.2f, -2.1f), null));
             gameObject.AddComponent<SorterMotion>();
+            if (Site.FullMap.Instance.Config.AnnexItem(branch) is not { } made) return;
+            for (var i = 1; i < Lines.Length; i++) lines[i].transform.parent.gameObject.SetActive(false); // 한 가지만 나온다 (프리팹은 NewGame_Teams와 같이 씀)
+            lines = new[] { lines[0] };
+            lines[0].Repurpose(made, 4);
         }
 
         /// <summary>모델 앞면의 색 미끄럼틀: 왼쪽부터 빨강 · 노랑 · 파랑 · 보라 (보라에는 남은 초록).</summary>
