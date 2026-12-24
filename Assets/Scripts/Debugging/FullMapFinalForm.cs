@@ -13,7 +13,7 @@ namespace APC.Debugging
 {
     /// <summary>
     /// 전체 맵(NewGame) [최종 형태] — `DebugMenu`가 끝 단계까지 넓힌 뒤 부른다: 기차 · 냉동 · 온실 열고 최대 강화 → 레일 · 역을 걷고 부지를 3 × 4칸(36 × 48m)으로 자름 (2026-12-23 사용자)
-    /// → 이미 있는 것은 정해진 자리로 옮기고 모자란 것은 새로 놓음 → 알바를 직무별 최대로 → 알바 발사대(`CannonShow`) · 조별 출동(`TeamShow`). 자리가 없는 것은 보관함으로.
+    /// → 이미 있는 것은 정해진 자리로 옮기고 모자란 것은 새로 놓음 → 알바를 직무별 최대로 → 조별 출동(`TeamShow`). 자리가 없는 것은 보관함으로.
     /// </summary>
     static class FullMapFinalForm
     {
@@ -62,7 +62,6 @@ namespace APC.Debugging
                 if (ObjectPlacer.DebugPlaceAt(id, new Vector3(x, 0f, z), yaw) != null) missed.Remove((id, x, z, yaw));
             PlaceShelfLandmark();
             MovePlayer();
-            if (CannonShow.Instance != null) CannonShow.Instance.Begin();
             if (TeamShow.Instance != null) TeamShow.Instance.Begin(); // `NewGame_Teams` 씬
             grid.NotifyMoved(); // 벽 · 배경 · 길찾기 다시
 
@@ -81,7 +80,6 @@ namespace APC.Debugging
             foreach (var landmark in Object.FindObjectsByType<TrainLandmark>(FindObjectsSortMode.None)) landmark.DebugMax();
             foreach (var landmark in Object.FindObjectsByType<AnnexLandmark>(FindObjectsSortMode.None)) landmark.DebugMax();
             foreach (var building in Object.FindObjectsByType<ZoneBuilding>(FindObjectsSortMode.None)) building.DebugMax();
-            if (CannonShow.Instance != null) CannonShow.Instance.Begin();
             SiteGrid.Instance.NotifyMoved();
             var staff = StaffService.Instance;
             foreach (var role in new[] { StaffRole.Unload, StaffRole.Sort, StaffRole.Pick })
@@ -125,7 +123,6 @@ namespace APC.Debugging
             }
             foreach (var placed in left)
             {
-                if (placed.TryGetComponent<RailStation>(out var station)) station.HandOver();
                 Core.GameManager.Instance.Objects?.Add(placed.Id, placed.Stage);
                 placed.gameObject.SetActive(false); // Destroy는 프레임 끝 — 바로 목록에서 빠지게
                 Object.Destroy(placed.gameObject);

@@ -19,8 +19,20 @@ namespace APC.Staff
 
         public static ForkliftWaitBubble Create(Transform owner)
         {
+            var rect = Build(owner, "ForkliftWaitBubble", out _, out var text);
+            text.text = Dots[0];
+            text.fontSize = 40f;
+            rect.gameObject.SetActive(false);
+            var view = rect.gameObject.AddComponent<ForkliftWaitBubble>();
+            view.text = text;
+            return view;
+        }
+
+        /// <summary>머리 위 말풍선 판 (`SpeechBubble`도 쓴다).</summary>
+        internal static RectTransform Build(Transform owner, string name, out Image bubble, out TextMeshProUGUI text)
+        {
             var config = Core.GameManager.Instance.Database.Logistics;
-            var go = new GameObject("ForkliftWaitBubble", typeof(RectTransform), typeof(Canvas));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Canvas));
             go.transform.SetParent(owner, false);
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -31,13 +43,11 @@ namespace APC.Staff
 
             var tail = AddImage("Tail", rect, new Vector2(0f, -26f), new Vector2(16f, 16f), null);
             tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-            var bubble = AddImage("Bubble", rect, Vector2.zero, new Vector2(110f, 52f), config.ScanBubbleSprite);
+            bubble = AddImage("Bubble", rect, Vector2.zero, new Vector2(110f, 52f), config.ScanBubbleSprite);
             bubble.type = config.ScanBubbleSprite != null && config.ScanBubbleSprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-            var text = new GameObject("Text", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            text = new GameObject("Text", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
             text.transform.SetParent(bubble.transform, false);
             if (config.ScanFont != null) text.font = config.ScanFont;
-            text.text = Dots[0];
-            text.fontSize = 40f;
             text.color = new Color(0.15f, 0.15f, 0.18f);
             text.alignment = TextAlignmentOptions.Center;
             text.textWrappingMode = TextWrappingModes.NoWrap;
@@ -46,11 +56,7 @@ namespace APC.Staff
             tr.anchorMin = Vector2.zero;
             tr.anchorMax = Vector2.one;
             tr.offsetMin = tr.offsetMax = Vector2.zero;
-
-            go.SetActive(false);
-            var view = go.AddComponent<ForkliftWaitBubble>();
-            view.text = text;
-            return view;
+            return rect;
         }
 
         static Image AddImage(string name, Transform parent, Vector2 position, Vector2 size, Sprite sprite)

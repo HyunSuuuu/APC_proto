@@ -7,18 +7,23 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: M_Slide
-  m_Shader: {fileID: 4800000, guid: c6bb492e817c1e5439118ac06d8e55cb, type: 3}
-  m_Parent: {fileID: 0}
+  m_Name: M_Train_Car_Wood
+  m_Shader: {fileID: 4800000, guid: fab3f34b931f0e147a278e7a861c7fe7, type: 3}
+  m_Parent: {fileID: 2100000, guid: 65ab668fd6b97f84a9eb9f0cc2bc81f5, type: 2}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_ValidKeywords:
+  - _TOY_SURFACE
+  m_InvalidKeywords:
+  - _LAMBERT
+  - _OUTLINECENTERNORMAL_ON
   m_LightmapFlags: 4
-  m_EnableInstancingVariants: 1
+  m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap: {}
-  disabledShaderPasses: []
+  disabledShaderPasses:
+  - MOTIONVECTORS
+  - OutlineOuter
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
@@ -29,14 +34,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Cull: 2
-    - _DarkThreshold: 0.44
-    - _TopThreshold: 0.68
+    - _SurfaceScale: 0.2
+    - _SurfaceStrength: 1
+    - _ToyScale: 0.16
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.80784315, b: 0.32941177, a: 1}
-    - _DarkTint: {r: 0.73, g: 0.69, b: 0.76, a: 1}
-    - _LightDir: {r: 0.32, g: 0.77, b: -0.56, a: 0}
-    - _SideTint: {r: 0.92, g: 0.88, b: 0.87, a: 1}
-    - _TopTint: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColor: {r: 0.78, g: 0.5499999, b: 0.35999995, a: 1}
+    - _ShadowColor: {r: 0.72, g: 0.6, b: 0.65999997, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

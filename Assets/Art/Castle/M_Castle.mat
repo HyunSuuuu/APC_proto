@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: M_Castle
-  m_Shader: {fileID: 4800000, guid: c6bb492e817c1e5439118ac06d8e55cb, type: 3}
+  m_Shader: {fileID: 4800000, guid: fab3f34b931f0e147a278e7a861c7fe7, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,13 +29,28 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AoStrength: 0.9
     - _Cull: 2
     - _DarkThreshold: 0.44
+    - _EdgeStrength: 0.5
+    - _EdgeWidth: 0.03
+    - _GroundHeight: 1.2
+    - _RampEnd: 0.9
+    - _RampStart: 0.54
+    - _RimIntensity: 0
+    - _RimPower: 4
+    - _Saturation: 1.06
     - _TopThreshold: 0.68
     m_Colors:
+    - _AoColor: {r: 0.45, g: 0.37999994, b: 0.62, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _DarkTint: {r: 0.73, g: 0.69, b: 0.76, a: 1}
+    - _EdgeColor: {r: 1, g: 0.96999997, b: 0.9, a: 1}
+    - _GroundColor: {r: 0.72, g: 0.68, b: 0.82, a: 1}
     - _LightDir: {r: 0.32, g: 0.77, b: -0.56, a: 0}
+    - _LitColor: {r: 1, g: 0.99499995, b: 0.97499996, a: 1}
+    - _RimColor: {r: 1, g: 0.95, b: 0.85, a: 1}
+    - _ShadowColor: {r: 0.6, g: 0.58, b: 0.78, a: 1}
     - _SideTint: {r: 0.92, g: 0.88, b: 0.87, a: 1}
     - _TopTint: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

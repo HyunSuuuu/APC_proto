@@ -147,19 +147,6 @@ namespace APC.Staff
             };
         }
 
-        /// <summary>전체 맵: 이 알바가 맡는 곳 — 같은 직무로 먼저 뽑힌 순서대로 메인 → 냉동 → 온실.</summary>
-        public Logistics.CargoBranch BranchOf(StaffWorker worker)
-        {
-            if (FullMap.Instance == null) return Logistics.CargoBranch.Main;
-            var rank = 0;
-            foreach (var other in workers)
-            {
-                if (other == worker) break;
-                if (other.Role == worker.Role) rank++;
-            }
-            return FullMap.Instance.Config.StaffBranch(worker.Role, rank);
-        }
-
         static int CountSortBenches()
         {
             var n = 0;
@@ -301,6 +288,7 @@ namespace APC.Staff
         void Update()
         {
             TickArrivals();
+            StaffZones.Tick(workers);
             if (slotsDirty && Time.frameCount > slotsDirtyFrame)
             {
                 slotsDirty = false;
@@ -518,6 +506,7 @@ namespace APC.Staff
                 return;
             }
             if (worker.Role != role.Value) worker.Assign(role.Value);
+            if (CannonShow.Commutes) return; // 출근은 대포가 정한다
             SetDuty(worker, true);
             if (part >= 1 && role != StaffRole.Idle) worker.DayShare = 1f; // 오늘 일함 — 일급 하루 1번 (M50-3)
         }
@@ -594,9 +583,23 @@ namespace APC.Staff
                     if (p != parts.Part.CurrentValue) worker.SetRoleForPart(p, null);
             }
             workers.Add(worker);
-            if (worker.InReserve) worker.HideInReserve(); // 직무를 받을 때까지 화면에 없다 (2026-12-14)
+            if (worker.InReserve || CannonShow.Commutes) worker.HideInReserve(); // 직무를 받을 때까지 화면에 없다 (2026-12-14). 성 맵은 대포가 쏠 때까지
             else FacilityPop.Play(worker.transform);
             workersChanged.OnNext(Unit.Default);
+            return worker;
+        }
+
+        /// <summary>대방출 임시 알바 (`MassLaunch`): 명단에 넣지 않는다 — 정원 · 저장 · 인사 화면에 안 보인다. 유니폼 + 빨간 머리띠.</summary>
+        internal StaffWorker SpawnTemp(StaffRole role)
+        {
+            var spawn = StaffSpawnPoint.Current;
+            var worker = Instantiate(workerPrefab, ShowWalker.Ground(spawn != null ? spawn.transform.position : transform.position), Quaternion.identity, transform);
+            worker.name = "Staff_Temp";
+            worker.Temp = true;
+            worker.Setup(role, BulkStats, false);
+            var head = System.Array.Find(worker.Model.GetComponentsInChildren<Transform>(), t => t.name == "Bip001 Head");
+            if (head != null) MachinePart.Shape(PrimitiveType.Cylinder, head, new Vector3(-0.38f, 0.03f, 0f), new Vector3(0.78f, 0.05f, 0.78f), new Vector3(0f, 0f, 90f), new Color(0.93f, 0.2f, 0.2f)); // 머리뼈는 −x가 위
+            worker.HideInReserve();
             return worker;
         }
 
@@ -634,7 +637,8 @@ namespace APC.Staff
 
         /// <summary>오늘 알바비 = 일급 × (오늘 일했으면 1) (M50-3, 옛 M26-4: 파트 수 × 남은 시간 비율). 밀린 일급(`UnpaidWage`)은 따로.</summary>
         public int GetDayWage(StaffWorker worker)
-            => Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
+            => CannonShow.Commutes ? 0 // 출근할 때 일당으로 냈다
+                : Mathf.CeilToInt(GameManager.Instance.Database.Staff.GetWage(worker.Stats.Total) * worker.DayShare - 0.001f);
 
         /// <summary>파트가 끝날 때 (PartService): 근무 중인 알바는 이 파트 몫을 오늘 근무에 더한다.</summary>
         public void CountPartWorked()

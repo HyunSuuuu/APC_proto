@@ -39,7 +39,9 @@ namespace APC.Site
             {
                 if (UI.ObjectPlacer.DebugPlaceAt(p.id, p.at, p.yaw) == null) Debug.LogError($"[전체 맵] 시작 세트를 못 놓음: {p.id} {p.at}");
             }
+            if (CannonShow.Instance != null) CannonShow.Instance.Begin();
             SiteGrid.Instance.NotifyMoved(); // 벽 · 길찾기 다시
+            if (FullMap.Instance.Config.Castle) ZoneBuilding.DropSorterPart(new Vector3(60f, 0f, -44f)); // 첫 톱니바퀴는 공짜
 
             var player = FindFirstObjectByType<Characters.PlayerMover>();
             var controller = player.GetComponent<CharacterController>();

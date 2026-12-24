@@ -42,7 +42,7 @@ namespace APC.Interaction
             if (ReadyToReceive && who.CanTransfer(drop: true))
             {
                 // 이 존에서 집은 종류는 이번에 집었으면 되돌려 놓지 않는다 (나갔다 오면 됨)
-                var dropped = stack.TakeTopMatching(cargo => CanReceive(cargo, who) && !(who.PickedHere && cargo.Origin == GiveOrigin));
+                var dropped = stack.TakeTopMatching(cargo => CanReceive(cargo, who) && CanReceiveNow(cargo) && !(who.PickedHere && cargo.Origin == GiveOrigin));
                 if (dropped != null)
                 {
                     if (dropped.Origin == GiveOrigin) who.ReturnedHere = true; // 되돌려 놓았으면 이번엔 다시 집지 않는다
@@ -89,6 +89,9 @@ namespace APC.Interaction
 
         /// <summary>이 화물을 받을 수 있는가 (빈자리 포함).</summary>
         protected virtual bool CanReceive(Cargo cargo, Interactor who) => false;
+
+        /// <summary>받을 화물이지만 지금은 못 받으면 false (기차가 아직 안 옴). 알바 목적지 찾기는 `CanReceive`만 본다.</summary>
+        protected virtual bool CanReceiveNow(Cargo cargo) => true;
 
         /// <summary>받은 화물을 보관하고 날아오는 연출을 한다. 화물은 이미 스택에서 빠져 있다.</summary>
         protected virtual void Receive(Cargo cargo, Interactor who) { }

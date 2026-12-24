@@ -176,7 +176,7 @@ namespace APC.Logistics
             return orders != null && GetStock(item) == 0 && orders.GetDemand(item) > 0;
         }
 
-        /// <summary>플레이어 · 알바가 지금 들고 있는 화물 + 벨트 위(GDD 7.10) · 기차와 역의 화물(전체 맵) 중 조건에 맞는 수.</summary>
+        /// <summary>플레이어 · 알바가 지금 들고 있는 화물 + 벨트 위(GDD 7.10) · 기차에 실린 화물(전체 맵) 중 조건에 맞는 수.</summary>
         public static int CountCarried(ItemDefinition item, CargoOrigin origin)
         {
             // 인덱스로 돈다: IReadOnlyList foreach는 열거자 박싱 — 빈 상차 칸마다 매 프레임 불려 GC (2026-11-25)

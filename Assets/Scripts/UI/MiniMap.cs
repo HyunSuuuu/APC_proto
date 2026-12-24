@@ -35,6 +35,7 @@ namespace APC.UI
             [CastleStages.Castle] = (1, 15f), [CastleStages.Sorter] = (4, 16f), [CastleStages.Cold] = (5, 13f), [CastleStages.Warm] = (6, 13f),
             [CastleStages.Train] = (7, 13f), [CastleStages.Rest] = (8, 13f), [CastleStages.Training] = (9, 13f), [CastleStages.Workshop] = (10, 13f),
             ["ShelfBrown"] = (11, 7.5f), ["ShelfGreen"] = (12, 7.5f), ["ShelfBlue"] = (13, 7.5f), ["ShelfPurple"] = (14, 7.5f),
+            ["ShelfCold"] = (13, 7.5f), ["ShelfWarm"] = (14, 7.5f), // 새 그림은 이글루 · 온실 단계에서
             [Desk] = (15, 8f),
         };
         public const int Grid = 4; // 그림 한 장의 가로 · 세로 칸 수

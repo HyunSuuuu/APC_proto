@@ -46,7 +46,7 @@ namespace APC.Controls
         public static bool Holds(int id) => instance != null && (instance.holdPointer == id || instance.pointerId == id);
 
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
-        public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id || Site.CannonShow.Claims(id);
+        public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => instance = null;
@@ -287,12 +287,12 @@ namespace APC.Controls
             var camera = Camera.main;
             foreach (var pointer in PointerInput.Active)
             {
-                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position) || Site.CannonShow.Claims(pointer.Id)) continue;
+                if (pointer.Phase != TouchPhase.Began || UiHitTest.IsOverUi(pointer.Position)) continue;
                 StaffWorker best = null;
                 var bestDistance = PickRadiusPx;
                 foreach (var worker in staff.Workers)
                 {
-                    if (worker == null || worker.Fired || worker.OffDuty) continue; // 퇴근한 알바는 못 잡음 (M26-2)
+                    if (worker == null || worker.Fired || worker.OffDuty || worker.Flying) continue; // 퇴근한 알바는 못 잡음 (M26-2)
                     var screen = camera.WorldToScreenPoint(worker.transform.position + Vector3.up);
                     if (screen.z <= 0f) continue;
                     var distance = Vector2.Distance(screen, pointer.Position);

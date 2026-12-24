@@ -45,7 +45,7 @@ namespace APC.Site
 
         Transform root;
 
-        /// <summary>벽 조각을 담는 `Walls` (BakedShadows가 벽 그림자를 따로 찍는다). 다시 지으면 바뀐다.</summary>
+        /// <summary>벽 조각을 담는 `Walls` . 다시 지으면 바뀐다.</summary>
         public Transform Root => root;
 
         /// <summary>벽 조각 하나하나의 경계 상자 (배치 화면 벽 판정, ObjectPlacer). 조각은 합쳐져 없어질 수 있어 세울 때 재 둔다.</summary>
@@ -179,12 +179,19 @@ namespace APC.Site
                     if (!keep) Visuals.WallCutout.Adopt(r); // 처음 스캔 때 제외였으면 컷아웃 재질이 아직 없다 — 회전으로 풀릴 때 바꿔 줌 (2026-12-07 사용자)
                 }
             }
+            NoShadow(root);
             MarkOfficeWalls(grid);
 
             pieceBounds.Clear();
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>()) pieceBounds.Add(r.bounds);
             var fadeConfig = GameManager.Instance.Database.WallFade;
             if (fadeConfig == null || !fadeConfig.Enabled) Merge();
+        }
+
+        /// <summary>벽은 그림자를 드리우지 않는다 — 벽 그림자가 건물 안에 지지 않게 (GDD 3.2, 빛 하나로는 안쪽만 골라 뺄 수 없다, 2026-12-24).</summary>
+        static void NoShadow(Transform walls)
+        {
+            foreach (var r in walls.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         void OnDestroy()
@@ -276,6 +283,7 @@ namespace APC.Site
                 var module = grid.ModuleAt(cell);
                 var walls = IsRoom(module) ? module.transform.Find("Walls") : null;
                 if (walls == null || officeRooms.FindIndex(r => r.module == module) >= 0) continue;
+                NoShadow(walls);
                 var pieces = new List<(Renderer, Collider, int)>();
                 foreach (Transform child in walls)
                 {

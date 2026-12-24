@@ -8,6 +8,9 @@ using UnityEngine;
 
 namespace APC.Site
 {
+    /// <summary>보관 알바와 기차가 나눠 맡는 구역 (성 맵). 순서 = 사람이 모자랄 때 채우는 순서.</summary>
+    public enum WorkZone { None, Sorter, Lower, Middle, Warm, Cold }
+
     /// <summary>
     /// 성이 키우는 전체 맵(NewGame)의 단계별 정해진 배치 (2026-12-23 사용자, 최종 형태 그림): 3 × 4 → 6 × 6 → 10 × 10.
     /// 하차 = 서쪽 벽, 상차 = 동쪽 벽(칸마다 하나), 성 = 땅 가운데, 사장실 = 오른쪽 아래 구석(1 → 2 → 3칸).
@@ -29,6 +32,7 @@ namespace APC.Site
 
         const float Cell = 12f, Piece = 8f; // 퍼즐 한 개
         static readonly string[] Loads = { "LoadBrown", "LoadBlue", "LoadGreen", "LoadPurple" };
+        static readonly string[] BigLoads = { "LoadBrown", "LoadBlue", "LoadCold", "LoadCold", "LoadBrown", "LoadPurple", "LoadWarm", "LoadWarm", "LoadGreen" }; // 3단계: 들어오는 비율대로
         static readonly string[] Shelves = { "ShelfBrown", "ShelfBlue", "ShelfGreen", "ShelfPurple" };
 
         /// <summary>그 단계 땅 (x = 열, y = 행).</summary>
@@ -63,8 +67,8 @@ namespace APC.Site
             new(ObjectPlacer.StationId, 89f, -30f, 270f), new(ObjectPlacer.StationId, 97f, -80f, 90f), new(ObjectPlacer.StationId, 76f, -101f, 180f),
         };
 
-        /// <summary>고리 밖 하차 · 상차 쪽 가지 (장식): 시작 x · 끝 x, z.</summary>
-        public static readonly (float from, float to, float z)[] Spurs = { (16f, 31f, -48f), (89f, 117f, -54f) };
+        /// <summary>`Stations`와 같은 차례로, 역이 맡은 구역.</summary>
+        public static readonly WorkZone[] StationZones = { WorkZone.Sorter, WorkZone.Cold, WorkZone.Middle, WorkZone.Warm, WorkZone.Lower, WorkZone.Lower };
 
         public static Vector3 PlayerStart => new(63f, 0.1f, -59f);
 
@@ -79,7 +83,7 @@ namespace APC.Site
             {
                 var z = -(row - 1) * Cell;
                 if (stage > 1 || row is 5 or 6) list.Add(new Spot("Unload", west + 3f, z, 0f)); // 1단계는 두 곳만
-                if (row < cells.yMax - 1 && (stage > 1 || row is 5 or 6)) list.Add(new Spot(Loads[n++ % Loads.Length], east - 2f, z, 180f)); // 맨 아래 줄은 사장실
+                if (row < cells.yMax - 1 && (stage > 1 || row is 5 or 6)) list.Add(new Spot((stage == Count ? BigLoads : Loads)[n++ % (stage == Count ? BigLoads : Loads).Length], east - 2f, z, 180f)); // 맨 아래 줄은 사장실
             }
             switch (stage)
             {
@@ -94,8 +98,8 @@ namespace APC.Site
                     list.Add(new Spot(Rest, 88f, -28f));
                     list.Add(new Spot(Training, 88f, -60f));
                     list.Add(new Spot(Workshop, 48f, -80f));
-                    Storage(list, 66f, -28f, 3);
-                    Storage(list, 66f, -68f, 3);
+                    Storage(list, 66f, -28f, Shelves[0], Shelves[1], Shelves[2]);
+                    Storage(list, 66f, -68f, Shelves[0], Shelves[1], Shelves[2]);
                     break;
                 default:
                     list.Add(new Spot(Castle, 66f, -54f));
@@ -106,19 +110,19 @@ namespace APC.Site
                     list.Add(new Spot(Training, 108f, -76f));
                     list.Add(new Spot(Workshop, 28f, -88f));
                     list.Add(new Spot(Train, 24f, -68f));
-                    Storage(list, 66f, -30f, 6);
-                    Storage(list, 82f, -78f, 6);
+                    Storage(list, 66f, -30f, "ShelfBrown", "ShelfBrown", "ShelfBlue", "ShelfPurple", "ShelfCold", "ShelfCold");
+                    Storage(list, 82f, -78f, "ShelfBrown", "ShelfBlue", "ShelfPurple", "ShelfGreen", "ShelfWarm", "ShelfWarm");
                     break;
             }
             return list;
         }
 
-        /// <summary>보관 구역: 3열 × rows줄, 줄마다 같은 색. 퍼즐 하나에 두 줄.</summary>
-        static void Storage(List<Spot> list, float x, float z, int rows)
+        /// <summary>보관 구역: 3열, 북쪽 줄부터 줄마다 한 가지. 퍼즐 하나에 두 줄.</summary>
+        static void Storage(List<Spot> list, float x, float z, params string[] rows)
         {
-            for (var row = 0; row < rows; row++)
+            for (var row = 0; row < rows.Length; row++)
                 for (var column = -1; column <= 1; column++)
-                    list.Add(new Spot(Shelves[row % Shelves.Length], x + column * Piece, z + ((rows - 1) * 0.5f - row) * 4f));
+                    list.Add(new Spot(rows[row], x + column * Piece, z + ((rows.Length - 1) * 0.5f - row) * 4f));
         }
 
         // ── 놓기 ──────────────────────────────────────────────
@@ -155,6 +159,7 @@ namespace APC.Site
                 Remove(placed.gameObject);
             }
             CastleDecor.Frames(stage);
+            if (CannonShow.Instance != null) CannonShow.Instance.Follow();
             WallDoor.MarkDirty();
             grid.NotifyMoved(); // 벽 · 배경 · 길찾기 다시
         }
@@ -189,7 +194,7 @@ namespace APC.Site
             Object.Destroy(go);
         }
 
-        /// <summary>기차를 열 때 고리 · 역 · 가지를 놓는다.</summary>
+        /// <summary>기차를 열 때 고리 · 역을 놓는다.</summary>
         public static bool LayRail()
         {
             foreach (var spot in Stations)
@@ -198,7 +203,6 @@ namespace APC.Site
                 ObjectPlacer.DebugMoveTo(go.transform, spot.At);
             }
             var laid = RailTrack.Instance.Set(Rail, out var why);
-            CastleDecor.Logistics();
             if (!laid) Debug.LogError($"[성 단계] 레일을 못 깔음: {why}");
             return laid;
         }

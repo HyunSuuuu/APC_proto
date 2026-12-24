@@ -613,6 +613,8 @@ namespace APC.EditorTools
             mesh.SetTriangles(t, 0);
             mesh.RecalculateBounds();
             MeshUtility.Optimize(mesh);
+            Visuals.CreaseEdges.Bake(mesh); // 모서리 밝은 선 · AO (APC/SoftTone, 2026-12-23)
+            AoBake.Bake(mesh);
             if (fresh) AssetDatabase.CreateAsset(mesh, path);
             EditorUtility.SetDirty(mesh);
             return mesh;
@@ -632,7 +634,8 @@ namespace APC.EditorTools
             var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
             if (material == null)
             {
-                material = new Material(Shader.Find("APC/PropTone")) { enableInstancing = true };
+                material = new Material(Shader.Find("APC/SoftTone")) { enableInstancing = true };
+                material.SetFloat("_RimIntensity", 0.25f);
                 AssetDatabase.CreateAsset(material, materialPath);
             }
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));

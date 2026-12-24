@@ -26,7 +26,7 @@ namespace APC.Site
         const int LightRenderer = 1; // Mobile · PC_RPAsset 렌더러 목록의 `*_Renderer_Light` (손그림 외곽선 `SketchOutline` 없음)
         bool lightOn;
 
-        /// <summary>손그림 외곽선을 늘 끈다 — 외곽선 없는 3톤(`APC/PropTone`)이 기준 모습 (2026-12-23 사용자, 옛: 저사양에서만).</summary>
+        /// <summary>손그림 외곽선을 늘 끈다 — 외곽선 없는 `APC/SoftTone`이 기준 모습 (2026-12-23 사용자, 옛: 저사양에서만).</summary>
         void LateUpdate()
         {
             if (lightOn || Cameras.CameraRig.Instance == null) return;
