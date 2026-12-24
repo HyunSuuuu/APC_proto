@@ -3668,7 +3668,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 전체 맵 선반의 양면 머리 간판, 선반을 눌렀을 때 뜨는 장난감 블록 패널, 그 안의 물방울 고리 게이지.
 - **동작**: 간판 판 메시는 모든 선반이 함께 쓰고, 글자 바탕 · 게이지는 간판마다 메시 하나를 앞뒤가 함께 쓴다. 고리는 두 둥근 끝 사이 두께를 `DropletDial.HalfWidth`로 계산해 목을 잇는다.
 - **연결**: `Shelf.Setup`이 `ShelfSign.Create`를 부르고(`Shelf.Sign`), 수량 · 용량 · 줌이 바뀌면 `Refresh`. 패널은 프리팹 `Prefabs/UI/ShelfPanel`로 `NewGame` · `NewGame_Teams` 하이어라키에 놓여 있고, 자리 · 크기는 그 안의 `Card` 위치와 Scale로 바꾼다(편집 화면에서는 보이고 시작하면 숨음, 하이어라키에서 꺼 두어도 첫 간판이 `ShelfPanel.Wake`로 켬). 선반 판정은 `ShelfSign.Hit`, 알바 누르기에는 `StaffDragger.Holds`로 양보한다. 상태 색 · 퍼센트는 `ShelfSign`의 `Percent` · `Level` · `Fill`. ✕ 눌림은 설정 창과 같은 `PressButton`이고, 뗀 뒤 `CloseDelay`만큼 있다 닫힌다.
-- **주의**: 전체 맵(`FullMap`)에서만 생긴다. 판 메시는 첫 선반 폭으로 만들므로 폭이 다른 선반이 생기면 나눠야 한다. 선반 크기가 1일 때(등장 연출 전) 만들어야 자리가 맞는다.
+- **주의**: 전체 맵(`FullMap`)에서만 생긴다. 판 메시는 첫 선반 폭으로 만들므로 폭이 다른 선반이 생기면 나눠야 한다. 선반 단계가 오르면 `Fit`이 간판 높이를 다시 맞춘다. 등장 연출(크기 0 → 1)이 끝나면 글자를 다시 그린다 — TMP는 크기 0을 거치면 글자가 사라진다.
 
 #### StorageGauge · MiniMap
 

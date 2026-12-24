@@ -24,6 +24,7 @@ namespace APC.UI
         static Material faceMaterial;
 
         Shelf shelf;
+        Renderer icon;
         MeshRenderer board;
         Renderer[] all;
         readonly TextMeshPro[] counts = new TextMeshPro[2], names = new TextMeshPro[2];
@@ -31,7 +32,7 @@ namespace APC.UI
         Material wood, alarmWood;
         Bounds body; // 선반 로컬, 간판 뺀 몸통
         float unit; // 1px = 몇 m
-        bool hidden;
+        bool hidden, popping = true;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => (boardMesh, faceMaterial) = (null, null);
@@ -53,27 +54,32 @@ namespace APC.UI
 
         // ── 만들기 ──
 
-        /// <summary>선반 뒤쪽 끝에 세우고 옛 글자 · 품목 색 판은 끈다. 선반 크기가 1일 때(등장 연출 전) 부른다.</summary>
+        /// <summary>선반 뒤쪽 끝에 세우고 옛 글자 · 품목 색 판은 끈다. 등장 연출(크기 0 → 1) 중에 불러도 크기 1 기준으로 만든다.</summary>
         public static ShelfSign Create(Shelf shelf, Transform parent, Renderer icon)
         {
             shelf.CountLabel.enabled = false;
             if (icon != null) icon.enabled = false; // 간판 이름 색이 대신한다
             var sign = new GameObject("Sign").AddComponent<ShelfSign>();
             sign.shelf = shelf;
-            sign.body = BodyBounds(shelf.transform, parent, icon);
+            sign.icon = icon;
             sign.transform.SetParent(parent, false);
-            sign.Build(icon);
+            var root = shelf.transform;
+            var scale = root.localScale;
+            root.localScale = Vector3.one;
+            sign.Build();
+            root.localScale = scale;
             ShelfPanel.Wake();
             return sign;
         }
 
-        static Bounds BodyBounds(Transform root, Transform parent, Renderer icon)
+        Bounds BodyBounds()
         {
+            var root = shelf.transform;
             var bounds = new Bounds();
             var first = true;
-            foreach (var r in parent.GetComponentsInChildren<MeshRenderer>())
+            foreach (var r in shelf.ModelRenderers)
             {
-                if (r == icon) continue;
+                if (r == icon || !r.gameObject.activeInHierarchy) continue;
                 var toRoot = root.worldToLocalMatrix * r.localToWorldMatrix;
                 var box = r.localBounds;
                 for (var i = 0; i < 8; i++)
@@ -88,12 +94,18 @@ namespace APC.UI
             return bounds;
         }
 
-        void Build(Renderer icon)
+        /// <summary>지금 단계 모델의 꼭대기에 맞춰 세운다 — 단계가 오르면 선반이 높아진다.</summary>
+        public void Fit()
         {
-            unit = body.size.x / Width;
+            body = BodyBounds();
+            if (unit == 0f) unit = body.size.x / Width;
             transform.position = shelf.transform.TransformPoint(new Vector3(body.center.x, body.max.y + Height * unit * 0.5f, body.max.z - Depth * 0.5f));
             transform.rotation = shelf.transform.rotation;
+        }
 
+        void Build()
+        {
+            Fit();
             if (boardMesh == null) boardMesh = BuildBoard(unit); // shortcut: 선반 폭이 모두 같다고 보고 하나를 같이 쓴다, 폭이 다른 선반이 생기면 폭마다 만든다
             board = gameObject.AddComponent<MeshRenderer>();
             gameObject.AddComponent<MeshFilter>().sharedMesh = boardMesh;
@@ -201,6 +213,17 @@ namespace APC.UI
         /// <summary>간판이 플레이어를 가리는 동안 숨긴다 (선반 몸통은 구멍 — Shelf.LateUpdate).</summary>
         void LateUpdate()
         {
+            var small = !Mathf.Approximately(shelf.transform.localScale.y, 1f);
+            if (popping && !small) // TMP는 크기 0을 거치면 글자가 사라진 채로 남는다 → 연출이 끝나면 다시
+            {
+                Fit();
+                for (var i = 0; i < 2; i++)
+                {
+                    names[i].ForceMeshUpdate();
+                    counts[i].ForceMeshUpdate();
+                }
+            }
+            popping = small;
             var covers = CoversPlayer();
             if (covers == hidden) return;
             hidden = covers;

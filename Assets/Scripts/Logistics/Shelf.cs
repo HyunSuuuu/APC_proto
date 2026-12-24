@@ -40,6 +40,7 @@ namespace APC.Logistics
         CargoPile pile;
         ShelfModel[] models;
         readonly System.Collections.Generic.List<Renderer> modelRenderers = new(); // 단계 모델 전부 (꺼진 것도) — 컷아웃
+        internal System.Collections.Generic.IReadOnlyList<Renderer> ModelRenderers => modelRenderers;
         bool cutout;
         int capacity;
         int savedCapacity; // 고장 난 동안 (용량 0) 원래 용량
@@ -177,6 +178,7 @@ namespace APC.Logistics
                 refill.transform.localScale = Vector3.one * PlacedScale;
                 pile.Add(refill);
             }
+            if (Sign != null) Sign.Fit();
         }
 
         /// <summary>단계 용량 (GDD 7.3): 단계마다 모델 1개당 `shelfStageStepPerModel`(2)칸씩 → 랙 1개 6 · 8 · 10.</summary>
