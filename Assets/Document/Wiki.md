@@ -3611,6 +3611,14 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 - **역할**: 성 맵의 휴식 · 교육 · 설비 건물. 앞 발판에 돈을 내면 3단계까지 강화된다. 설비는 바로 오르지 않고 부품(`MachinePart`)이 나온다 — 끼운 뒤에 다음 발판.
 - **연결**: `WalkScale` → `StaffWorker`, `SorterScale`(성 맵은 `sorterSteps`) → `LandmarkSorter`, 교육 단계 → `FullMapConfig.StaffCarry`. 값은 `FullMapConfig_Castle`.
 
+#### ChalkboardShow (2026-12-24)
+
+[Site/ChalkboardShow.cs](../Scripts/Site/ChalkboardShow.cs)
+
+- **역할**: 교육 시설(`Castle_Training` · `Zone_Training`의 `Art`) 칠판에 분필로 쓰고 지우개로 지우는 반복 연출.
+- **동작**: 바퀴마다 필기체 획을 새로 만들어 메시 하나에 담고, 쓴 만큼 · 안 지운 만큼만 삼각형을 켠다. 순서는 DOTween `Sequence`(무료 기능만), 끝나면 `Play`를 다시 부른다. 건물이 꺼지면 멈춘다. 지우개는 `DiagonalPath`(45° 지그재그)를 `DOLocalPath`로 따라간다.
+- **주의**: 칠판 크기 · 앞면 z는 상수라 프리팹의 칠판을 옮기면 같이 고친다. 분필 · 지우개의 쉬는 자리는 프리팹에 놓인 그대로다.
+
 #### MachinePart · SorterMotion (2026-12-24)
 
 [Site/MachinePart.cs](../Scripts/Site/MachinePart.cs) · [Logistics/SorterMotion.cs](../Scripts/Logistics/SorterMotion.cs)
@@ -3653,11 +3661,20 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 
 - **역할**: 발표용 시안 2개가 함께 쓰는 걷기(길찾기 + 레일 앞 대기)와 화면 이름표 · 버튼 만들기.
 
+#### ShelfSign · ShelfPanel · DropletDial (2026-12-24)
+
+[UI/ShelfSign.cs](../Scripts/UI/ShelfSign.cs) · [UI/ShelfPanel.cs](../Scripts/UI/ShelfPanel.cs) · [UI/DropletDial.cs](../Scripts/UI/DropletDial.cs)
+
+- **역할**: 전체 맵 선반의 양면 머리 간판, 선반을 눌렀을 때 뜨는 장난감 블록 패널, 그 안의 물방울 고리 게이지.
+- **동작**: 간판 판 메시는 모든 선반이 함께 쓰고, 글자 바탕 · 게이지는 간판마다 메시 하나를 앞뒤가 함께 쓴다. 고리는 두 둥근 끝 사이 두께를 `DropletDial.HalfWidth`로 계산해 목을 잇는다.
+- **연결**: `Shelf.Setup`이 `ShelfSign.Create`를 부르고(`Shelf.Sign`), 수량 · 용량 · 줌이 바뀌면 `Refresh`. 패널은 프리팹 `Prefabs/UI/ShelfPanel`로 `NewGame` · `NewGame_Teams` 하이어라키에 놓여 있고, 자리 · 크기는 그 안의 `Card` 위치와 Scale로 바꾼다(편집 화면에서는 보이고 시작하면 숨음, 하이어라키에서 꺼 두어도 첫 간판이 `ShelfPanel.Wake`로 켬). 선반 판정은 `ShelfSign.Hit`, 알바 누르기에는 `StaffDragger.Holds`로 양보한다. 상태 색 · 퍼센트는 `ShelfSign`의 `Percent` · `Level` · `Fill`. ✕ 눌림은 설정 창과 같은 `PressButton`이고, 뗀 뒤 `CloseDelay`만큼 있다 닫힌다.
+- **주의**: 전체 맵(`FullMap`)에서만 생긴다. 판 메시는 첫 선반 폭으로 만들므로 폭이 다른 선반이 생기면 나눠야 한다. 선반 단계가 오르면 `Fit`이 간판 높이를 다시 맞춘다. 등장 연출(크기 0 → 1)이 끝나면 글자를 다시 그린다 — TMP는 크기 0을 거치면 글자가 사라진다.
+
 #### StorageGauge · MiniMap
 
 [UI/StorageGauge.cs](../Scripts/UI/StorageGauge.cs) · [UI/MiniMap.cs](../Scripts/UI/MiniMap.cs)
 
-- **역할**: 전체 맵의 월드 표시(글자 대신 아이콘 + 게이지)와 HUD 왼쪽 위 미니맵(땅 · 분류기 · 적재함 · 레일 · 역 · 기차 · 찬 곳 · 보는 곳 · 내 위치).
+- **역할**: 전체 맵의 월드 표시(글자 대신 아이콘 + 게이지, 선반은 `ShelfSign`)와 HUD 왼쪽 위 미니맵(땅 · 분류기 · 적재함 · 레일 · 역 · 기차 · 찬 곳 · 보는 곳 · 내 위치).
 - **연결**: 게이지는 `StorageOverflow.UpdateMark`가 만들고 0.5초마다 고침. 대기 트럭은 `Row`, 글자 하나는 `Swap`, 알림은 `FloatingNotice.ShowIcon`. 미니맵은 `FullMap.Start`가 만든다.
 - **주의**: 비면 숨고, 줌아웃하면 경고만 남음. `Game` 씬은 옛 글자 그대로. 그림은 코드로 그린 텍스처 한 장.
 
@@ -3960,6 +3977,7 @@ StaffWorker (thinkInterval 0.25초마다 판단)
 | `APC > Setup > Build Site` | [SiteBuilder](../Scripts/Editor/SiteBuilder.cs) | `Site` 오브젝트를 지우고 config대로 다시 만든다: 프리팹 확인 → 빈 모듈 참조 채우기 → Ground(네비메시 제외) · NavMeshSurface · Logistics(Warehouse · ContractService · OrderService · StaffService) → 시작 모듈 인스턴스 + SiteUnlocker → HUD(레벨 · 현금 · 레벨업 배너 + 색종이 · (옛 주문서 큐는 지움) · 계약 PC 팝업(고용 · 배치 · 업그레이드 · 모듈 탭) · 정산 팝업 · 현금 아이콘 층 `CashFly`, 자식은 꺼진 채 저장 + `UiBootstrap`) → 플레이어 위치 + CashCollector → 씬 저장 |
 
 | `APC > Test > Build Tycoon 15x15 (TycoonTest 씬 덮어쓰기)` | [TycoonTestBuilder](../Scripts/Editor/TycoonTestBuilder.cs) | 타이쿤 시험 (2026-11-20). 데이터 복사본 `Assets/Data/Tycoon/*_Tycoon`(GameDatabase · SiteLayout · LogisticsConfig · LevelTable · ControlsConfig — 빌드마다 원본 내용으로 다시 채움, 원본 안 바꿈)에 **15 × 15 배치**(M50-9 2026-12-14, 옛 8 × 8 — 한 변 = `Size`. 1열 하차장 15 · 회전 0, 15열 상차장 15 · 회전 180, 2열 = 사무실 · 인사 담당실 · 사장실 + 스캔 12, 가운데 = 보관 A~D 대각선 섞기 180칸, 하나만 id `StoreD`), 주차 칸 배경, 트럭 간격 2초 · 줄 75, 카메라 최대 거리 225, 장 = 같은 크기 5개(장 수 = 최대 레벨), 넘침 터짐 끔(`overflowBurstDelay` · `shelfBurstRollInterval` 1e9) → `Game.unity`를 `TycoonTest.unity`로 복사 → GameManager 데이터 교체, `StartSequence` · `SiteExpansion` · `TutorialGuide` · `GameSave`(사용자 세이브를 안 건드리게) 제거, 모듈 225개 배치, 대기 줄(부지 아래, 남쪽으로) · 바닥(줄 끝까지) · 플레이어 자리, `TycoonTest` · 성능 패널(`PerformanceHUD`) 추가 → 저장 |
+| `APC > Test > 물방울 게이지 자가 점검` | [DropletDialSelfTest](../Scripts/Editor/DropletDialSelfTest.cs) | 고리 게이지 목 두께(`DropletDial.HalfWidth`)가 끊기거나 튀지 않는지 점검 |
 | `APC > Test > 글자 밀어내기 자가 점검` | [LabelSpreadSelfTest](../Scripts/Editor/LabelSpreadSelfTest.cs) | 용량 글자 밀어내기(`Billboard.Separate`) 점검 (M50-4) |
 
 | `APC > Test > Nav Benchmark (A* vs NavMesh)` | [NavBenchmarkMenu](../Scripts/Editor/NavBenchmarkMenu.cs) | TycoonTest 씬에서 Play를 시작하고 `NavBenchmark`를 붙임 (2026-11-24, 씬 파일 안 고침). Deep Profile이 켜져 있으면 측정 동안 끄고 Play가 끝나면 다시 켬. 약 7분, 콘솔 `[NavBench] 끝` |

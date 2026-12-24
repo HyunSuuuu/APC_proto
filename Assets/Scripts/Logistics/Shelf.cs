@@ -40,6 +40,7 @@ namespace APC.Logistics
         CargoPile pile;
         ShelfModel[] models;
         readonly System.Collections.Generic.List<Renderer> modelRenderers = new(); // 단계 모델 전부 (꺼진 것도) — 컷아웃
+        internal System.Collections.Generic.IReadOnlyList<Renderer> ModelRenderers => modelRenderers;
         bool cutout;
         int capacity;
         int savedCapacity; // 고장 난 동안 (용량 0) 원래 용량
@@ -48,6 +49,15 @@ namespace APC.Logistics
         int stage = 1;
 
         public ItemDefinition Item { get; private set; }
+
+        /// <summary>같은 색 선반 중 번호 (놓은 순서, 1부터 — 빈 번호가 있으면 그 번호). 저장하지 않아 다시 열면 놓인 순서로 새로 매긴다.</summary>
+        public int Number { get; private set; }
+
+        /// <summary>선반 이름 (A1 · B2 …).</summary>
+        public string Code => $"{Item.Id}{Number}";
+
+        /// <summary>머리 간판 (전체 맵만, 없으면 null).</summary>
+        public UI.ShelfSign Sign { get; private set; }
         public int Capacity => capacity;
         public ReadOnlyReactiveProperty<int> Count => count;
         public bool HasSpace => Stored < Limit;
@@ -168,6 +178,7 @@ namespace APC.Logistics
                 refill.transform.localScale = Vector3.one * PlacedScale;
                 pile.Add(refill);
             }
+            if (Sign != null) Sign.Fit();
         }
 
         /// <summary>단계 용량 (GDD 7.3): 단계마다 모델 1개당 `shelfStageStepPerModel`(2)칸씩 → 랙 1개 6 · 8 · 10.</summary>
@@ -188,6 +199,7 @@ namespace APC.Logistics
             }
             capacity = value;
             countLabel.text = $"{count.Value}/{capacity}";
+            if (Sign != null) Sign.Refresh();
         }
 
         public void Setup(ItemDefinition item, int shelfCapacity)
@@ -204,13 +216,33 @@ namespace APC.Logistics
             foreach (var model in models)
                 if (model.IconRenderer != null) Visuals.TintedMaterials.Apply(model.IconRenderer, item.TapeColor);
 
-            count.Subscribe(n => countLabel.text = $"{n}/{capacity}").AddTo(this);
-            var full = Site.FullMap.Instance != null; // 글자 대신 게이지 (StorageOverflow)
+            if (Number == 0) Number = FreeNumber(item);
+            var full = Site.FullMap.Instance != null; // 글자 대신 머리 간판 (2026-12-24)
+            if (full && Sign == null) Sign = UI.ShelfSign.Create(this, ShakeTargets[0], models.Length > 0 ? models[0].IconRenderer : null);
+            count.Subscribe(n =>
+            {
+                countLabel.text = $"{n}/{capacity}";
+                if (Sign != null) Sign.Refresh();
+            }).AddTo(this);
             if (!full) Cameras.CameraRig.HideWhenZoomedOut(countLabel, this); // 줌아웃하면 용량 글자 숨김 (2026-11-30)
             if (!countLabel.TryGetComponent<UI.Billboard>(out var billboard)) return;
             billboard.PullToCamera = LabelPull;
             if (full) return;
             billboard.KeepApart(countLabel);
+        }
+
+        static int FreeNumber(ItemDefinition item)
+        {
+            var number = 1;
+            while (Taken(number)) number++;
+            return number;
+
+            bool Taken(int n)
+            {
+                foreach (var other in Warehouse.Instance.Shelves)
+                    if (other != null && other.Item == item && other.Number == n) return true;
+                return false;
+            }
         }
 
         /// <summary>상자 크기 배율이 바뀜 (CargoPool).</summary>

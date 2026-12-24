@@ -73,21 +73,14 @@ namespace APC.UI
             var catalog = GameManager.Instance.Database.Objects;
             var id = filter < filterIds.Length ? filterIds[filter] : "";
 
-            // 색 번호 = 같은 색 선반 순서 (M53-4: 보관 구역이 없어 부지 전체에서 셈)
+            // 색 번호 = 선반 간판과 같은 번호 (Shelf.Number)
             foreach (var shelf in Warehouse.Instance.Shelves)
             {
                 if (shelf == null || !shelf.TryGetComponent<PlacedObject>(out var placed)) continue;
                 if (id.Length > 0 && placed.Id != id) continue;
-                var colorIndex = 0;
-                foreach (var other in Warehouse.Instance.Shelves)
-                {
-                    if (other == null || other.Item != shelf.Item) continue;
-                    colorIndex++;
-                    if (other == shelf) break;
-                }
                 var definition = catalog != null ? catalog.Get(placed.Id) : null;
                 var colorName = definition != null ? definition.displayName.Split(' ')[0] : shelf.Item.DisplayName;
-                names.Add($"{colorName} 선반 {colorIndex}번");
+                names.Add($"{colorName} 선반 {shelf.Number}번");
                 shelves.Add(shelf);
             }
             // 휴게 물건 (소파 · 자판기 · 간식 바구니, M46-8) — '전체' 필터에서만

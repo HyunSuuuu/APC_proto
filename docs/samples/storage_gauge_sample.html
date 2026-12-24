@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선반 · 파레트 용량 표시 샘플 8종</title>
+<style>
+  @font-face { font-family: "Tmoney"; src: url("../../Assets/Fonts/TmoneyRoundWindExtraBold.otf"); font-weight: 800; }
+  :root { --ink: #3d2a19; --sub: #6d5a49; --paper: #fffaed; --line: #ddcfb8; --page: #f1e8d8; --floor: #c99b84; --alert: #ed4233; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.55 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1, h2 { font-family: "Tmoney", "Malgun Gothic", sans-serif; font-weight: 800; line-height: 1.25; margin: 0; text-wrap: balance; }
+  h1 { font-size: 28px; }
+  h2 { font-size: 19px; }
+  p { margin: 0; }
+  .lead { margin-top: 8px; max-width: 72ch; }
+  .facts { margin: 14px 0 20px; padding-left: 20px; max-width: 80ch; }
+  .facts li { margin: 4px 0; }
+
+  .controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 14px; margin-bottom: 18px;
+    background: var(--ink); color: var(--paper); border-radius: 12px; }
+  .controls label { display: flex; align-items: center; gap: 8px; }
+  #fill { width: min(260px, 48vw); accent-color: #f5c226; }
+  #amount { font-variant-numeric: tabular-nums; min-width: 13.5em; }
+  button { font: inherit; font-weight: 700; color: inherit; background: transparent; border: 1.5px solid #a08b76; border-radius: 8px; padding: 5px 12px; min-height: 36px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f5c226; outline-offset: 2px; }
+  .colors { display: flex; gap: 6px; }
+  .colors button { width: 36px; padding: 0; background: var(--c); border-color: transparent; }
+  .colors button[aria-pressed="true"] { background: var(--c); border: 3px solid var(--paper); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr)); gap: 18px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .card.now { border-style: dashed; border-width: 2px; border-color: #a08b76; }
+  .scene { display: block; width: 100%; background: var(--floor); }
+  .states { display: grid; grid-template-columns: repeat(5, 1fr); background: #dcb7a2; text-align: center; font-size: 12px; font-weight: 700; padding-bottom: 6px; }
+  .states svg, .kinds svg { display: block; width: 100%; }
+  .kinds { display: grid; grid-template-columns: repeat(5, 1fr); background: #e9d0bf; text-align: center; font-size: 12px; padding-bottom: 6px; }
+  .text { padding: 14px 16px 18px; display: grid; gap: 8px; }
+  .tag { font-size: 13px; color: var(--sub); }
+  dl { margin: 0; display: grid; grid-template-columns: 3.2em 1fr; gap: 5px 8px; font-size: 14px; }
+  dt { font-weight: 700; }
+  dd { margin: 0; }
+
+  .pulse { animation: pulse .7s ease-in-out infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.14); } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  @media (max-width: 700px) { .controls { gap: 8px 12px; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>선반 · 파레트 용량 표시 샘플 8종</h1>
+  <p class="lead">추천은 <b>5번 차오르는 상자</b>, 막대형은 <b>2번 세로 튜브</b>, 인디케이터형은 <b>8번 상태 표지</b>입니다. 아래 막대를 움직이면 모든 샘플이 같은 양으로 바뀝니다.</p>
+  <ul class="facts">
+    <li><b>채움색이 품목 색과 겹침</b> — 지금 막대는 늘 초록이라 빨강 선반도 초록 품목처럼 보이고, 경고 빨강은 빨강 품목과 거의 같은 색입니다.</li>
+    <li><b>20%까지 막대 길이가 같음</b> — 둥근 끝을 지키려고 최소 폭을 둬서, 30칸 선반은 1개나 6개나 똑같이 보입니다.</li>
+    <li><b>90%와 100%가 같은 그림</b> — 아직 넣을 수 있는지, 정말 막혔는지 구분되지 않습니다.</li>
+  </ul>
+
+  <div class="controls">
+    <label>채움 <input id="fill" type="range" min="0" max="60" value="36"></label>
+    <span id="amount"></span>
+    <button id="play" aria-pressed="false">자동 채우기</button>
+    <button id="zoom" aria-pressed="false">줌아웃</button>
+    <div class="colors" id="colors" role="group" aria-label="품목 색"></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</main>
+
+<script>
+const INK = '#3d2a19', PAPER = '#fffaed', ALERT = '#ed4233', GREEN = '#54a85c';
+const ITEMS = [['빨강', '#e0483e'], ['초록', '#43a047'], ['파랑', '#1e88e5'], ['노랑', '#f5c226']]; // Item_A ~ D tapeColor
+const KINDS = [['분류기', 'scan'], ['역 올림', 'up'], ['역 내림', 'down'], ['냉동', 'cold'], ['온실', 'green']];
+const WARN = 0.9; // overflowWarnRatio
+let uid = 0;
+
+// ── 아이콘 (StorageGauge의 그림을 옮김, 폭 34 = 0.85m) ──
+const BADGE = { up: '#f28c26', down: '#4080d9', cold: '#4da6e6', green: '#4da64d' };
+const GLYPH = {
+  up: '<path d="M0-9 7 0H2.5V8h-5V0H-7Z"/>',
+  down: '<path d="M0 9 7 0H2.5V-8h-5V0H-7Z"/>',
+  cold: '<path d="M0-9V9M-7.8-4.5 7.8 4.5M-7.8 4.5 7.8-4.5" stroke="#fffaed" stroke-width="3" stroke-linecap="round"/>',
+  green: '<path d="M-8 8C-9-4-2-9 9-9 9 3 3 9-8 8Z"/>',
+};
+const boxIcon = c => `<rect x="-14" y="-12.5" width="28" height="25" rx="3" fill="${c}" stroke="${INK}" stroke-width="3"/><path d="M-13-4H13" stroke="${INK}" stroke-width="2"/><rect x="-3.5" y="-11" width="7" height="12" fill="${PAPER}"/>`;
+const glyph = k => `<g fill="${PAPER}">${GLYPH[k]}</g>`;
+const icon = (kind, c) => BADGE[kind] ? `<circle r="15" fill="${BADGE[kind]}" stroke="${INK}" stroke-width="3"/>${glyph(kind)}` : boxIcon(c);
+const bang = (x, y) => `<g transform="translate(${x} ${y})"><circle r="12" fill="${ALERT}" stroke="${PAPER}" stroke-width="3"/><path d="M0-6.5V1" stroke="${PAPER}" stroke-width="4" stroke-linecap="round"/><circle cy="6" r="2.3" fill="${PAPER}"/></g>`;
+const clipped = (shape, body) => { const id = 'c' + uid++; return `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${body}</g>`; };
+const tintOf = (kind, c) => BADGE[kind] || c;
+
+// ── 표시 방식: (비율, 품목 색, 종류) → 가운데가 0,0인 SVG ──
+const DRAW = {
+  now(r, c, kind) {
+    const w = Math.max(12, 60 * r), warn = r >= WARN;
+    return `<rect x="-21" y="-9" width="66" height="18" rx="9" fill="${INK}"/><rect x="-18" y="-6" width="${w}" height="12" rx="6" fill="${warn ? ALERT : GREEN}"/>
+      <g transform="translate(-20 0)">${icon(kind, c)}</g>${warn ? bang(12, -25) : ''}`;
+  },
+  bar(r, c, kind) {
+    const shape = '<rect x="-15" y="-7" width="64" height="14" rx="7"/>';
+    return `<rect x="-19" y="-11" width="72" height="22" rx="11" fill="${INK}"/>` +
+      clipped(shape, `<rect x="-15" y="-7" width="64" height="14" fill="#7d6858"/><rect x="-15" y="-7" width="${64 * r}" height="14" fill="${tintOf(kind, c)}"/><rect x="-15" y="-6" width="${64 * r}" height="4" fill="#fff" opacity=".35"/><path d="M-2.2-7V7M10.6-7V7M23.4-7V7M36.2-7V7" stroke="${INK}" stroke-width="2"/>`) +
+      `<g transform="translate(-22 0)">${icon(kind, c)}</g>${r >= WARN ? bang(50, -10) : ''}`;
+  },
+  tube(r, c, kind) {
+    const shape = '<rect x="-7" y="-38" width="14" height="62" rx="7"/>', h = 50 * r;
+    return `<rect x="-11" y="-42" width="22" height="70" rx="11" fill="${INK}"/>` +
+      clipped(shape, `<rect x="-7" y="-38" width="14" height="62" fill="#7d6858"/><rect x="-7" y="${12 - h}" width="14" height="${h + 12}" fill="${tintOf(kind, c)}"/><rect x="-5" y="${12 - h}" width="4" height="${h + 12}" fill="#fff" opacity=".35"/><path d="M-7-28H7M-7-18H7M-7-8H7M-7 2H7" stroke="${INK}" stroke-width="2"/>`) +
+      `<g transform="translate(0 26)">${icon(kind, c)}</g>${r >= WARN ? bang(0, -44) : ''}`;
+  },
+  ring(r, c, kind) {
+    const len = 2 * Math.PI * 25;
+    return `<circle r="32" fill="${INK}"/><circle r="25" fill="none" stroke="#7d6858" stroke-width="9"/>
+      <circle r="25" fill="none" stroke="${tintOf(kind, c)}" stroke-width="9" stroke-dasharray="${len * r} ${len}" transform="rotate(-90)"/>
+      <circle r="20" fill="${PAPER}"/><g transform="scale(.85)">${icon(kind, c)}</g>${r >= WARN ? bang(24, -24) : ''}`;
+  },
+  pips(r, c, kind) {
+    const on = r >= 1 ? 5 : Math.min(4, Math.ceil(r * 5)); // 마지막 칸은 정말 가득일 때만
+    let s = BADGE[kind] ? `<g transform="translate(-54 0) scale(.8)">${icon(kind, c)}</g>` : '';
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * 17;
+      s += `<rect x="${x - 7}" y="-7.5" width="14" height="15" rx="3" fill="${i < on ? tintOf(kind, c) : '#fffaed'}" stroke="${INK}" stroke-width="3" ${i < on ? '' : 'fill-opacity=".45"'}/>` + (i < on ? `<rect x="${x - 2}" y="-6" width="4" height="6" fill="${PAPER}"/>` : '');
+    }
+    return s + (r >= WARN ? bang(0, -23) : '');
+  },
+  count(r, c, kind, cap) {
+    const n = Math.round(r * cap), warn = r >= WARN, full = r >= 1;
+    return `<rect x="-20" y="-13" width="78" height="26" rx="13" fill="${full ? ALERT : PAPER}" stroke="${INK}" stroke-width="3"/>
+      <text x="26" y="5.5" text-anchor="middle" font-family="Tmoney, Malgun Gothic" font-weight="800" font-size="16" fill="${full ? PAPER : INK}">${n}/${cap}</text>
+      <g transform="translate(-22 0)">${icon(kind, c)}</g>${warn ? bang(56, -15) : ''}`;
+  },
+  left(r, c, kind, cap) {
+    const n = cap - Math.round(r * cap), full = n <= 0;
+    return `<path d="M-9 17H9L0 28Z" fill="${INK}"/><rect x="-21" y="-19" width="42" height="38" rx="9" fill="${tintOf(kind, c)}" stroke="${INK}" stroke-width="4"/><rect x="-15" y="-12" width="30" height="24" rx="6" fill="${PAPER}"/>` +
+      (full ? `<path d="M-6-6 6 6M6-6-6 6" stroke="${ALERT}" stroke-width="5" stroke-linecap="round"/>` : `<text y="6.5" text-anchor="middle" font-family="Tmoney, Malgun Gothic" font-weight="800" font-size="18" fill="${INK}">${n}</text>`) +
+      (r >= WARN ? bang(21, -20) : '');
+  },
+  sign(r, c, kind) {
+    const face = r >= 1 ? `<rect x="-9" y="-3.5" width="18" height="7" rx="2" fill="${PAPER}"/>`
+      : r >= WARN ? `<path d="M0-10V2" stroke="${PAPER}" stroke-width="6" stroke-linecap="round"/><circle cy="9.5" r="3.4" fill="${PAPER}"/>`
+      : `<path d="M-8 0-2 6 9-6" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<circle r="22" fill="${tintOf(kind, c)}" stroke="${INK}" stroke-width="4"/><circle r="15" fill="${r >= WARN ? ALERT : PAPER}" stroke="${INK}" stroke-width="2"/>${face}` +
+      (BADGE[kind] ? `<g transform="translate(-20 17) scale(.6)">${icon(kind, c)}</g>` : '');
+  },
+  box(r, c, kind) {
+    const round = BADGE[kind], shape = round ? '<circle r="21"/>' : '<rect x="-21" y="-19" width="42" height="38" rx="5"/>';
+    const top = round ? 21 - 42 * r : 19 - 38 * r, id = shape.replace('/>', '');
+    return id + ` fill="${PAPER}"/>` + clipped(shape, `<rect x="-22" y="${top}" width="44" height="44" fill="${tintOf(kind, c)}"/>${r > 0 && r < 1 ? `<path d="M-22 ${top}H22" stroke="${INK}" stroke-width="2.5"/>` : ''}`) +
+      (round ? `<g transform="scale(1.25)" stroke="${INK}" stroke-width="1.6" paint-order="stroke">${glyph(kind)}</g>` : `<rect x="-5" y="-18" width="10" height="16" fill="${PAPER}" stroke="${INK}" stroke-width="2"/>`) +
+      id + ` fill="none" stroke="${INK}" stroke-width="4"/>` + (r >= WARN ? bang(21, -20) : '');
+  },
+};
+
+// 게임 규칙: 비면 숨김, 줌아웃하면 경고만 크게, 경고는 1.25배. 샘플은 100%에서만 두근거림
+function mark(type, r, c, kind, x, y, far, cap = 30) {
+  const warn = r >= WARN;
+  if (r <= 0 || far && !warn) return '';
+  const pulse = r >= 1 && type !== 'now' ? ' class="pulse"' : '';
+  return `<g transform="translate(${x} ${y}) scale(${far ? 1 : warn ? 1.25 : 1})"><g${pulse}>${DRAW[type](r, c, kind, cap)}</g></g>`;
+}
+
+// ── 아이소메트릭 선반 · 파레트 (1m = 40) ──
+const P = (x, y, z) => `${((x - y) * 34.6).toFixed(1)},${((x + y) * 20 - z * 34).toFixed(1)}`;
+function cube(x, y, z, w, d, h, [top, left, right]) {
+  const face = (pts, f) => `<polygon points="${pts.join(' ')}" fill="${f}" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/>`;
+  const X = x + w, Y = y + d, Z = z + h;
+  return face([P(x, y, Z), P(X, y, Z), P(X, Y, Z), P(x, Y, Z)], top) + face([P(x, Y, z), P(X, Y, z), P(X, Y, Z), P(x, Y, Z)], left) + face([P(X, y, z), P(X, Y, z), P(X, Y, Z), P(X, y, Z)], right);
+}
+function cargo(x, y, z, s, c) {
+  const m = x + s / 2, t = s * .14, Y = y + s, Z = z + s;
+  return cube(x, y, z, s, s, s, ['#dcae72', '#c48f52', '#a87640']) + `<polygon points="${P(m - t, y, Z)} ${P(m + t, y, Z)} ${P(m + t, Y, Z)} ${P(m - t, Y, Z)}" fill="${c}"/><polygon points="${P(m - t, Y, Z)} ${P(m + t, Y, Z)} ${P(m + t, Y, z + s * .5)} ${P(m - t, Y, z + s * .5)}" fill="${c}"/>`;
+}
+const YELLOW = ['#ffd23c', '#f0b81c', '#d79c10'], POST = ['#a58a80', '#8f756c', '#7a6159'];
+function shelf(n, c) {
+  const post = (x, y) => cube(x, y, 0, .16, .16, 2.05, POST) + cube(x - .03, y - .03, 2.05, .22, .22, .2, YELLOW);
+  let s = post(0, 0), k = 0;
+  for (let t = 0; t < 3; t++) {
+    const z = .12 + t * .7;
+    s += cube(.05, .05, z, 2.9, 1.2, .08, ['#ffe2cc', '#f0b81c', '#d79c10']);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 5; x++) if (k++ < n) s += cargo(.2 + x * .54, .14 + y * .54, z + .08, .47, c);
+  }
+  return s + post(2.84, 0) + post(0, 1.14) + post(2.84, 1.14);
+}
+function pallet(n, c) {
+  const corner = (x, y) => cube(x, y, 0, .24, .24, .26, ['#4a4850', '#3a3840', '#2c2a31']);
+  let s = corner(0, 0) + cube(.04, .04, .04, 2.42, 2.02, .16, ['#eec98e', '#e89a2c', '#cf8420']) + corner(2.26, 0) + corner(0, 1.86), k = 0;
+  for (let z = 0; z < 3; z++) for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) if (k++ < n) s += cargo(.18 + x * .44, .17 + y * .44, .2 + z * .41, .4, c);
+  return s + corner(2.26, 1.86);
+}
+function scene(type, step, c, far) {
+  const r = step / 60, side = type === 'tube';
+  const S = side ? [-68, 14] : [40, -108], T = side ? [-70, -22] : [8, -72]; // 표시 자리
+  const one = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">`;
+  if (!far) return one(100, 158, 1) + shelf(Math.floor(step / 2), c) + mark(type, Math.floor(step / 2) / 30, c, 'item', ...S) + '</g>' +
+    one(300, 166, 1) + pallet(step, c) + mark(type, r, c, 'item', ...T, false, 60) + '</g>';
+  // 줌아웃: 창고 전체 — 바뀌는 것은 둘, 나머지는 고정
+  const spots = [[60, 84, step / 60], [170, 84, .4], [280, 84, 1], [100, 190, .7], [210, 190, step / 60], [320, 190, .2]];
+  return spots.map(([x, y, f], i) => {
+    const col = i === 0 || i === 4 ? c : ITEMS[i % 4][1], isShelf = i < 3;
+    const n = Math.floor(f * (isShelf ? 30 : 60));
+    return one(x, y, .42) + (isShelf ? shelf(n, col) : pallet(n, col)) + '</g>' + mark(type, n / (isShelf ? 30 : 60), col, 'item', x + (side ? -26 : 12), y - (side ? 0 : 30), true, isShelf ? 30 : 60);
+  }).join('');
+}
+
+const CARDS = [
+  { id: 'now', name: '현재', tag: '비교용 · StorageGauge 그대로',
+    rows: [['장점', '이미 들어가 있고, 줌아웃하면 경고만 남는 규칙이 좋음'], ['문제', '색이 품목과 겹치고, 20% 이하와 90 · 100%가 구분되지 않음. 알바 스트레스 게이지도 초록→빨강 가로 막대라 헷갈림']] },
+  { id: 'bar', name: '1. 가로 칸 캡슐', tag: '게이지형 · 가로',
+    rows: [['장점', '지금 모양에서 가장 적게 바뀜. 칸이 5개라 양을 세어 읽음'], ['주의', '좌우로 넓어 붙은 선반끼리 겹치기 쉽고, 스트레스 게이지와 모양이 여전히 비슷함'], ['작업', '작음 — 채움색을 품목 색으로, 눈금 그림 추가']] },
+  { id: 'tube', name: '2. 세로 튜브', tag: '게이지형 · 세로',
+    rows: [['장점', '상자가 쌓이는 방향과 같이 올라감. 폭이 좁아 옆 선반과 덜 겹치고 상자 위를 가리지 않음'], ['주의', '높이가 필요해 뒤쪽 물건을 가림. 선반 옆 자리는 모델 폭에 맞춰 정해야 함'], ['작업', '작음 — 지금 막대를 세우고 붙는 자리만 옮김']] },
+  { id: 'ring', name: '3. 원형 링', tag: '게이지형 · 원형',
+    rows: [['장점', '아이콘과 양이 한 덩어리라 어느 방향에도 자리를 덜 탐'], ['주의', '스캔할 때 머리 위에 뜨는 원형 게이지와 같은 모양. "진행 중"으로 읽힐 수 있음'], ['작업', '중간 — SpriteRenderer에 원형 채움이 없어 단계 그림이나 셰이더가 필요']] },
+  { id: 'pips', name: '4. 상자 5칸', tag: '인디케이터형 · 개수',
+    rows: [['장점', '비율을 읽지 않고 상자 수로 바로 앎. 마지막 칸은 정말 가득일 때만 참'], ['주의', '한 칸이 20%라 조금씩 늘 때 변화가 안 보임. 작은 화면에서 칸이 작게 보임'], ['작업', '작음 — 상자 아이콘을 늘어놓는 Row 기능을 고쳐 씀']] },
+  { id: 'box', name: '5. 차오르는 상자 (추천)', tag: '게이지 + 인디케이터',
+    rows: [['장점', '상자 아이콘이 곧 게이지. 가장 작고, 품목 색 · 양 · 경고를 한 그림으로 봄. 다른 게이지와 모양이 안 겹침'], ['주의', '정밀하게 읽기는 막대보다 어려움. 정확한 수가 필요하면 가까이 갔을 때의 표시를 따로 정해야 함'], ['작업', '중간 — 아이콘을 채움 단계별로 그려 한 장에 넣음']] },
+  { id: 'count', name: '6. 숫자 배지', tag: '인디케이터형 · 담은 수 / 용량',
+    rows: [['장점', '양이 가장 정확함. 단계를 올려 용량이 늘어난 것도 바로 보임'], ['주의', '"맵 안 표시는 글자 없이" 확정 규칙(2026-12-22)을 바꿔야 함. 가로로 넓고 줌아웃하면 읽기 어려움'], ['작업', '작음 — 껐던 n/용량 글자를 다시 켜고 바탕과 아이콘 추가']] },
+  { id: 'left', name: '7. 남은 자리 숫자', tag: '인디케이터형 · 더 넣을 수 있는 수',
+    rows: [['장점', '몇 개 더 넣을 수 있는지 계산 없이 앎. 숫자가 하나라 작고, 가득이면 X로 바뀜'], ['주의', '숫자가 줄어드는 방식이라 담은 수로 오해할 수 있음. 글자 없이 규칙도 바꿔야 함'], ['작업', '작음 — 글자 하나와 말풍선 바탕 그림']] },
+  { id: 'sign', name: '8. 상태 표지', tag: '인디케이터형 · 여유 / 거의 참 / 가득',
+    rows: [['장점', '체크 · 느낌표 · 진입금지 세 가지라 멀리서도 바로 읽힘. 글자 없이 규칙을 지킴'], ['주의', '90% 전까지는 양이 안 보임. 얼마나 찼는지는 쌓인 상자로 봐야 함'], ['작업', '작음 — 아이콘 3장, 채움 처리 없음']] },
+];
+
+const $ = id => document.getElementById(id);
+let color = 0, far = false, timer = null;
+
+$('grid').innerHTML = CARDS.map(c => `<article class="card ${c.id}"><svg class="scene" viewBox="0 0 390 262" role="img" aria-label="${c.name} 화면 예시"></svg>
+  <div class="states"></div><div class="kinds"></div>
+  <div class="text"><div><h2>${c.name}</h2><p class="tag">${c.tag}</p></div><dl>${c.rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div></article>`).join('');
+$('colors').innerHTML = ITEMS.map(([name, c], i) => `<button style="--c:${c}" data-i="${i}" aria-label="${name}" title="${name}"></button>`).join('');
+
+const cell = (label, body) => `<div><svg viewBox="-88 -84 190 144" aria-hidden="true">${body}</svg>${label}</div>`;
+function drawStrips() {
+  CARDS.forEach((card, i) => {
+    const el = $('grid').children[i], c = ITEMS[color][1];
+    el.querySelector('.states').innerHTML = [.03, .2, .5, .9, 1].map(r => cell(Math.round(r * 100) + '%', mark(card.id, r, c, 'item', 0, 4))).join('');
+    el.querySelector('.kinds').innerHTML = KINDS.map(([name, k]) => cell(name, mark(card.id, .6, k === 'scan' ? (card.id === 'now' ? '#fff' : '#d9a05b') : c, k, 0, 4))).join('');
+  });
+}
+function drawScenes() {
+  const step = +$('fill').value;
+  $('amount').textContent = `선반 ${Math.floor(step / 2)}/30 · 파레트 ${step}/60`;
+  CARDS.forEach((card, i) => $('grid').children[i].querySelector('.scene').innerHTML = scene(card.id, step, ITEMS[color][1], far));
+}
+function drawAll() {
+  [...$('colors').children].forEach((b, i) => b.setAttribute('aria-pressed', i === color));
+  drawStrips();
+  drawScenes();
+}
+function play(on) {
+  clearInterval(timer);
+  timer = null;
+  $('play').setAttribute('aria-pressed', on);
+  if (!on) return;
+  let hold = 0;
+  timer = setInterval(() => {
+    const f = $('fill');
+    if (+f.value >= 60 && hold++ < 16) return; // 가득 찬 모습을 잠깐 보여 줌
+    hold = 0;
+    f.value = +f.value >= 60 ? 0 : +f.value + 1;
+    drawScenes();
+  }, 130);
+}
+$('fill').oninput = () => { play(false); drawScenes(); };
+$('play').onclick = () => play(!timer);
+$('zoom').onclick = () => { far = !far; $('zoom').setAttribute('aria-pressed', far); drawScenes(); };
+$('colors').onclick = e => { if (e.target.dataset.i) { color = +e.target.dataset.i; drawAll(); } };
+drawAll();
+</script>
+</body>
+</html>

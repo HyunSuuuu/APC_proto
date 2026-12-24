@@ -42,6 +42,9 @@ namespace APC.Controls
         Visuals.DecalBatch.Decal dropDecal;
         TMPro.TextMeshProUGUI roleLabel; // 끄는 동안 작업 존 위면 머리 위에 바뀔 직무 이름 (2026-12-05)
 
+        /// <summary>이 손가락이 알바를 누르고 있거나 끄는 중 (선반 누르기가 양보, ShelfPanel).</summary>
+        public static bool Holds(int id) => instance != null && (instance.holdPointer == id || instance.pointerId == id);
+
         /// <summary>그 손가락을 알바 끌기가 쓰고 있는가 (조이스틱이 건너뛴다).</summary>
         public static bool ClaimsPointer(int id) => instance != null && instance.pointerId == id;
 

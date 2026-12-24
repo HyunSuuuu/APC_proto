@@ -162,7 +162,7 @@ namespace APC.Logistics
             var stored = storage.Stored;
             if (Site.FullMap.Instance != null) // 터짐 · 수리 없이 표시만
             {
-                if (Time.time < nextMark) return;
+                if (isShelf || Time.time < nextMark) return; // 선반은 머리 간판 (ShelfSign, 2026-12-24)
                 nextMark = Time.time + MarkInterval;
                 UpdateMark(stored, capacity, config.OverflowWarnRatio);
                 return;
@@ -192,14 +192,14 @@ namespace APC.Logistics
         // 전체 맵 (2026-12-22 사용자): 글자 없이 아이콘 + 게이지. 90%부터 빨강 + 느낌표, 분류기 입구는 자리가 막힌 색을 아이콘에
         void UpdateMark(int stored, int capacity, float warnRatio)
         {
-            var shared = storage as SharedStorage;
+            var shared = (SharedStorage)storage;
             if (gauge == null)
             {
                 if (storage.CountLabel == null) return;
-                var item = shared != null ? shared.Item : ((Shelf)storage).Item;
-                gauge = UI.StorageGauge.Replace(storage.CountLabel, shared != null ? shared.GaugeIcon : UI.StorageGauge.Icon.Box, item != null ? item.TapeColor : Color.white);
+                var item = shared.Item;
+                gauge = UI.StorageGauge.Replace(storage.CountLabel, shared.GaugeIcon, item != null ? item.TapeColor : Color.white);
             }
-            var blocked = shared != null && shared.Kind == StorageKind.Scan ? shared.BlockedItem() : null;
+            var blocked = shared.Kind == StorageKind.Scan ? shared.BlockedItem() : null;
             gauge.Show((float)stored / capacity, blocked != null || stored >= capacity * warnRatio, blocked != null ? blocked.TapeColor : null);
         }
 
