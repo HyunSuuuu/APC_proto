@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선반 일체형 재고판 샘플</title>
+<!-- 글꼴은 Assets/_GogoPreview/Art 것을 경로로 씀 (© Clear :Box games, 외부 업로드 · 배포는 허락 필요). 파일에 넣지 않는다. -->
+<style>
+  @font-face { font-family: "Cookie"; src: url("../../Assets/_GogoPreview/Art/CookieRun-Bold.otf"); font-weight: 700; }
+  @font-face { font-family: "Cookie"; src: url("../../Assets/_GogoPreview/Art/CookieRun-Black.otf"); font-weight: 900; }
+  :root { /* GogoSkinPreview.cs 값 그대로 */
+    --ink: #73543d; --cream: #fffae8; --sunny: #ffd961; --mint: #9ee3bd; --pinky: #fa9ea8; --disabled: #ebe3d6;
+    --cell: #fff2cc; --shadow: rgba(107, 77, 56, .2); --close: #ffedc7;
+    --mint-d: #3d946b; --sunny-d: #a8741a; --pinky-d: #db5c61;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e4f0e6; color: var(--ink); font: 700 15px/1.5 "Cookie", "Malgun Gothic", sans-serif; word-break: keep-all; user-select: none; -webkit-user-select: none; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-weight: 900; font-size: 27px; margin: 0; line-height: 1.25; }
+  h2 { font-weight: 900; font-size: 19px; margin: 0; }
+  p { margin: 4px 0 0; }
+  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; margin-top: 20px; align-items: start; }
+
+  /* 폰 화면 (1080 × 2340 비율에서 위아래를 조금 줄임) */
+  .phone { position: sticky; top: 16px; height: 740px; border-radius: 40px; overflow: hidden; background: #cfe6c9; box-shadow: 0 8px 0 var(--shadow); }
+  #world { display: block; width: 100%; height: 500px; }
+  .shelf { cursor: pointer; outline: none; }
+  .shelf .ring { opacity: 0; }
+  .shelf.on .ring, .shelf:focus-visible .ring { opacity: 1; }
+  .shelf.on .body { animation: hop .4s ease-out; }
+  @keyframes hop { 35% { transform: translateY(-7px); } 70% { transform: translateY(1.5px); } }
+  .dock { position: absolute; left: 16px; right: 16px; bottom: 20px; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; }
+
+  /* 패널 공통: 두께 있는 플라스틱 (아래 옆면 + 위 반짝임), 외곽선 없음 */
+  .panel { --body: #ffd961; --side: #dfb13a; position: relative; z-index: 0; background: var(--body); border-radius: 28px; padding: 12px; margin-bottom: 14px;
+    box-shadow: 0 9px 0 var(--side), 0 15px 0 var(--shadow), inset 0 4px 0 rgba(255, 255, 255, .55); }
+  .well { position: relative; background: var(--cream); border-radius: 19px; box-shadow: inset 0 4px 0 rgba(115, 84, 61, .13); padding: 22px 14px 14px; }
+  .row { display: flex; align-items: center; gap: 16px; }
+  .info { flex: 1; min-width: 0; }
+  .cap { font-size: 14px; opacity: .8; }
+  .pct { font-weight: 900; font-size: 42px; line-height: 1.05; }
+  .pct small { font-size: 23px; }
+  .count { display: inline-block; margin-top: 8px; padding: 3px 13px 4px; border-radius: 12px; background: #ffe9a8; box-shadow: 0 4px 0 #ecca74; font-size: 19px; font-weight: 900; }
+  .dial { flex: none; }
+  .dial .arc { animation: turn .55s cubic-bezier(.2, 1.2, .4, 1); }
+  @keyframes turn { from { stroke-dashoffset: 100; } }
+  .close { position: absolute; right: 2px; top: 2px; z-index: 2; width: 44px; height: 44px; padding: 6px; border: 0; background: none; cursor: pointer; }
+  .close span { display: grid; place-items: center; width: 32px; height: 30px; border-radius: 50%; background: #fa9ea8; box-shadow: 0 4px 0 #db7480, inset 0 3px 0 rgba(255, 255, 255, .5); }
+  .close:active span { transform: translateY(3px); box-shadow: 0 1px 0 #db7480; }
+  button:focus-visible, .pick:focus-visible { outline: 3px solid var(--mint-d); outline-offset: 2px; }
+  /* 1. 블록 */
+  .stud { position: absolute; top: -12px; z-index: -1; width: 42px; height: 20px; border-radius: 9px 9px 0 0; background: #ffe48a; box-shadow: inset 0 4px 0 rgba(255, 255, 255, .6), inset -5px 0 0 #efc452; }
+  .cubes { position: absolute; left: 0; right: 0; top: -36px; z-index: 2; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
+  .cubes b { width: 48px; height: 46px; border-radius: 13px; display: grid; place-items: center; font-size: 27px; font-weight: 900; line-height: 1; background: var(--b); box-shadow: 0 6px 0 var(--e), inset 0 0 0 5px rgba(255, 255, 255, .5); transform: rotate(var(--r)); }
+  .fresh .cubes b { animation: drop .45s cubic-bezier(.3, 1.9, .5, 1) backwards; }
+  .fresh .cubes b + b { animation-delay: .09s; }
+  @keyframes drop { from { transform: translateY(-46px) rotate(24deg); opacity: 0; } }
+
+  /* 시안 목록 */
+  .toggle { font: inherit; color: inherit; border: 0; border-radius: 16px; padding: 10px 16px; min-height: 44px; background: var(--cream); box-shadow: 0 4px 0 var(--shadow); cursor: pointer; }
+  .toggle[aria-pressed="true"] { background: var(--mint); }
+  .big { display: block; width: 100%; background: #f7e6cf; border-radius: 22px; }
+  .options { display: grid; gap: 14px; margin-top: 16px; }
+  .pick { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: 24px; align-items: center; padding: 18px; border-radius: 30px; cursor: pointer; background: rgba(255, 255, 255, .45); }
+  .pick[aria-pressed="true"] { background: #fff; box-shadow: 0 5px 0 var(--shadow); }
+  .now { display: none; font-size: 13px; background: var(--mint); border-radius: 10px; padding: 1px 10px; }
+  .pick[aria-pressed="true"] .now { display: inline-block; }
+  @media (max-width: 1000px) { .pick { grid-template-columns: minmax(0, 340px); gap: 14px; } }
+  @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } .phone { position: relative; top: 0; width: 100%; max-width: 380px; margin: 0 auto; } }
+  @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>선반 일체형 재고판</h1>
+  <p>재고판을 선반에 붙은 물건으로 만들었습니다. 시안을 누르면 화면의 모든 선반이 바뀌고, 선반을 누르면 장난감 블록 패널이 뜹니다.</p>
+  <div class="layout">
+    <div class="phone">
+      <svg id="world" viewBox="0 0 380 500" role="group" aria-label="창고 선반"></svg>
+      <p class="hint" id="hint">선반을 눌러 보세요</p>
+      <div class="dock" id="dock"></div>
+    </div>
+    <div>
+      <button class="toggle" id="far" aria-pressed="false">줌아웃</button>
+      <div class="options" id="options"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const INK = '#73543d';
+const ITEMS = ['#e0483e', '#1e88e5', '#f5c226', '#43a047']; // 빨강 · 파랑 · 노랑 · 초록 (Item tapeColor)
+const FILL = [[8, 30], [28, 30], [34, 45], [18, 30], [0, 30], [30, 30]];
+const shelves = FILL.map(([n, cap], i) => ({ code: 'AB'[Math.floor(i / 3)] + (i % 3 + 1), n, cap, col: Math.floor(i / 3), row: i % 3, color: ITEMS[i % 4] }));
+const TIERS = 3; // 그림 선반의 단 수
+const OPTIONS = [
+  ['head', '1. 머리 간판 (추천)', '선반 뒤쪽 기둥 위에 블록 간판을 세웠습니다. 자기 상자를 가리지 않고 글자가 가장 큽니다. 간판 높이만큼 뒤 선반의 아래쪽은 가려질 수 있습니다.'],
+  ['hang', '2. 앞에 걸린 재고판', '창고에서 쓰는 재고표처럼 앞면에 끈으로 걸었습니다. 재고판 느낌은 가장 분명하지만 가운데 상자를 가립니다.'],
+  ['side', '3. 옆면 재고판', '옆면에 세로로 붙이고 게이지도 세로로 차오릅니다. 상자는 안 가리지만 폭이 좁아 글자가 작고, 선반이 붙어 있으면 가려집니다.'],
+];
+const $ = id => document.getElementById(id);
+let option = 'head', selected = 3, open = true, far = false;
+
+const percent = s => s.n >= s.cap ? 100 : Math.min(99, Math.round(s.n / s.cap * 100)); // 100%는 정말 가득일 때만
+// 90% = 게임 overflowWarnRatio, 60% = 참고 샘플 기준
+const state = p => p >= 90 ? ['#fa9ea8', '#db5c61', 'M-8 0H8'] : p >= 60 ? ['#ffd961', '#a8741a', 'M0-9V2M0 8.5V8.6'] : ['#9ee3bd', '#3d946b', 'M-7 0-2 5.5 8-6'];
+const symbol = p => `<path d="${state(p)[2]}" fill="none" stroke="${state(p)[1]}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+const arc = (p, r, w) => `<circle r="${r}" fill="none" stroke="#ebe3d6" stroke-width="${w}"/>` + (p ? `<circle class="arc" r="${r}" fill="none" stroke="${state(p)[0]}" stroke-width="${w}" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - p}" transform="rotate(-90)"/>` : '');
+
+// ── 원형 게이지: 홈에 끼운 고리 장난감 + 가운데 볼록 단추 ──
+const EDGE = { '#9ee3bd': '#6cc094', '#ffd961': '#dfae33', '#fa9ea8': '#db7480' };
+function toyRing(p) {
+  const [c] = state(p), e = EDGE[c];
+  const ring = (r, y, w, k, q, o = 1) => `<circle class="arc" r="${r}" fill="none" stroke="${k}" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - q}" transform="translate(0 ${y}) rotate(-90)"/>`;
+  return `<svg class="dial" width="124" height="126" viewBox="-62 -61 124 126" aria-hidden="true"><circle r="46" fill="none" stroke="#d9cbb5" stroke-width="24"/><circle cy="2.5" r="46" fill="none" stroke="#ebe3d6" stroke-width="19"/>
+    ${p ? ring(46, 3.5, 17, e, p) + ring(46, -.5, 17, c, p) + (p > 6 ? ring(50, -.5, 3.5, '#fff', p - 3, .6) : '') : ''}
+    <circle cy="5" r="25" fill="${e}"/><circle r="25" fill="${c}"/><ellipse cx="-7" cy="-14" rx="10" ry="4.5" fill="#fff" opacity=".6" transform="rotate(-22 -7 -14)"/><g transform="translate(0 1) scale(1.35)">${symbol(p)}</g></svg>`;
+}
+
+// ── 패널 ──
+const CUBE = { A: ['#fa9ea8', '#db7480'], B: ['#a9d8fb', '#78b1dc'], C: ['#9ee3bd', '#6cc094'] };
+function panel(type, s, closable) {
+  const p = percent(s), dial = toyRing(p);
+  const deco = {
+    block: [22, 74].map(x => `<i class="stud" style="left:${x}px"></i><i class="stud" style="right:${x}px"></i>`).join('') +
+      `<div class="cubes"><b style="--b:${CUBE[s.code[0]][0]};--e:${CUBE[s.code[0]][1]};--r:-6deg">${s.code[0]}</b><b style="--b:#d1c7ff;--e:#a396e0;--r:5deg">${s.code.slice(1)}</b></div>`,
+  }[type];
+  return `<section class="panel ${type}" aria-label="${s.code} 선반">${deco}<div class="well"><div class="row">${dial}<div class="info"><div class="cap">적재율</div><div class="pct">${p}<small>%</small></div><div class="count">${s.n}/${s.cap}박스</div></div></div>
+    ${closable ? '<button class="close" aria-label="닫기"><span><svg width="14" height="14" viewBox="-7 -7 14 14"><path d="M-4.5-4.5 4.5 4.5M4.5-4.5-4.5 4.5" stroke="#fffae8" stroke-width="3.5" stroke-linecap="round"/></svg></span></button>' : ''}</div></section>`;
+}
+// 고고 창 열기: 1 − 0.38·e^(−13t)·cos(21t), 0.4초
+const POP = Array.from({ length: 21 }, (_, i) => { const t = i * .02; return { transform: `scale(${i === 20 ? 1 : 1 - .38 * Math.exp(-13 * t) * Math.cos(21 * t)})` }; });
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── 창고 ──
+const U = 29, // 게임 기본 거리(20)의 폰 화면과 비슷한 크기
+   P = (x, y, z) => [(x - y) * .866 * U, (x + y) * .63 * U - z * .8 * U].map(v => v.toFixed(1)).join();
+function cube(x, y, z, w, d, h, [a, b, c]) {
+  const X = x + w, Y = y + d, Z = z + h, f = (q, k) => `<polygon points="${q.join(' ')}" fill="${k}"/>`;
+  return f([P(x, y, Z), P(X, y, Z), P(X, Y, Z), P(x, Y, Z)], a) + f([P(x, Y, z), P(X, Y, z), P(X, Y, Z), P(x, Y, Z)], b) + f([P(X, y, z), P(X, Y, z), P(X, Y, Z), P(X, y, Z)], c);
+}
+function rack(s, sign) {
+  const post = (x, y) => cube(x, y, 0, .16, .16, 2.3, ['#ffd961', '#b99c8b', '#a38675']);
+  const shown = Math.round(s.n / s.cap * 30); // 그림은 30칸
+  let g = post(0, 0) + (sign === 'head' ? board(s, sign) : ''), k = 0; // 머리 간판은 뒤쪽 기둥에 서므로 먼저 그림
+  for (let t = 0; t < TIERS; t++) {
+    g += cube(.04, .04, .1 + t * .75, 2.92, 1.22, .1, ['#fff0dc', '#ffd961', '#e8bd48']);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 5; x++) if (k++ < shown) {
+      const bx = .2 + x * .54, by = .14 + y * .55, bz = .2 + t * .75;
+      g += cube(bx, by, bz, .48, .48, .46, ['#eac692', '#d6a76c', '#bf8f57']) + cube(bx + .17, by, bz + .2, .14, .485, .265, [s.color, s.color, 'none']);
+    }
+  }
+  return g + post(2.84, 0) + post(0, 1.14) + post(2.84, 1.14) + (sign === 'head' ? '' : board(s, sign));
+}
+
+// ── 선반에 붙은 재고판: 판은 cube, 글자는 그 면에 눕힌 그림 (1칸 = 100) ──
+const WOOD = ['#ffe48a', '#ffd961', '#dfae33'];
+const front = (x, y, z, art) => `<g transform="matrix(${.866 * U / 100} ${.63 * U / 100} 0 ${.8 * U / 100} ${P(x, y, z)})">${art}</g>`;
+const sideOf = (x, y, z, art) => `<g transform="matrix(${.866 * U / 100} ${-.63 * U / 100} 0 ${.8 * U / 100} ${P(x, y, z)})">${art}</g>`;
+const write = (x, y, size, t, fill = INK, fit = 0) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${fill}"${fit ? ` textLength="${fit}" lengthAdjust="spacingAndGlyphs"` : ''}>${t}</text>`;
+const nameTile = (s, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${CUBE[s.code[0]][0]}"/>${write(x + w / 2, y + h / 2 + 18, 50, s.code)}`;
+function board(s, sign) {
+  const p = percent(s), [c] = state(p), alarm = p >= 90;
+  const plate = (w, h) => `<rect x="7" y="7" width="${w - 14}" height="${h - 14}" rx="16" fill="${far && alarm ? c : '#fffae8'}"/>`;
+  // 줌아웃: 글자는 안 읽히므로 지우고, 거의 찬 선반만 판 전체를 색 + 표시로
+  const sum = (w, h) => alarm ? `<g transform="translate(${w / 2} ${h / 2}) scale(4.5)">${symbol(p)}</g>` : '';
+  if (sign === 'head') {
+    const studs = [.3, .95, 1.6, 2.25].map(x => cube(x, .02, 3.32, .42, .16, .14, WOOD)).join('');
+    return cube(.02, -.04, 2.3, 2.96, .26, 1.02, WOOD) + studs + front(.02, .22, 3.32, plate(296, 102) + (far ? sum(296, 102) :
+      nameTile(s, 17, 17, 82, 68) + write(192, 58, 54, s.n + '/' + s.cap, INK, 150) + `<rect x="112" y="68" width="166" height="17" rx="8.5" fill="#dccfba"/>${p ? `<rect x="112" y="68" width="${Math.max(17, 166 * p / 100)}" height="17" rx="8.5" fill="${c}"/>` : ''}`));
+  }
+  if (sign === 'hang') return front(0, 1.34, 2.3, '<path d="M95 45 150 0 205 45" fill="none" stroke="#a38675" stroke-width="7" stroke-linejoin="round"/>') + cube(.7, 1.3, .55, 1.6, .1, 1.35, WOOD) + front(.7, 1.4, 1.9, plate(160, 135) + (far ? sum(160, 135) :
+    nameTile(s, 16, 15, 66, 56) + `<g transform="translate(114 43) scale(.95) rotate(0)">${arc(p, 21, 13)}</g>` + write(80, 118, 46, s.n + '/' + s.cap, INK, 126)));
+  return cube(3, .06, .28, .1, 1.2, 1.95, WOOD) + sideOf(3.1, 1.26, 2.23, plate(120, 195) + (far ? sum(120, 195) :
+    nameTile(s, 15, 16, 90, 62) + `<rect x="18" y="90" width="24" height="88" rx="12" fill="#dccfba"/>${p ? `<rect x="18" y="${178 - Math.max(24, 88 * p / 100)}" width="24" height="${Math.max(24, 88 * p / 100)}" rx="12" fill="${c}"/>` : ''}` +
+    write(77, 128, 42, s.n) + '<path d="M54 138H100" stroke="#73543d" stroke-width="5" stroke-linecap="round"/>' + write(77, 176, 38, s.cap)));
+}
+function drawWorld() {
+  // 퍼즐 매트 바닥
+  let floor = '';
+  const T = 2.94, MAT = ['#fdeed8', '#f8dfc4'];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const x = -1.4 + i * T, y = -1.6 + j * T;
+    floor += `<polygon points="${[P(x, y, 0), P(x + T, y, 0), P(x + T, y + T, 0), P(x, y + T, 0)].join(' ')}" fill="${MAT[(i + j) % 2]}"/>`;
+  }
+  $('world').innerHTML = `<g transform="translate(${far ? 190 : 188} ${far ? 130 : 120}) scale(${far ? .55 : 1})">${floor}` + shelves.map((s, i) => [s, i]).sort(([a], [b]) => a.col * 4.4 + a.row * 3.1 - b.col * 4.4 - b.row * 3.1).map(([s, i]) => {
+    const [x, y] = P(s.col * 4.4, s.row * 3.1, 0).split(','), p = percent(s);
+    return `<g class="shelf" data-i="${i}" role="button" tabindex="0" aria-label="${s.code} 선반, 적재율 ${p}%" transform="translate(${x} ${y})">
+      <polygon class="ring" points="${[P(-.4, -.4, 0), P(3.4, -.4, 0), P(3.4, 1.7, 0), P(-.4, 1.7, 0)].join(' ')}" fill="#fff" stroke="#9258c8" stroke-width="3" stroke-linejoin="round"/>
+      <g class="body">${rack(s, option)}</g></g>`;
+  }).join('') + '</g>';
+}
+
+// ── 화면 갱신 ──
+function render(pop) {
+  const s = shelves[selected];
+  drawWorld();
+  document.querySelectorAll('#world [data-i]').forEach(el => el.classList.toggle('on', open && +el.dataset.i === selected));
+  $('dock').innerHTML = open ? panel('block', s, true) : '';
+  $('hint').hidden = open;
+  if (open && pop && !calm) {
+    $('dock').firstChild.classList.add('fresh');
+    $('dock').firstChild.animate(POP, 400);
+  }
+  document.querySelectorAll('.pick').forEach(el => {
+    el.setAttribute('aria-pressed', el.dataset.o === option);
+    const was = far;
+    far = false;
+    el.firstElementChild.innerHTML = `<svg class="big" viewBox="-44 -92 134 182" aria-hidden="true">${rack(s, el.dataset.o)}</svg>`;
+    far = was;
+  });
+}
+const pressed = (el, run) => { // 마우스 · 터치 + 키보드
+  el.addEventListener('click', run);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(e); } });
+};
+$('options').innerHTML = OPTIONS.map(([id, name, text]) => `<div class="pick" data-o="${id}" role="button" tabindex="0" aria-label="${name}"><div></div><div><h2>${name}</h2><span class="now">화면에 적용 중</span><p>${text}</p></div></div>`).join('');
+pressed($('world'), e => {
+  const hit = e.target.closest('[data-i]');
+  open = !!hit; // 빈 바닥을 누르면 닫힘
+  if (hit) selected = +hit.dataset.i;
+  render(true);
+});
+document.querySelectorAll('.pick').forEach(el => pressed(el, () => { option = el.dataset.o; render(); }));
+$('far').onclick = () => { far = !far; $('far').setAttribute('aria-pressed', far); render(); };
+$('dock').onclick = e => { if (e.target.closest('.close')) { open = false; render(); } };
+render();
+</script>
+</body>
+</html>
