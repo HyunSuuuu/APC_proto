@@ -13875,6 +13875,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: ShelfPanel
       objectReference: {fileID: 0}
+    - target: {fileID: 6910954532967417762, guid: 516ad9f63ebdb8a4b958c27f3c950c1f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7426161746489577228, guid: 516ad9f63ebdb8a4b958c27f3c950c1f, type: 3}
       propertyPath: m_Pivot.x
       value: 0
